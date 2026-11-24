@@ -13,7 +13,7 @@ from PIL import Image
 PROJECT=Path(__file__).resolve().parents[2]
 ROOT=PROJECT/'artifacts/formation-native-source'
 SOURCE=args.source_cache or ROOT/'original-bundles'
-OUT=args.output or PROJECT/'Assets/Art/Environment/FormationNative'
+OUT=args.output or PROJECT/'Assets/Art/Environment/Formation/Native'
 OUT.mkdir(parents=True,exist_ok=True)
 env=UnityPy.load(str(SOURCE))
 

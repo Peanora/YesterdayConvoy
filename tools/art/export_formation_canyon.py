@@ -7,7 +7,7 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description="Export the selected pieces of the approved Guard Protocol #02 layout.")
 parser.add_argument("--client", type=Path, required=True, help="Local Arknights_Data directory")
 parser.add_argument("--runtime", type=Path, required=True, help="Local UnityPy and AK LZ4 adapter")
-parser.add_argument("--output", type=Path, default=Path("Assets/Art/Environment/FormationCanyon"))
+parser.add_argument("--output", type=Path, default=Path("Assets/Art/Environment/Formation/Canyon"))
 args = parser.parse_args()
 sys.path[:0] = [str(args.runtime / "tools-python"), str(args.runtime / "external-tools")]
 import aklz4

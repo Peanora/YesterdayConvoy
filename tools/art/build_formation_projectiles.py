@@ -243,7 +243,7 @@ def main():
             else:
                 lines.append("                    if(nativePhase>=" + str(phase) + "){spec=" + spec + ";return true;}")
     lines += ["                default:return false;", "            }", "        }", "    }", "}", ""]
-    output = OUTPUT / "Assets/Scripts/Runtime/FormationProjectileProfiles.cs"
+    output = OUTPUT / "Assets/Scripts/Runtime/Formation/Combat/FormationProjectileProfiles.cs"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n".join(lines), encoding="utf-8")
     meta(output, OUTPUT)

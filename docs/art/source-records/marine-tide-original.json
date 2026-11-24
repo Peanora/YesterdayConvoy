@@ -37,7 +37,7 @@
       "outputSHA256": "925ed3424beaae311fb37ae24f8fd581532643ab85f6259019fdadb0688519d8",
       "sourceDependencySHA256": "3800c93ee0acbed1a0a213e1754d1c921020b83c2ece04d0a3b05e7da22aa220",
       "sourceURL": "https://ak.hycdn.cn/assetbundle/official/Android/assets/26-10-29-15-36-11-33649006/refs_fx_texture_vein.dat",
-      "runtimePath": "Assets/Art/VFX/Marine/Resources/MarineTide/Special_juntan_01.png",
+      "runtimePath": "Assets/Art/VFX/Attackers/Marine/Resources/MarineTide/Special_juntan_01.png",
       "resourcesPath": "MarineTide/Special_juntan_01",
       "sourceDependencyMD5": "f0f5b2d118671554ab46792b81fae1a0"
     },
@@ -71,7 +71,7 @@
       "outputSHA256": "963f3d8a7236698741a9c8499c1e16c5230c420c5d0132d784e09ef0279ec5c7",
       "sourceDependencySHA256": "3800c93ee0acbed1a0a213e1754d1c921020b83c2ece04d0a3b05e7da22aa220",
       "sourceURL": "https://ak.hycdn.cn/assetbundle/official/Android/assets/26-10-29-15-36-11-33649006/refs_fx_texture_vein.dat",
-      "runtimePath": "Assets/Art/VFX/Marine/Resources/MarineTide/Special_juntan_03.png",
+      "runtimePath": "Assets/Art/VFX/Attackers/Marine/Resources/MarineTide/Special_juntan_03.png",
       "resourcesPath": "MarineTide/Special_juntan_03",
       "sourceDependencyMD5": "f0f5b2d118671554ab46792b81fae1a0"
     },
@@ -105,7 +105,7 @@
       "outputSHA256": "61a15d57ce8c64acefcb3a2b660a830b0ac78d0cb4c7de52e6c7eb1e80874a1a",
       "sourceDependencySHA256": "a67f1e4fc359dd184783d6a495093b2d227fa6ecdb6271702aa4da22c01f2f51",
       "sourceURL": "https://ak.hycdn.cn/assetbundle/official/Android/assets/26-10-29-15-36-11-33649006/battle_prefabs_effects_map.dat",
-      "runtimePath": "Assets/Art/VFX/Marine/Resources/MarineTide/Special_juntan_04.png",
+      "runtimePath": "Assets/Art/VFX/Attackers/Marine/Resources/MarineTide/Special_juntan_04.png",
       "resourcesPath": "MarineTide/Special_juntan_04",
       "sourceDependencyMD5": "b2f9fe7a5aaa4f81401ff96cf651b19a"
     },
@@ -139,7 +139,7 @@
       "outputSHA256": "2c624110741184a9ec0a89e65c4ddaf81b42ae66248595bf79c02848c11cc097",
       "sourceDependencySHA256": "a67f1e4fc359dd184783d6a495093b2d227fa6ecdb6271702aa4da22c01f2f51",
       "sourceURL": "https://ak.hycdn.cn/assetbundle/official/Android/assets/26-10-29-15-36-11-33649006/battle_prefabs_effects_map.dat",
-      "runtimePath": "Assets/Art/VFX/Marine/Resources/MarineTide/Special_juntan_05.png",
+      "runtimePath": "Assets/Art/VFX/Attackers/Marine/Resources/MarineTide/Special_juntan_05.png",
       "resourcesPath": "MarineTide/Special_juntan_05",
       "sourceDependencyMD5": "b2f9fe7a5aaa4f81401ff96cf651b19a"
     },
@@ -173,7 +173,7 @@
       "outputSHA256": "12db43dd36754125e4363160d2061498a1a568d46d5822766bf021ad9c95c790",
       "sourceDependencySHA256": "e9fabfe551166bc1d9a050e82a78cae473025ad924a8127914428ca9c47c9566",
       "sourceURL": "https://ak.hycdn.cn/assetbundle/official/Android/assets/26-10-29-15-36-11-33649006/refs_fx_texture_flow.dat",
-      "runtimePath": "Assets/Art/VFX/Marine/Resources/MarineTide/flow_43_2.png",
+      "runtimePath": "Assets/Art/VFX/Attackers/Marine/Resources/MarineTide/flow_43_2.png",
       "resourcesPath": "MarineTide/flow_43_2",
       "sourceDependencyMD5": "a7a4f6dea39f25754c15d0a9573cd4de"
     },
@@ -207,7 +207,7 @@
       "outputSHA256": "a2d3c58d5152ee523009565916be1d66bf738d3b6f12a4e199c8421a1dd058de",
       "sourceDependencySHA256": "e9fabfe551166bc1d9a050e82a78cae473025ad924a8127914428ca9c47c9566",
       "sourceURL": "https://ak.hycdn.cn/assetbundle/official/Android/assets/26-10-29-15-36-11-33649006/refs_fx_texture_flow.dat",
-      "runtimePath": "Assets/Art/VFX/Marine/Resources/MarineTide/flow_57.png",
+      "runtimePath": "Assets/Art/VFX/Attackers/Marine/Resources/MarineTide/flow_57.png",
       "resourcesPath": "MarineTide/flow_57",
       "sourceDependencyMD5": "a7a4f6dea39f25754c15d0a9573cd4de"
     },
@@ -241,7 +241,7 @@
       "outputSHA256": "865e034b7aa113cd8bbe032f8af30bbb92a6eaecf0f08adc9adeb5097be9ad9d",
       "sourceDependencySHA256": "72a3b4613d9ce62fc6f2fb74ca7c344a1823fa816284930f2b7b5e2da59800f8",
       "sourceURL": "https://ak.hycdn.cn/assetbundle/official/Android/assets/26-10-29-15-36-11-33649006/refs_fx_texture_mask.dat",
-      "runtimePath": "Assets/Art/VFX/Marine/Resources/MarineTide/mask_30.png",
+      "runtimePath": "Assets/Art/VFX/Attackers/Marine/Resources/MarineTide/mask_30.png",
       "resourcesPath": "MarineTide/mask_30",
       "sourceDependencyMD5": "a4e3232348dc0f5ca1c374f112dde673"
     },
@@ -275,7 +275,7 @@
       "outputSHA256": "2b234a0fae7e4449ab69c8d9a0715e3fd54dd9f3d8eb55338d50c2a84958ed62",
       "sourceDependencySHA256": "72a3b4613d9ce62fc6f2fb74ca7c344a1823fa816284930f2b7b5e2da59800f8",
       "sourceURL": "https://ak.hycdn.cn/assetbundle/official/Android/assets/26-10-29-15-36-11-33649006/refs_fx_texture_mask.dat",
-      "runtimePath": "Assets/Art/VFX/Marine/Resources/MarineTide/mask_99.png",
+      "runtimePath": "Assets/Art/VFX/Attackers/Marine/Resources/MarineTide/mask_99.png",
       "resourcesPath": "MarineTide/mask_99",
       "sourceDependencyMD5": "a4e3232348dc0f5ca1c374f112dde673"
     }

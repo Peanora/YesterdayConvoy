@@ -13,7 +13,7 @@ from PIL import Image,ImageChops
 sys.stdout.reconfigure(encoding='utf8')
 
 project=args.project.resolve();source=args.source.resolve();tasks=args.tasks.split(',')
-image_root=project/'Assets/Art/VFX/BossRoster';data_root=project/'Assets/Data/ArtCatalogs/BossRosterFx'
+image_root=project/'Assets/Art/VFX/Attackers/BossRoster';data_root=project/'Assets/Data/ArtCatalogs/BossRosterFx'
 samples=json.loads((source/'ALL-EXACT-FX-SAMPLES.json').read_text(encoding='utf8'))['entries']
 metadata={m['key']:m for m in json.loads((source/'native-cache/metadata.json').read_text(encoding='utf8'))['prefabs']}
 guid_namespace=uuid.UUID('7fed063b-e5f9-4d7d-8a65-bd99c3ad915e')
@@ -22,7 +22,7 @@ def meta(path):
     target=Path(str(path)+'.meta')
     if target.exists():return
     guid=uuid.uuid5(guid_namespace,path.relative_to(project).as_posix()).hex
-    template=project/'Assets/Art/VFX/BossRoster/B22/enemy_mirbst_a_attack_01_start/00.png.meta'
+    template=project/'Assets/Art/VFX/Attackers/BossRoster/B22/enemy_mirbst_a_attack_01_start/00.png.meta'
     if path.suffix.lower()=='.png'and template.exists():
         import re
         target.write_text(re.sub(r'^guid: [0-9a-f]+','guid: '+guid,template.read_text(encoding='utf8'),flags=re.M),encoding='utf8');return

@@ -248,9 +248,9 @@
   ],
   "approval": "2026-11-06 user accepted preview and implementation range",
   "runtimeTextures": {
-    "star_69.png": "E:\\珍贵资料\\昨日圆车\\Assets\\Art\\VFX\\Weather\\Resources\\SnowstormWeather\\snow.png",
-    "smoke_47.png": "E:\\珍贵资料\\昨日圆车\\Assets\\Art\\VFX\\Weather\\Resources\\SnowstormWeather\\fog.png",
-    "flow_269_2.png": "E:\\珍贵资料\\昨日圆车\\Assets\\Art\\VFX\\Weather\\Resources\\SnowstormWeather\\wind.png"
+    "star_69.png": "E:\\珍贵资料\\昨日圆车\\Assets\\Art\\VFX\\Shared\\Weather\\Resources\\SnowstormWeather\\snow.png",
+    "smoke_47.png": "E:\\珍贵资料\\昨日圆车\\Assets\\Art\\VFX\\Shared\\Weather\\Resources\\SnowstormWeather\\fog.png",
+    "flow_269_2.png": "E:\\珍贵资料\\昨日圆车\\Assets\\Art\\VFX\\Shared\\Weather\\Resources\\SnowstormWeather\\wind.png"
   },
   "audio": {
     "source": "Project-authored deterministic band-limited noise, RNG seed 6906; not original game audio",

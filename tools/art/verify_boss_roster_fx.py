@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse,hashlib,json,math,sys
 p=argparse.ArgumentParser();p.add_argument('--python-libs',type=Path,required=True);p.add_argument('--output',type=Path,default=Path('Library/BossRosterFxEvidence/source-byte-qa.json'));a=p.parse_args();sys.path.insert(0,str(a.python_libs))
 from PIL import Image,ImageChops
-root=Path('Assets/Data/ArtCatalogs/BossRosterFx');image_root=Path('Assets/Art/VFX/BossRoster');result={'packages':[],'clips':0,'frames':0,'pages':0,'sourceHashes':0,'status':'PASS'}
+root=Path('Assets/Data/ArtCatalogs/BossRosterFx');image_root=Path('Assets/Art/VFX/Attackers/BossRoster');result={'packages':[],'clips':0,'frames':0,'pages':0,'sourceHashes':0,'status':'PASS'}
 for folder in sorted(p for p in root.glob('B*')if p.is_dir()):
  manifest=json.loads((folder/'manifest.json').read_text(encoding='utf8'));source=json.loads((folder/'SOURCE-RECORD.json').read_text(encoding='utf8'));records={c['key']:c for c in source['clips']};keys=set();frames=pages=texture_bytes=0
  assert manifest['encoding']=='sqrt-linear-rgb-effective-alpha'and manifest['fps']==30

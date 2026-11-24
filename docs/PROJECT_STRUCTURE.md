@@ -2,6 +2,26 @@
 
 当前正式版本的唯一地图和构建入口是 `Assets/Scenes/FormationBattle.unity`。三个位面共用这张实体棋盘。旧场景从当前工程和菜单退役，旧地图与已淘汰的进攻方模型由 Git 历史留存。现役角色与完整守军资源库位于 `Assets/Art/Characters`，动态加载清单位于 `Assets/Data/ArtCatalogs`，棋盘复用的门、地面材质与角色特效继续保留。使用 Unity 的 `Yesterday Convoy → Baseline → Validate` 或 `Build Windows` 校验和构建。
 
+## 当前目录
+
+| 位置 | 内容 |
+| --- | --- |
+| `Assets/Scripts/Runtime/Formation/Board` | 棋盘控制器、对局模型、地形与部署 |
+| `Assets/Scripts/Runtime/Formation/Combat` | 攻击、伤害、角色技能、守军与羁绊结算 |
+| `Assets/Scripts/Runtime/Formation/Campaign` | 三个位面流程、遭遇、战备规则与守军编制 |
+| `Assets/Scripts/Runtime/Formation/Operations` | 商店、备战、运营界面与奖励选择 |
+| `Assets/Scripts/Runtime/Formation/Presentation` | 镜头、动作、血条、特效与战斗表现 |
+| `Assets/Scripts/Runtime/Formation/Evidence` | 棋盘专项验证和实机取证入口 |
+| `Assets/Scripts/Runtime` 的其他子目录 | 共用资源加载、角色、战斗、配置、商店和羁绊，另有独立试玩与验证代码 |
+| `Assets/Scripts/Editor/Formation`、`Editor/Art`、`Editor/Project` | 棋盘编辑与校验、素材导入和构建、项目验证。旧专项工具放在 `Editor/Trials` 等对应目录 |
+| `Assets/Art/Environment/Formation` | 棋盘板面、变体、峡谷、原作部件、角色与线路材质 |
+| `Assets/Art/Environment/Shared` | 共用门、贴图和工业材质 |
+| `Assets/Art/Characters/Monsters`、`Characters/Defenders` | 进攻方角色与完整守军身体、动作及立绘库 |
+| `Assets/Art/VFX/Attackers`、`VFX/Defenders`、`VFX/Shared` | 双方技能特效及共用弹道、天气、混合原作特效包 |
+| `Assets/Art/UI` | 卡面、装备、羁绊、商店等界面美术 |
+
+阅读正式玩法可从 [棋盘控制器](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs) 和 [战役流程](../Assets/Scripts/Runtime/Formation/Campaign/FormationCampaignRun.cs) 开始。资源加载从 [ArtSourcePaths](../Assets/Scripts/Runtime/Art/ArtSourcePaths.cs) 定位到物理目录，角色和特效清单仍按逻辑包名放在 `Assets/Data/ArtCatalogs`。脚本仍归属原有 Runtime、Editor 与测试程序集。移动后首选用 Unity 项目窗口按文件名搜索，或从上表进入所在目录。
+
 下方按时间保留原目录迁移和旧场景实现的历史记录。
 
 2026-11-17工业庭院接入：`FormationBattle.unity`保留112格原坐标，新增保存的外围厂房／卷闸门／设备／货架及中线8红门、最右8蓝门。材质在`Assets/Art/Environment/FormationBattle/Industrial`；显式`FormationIndustrialTools.Apply`仅替换本Demo外围装饰和材质，不在Play执行，日常编辑直接保存场景。见[工业地图来源与边界](art/FORMATION_INDUSTRIAL_MAP.md)。

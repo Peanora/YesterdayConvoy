@@ -16,12 +16,12 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parents[2]
 INPUT = Path(__file__).with_name("journey_economy_scenarios.json")
 SOURCES = {"nodes": "Assets/Data/CampaignV2/journey-authoring.json",
-           "economy": "Assets/Scripts/Runtime/CampaignJourneyEconomy.cs",
-           "shop": "Assets/Scripts/Runtime/ShopTrialModel.cs",
-           "run": "Assets/Scripts/Runtime/BattleShopRun.cs",
+           "economy": "Assets/Scripts/Runtime/Campaign/CampaignJourneyEconomy.cs",
+           "shop": "Assets/Scripts/Runtime/Shop/ShopTrialModel.cs",
+           "run": "Assets/Scripts/Runtime/Shop/BattleShopRun.cs",
            "players": "Assets/Data/Resources/CampaignV2/player-roster.json",
-           "balance": "Assets/Scripts/Runtime/CampaignBalance.cs",
-           "wolf": "Assets/Scripts/Runtime/SilverWolfCombat.cs"}
+           "balance": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
+           "wolf": "Assets/Scripts/Runtime/Combat/SilverWolfCombat.cs"}
 
 
 def read(relative):

@@ -109,6 +109,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("preview", type=Path)
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[2] / "Assets/Art/Environment/FormationVariants"
+    root = Path(__file__).resolve().parents[2] / "Assets/Art/Environment/Formation/Variants"
     for stage, name in STAGES.items():
         export(stage, args.preview, root / name)

@@ -241,7 +241,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(courtyard,Is.Not.Null,"The original LS-5 courtyard must be part of the saved independent scene.");
             Assert.That(courtyard.GetComponentsInChildren<MeshRenderer>(true).Length,Is.GreaterThan(0));
 #if UNITY_EDITOR
-            Assert.That(courtyard.GetComponentsInChildren<MeshFilter>(true).Any(filter=>filter.sharedMesh!=null&&AssetDatabase.GetAssetPath(filter.sharedMesh).StartsWith("Assets/Art/Environment/FormationNative/",StringComparison.Ordinal)),Is.True,"The saved environment must reference imported LS-5 source geometry.");
+            Assert.That(courtyard.GetComponentsInChildren<MeshFilter>(true).Any(filter=>filter.sharedMesh!=null&&AssetDatabase.GetAssetPath(filter.sharedMesh).StartsWith("Assets/Art/Environment/Formation/Native/",StringComparison.Ordinal)),Is.True,"The saved environment must reference imported LS-5 source geometry.");
 #endif
             var transforms=roots.SelectMany(r=>r.GetComponentsInChildren<Transform>(true)).ToArray();
             var red=transforms.Where(t=>t.name.StartsWith("Red gate row ",StringComparison.Ordinal)).ToArray();
@@ -274,7 +274,7 @@ namespace YesterdayConvoy.Tests
                         Assert.That(mesh.uv.Length,Is.EqualTo(mesh.vertexCount));
                         Assert.That(mesh.colors32.Length,Is.EqualTo(0).Or.EqualTo(mesh.vertexCount),"Keep the source colour stream when present; the imported native gate meshes currently have no colour channel.");
 #if UNITY_EDITOR
-                        Assert.That(AssetDatabase.GetAssetPath(mesh),Does.StartWith("Assets/Art/Environment/BlackForestNative/Meshes/Gate-"));
+                        Assert.That(AssetDatabase.GetAssetPath(mesh),Does.StartWith("Assets/Art/Environment/Shared/BlackForestNative/Meshes/Gate-"));
 #endif
                         foreach(var material in renderer.sharedMaterials)
                         {
@@ -286,8 +286,8 @@ namespace YesterdayConvoy.Tests
                             var tint=isRed?new Color(.45f,.11f,.13f,.60f):new Color(.22f,.42f,.65f,.35f);
                             Assert.That(Vector4.Distance(material.GetColor("_TintColor"),tint),Is.LessThan(.0001f));
 #if UNITY_EDITOR
-                            Assert.That(AssetDatabase.GetAssetPath(material),Does.StartWith("Assets/Art/Environment/FormationBoard/"),"The formation appearance must be a persistent local material rather than altering the original map's shared material.");
-                            Assert.That(AssetDatabase.GetAssetPath(material.mainTexture),Does.StartWith("Assets/Art/Environment/BlackForestNative/Gate-"));
+                            Assert.That(AssetDatabase.GetAssetPath(material),Does.StartWith("Assets/Art/Environment/Formation/Board/"),"The formation appearance must be a persistent local material rather than altering the original map's shared material.");
+                            Assert.That(AssetDatabase.GetAssetPath(material.mainTexture),Does.StartWith("Assets/Art/Environment/Shared/BlackForestNative/Gate-"));
 #endif
                         }
                     }
@@ -313,9 +313,9 @@ namespace YesterdayConvoy.Tests
                     Assert.That(material.mainTexture,Is.Not.Null);
                     Assert.That(material.mainTexture.name,Is.EqualTo("TX_AutochessSand_A"));
 #if UNITY_EDITOR
-                    Assert.That(AssetDatabase.GetAssetPath(material),Does.StartWith("Assets/Art/Environment/FormationCanyon/"));
+                    Assert.That(AssetDatabase.GetAssetPath(material),Does.StartWith("Assets/Art/Environment/Formation/Canyon/"));
                     Assert.That(AssetDatabase.GetAssetPath(tile.GetComponent<MeshFilter>().sharedMesh),
-                        Does.StartWith("Assets/Art/Environment/FormationCanyon/"));
+                        Does.StartWith("Assets/Art/Environment/Formation/Canyon/"));
 #endif
                 }
             }

@@ -29,7 +29,7 @@
   "rights": "Original Hypergryph game media. Public redistribution permission unconfirmed. External research/preview only.",
   "approval": "2026-11-05 human approved original-material preview and standalone Mudrock / contested gramophones implementation",
   "model": "enemy_1511_mdrock",
-  "runtime": "Assets/Art/VFX/Mudrock/Resources/MudrockVfx",
+  "runtime": "Assets/Art/VFX/Attackers/Mudrock/Resources/MudrockVfx",
   "mediaRights": "Original proprietary Arknights media, public redistribution permission unconfirmed; user approval does not confer rights-holder authorization.",
   "tools": "UnityPy + lz4inv; external GPL Stronghold Protocol extractor/renderer used for offline rasterization only, no tool code shipped in Unity.",
   "baking": "60 fps, fixed 2.5D camera, premultiplied/additive RGB preserved; runtime atlases derived from 15 selected action/effect clips, split into 24 nonempty layers."

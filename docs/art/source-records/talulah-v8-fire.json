@@ -2,7 +2,7 @@
   "id": "TALULAH-V8-PAINTED-FIRE",
   "date": "2026-11-04",
   "task": "https://github.com/Peanora/YesterdayConvoy/issues/58",
-  "asset": "Assets/Art/VFX/Skills/Talulah/Resources/TalulahAttackFlipbook.png",
+  "asset": "Assets/Art/VFX/Attackers/Skills/Talulah/Resources/TalulahAttackFlipbook.png",
   "sha256": "0fb4c290490716ff1d99044393df708660a09398e62b11cfbd29bac3775df4ce",
   "dimensions": "1536x1024 RGBA; 4 columns x 3 rows; 12 painted frames",
   "method": "OpenAI built-in image_gen, transparent background requested; visual reference was user-provided local video keyframes; no reference pixels extracted into runtime texture",
