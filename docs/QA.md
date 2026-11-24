@@ -1,5 +1,10 @@
 # 验证证据与回归
 
+## 2026-11-24 裂兽同频徽章回技力
+
+- Windows 运行源码 `145b1a27ace4634d940500bade6acbca8d6d1a35`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,460,514 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `43F96571E9E8713E148CA6C5307483D99BC284A628B54A7F060159BCFE5CCDE8`。EditMode 1244/1244，含两种同频徽章、未佩戴、换伴奏与其他领奏的 5 个返技力用例。 [构建日志](../artifacts/formation-riftbeast-resonance-5sp/build.log) · [EditMode](../artifacts/formation-riftbeast-resonance-5sp/edit.xml)
+- D3D11 Windows Player 裂兽 30 秒测伤专项 50/50，原 18 个羁绊试玩 128/128，均零异常、退出 0。完整组起手为 8.20、11.70、15.20、18.70、22.20、25.70、29.20 秒。旧版平均间隔 4.06 秒，本版为 3.50 秒。最后一次起手来不及在测伤窗口内完成，两版均完整打完 6 次切割和 5 次重斩。完整组自身 27,845.83（较旧版少 130.67），圣徒赐福 1,440 单列，裸卡 3,984.32。后台通过正式控制器运行并读取报告，搭档说明未重新目视验收。 [测伤报告](../artifacts/formation-riftbeast-resonance-5sp/player/riftbeast-trial-smoke.json) · [原羁绊试玩](../artifacts/formation-riftbeast-resonance-5sp/synergies/synergy-smoke.json)
+
 ## 2026-11-24 裂兽 30 秒测伤
 
 - Windows 运行源码 `55effcf37dd7de9d0ed183feebcefdc08a8b42aa`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,459,930 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `7DC0D1F861C976C44B36AA5FB0AFD828EE24398AAF9492EA21146A33385E1FCA`。完整 EditMode 1239/1239，含两组 29.5 秒仍在作战、30.0 秒进入测伤结算的检查。仓库静态检查通过 17,725 个跟踪文件。 [构建日志](../artifacts/formation-riftbeast-30s/build.log) · [EditMode](../artifacts/formation-riftbeast-30s/edit.xml)
