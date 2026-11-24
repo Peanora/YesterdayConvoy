@@ -1,5 +1,10 @@
 # 验证证据与回归
 
+## 2026-11-24 裂兽 30 秒测伤
+
+- Windows 运行源码 `55effcf37dd7de9d0ed183feebcefdc08a8b42aa`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,459,930 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `7DC0D1F861C976C44B36AA5FB0AFD828EE24398AAF9492EA21146A33385E1FCA`。完整 EditMode 1239/1239，含两组 29.5 秒仍在作战、30.0 秒进入测伤结算的检查。仓库静态检查通过 17,725 个跟踪文件。 [构建日志](../artifacts/formation-riftbeast-30s/build.log) · [EditMode](../artifacts/formation-riftbeast-30s/edit.xml)
+- Windows Player D3D11 使用正式控制器命令选择两组并开战，测伤专项 50/50，正式前三战 142/142，均零异常、退出 0。前段动作以正常速度推进，随后推进原模拟时钟。两组均在 30 秒结算且守军存活。完整组 27,976.49 自身伤害、932.55 DPS、6 次实际命中的切割、10 次补击、14 次异响和 5 次重斩，圣徒赐福另列 1,152。裸卡组 3,984.32 自身伤害、132.81 DPS 和 3 次切割。结算排名与守军生命扣减误差小于 0.1。后台采集画面为空，本次核验证据为运行报告与日志。 [测伤报告](../artifacts/formation-riftbeast-30s/player/riftbeast-trial-smoke.json) · [前三战](../artifacts/formation-riftbeast-30s/campaign/campaign-smoke.json)
+
 ## 2026-11-24 战斗顶栏与裂兽伤害排行
 
 - Windows 运行源码 `d8b6846f374eb595c02e9959f3334f20899cedce`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,459,929 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `4FD01624388313226C6AE5C711F7C66AE84123CC734F3A7559EE544474940161`。完整 EditMode 1239/1239。 [构建日志](../artifacts/formation-combat-hud-refresh/build.log) · [EditMode](../artifacts/formation-combat-hud-refresh/edit.xml)
