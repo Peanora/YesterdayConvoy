@@ -8,6 +8,7 @@ namespace YesterdayConvoy
     public sealed partial class FormationBattleModel
     {
         const int MakotoWeakPointDamage = 3;
+        internal const int RiftbeastComboSPBonus = 1;
         FormationDefender[] Nearby(Vector2 point,float radius,int cap,FormationDefender preferred=null)
         {
             if(radius<=0)return preferred!=null&&preferred.Alive?new[]{preferred}:Array.Empty<FormationDefender>();
@@ -62,8 +63,10 @@ namespace YesterdayConvoy
                 {
                     s.ComboProgress-=required;s.ComboPerAction++;var t=FighterTarget(source);
                     if(t!=null)CombatDamage(source,t,source.Attack*(combo>=8?1.4f:combo>=6?1:combo>=4?.8f:.6f),type,skill,false);
-                    if(s.Spec?.Id=="B22")s.RiftbeastComboTriggers++;
-                    Beat(source,.5f,false);if(combo>=6)GainSP(source,combo>=8?2:1);
+                    bool riftbeast = s.Spec?.Id == "B22";
+                    if (riftbeast) s.RiftbeastComboTriggers++;
+                    Beat(source, .5f, false);
+                    if (combo >= 6) GainSP(source, (combo >= 8 ? 2 : 1) + (riftbeast ? RiftbeastComboSPBonus : 0));
                     if(HasItem(source,"AC")&&Stack(source,"tape_auto")<1){GainSP(source,.25f);AddStack(source,"tape_auto",.25f,1);}
                 }
             }

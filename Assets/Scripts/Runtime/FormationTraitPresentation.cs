@@ -314,7 +314,10 @@ namespace YesterdayConvoy
             var body = new Rect(panel.x + 13, panel.y + 69, panel.width - 19, panel.height - 78);
             float width = body.width - 17;
             var effect = new GUIContent(ColorFormationTraitValues(view, view.Rule.Effect));
-            var extra = new GUIContent(ColorFormationTraitValues(view, view.Rule.Extra));
+            string extraDescription = view.Rule.Extra;
+            if (view.Id == "连击")
+                extraDescription += $" 裂兽在6与8人档每次补击额外多回{FormationBattleModel.RiftbeastComboSPBonus}点自然技力。";
+            var extra = new GUIContent(ColorFormationTraitValues(view, extraDescription));
             var effectStyle = TraitText(13, PreparationPalette.Ink, false, TextAnchor.UpperLeft);
             effectStyle.richText = true;
             float effectHeight = effectStyle.CalcHeight(effect, width);

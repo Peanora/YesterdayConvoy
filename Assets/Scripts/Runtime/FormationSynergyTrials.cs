@@ -70,7 +70,7 @@ namespace YesterdayConvoy
 
         internal static IReadOnlyList<FormationSynergyTrial> RiftbeastTrials { get; } = Array.AsReadOnly(new[]
         {
-            CreateRiftbeastTrial(RiftbeastLinkId, "裂兽 · 完整构筑", $"四星裂兽带 12 层成长、6 连击和 2 同频。圣徒伴奏，异响回 {FormationBattleModel.RiftbeastSaintResonanceSP} 技力，技力满且当前动作结束即可出刀。"),
+            CreateRiftbeastTrial(RiftbeastLinkId, "裂兽 · 完整构筑", $"四星裂兽带 12 层成长。6 连击补击回 {1 + FormationBattleModel.RiftbeastComboSPBonus} 技力，2 同频由圣徒伴奏，异响回 {FormationBattleModel.RiftbeastSaintResonanceSP} 技力。"),
             CreateRiftbeastTrial(RiftbeastControlId, "裂兽 · 裸卡对照", "同一守军和起始站位，四星裂兽单独上阵，成长 0 层。"),
         });
 

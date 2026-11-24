@@ -666,6 +666,39 @@ namespace YesterdayConvoy.Tests
             Assert.That(model.Hits.Count(h=>h.FromId==u.Id&&h.Skill&&!h.Heal),Is.EqualTo(4));
             Assert.That(u.SkillCharge,Is.LessThan(u.SkillRequired));
         }
+
+        [TestCase(2, 6, 0, 0)]
+        [TestCase(4, 5, 0, 0)]
+        [TestCase(6, 4, 2, 1)]
+        [TestCase(8, 3, 3, 2)]
+        public void ComboRecoveryChecksRiftbeastBonusAtEachTier(int tier, int segments, int riftbeastSP, int otherSP)
+        {
+            string[] roster = { "B22", "B23", "B25", "WIS", "M20", "B13", "M17", "B10" };
+            var model = Fixture(out var run, roster.Take(tier).ToArray());
+            foreach (var piece in run.Shop.Bench.Where(piece => piece.Id == "CARD_M17" || piece.Id == "CARD_B10"))
+                Assert.That(run.Equip(run.AddItem("徽章:连击").Instance, piece.Instance).Success, Is.True);
+            model.BindCampaign(run);
+            var guard = Target(model);
+            Assert.That(model.StartBattle(), Is.True);
+            Enter(model);
+            guard.Health = guard.MaxHealth;
+            Assert.That(model.ActiveSynergies["连击"], Is.EqualTo(tier));
+
+            var nativeSegment = typeof(FormationBattleModel).GetMethod("NativeSegment", BindingFlags.Instance | BindingFlags.NonPublic);
+            foreach (var (id, recovery) in new[] { ("B22", riftbeastSP), ("B23", otherSP) })
+            {
+                int instance = run.Shop.Bench.Single(piece => piece.Id == FormationCampaignRules.Find(id).CardId).Instance;
+                var source = model.Units.Single(unit => unit.Instance == instance);
+                source.SkillCharge = 0;
+                var args = new object[] { source, new[] { guard }, 1f, 0, false, 0f, false, false };
+                for (int i = 1; i < segments; i++) nativeSegment.Invoke(model, args);
+                Assert.That(source.SkillCharge, Is.Zero, id);
+                nativeSegment.Invoke(model, args);
+                Assert.That(source.SkillCharge, Is.EqualTo(recovery), id);
+                Assert.That(model.Hits.Count(hit => hit.FromId == source.Id), Is.EqualTo(segments + 1), id);
+            }
+        }
+
         [Test]
         public void AttackRecoveryWaitsForCompletedAutosAndIgnoresNaturalTime()
         {
