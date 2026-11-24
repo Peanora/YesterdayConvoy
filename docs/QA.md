@@ -1,5 +1,10 @@
 # 验证证据与回归
 
+## 2026-11-24 裂兽满配异响切割节奏
+
+- Windows 运行源码 `d40044f43e1e36357c10cbc44ebd43a980ce4934`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,461,110 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `A7348300381AFC865EA54621E3A2595355E116EABF1BDF288E371860EE0A9C68`。EditMode 1244/1244，含裸卡正常出手、未培养的八连击五同频仍以 3.5 秒起手、完整预设可低于 3.5 秒的回归。3-7 固定阵容模型通过，136.925 秒进门。 [构建日志](../artifacts/formation-riftbeast-trained-cut/build.log) · [EditMode](../artifacts/formation-riftbeast-trained-cut/edit.xml)
+- D3D11 Windows Player 裂兽测伤 50/50，原 18 个羁绊试玩 128/128，均零异常、退出 0。30 秒完整组切割起手为 8.20、11.20、14.20、16.95、19.70、22.45、25.20、27.95 秒，全部有效完成。16 次异响、7 次重斩、12 次补击。裂兽自身 32,098.71（较 5 技力旧版多 4,252.88，+15.27%），圣徒赐福 1,584 单列。裸卡为 3 次切割、3,984.32 自身伤害。后台通过正式控制器运行并核对报告，本轮角色说明未重新目视验收。 [测伤报告](../artifacts/formation-riftbeast-trained-cut/player/riftbeast-trial-smoke.json) · [原羁绊试玩](../artifacts/formation-riftbeast-trained-cut/synergies/synergy-smoke.json)
+
 ## 2026-11-24 裂兽同频徽章回技力
 
 - Windows 运行源码 `145b1a27ace4634d940500bade6acbca8d6d1a35`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,460,514 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `43F96571E9E8713E148CA6C5307483D99BC284A628B54A7F060159BCFE5CCDE8`。EditMode 1244/1244，含两种同频徽章、未佩戴、换伴奏与其他领奏的 5 个返技力用例。 [构建日志](../artifacts/formation-riftbeast-resonance-5sp/build.log) · [EditMode](../artifacts/formation-riftbeast-resonance-5sp/edit.xml)
