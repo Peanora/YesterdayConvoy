@@ -58,6 +58,7 @@ namespace YesterdayConvoy
                 {
                     s.ComboProgress-=required;s.ComboPerAction++;var t=FighterTarget(source);
                     if(t!=null)CombatDamage(source,t,source.Attack*(combo>=8?1.4f:combo>=6?1:combo>=4?.8f:.6f),type,skill,false);
+                    if (Campaign.SynergyTrial?.IsRiftbeastTrial == true) s.TrialComboTriggers++;
                     Beat(source,.5f,false);if(combo>=6)GainSP(source,combo>=8?2:1);
                     if(HasItem(source,"AC")&&Stack(source,"tape_auto")<1){GainSP(source,.25f);AddStack(source,"tape_auto",.25f,1);}
                 }

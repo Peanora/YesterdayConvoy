@@ -28,7 +28,8 @@ namespace YesterdayConvoy
             var rule=new Color(.29f,.38f,.43f,.8f);
             var phase=new Rect(16,12,232,44);
             Fill(phase,surface);ApprovedUi.Border(phase,rule);
-            string node = Campaign?.IsStandaloneBossTrial == true ? "首领试玩" : Campaign?.CurrentNode.Id ?? Model.Round.ToString();
+            bool riftbeastTrial=Campaign?.SynergyTrial?.IsRiftbeastTrial==true;
+            string node = riftbeastTrial ? "裂兽验证" : Campaign?.IsStandaloneBossTrial == true ? "首领试玩" : Campaign?.CurrentNode.Id ?? Model.Round.ToString();
             Label(new Rect(28,15,207,22),node+" · "+(Model.Phase==FormationPhase.Exiting?"前往蓝门":"自动攻坚"),16,White);
             Label(new Rect(28,36,207,17),"目标：清空守军并进入蓝门",12,White);
 
@@ -39,6 +40,16 @@ namespace YesterdayConvoy
             Label(new Rect(status.x+142,17,status.width-156,31),double.IsPositiveInfinity(Model.TimeRemaining)?"不限时":Model.TimeRemaining.ToString("0.0")+" 秒",22,White,TextAnchor.MiddleRight);
             if(Button(new Rect(1174,12,42,36),Model.Paused?"继续":"暂停"))Model.Paused=!Model.Paused;
 
+            if(riftbeastTrial)
+            {
+                var panel=new Rect(255,12,224,67);
+                var stats=Model.RiftbeastTrialReadout();
+                string action=stats.SkillCasts==0?"—":$"×{stats.LastActionMultiplier:0.00}";
+                Fill(panel,surface);ApprovedUi.Border(panel,rule);
+                Label(new Rect(264,16,205,17),$"裂兽补击 {stats.ComboTriggers} 次　异响 {stats.ResonanceTriggers} 次",13,White);
+                Label(new Rect(264,35,205,17),$"技能 {stats.SkillBeats} 拍　补击 {stats.ComboBeats:0.#} 拍",13,White);
+                Label(new Rect(264,54,205,17),$"狂躁切割 {stats.SkillCasts} 次　最近动作 {action}",13,Cyan);
+            }
             DrawFormationRespawnCountdowns(surface, rule);
         }
 

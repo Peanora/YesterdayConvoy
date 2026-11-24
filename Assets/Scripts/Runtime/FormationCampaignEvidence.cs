@@ -20,6 +20,7 @@ namespace YesterdayConvoy
             public List<Check> checks=new List<Check>();public List<string> exceptions=new List<string>();
             public List<DefenseStage> defenseStages = new List<DefenseStage>();
             public List<SynergyStage> synergyStages = new List<SynergyStage>();
+            public List<RiftbeastTrialStage> riftbeastTrials = new List<RiftbeastTrialStage>();
             public SnowBossReplay snowBoss;
             public SupernovaBossReplay supernovaBoss;
             public MakotoBossReplay makotoBoss;
@@ -44,7 +45,7 @@ namespace YesterdayConvoy
         static bool started;
         readonly Report result=new Report{scope="Production v0.7 choices, shop, deployments, equipment, ground rewards and the first three battles on the joined board. Left preparation uses the same tile scale as combat. Screenshots come from the Windows Player. Accelerated battles use normal simulation time through the campaign controller."};
         FormationBattleController controller;string directory;bool done;
-        internal static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationCampaignSmokeTest")>=0 || DefenseRequested || SynergyRequested || SnowBossRequested || SupernovaBossRequested || MakotoBossRequested || MapVariantsRequested || SupplyRequested || OpeningUnfoldRequested || DecisionDrawerRequested;
+        internal static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationCampaignSmokeTest")>=0 || DefenseRequested || SynergyRequested || SnowBossRequested || SupernovaBossRequested || MakotoBossRequested || MapVariantsRequested || SupplyRequested || OpeningUnfoldRequested || DecisionDrawerRequested || RiftbeastTrialRequested;
         static bool DefenseRequested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationDefenseSmokeTest")>=0;
         static bool DefenseSkillProbe=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationDefenseSkillProbe")>=0;
         static bool SynergyRequested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationSynergySmokeTest")>=0;
@@ -68,7 +69,8 @@ namespace YesterdayConvoy
         IEnumerator Start()
         {
             var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-formationEvidenceDir");
-            var fallback = DecisionDrawerRequested ? "artifacts/formation-decision-drawer/player" :
+            var fallback = RiftbeastTrialRequested ? "artifacts/formation-riftbeast-trial/player" :
+                DecisionDrawerRequested ? "artifacts/formation-decision-drawer/player" :
                 OpeningUnfoldRequested ? "artifacts/formation-opening-unfold/player" :
                 SupplyRequested ? "artifacts/formation-supply/player" :
                 MakotoBossRequested ? "artifacts/formation-makoto-boss/player" :
@@ -231,6 +233,11 @@ namespace YesterdayConvoy
             if (SnowBossRequested)
             {
                 yield return VerifySnowBossTrial();
+                yield break;
+            }
+            if (RiftbeastTrialRequested)
+            {
+                yield return VerifyRiftbeastTrial();
                 yield break;
             }
             if (SynergyRequested)
@@ -1591,7 +1598,8 @@ namespace YesterdayConvoy
         {
             done=true;result.error=error?.ToString();result.exceptionCount=result.exceptions.Count;result.assertions=result.checks.Count;
             result.passed=error==null&&result.exceptionCount==0;
-            string report = DecisionDrawerRequested ? "decision-drawer-smoke.json" :
+            string report = RiftbeastTrialRequested ? "riftbeast-trial-smoke.json" :
+                DecisionDrawerRequested ? "decision-drawer-smoke.json" :
                 OpeningUnfoldRequested ? "opening-unfold-smoke.json" :
                 SupplyRequested ? "supply-smoke.json" : MakotoBossRequested ? "makoto-boss-smoke.json" :
                 MapVariantsRequested ? "map-variants-smoke.json" : SupernovaBossRequested ? "supernova-boss-smoke.json" :
@@ -1600,7 +1608,8 @@ namespace YesterdayConvoy
                 OpeningDeliveryRequested ? "opening-delivery-smoke.json" : StrategyHistoryRequested ? "strategy-history-smoke.json" :
                 ReserveRequested ? "reserve-smoke.json" : "campaign-smoke.json";
             File.WriteAllText(Path.Combine(directory,report),JsonUtility.ToJson(result,true));
-            string marker = DecisionDrawerRequested ? "FORMATION_DECISION_DRAWER_SMOKE_" :
+            string marker = RiftbeastTrialRequested ? "FORMATION_RIFTBEAST_TRIAL_SMOKE_" :
+                DecisionDrawerRequested ? "FORMATION_DECISION_DRAWER_SMOKE_" :
                 OpeningUnfoldRequested ? "FORMATION_OPENING_UNFOLD_SMOKE_" :
                 SupplyRequested ? "FORMATION_SUPPLY_SMOKE_" : MakotoBossRequested ? "FORMATION_MAKOTO_BOSS_SMOKE_" :
                 MapVariantsRequested ? "FORMATION_MAP_VARIANTS_SMOKE_" : SupernovaBossRequested ? "FORMATION_SUPERNOVA_BOSS_SMOKE_" :

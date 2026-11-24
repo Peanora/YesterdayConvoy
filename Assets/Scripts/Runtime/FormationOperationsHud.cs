@@ -132,7 +132,7 @@ namespace YesterdayConvoy
             {
                 var panel = OperationsRouteRect;
                 OperationsLabel(new Rect(panel.x + 12, panel.y + 7, panel.width - 24, 26),
-                    trial == null ? Campaign.BossTrialName + " · 首领试玩" : trial.Trait.Name + " · 羁绊试玩", 18, OperationsGold, true);
+                    trial == null ? Campaign.BossTrialName + " · 首领试玩" : trial.Title + " · 羁绊试玩", 18, OperationsGold, true);
                 OperationsLabel(new Rect(panel.x + 12, panel.y + 35, panel.width - 24, 18), trial?.Hint ?? BossTrialHint, 12, OperationsInk);
                 OperationsLabel(life, "无限金币", 12, OperationsMuted, false, TextAnchor.MiddleCenter);
             }

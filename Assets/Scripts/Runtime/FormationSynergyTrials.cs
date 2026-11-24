@@ -6,20 +6,30 @@ namespace YesterdayConvoy
 {
     public sealed class FormationSynergyTrial
     {
+        internal const string RiftbeastLinkId = "riftbeast-link";
+        internal const string RiftbeastControlId = "riftbeast-control";
+        internal const string RiftbeastCardId = "CARD_B22";
+        internal const string SaintCardId = "CARD_B13";
+
         public FormationCampaignRules.DataRecord Trait { get; }
         public int NodeIndex { get; }
         public IReadOnlyList<string> Roster { get; }
         public IReadOnlyList<string> BadgeWearers { get; }
         public string Hint { get; }
+        internal string Id { get; }
+        internal string Title { get; }
+        internal bool IsRiftbeastTrial => Id == RiftbeastLinkId || Id == RiftbeastControlId;
 
         FormationSynergyTrial(FormationCampaignRules.DataRecord trait, int nodeIndex, string[] roster,
-            string[] badgeWearers, string hint)
+            string[] badgeWearers, string hint, string id = null, string title = null)
         {
             Trait = trait;
             NodeIndex = nodeIndex;
             Roster = Array.AsReadOnly(roster);
             BadgeWearers = Array.AsReadOnly(badgeWearers);
             Hint = hint;
+            Id = id ?? trait.Id;
+            Title = title ?? trait.Name;
         }
 
         public static IReadOnlyList<FormationSynergyTrial> All { get; } = Array.AsReadOnly(new[]
@@ -58,8 +68,23 @@ namespace YesterdayConvoy
                 first: new[] { "B11", "M32" }),
         });
 
-        public static FormationSynergyTrial Find(string traitId) =>
-            All.FirstOrDefault(trial => trial.Trait.Id == traitId);
+        internal static IReadOnlyList<FormationSynergyTrial> RiftbeastTrials { get; } = Array.AsReadOnly(new[]
+        {
+            CreateRiftbeastTrial(RiftbeastLinkId, "裂兽 · 连击 × 同频", "裂兽领奏，圣徒伴奏。看四段狂躁切割、连击补击的半拍，以及异响后的加速施法。"),
+            CreateRiftbeastTrial(RiftbeastControlId, "裂兽 · 仅连击对照", "同一阵容、站位与守军。徽章放在装备栏，裂兽仍触发连击补击。"),
+        });
+
+        public static FormationSynergyTrial Find(string id) =>
+            All.Concat(RiftbeastTrials).FirstOrDefault(trial => trial.Id == id);
+
+        static FormationSynergyTrial CreateRiftbeastTrial(string id, string title, string hint)
+        {
+            var combo = FormationCampaignRules.AllStyles.Single(rule => rule.Id == "连击");
+            int node = Array.FindIndex(FormationCampaignRules.Nodes, entry => entry.Id == "1-3");
+            var roster = ResolveCards(new[] { "B22", "B13", "M20", "B23", "B25", "WIS" });
+            var badgeWearers = id == RiftbeastLinkId ? new[] { RiftbeastCardId } : Array.Empty<string>();
+            return new FormationSynergyTrial(combo, node, roster, badgeWearers, hint, id, title);
+        }
 
         static FormationSynergyTrial Create(string traitId, string nodeId, string hint,
             string[] first = null, string[] badges = null)

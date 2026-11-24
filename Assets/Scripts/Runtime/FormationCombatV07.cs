@@ -26,6 +26,37 @@ namespace YesterdayConvoy
         public readonly List<string> BattleEvents = new List<string>();
         public sealed class CastEvent {public double At;public int Instance;public string UnitId;}
         public readonly List<CastEvent> SkillCasts = new List<CastEvent>();
+        internal readonly struct RiftbeastTrialStats
+        {
+            public int ComboTriggers { get; }
+            public int SkillBeats { get; }
+            public float ComboBeats { get; }
+            public int ResonanceTriggers { get; }
+            public int SkillCasts { get; }
+            public float LastActionMultiplier { get; }
+
+            public RiftbeastTrialStats(int comboTriggers, int skillBeats, float comboBeats,
+                int resonanceTriggers, int skillCasts, float lastActionMultiplier)
+            {
+                ComboTriggers = comboTriggers;
+                SkillBeats = skillBeats;
+                ComboBeats = comboBeats;
+                ResonanceTriggers = resonanceTriggers;
+                SkillCasts = skillCasts;
+                LastActionMultiplier = lastActionMultiplier;
+            }
+        }
+
+        internal RiftbeastTrialStats RiftbeastTrialReadout()
+        {
+            var unit = Named("B22");
+            if (unit == null) return new RiftbeastTrialStats(0, 0, 0, 0, 0, 1);
+            var state = State(unit);
+            float lastHaste = Stack(unit, "hasteused");
+            return new RiftbeastTrialStats(state.TrialComboTriggers, state.TrialSkillBeats, state.TrialComboBeats,
+                state.TrialResonanceTriggers, state.Casts, lastHaste > 0 ? lastHaste : 1);
+        }
+
         readonly Dictionary<int,CombatState> combat = new Dictionary<int,CombatState>();
         readonly Dictionary<string,int> synergyCounts = new Dictionary<string,int>(), synergyLevels = new Dictionary<string,int>();
         readonly List<CombatEvent> events = new List<CombatEvent>();
@@ -53,6 +84,8 @@ namespace YesterdayConvoy
             public float GuardInitialSP, GuardActionSeconds;
             public float SPFraction, Echo, ComboProgress, SkillSPReturned, PromptReturned, RecordDamage, LowestHealth;
             public int LifeVersion, Action, ActionHits, ComboPerAction, Autos, Casts, NativeLives, LastTarget=-1, HandoffStacks, SkillBeats;
+            public int TrialComboTriggers, TrialSkillBeats, TrialResonanceTriggers;
+            public float TrialComboBeats;
             public int RidingCarrier, Passenger, Template, Stage;
             public double NativeReturnAt, NativeReturnHealth, BusyUntil, ExpiresAt, NextPulseAt, RecordUntil;
             public double HeraldHealCooldown;
@@ -215,6 +248,17 @@ namespace YesterdayConvoy
             Defenders.Clear();
             var node = Campaign.CurrentNode;
             LimitSeconds = node.TimeLimit;
+            if (Campaign.SynergyTrial?.IsRiftbeastTrial == true)
+            {
+                PlaceSingleGuard("D02");
+                var guard = Defenders[0];
+                var state = State(guard);
+                guard.Health = guard.MaxHealth = state.LowestHealth = 35000;
+                guard.Attack = state.BaseAttack = 18;
+                guard.Armor = state.BaseArmor = 8;
+                guard.SkillRequired = float.PositiveInfinity;
+                return;
+            }
             if (Campaign.GuardTrialArt is { } trialArt)
             {
                 PlaceSingleGuard(trialArt);

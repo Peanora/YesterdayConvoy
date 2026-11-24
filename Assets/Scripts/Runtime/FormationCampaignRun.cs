@@ -295,12 +295,19 @@ namespace YesterdayConvoy
             if(IsPractice&&!SelectPracticeNode(practiceNode.Value))throw new ArgumentOutOfRangeException(nameof(practiceNode));
             if (trial != null)
             {
+                if (trial.IsRiftbeastTrial)
+                {
+                    MainCarryInstance = shop.Bench.Single(piece => piece.Id == FormationSynergyTrial.RiftbeastCardId).Instance;
+                    ResonanceLeaderInstance = MainCarryInstance;
+                    ResonancePartnerInstance = shop.Bench.Single(piece => piece.Id == FormationSynergyTrial.SaintCardId).Instance;
+                }
                 foreach (string id in trial.BadgeWearers)
                 {
-                    var badge = AddItem("徽章:" + trial.Trait.Id);
+                    var badge = AddItem("徽章:" + (trial.IsRiftbeastTrial ? "同频" : trial.Trait.Id), countBudget: !trial.IsRiftbeastTrial);
                     var result = Equip(badge.Instance, shop.Bench.Single(piece => piece.Id == id).Instance);
                     if (!result.Success) throw new InvalidOperationException(result.Message);
                 }
+                if (trial.Id == FormationSynergyTrial.RiftbeastControlId) AddItem("徽章:同频", countBudget: false);
                 if (trial.Trait.Id == "泥岩") MudrockXP = 74;
                 if (trial.Trait.Id == "萨卡兹") { SarkazPact = 2; SarkazBloodPact = true; }
                 return;

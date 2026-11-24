@@ -178,11 +178,18 @@ namespace YesterdayConvoy
         {
             var trial=Campaign.SynergyTrial;
             string progress=Campaign.LastTrialProgress;
+            if(trial?.IsRiftbeastTrial==true)
+            {
+                var stats=Model.RiftbeastTrialReadout();
+                string action=stats.SkillCasts==0?"—":$"×{stats.LastActionMultiplier:0.00}";
+                progress=$"裂兽补击 {stats.ComboTriggers} 次 · 异响 {stats.ResonanceTriggers} 次 · 狂躁切割 {stats.SkillCasts} 次\n"+
+                    $"技能 {stats.SkillBeats} 拍 · 补击 {stats.ComboBeats:0.#} 拍 · 最近技能动作 {action}";
+            }
             bool showProgress=!string.IsNullOrEmpty(progress);
             var r=new Rect(350,198,580,showProgress?270:234);Fill(r,ApprovedUi.Paper);ApprovedUi.Border(r,ApprovedUi.Rule,2);
             string outcome=Model.Phase==FormationPhase.Won?"蓝门突破":"本关失利";
             string title=Campaign.GuardTrialArt is { } guardArt ? FormationCampaignRules.DefenderByArtId(guardArt).Name :
-                Campaign.BossTrialName ?? trial?.Trait.Name ?? Campaign.CurrentNode.Id;
+                Campaign.BossTrialName ?? trial?.Title ?? Campaign.CurrentNode.Id;
             CampaignLabel(new Rect(r.x+25,r.y+20,r.width-50,40),$"{title}  ·  {outcome}",25,true);
             CampaignLabel(new Rect(r.x+25,r.y+84,r.width-50,35),$"用时 {Model.Clock:0.0} 秒  ·  剩余守军 {Model.RemainingDefenders}/{Model.InitialDefenderCount}  ·  守军生命削减 {Model.EncounterProgress:P0}",15);
             if(showProgress)CampaignLabel(new Rect(r.x+25,r.y+122,r.width-50,67),progress,14,true);
@@ -294,7 +301,7 @@ namespace YesterdayConvoy
         {
             var trial=Campaign.SynergyTrial;
             string title = Campaign.IsStandaloneBossTrial ? Campaign.BossTrialName + " · 首领试玩" :
-                trial == null ? $"{Campaign.CurrentNode.Id} · {Campaign.CurrentNode.Kind}" : trial.Trait.Name + " · 羁绊试玩";
+                trial == null ? $"{Campaign.CurrentNode.Id} · {Campaign.CurrentNode.Kind}" : trial.Title + " · 羁绊试玩";
             double limit=trial==null?Campaign.CurrentNode.TimeLimit:Model.LimitSeconds;
             string time=double.IsPositiveInfinity(limit)?"不限时":$"{limit:0} 秒";
             if (Event.current.type == EventType.MouseDown && Event.current.button == 0 &&

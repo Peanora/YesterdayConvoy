@@ -308,16 +308,18 @@ namespace YesterdayConvoy
         {
             var r=CampaignWindow("羁绊试玩", "选择羁绊进入预设军阵。可直接开战，也可先调整角色、搭档与站位。选择关卡会新开一局。", false);
             if(Button(new Rect(r.xMax-57,r.y+15,38,30),"×")){CloseFormationMenu();return;}
-            var trials=FormationSynergyTrial.All;
-            for(int i=0;i<trials.Count;i++)
+            int i=0;
+            foreach(var trial in FormationSynergyTrial.All.Concat(FormationSynergyTrial.RiftbeastTrials))
             {
-                var trial=trials[i];
-                var card=new Rect(r.x+22+i%3*300,r.y+96+i/3*64,287,55);
-                bool current=Campaign?.SynergyTrial?.Trait.Id==trial.Trait.Id;
+                var card=new Rect(r.x+22+i%3*300,r.y+90+i/3*62,287,55);
+                bool current=Campaign?.SynergyTrial?.Id==trial.Id;
                 bool clicked=Button(card,string.Empty,true,current);
-                CampaignLabel(new Rect(card.x+12,card.y+5,card.width-24,19),trial.Trait.Name,15,true);
-                CampaignLabel(new Rect(card.x+12,card.y+29,card.width-24,19),"人数档位  "+string.Join(" / ",trial.Trait.Levels),11);
-                if(clicked){SelectSynergyTrial(trial.Trait.Id);return;}
+                string subtitle=trial.Id==FormationSynergyTrial.RiftbeastLinkId ? "6 连击 ＋ 2 同频" :
+                    trial.IsRiftbeastTrial ? "6 连击 · 同频未激活" : "人数档位  "+string.Join(" / ",trial.Trait.Levels);
+                CampaignLabel(new Rect(card.x+12,card.y+5,card.width-24,19),trial.Title,15,true);
+                CampaignLabel(new Rect(card.x+12,card.y+29,card.width-24,19),subtitle,11);
+                if(clicked){SelectSynergyTrial(trial.Id);return;}
+                i++;
             }
         }
         void DrawWorldLabels()
