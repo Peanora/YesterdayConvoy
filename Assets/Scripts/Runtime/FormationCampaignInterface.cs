@@ -183,7 +183,7 @@ namespace YesterdayConvoy
             {
                 var stats=Model.RiftbeastTrialReadout();
                 double dps=Model.Clock>0?stats.PersonalDamage/Model.Clock:0;
-                progress=$"裂兽自身伤害 {stats.PersonalDamage:N0}  ·  场均 {dps:N0}/秒\n"+
+                progress=$"裂兽场均 {dps:N0}/秒\n"+
                     $"狂躁切割 {stats.SkillCasts} 次  ·  连击补击 {stats.ComboTriggers} 次  ·  重斩 {stats.HeavyStrikes} 次";
             }
             bool showProgress=!string.IsNullOrEmpty(progress);

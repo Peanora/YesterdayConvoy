@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -167,24 +168,48 @@ namespace YesterdayConvoy
         }
         void DrawFormationRanking()
         {
-            if (Model.Phase == FormationPhase.Preparation || Campaign?.SynergyTrial?.IsRiftbeastTrial == true)
+            if (Model.Phase == FormationPhase.Preparation)
             {
                 formationRankingScroll = Vector2.zero;
                 return;
             }
-            var rows = Model.Units.Where(u => u.Enabled).OrderByDescending(u => u.DamageDone).ThenBy(u => u.ArtId, StringComparer.Ordinal)
-                .Select(u => new ApprovedShopWidgets.RankingRow
-                {
-                    CardId = "CARD_" + u.ArtId,
-                    Name = u.Name,
-                    Damage = u.DamageDone,
-                    Portrait = FormationUnitArt.For(u.ArtId)?.Portrait
-                }).ToArray();
+            var rows = FormationDamageRankingRows();
             bool combat = CombatViewActive;
             string state = combat ? (Model.Paused ? "已暂停" : "实时统计") : "本场结算";
             Vector2? panelPosition = combat ? new Vector2(ApprovedUi.RecruitList.x, 72) : null;
             ApprovedShopWidgets.DrawRanking(rows, rows.Sum(row => row.Damage), state, ApprovedUi.Font(null),
                 ref formationRankingScroll, ref formationRankingScrollbar, panelPosition, showCaption: false);
+        }
+
+        internal ApprovedShopWidgets.RankingRow[] FormationDamageRankingRows()
+        {
+            bool separateBlessing = Campaign?.SynergyTrial?.IsRiftbeastTrial == true;
+            var rows = new List<ApprovedShopWidgets.RankingRow>();
+            float blessingDamage = 0;
+            foreach (var unit in Model.Units.Where(unit => unit.Enabled))
+            {
+                float personal = separateBlessing ? Model.RiftbeastTrialPersonalDamage(unit) : unit.DamageDone;
+                blessingDamage += unit.DamageDone - personal;
+                rows.Add(new ApprovedShopWidgets.RankingRow
+                {
+                    CardId = FormationUnitCatalog.Find(unit.ArtId)?.CardId ?? "CARD_" + unit.ArtId,
+                    Name = unit.Name,
+                    Damage = personal,
+                    Portrait = FormationUnitArt.For(unit.ArtId)?.Portrait
+                });
+            }
+            if (blessingDamage > 0)
+            {
+                rows.Add(new ApprovedShopWidgets.RankingRow
+                {
+                    CardId = FormationSynergyTrial.SaintCardId,
+                    Name = "圣徒 · 赐福",
+                    Damage = blessingDamage,
+                    Portrait = FormationUnitArt.For("B13")?.Portrait,
+                    Shared = true
+                });
+            }
+            return rows.OrderByDescending(row => row.Damage).ThenBy(row => row.CardId, StringComparer.Ordinal).ToArray();
         }
         void DrawFormationCombatRoster()
         {

@@ -42,16 +42,6 @@ namespace YesterdayConvoy
             Label(new Rect(status.x+142,17,status.width-156,31),double.IsPositiveInfinity(Model.TimeRemaining)?"不限时":Model.TimeRemaining.ToString("0.0")+" 秒",22,White,TextAnchor.MiddleRight);
             if(Button(new Rect(1174,12,42,36),Model.Paused?"继续":"暂停"))Model.Paused=!Model.Paused;
 
-            if(riftbeastTrial)
-            {
-                var panel=new Rect(255,12,224,81);
-                var stats=Model.RiftbeastTrialReadout();
-                double dps=Model.Clock>0?stats.PersonalDamage/Model.Clock:0;
-                Fill(panel,surface);ApprovedUi.Border(panel,rule);
-                Label(new Rect(264,16,205,22),$"裂兽自身伤害  {stats.PersonalDamage:N0}",16,Cyan);
-                Label(new Rect(264,40,205,20),$"场均 {dps:N0}/秒　攻击 {stats.Attack:N0}",13,White);
-                Label(new Rect(264,63,205,19),$"切割 {stats.SkillCasts}　补击 {stats.ComboTriggers}　重斩 {stats.HeavyStrikes}",13,White);
-            }
             DrawFormationRespawnCountdowns(surface, rule);
         }
 

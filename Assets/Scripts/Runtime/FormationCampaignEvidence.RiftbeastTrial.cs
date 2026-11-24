@@ -12,6 +12,14 @@ namespace YesterdayConvoy
         static bool RiftbeastTrialRequested => Array.IndexOf(Environment.GetCommandLineArgs(), RiftbeastTrialFlag) >= 0;
 
         [Serializable]
+        sealed class RiftbeastRankingEvidence
+        {
+            public string cardId, name;
+            public float damage;
+            public bool hasPortrait;
+        }
+
+        [Serializable]
         sealed class RiftbeastTrialStage
         {
             public string id, outcome;
@@ -21,6 +29,33 @@ namespace YesterdayConvoy
             public double sampleAt, battleSeconds, shortestCastGap;
             public double[] firstCastTimes;
             public string[] resonanceEvents;
+            public RiftbeastRankingEvidence[] combatRanking, settlementRanking;
+        }
+
+        RiftbeastRankingEvidence[] CaptureRiftbeastRanking(FormationBattleModel model, FormationFighter bear, string sample)
+        {
+            var rows = controller.FormationDamageRankingRows();
+            var units = model.Units.Where(unit => unit.Enabled).ToArray();
+            float personal = model.RiftbeastTrialReadout().PersonalDamage;
+            float granted = Mathf.Max(0, bear.DamageDone - personal);
+            var grantRows = rows.Where(row => row.Name == "圣徒 · 赐福").ToArray();
+            int grants = granted > 0 ? 1 : 0;
+            Assert(rows.Length == units.Length + grants && grantRows.Length == grants &&
+                rows.Select(row => row.Damage).SequenceEqual(rows.Select(row => row.Damage).OrderByDescending(damage => damage)),
+                sample + " shows one ordered row per deployed fighter and only adds active Blessing");
+            Assert(units.All(unit =>
+            {
+                var row = rows.Single(entry => entry.Name == unit.Name);
+                return row.CardId == FormationUnitCatalog.Find(unit.ArtId).CardId && row.Portrait != null &&
+                    Mathf.Approximately(row.Damage, unit == bear ? personal : unit.DamageDone);
+            }) && (grants == 0 || grantRows[0].CardId == "CARD_B13" && grantRows[0].Portrait != null &&
+                Mathf.Approximately(grantRows[0].Damage, granted)) &&
+                Mathf.Abs(rows.Sum(row => row.Damage) - units.Sum(unit => unit.DamageDone)) < .1f,
+                sample + " uses actual portraits and attributes every point without overlap");
+            return rows.Select(row => new RiftbeastRankingEvidence
+            {
+                cardId = row.CardId, name = row.Name, damage = row.Damage, hasPortrait = row.Portrait != null
+            }).ToArray();
         }
 
         IEnumerator VerifyRiftbeastTrial()
@@ -121,12 +156,16 @@ namespace YesterdayConvoy
                 model.Paused = true;
                 double clockBeforePause = model.Clock;
                 var beforePause = model.RiftbeastTrialReadout();
+                stage.combatRanking = CaptureRiftbeastRanking(model, bear, id + " in combat");
                 model.Advance(2f);
-                yield return null;
+                yield return Frame(prefix + "-ranking-paused");
                 var afterPause = model.RiftbeastTrialReadout();
                 Assert(model.Clock == clockBeforePause && beforePause.PersonalDamage == afterPause.PersonalDamage &&
                     beforePause.HeavyStrikes == afterPause.HeavyStrikes,
                     id + " freezes damage, strikes, and clock while paused");
+                Assert(controller.FormationDamageRankingRows().Select(row => (row.CardId, row.Name, row.Damage))
+                    .SequenceEqual(stage.combatRanking.Select(row => (row.cardId, row.name, row.damage))),
+                    id + " preserves the displayed ranking while paused");
                 model.Paused = false;
 
                 while (IsBattleRunning)
@@ -174,6 +213,10 @@ namespace YesterdayConvoy
                     : stage.heavyStrikes == 0 && stage.comboTriggers == 0 && stage.skillBeats == 0 && stage.comboBeats == 0 && stage.resonanceTriggers == 0 &&
                         stage.resonanceEvents.Length == 0 && Mathf.Approximately(stage.actionDurationMultiplier, 1),
                     id + " shows the expected trained strikes, Combo, Resonance, and action duration");
+                stage.settlementRanking = CaptureRiftbeastRanking(model, bear, id + " at settlement");
+                Assert(stage.settlementRanking[0].cardId == "CARD_B22" &&
+                    (link ? stage.settlementRanking.Length == 7 : stage.settlementRanking.Length == 1),
+                    id + " keeps Riftbeast first and exposes the complete settled ranking");
                 result.battles++;
                 yield return Frame(prefix + "-result");
             }
