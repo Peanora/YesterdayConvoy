@@ -1,5 +1,10 @@
 # 验证证据与回归
 
+## 2026-11-24 裂兽连击补击回技力
+
+- Windows 运行源码 `71283c8e4eec561e4f330ccc6ac0ba219a1daf2e`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,460,582 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `A5D7C9372948E5CE2AA746D60AC4D142B0159F495C050977F2905687C7FB4B45`。EditMode 1248/1248，含四档逐段检查补击发放、裂兽额外回复和普通成员原有回复。 [构建日志](../artifacts/formation-riftbeast-combo-sp/build.log) · [EditMode](../artifacts/formation-riftbeast-combo-sp/edit.xml)
+- D3D11 Windows Player 裂兽测伤 50/50，原 18 个羁绊试玩 128/128，均零异常、退出 0。30 秒完整组 14 次起手、13 次完整切割、12 次重斩、17 次补击、22 次异响。最后一刀在 29.725 秒起手。熊大自身 48,430.60（+6,009.80，+14.17%），裸卡自身 3,984.32。后台通过正式控制器运行并核对报告，本轮更新的界面说明未重新目视验收。 [测伤报告](../artifacts/formation-riftbeast-combo-sp/player/riftbeast-trial-smoke.json) · [原羁绊试玩](../artifacts/formation-riftbeast-combo-sp/synergies/synergy-smoke.json)
+
 ## 2026-11-24 裂兽取消固定起手间隔
 
 - Windows 运行源码 `b8efd2e0198e50390f4114a06d415c5feb897d78`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,460,534 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `42B98A3777FC63B2437E3859015411A6F634DDB3236F0F06391D7A6FC8B12806`。EditMode 1244/1244。裸卡夹具提前充满技力后，第二刀按 1 秒逻辑动作锁起手，延迟到达的两个原作接触各自结算四段并保留施法倍率。3-7 固定阵容模型在 105.850 秒进门。 [构建日志](../artifacts/formation-riftbeast-no-fixed-delay/build.log) · [EditMode](../artifacts/formation-riftbeast-no-fixed-delay/edit.xml)
