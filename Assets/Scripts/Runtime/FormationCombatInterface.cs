@@ -24,25 +24,37 @@ namespace YesterdayConvoy
 
         void DrawFormationCombatHud()
         {
-            var surface=new Color(.055f,.085f,.11f,.91f);
-            var rule=new Color(.29f,.38f,.43f,.8f);
-            var phase=new Rect(16,12,232,44);
-            Fill(phase,surface);ApprovedUi.Border(phase,rule);
-            bool riftbeastTrial=Campaign?.SynergyTrial?.IsRiftbeastTrial==true;
+            bool riftbeastTrial = Campaign?.SynergyTrial?.IsRiftbeastTrial == true;
             string node = riftbeastTrial ? Campaign.SynergyTrial.Title :
                 Campaign?.IsStandaloneBossTrial == true ? "首领试玩" : Campaign?.CurrentNode.Id ?? Model.Round.ToString();
             if (!riftbeastTrial) node += Model.Phase == FormationPhase.Exiting ? " · 前往蓝门" : " · 自动攻坚";
-            Label(new Rect(28,15,207,22),node,16,White);
-            Label(new Rect(28,36,207,17),riftbeastTrial ? "60 秒单靶伤害测试" : "目标：清空守军并进入蓝门",12,White);
 
-            var status=new Rect(486,12,308,44);
-            Fill(status,surface);ApprovedUi.Border(status,rule);
-            Label(new Rect(status.x+13,17,104,31),"守军  "+Model.RemainingDefenders,19,Cyan);
-            Fill(new Rect(status.x+126,22,1,25),rule);
-            Label(new Rect(status.x+142,17,status.width-156,31),double.IsPositiveInfinity(Model.TimeRemaining)?"不限时":Model.TimeRemaining.ToString("0.0")+" 秒",22,White,TextAnchor.MiddleRight);
-            if(Button(new Rect(1174,12,42,36),Model.Paused?"继续":"暂停"))Model.Paused=!Model.Paused;
+            var phase = new Rect(16, 12, 232, 48);
+            Fill(phase, ApprovedUi.Paper);
+            ApprovedUi.Border(phase, ApprovedUi.Rule);
+            GUI.Label(new Rect(27, 17, 210, 20), node,
+                approvedShop.LoopText(15, TextAnchor.MiddleLeft, ApprovedUi.Ink, 700));
+            GUI.Label(new Rect(27, 37, 210, 16), riftbeastTrial ? "60 秒单靶测伤" : "清空守军后进入蓝门",
+                approvedShop.LoopText(11, TextAnchor.MiddleLeft, ApprovedUi.Muted));
 
-            DrawFormationRespawnCountdowns(surface, rule);
+            var status = new Rect(ApprovedUi.RecruitList.x, 12, 155, phase.height);
+            Fill(status, ApprovedUi.Paper);
+            ApprovedUi.Border(status, ApprovedUi.Rule);
+            Fill(new Rect(status.x + 55, status.y + 9, 1, 30), ApprovedUi.Rule);
+            DrawFormationCombatValue(new Rect(status.x + 10, status.y, 40, status.height), "守军", Model.RemainingDefenders.ToString());
+            string time = double.IsPositiveInfinity(Model.TimeRemaining) ? "不限时" : Model.TimeRemaining.ToString("0.0") + " 秒";
+            DrawFormationCombatValue(new Rect(status.x + 65, status.y, 80, status.height), "剩余时间", time);
+            if (Button(new Rect(1174, 12, 42, 36), Model.Paused ? "继续" : "暂停")) Model.Paused = !Model.Paused;
+
+            DrawFormationRespawnCountdowns(new Color(.055f, .085f, .11f, .91f), new Color(.29f, .38f, .43f, .8f));
+        }
+
+        void DrawFormationCombatValue(Rect area, string caption, string value)
+        {
+            GUI.Label(new Rect(area.x, area.y + 5, area.width, 15), caption,
+                approvedShop.LoopText(10, TextAnchor.MiddleLeft, ApprovedUi.Muted));
+            GUI.Label(new Rect(area.x, area.y + 19, area.width, 23), value,
+                approvedShop.LoopText(17, TextAnchor.MiddleLeft, ApprovedUi.Ink, 700));
         }
 
         void DrawFormationRespawnCountdowns(Color surface, Color rule)
