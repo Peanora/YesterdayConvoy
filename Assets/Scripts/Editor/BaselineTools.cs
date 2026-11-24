@@ -24,11 +24,14 @@ namespace YesterdayConvoy.Editor
             PreparedArtTools.PrepareAll();
             Validate();
             GameSceneCatalog.UpdateBuildSettings();
-            Directory.CreateDirectory("Builds/Windows");
+            string output = Environment.GetEnvironmentVariable("YESTERDAY_CONVOY_WINDOWS_BUILD_OUTPUT");
+            if (string.IsNullOrWhiteSpace(output)) output = "Builds/Windows/YesterdayConvoy.exe";
+            output = Path.GetFullPath(output);
+            Directory.CreateDirectory(Path.GetDirectoryName(output));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = GameSceneCatalog.BuildPaths(),
-                locationPathName = "Builds/Windows/YesterdayConvoy.exe",
+                locationPathName = output,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.Development
             });

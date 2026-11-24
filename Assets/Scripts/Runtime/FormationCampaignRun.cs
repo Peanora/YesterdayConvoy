@@ -234,6 +234,8 @@ namespace YesterdayConvoy
         public int WisadelSkill {get;set;}=3;
         public int SarkazPact {get;set;}
         public int MudrockXP {get;private set;}
+        internal int RiftbeastGrowthLayers { get; private set; }
+        internal int LastRiftbeastGrowthAward { get; private set; }
         public bool SarkazBloodPact {get;set;}=true;
         public readonly Dictionary<int,int> RidePairs=new Dictionary<int,int>();
         public readonly List<int> SeaCellIds=new List<int>();
@@ -298,16 +300,16 @@ namespace YesterdayConvoy
                 if (trial.IsRiftbeastTrial)
                 {
                     MainCarryInstance = shop.Bench.Single(piece => piece.Id == FormationSynergyTrial.RiftbeastCardId).Instance;
-                    ResonanceLeaderInstance = MainCarryInstance;
-                    ResonancePartnerInstance = shop.Bench.Single(piece => piece.Id == FormationSynergyTrial.SaintCardId).Instance;
+                    if (trial.Id == FormationSynergyTrial.RiftbeastLinkId)
+                    {
+                        RiftbeastGrowthLayers = 12;
+                        ResonanceLeaderInstance = MainCarryInstance;
+                        ResonancePartnerInstance = shop.Bench.Single(piece => piece.Id == FormationSynergyTrial.SaintCardId).Instance;
+                        EquipTrialBadge("同频", FormationSynergyTrial.RiftbeastCardId, countBudget: false);
+                    }
                 }
                 foreach (string id in trial.BadgeWearers)
-                {
-                    var badge = AddItem("徽章:" + (trial.IsRiftbeastTrial ? "同频" : trial.Trait.Id), countBudget: !trial.IsRiftbeastTrial);
-                    var result = Equip(badge.Instance, shop.Bench.Single(piece => piece.Id == id).Instance);
-                    if (!result.Success) throw new InvalidOperationException(result.Message);
-                }
-                if (trial.Id == FormationSynergyTrial.RiftbeastControlId) AddItem("徽章:同频", countBudget: false);
+                    EquipTrialBadge(trial.Trait.Id, id, countBudget: !trial.IsRiftbeastTrial);
                 if (trial.Trait.Id == "泥岩") MudrockXP = 74;
                 if (trial.Trait.Id == "萨卡兹") { SarkazPact = 2; SarkazBloodPact = true; }
                 return;
@@ -323,6 +325,13 @@ namespace YesterdayConvoy
                 RequestComponents("开局基础装备 · 三选一",3);
                 RequestPreplan();
             }
+        }
+
+        void EquipTrialBadge(string traitId, string cardId, bool countBudget)
+        {
+            var badge = AddItem("徽章:" + traitId, countBudget: countBudget);
+            var result = Equip(badge.Instance, shop.Bench.Single(piece => piece.Id == cardId).Instance);
+            if (!result.Success) throw new InvalidOperationException(result.Message);
         }
 
         internal bool SelectPracticeNode(int node)
@@ -470,7 +479,11 @@ namespace YesterdayConvoy
         public bool HasTrait(ShopTrialModel.Piece piece,string trait)=>HasNativeTrait(piece.Id,trait)||Equipment(piece.Instance).Any(x=>BadgeTrait(x.Key)==trait);
         public static bool HasNativeTrait(string id,string trait)
         {var unit=FormationCampaignRules.Find(id);return unit!=null&&(unit.Factions.Contains(trait)||unit.Styles.Contains(trait));}
-        public ShopTrialModel.RoundReward SettleBattle(bool won,float progress,int initialCount,int remainingCount,bool bossAlive)
+        public ShopTrialModel.RoundReward SettleBattle(bool won,float progress,int initialCount,int remainingCount,bool bossAlive) =>
+            SettleBattle(won, progress, initialCount, remainingCount, bossAlive, 0);
+
+        internal ShopTrialModel.RoundReward SettleBattle(bool won,float progress,int initialCount,int remainingCount,bool bossAlive,
+            int riftbeastGrowthGrade)
         {
             string key=CurrentNode.Id;if(IsPractice||Finished||OpeningRewardsPending||CurrentNode.Kind=="补给")return null;
             if(!settled.Add(key))return null;
@@ -505,6 +518,7 @@ namespace YesterdayConvoy
             // Cannott's legacy ID may differ; metadata name is the stable fallback for the economy payout.
             foreach(var piece in shop.Bench.Where(p=>p.Star>=3&&shop.IsLineupInstance(p.Instance)&&FormationCampaignRules.Find(p.Id)?.Name=="坎诺特"))
                 if(commanderIncomeNodes.Add(key))shop.AddGold(30);
+            LastRiftbeastGrowthAward = reward ? 0 : AwardRiftbeastGrowth(riftbeastGrowthGrade);
             LastSummary=$"{key} {(won?"胜利":"结算")} · {receipt.Total}金币 +2XP"+(loss>0?$" · 队伍生命−{loss}":"");
             OnShopChanged();
             if(SquadHP==0){Finished=true;Won=false;}
@@ -513,6 +527,20 @@ namespace YesterdayConvoy
             LastBattleSettlement = new BattleSettlement(key, receipt, healthBefore, SquadHP, debtPaid,
                 bonusGold, bonusExperience, gainedHope, pendingBalls.Where(drop => drop.Id > previousDropSequence).ToArray());
             return receipt;
+        }
+
+        int AwardRiftbeastGrowth(int grade)
+        {
+            var (gain, cap) = grade switch
+            {
+                1 => (1, 4),
+                2 => (2, 10),
+                3 => (3, 12),
+                _ => (0, 0)
+            };
+            int award = Math.Max(0, Math.Min(gain, cap - RiftbeastGrowthLayers));
+            RiftbeastGrowthLayers += award;
+            return award;
         }
 
         internal void SettleSynergyTrial(bool won)
@@ -555,6 +583,7 @@ namespace YesterdayConvoy
         {
             if(Finished||!NodeSettled||HasBlockingChoice||OpeningRewardsPending||openingBalls.Count!=0||NodeIndex+1>=FormationCampaignRules.Nodes.Length)return false;
             int oldPlane=CurrentNode.Plane;NodeIndex++;CurrentEncounterTier=1;openedBalls.Clear();
+            LastRiftbeastGrowthAward = 0;
             if(growthFund>0){shop.AddGold(3);growthFund--;}
             if(contractPays>0){Give(contractId);contractPays--;}
             if(plannedPurchases>0)plannedPurchases--;

@@ -70,8 +70,8 @@ namespace YesterdayConvoy
 
         internal static IReadOnlyList<FormationSynergyTrial> RiftbeastTrials { get; } = Array.AsReadOnly(new[]
         {
-            CreateRiftbeastTrial(RiftbeastLinkId, "裂兽 · 连击 × 同频", "裂兽领奏，圣徒伴奏。看四段狂躁切割、连击补击的半拍，以及异响后的加速施法。"),
-            CreateRiftbeastTrial(RiftbeastControlId, "裂兽 · 仅连击对照", "同一阵容、站位与守军。徽章放在装备栏，裂兽仍触发连击补击。"),
+            CreateRiftbeastTrial(RiftbeastLinkId, "裂兽 · 完整构筑", "四星裂兽带 12 层成长、6 连击和 2 同频，圣徒伴奏。观察重击与持续输出。"),
+            CreateRiftbeastTrial(RiftbeastControlId, "裂兽 · 裸卡对照", "同一守军和起始站位，四星裂兽单独上阵，成长 0 层。"),
         });
 
         public static FormationSynergyTrial Find(string id) =>
@@ -81,8 +81,10 @@ namespace YesterdayConvoy
         {
             var combo = FormationCampaignRules.AllStyles.Single(rule => rule.Id == "连击");
             int node = Array.FindIndex(FormationCampaignRules.Nodes, entry => entry.Id == "1-3");
-            var roster = ResolveCards(new[] { "B22", "B13", "M20", "B23", "B25", "WIS" });
-            var badgeWearers = id == RiftbeastLinkId ? new[] { RiftbeastCardId } : Array.Empty<string>();
+            bool full = id == RiftbeastLinkId;
+            var badgeWearers = full ? ResolveCards(new[] { "M17", "B10" }) : Array.Empty<string>();
+            var roster = full ? ResolveCards(new[] { "B22", "B13", "M20", "B23" }).Concat(badgeWearers).ToArray()
+                : new[] { RiftbeastCardId };
             return new FormationSynergyTrial(combo, node, roster, badgeWearers, hint, id, title);
         }
 

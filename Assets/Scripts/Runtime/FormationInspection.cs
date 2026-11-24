@@ -120,7 +120,9 @@ namespace YesterdayConvoy
             Fill(portrait, new Color32(205, 211, 224, 255));
             DrawFormationPortrait(portrait, card);
             string hp = (actor?.MaxHealth ?? FormationCampaignRules.BaseHealthAtStar(spec, star, Campaign.TalulahCost)).ToString("0");
-            string attack = (actor?.Attack ?? spec.Attack * FormationCampaignRules.AttackStarMultiplier(star)).ToString("0");
+            bool riftbeast = spec.Id == "B22";
+            float growthAttack = riftbeast ? Campaign.RiftbeastGrowthLayers * FormationBattleModel.RiftbeastAttackPerLayer : 0f;
+            string attack = (actor?.Attack ?? spec.Attack * FormationCampaignRules.AttackStarMultiplier(star) * (1 + growthAttack)).ToString("0");
             string armor = (actor?.Armor ?? spec.Armor).ToString("0");
             string resist = (actor?.MagicResistance ?? spec.MagicResistance).ToString("0");
             OperationsLabel(new Rect(r.x + 83, r.y + 75, 203, 17), $"生命 {hp}   攻击 {attack}", 12, OperationsInk);
@@ -141,6 +143,9 @@ namespace YesterdayConvoy
                     if (item != null && TraitHit(slot, "查看 " + item.Name))
                         ToggleFormationEquipmentDetails(item.Instance, slot);
                 }
+                if (riftbeast)
+                    OperationsLabel(new Rect(r.x + 148, r.y + offset, 139, 26),
+                        $"成长 {Campaign.RiftbeastGrowthLayers}/12 · 攻击 +{growthAttack:P0}", 11, OperationsFocus);
                 offset += 32;
             }
             var area = new Rect(r.x + 11, r.y + offset, r.width - 22, r.height - offset - 8);

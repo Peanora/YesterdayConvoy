@@ -167,6 +167,11 @@ namespace YesterdayConvoy
             string progress = Campaign.CurrentNode.Kind == "遭遇" ? $"守军生命削减 {Model.EncounterProgress:P1}" : "";
             if (result.Hope > 0)
                 progress = progress.Length > 0 ? $"希望 +{result.Hope}  ·  {progress}" : $"希望 +{result.Hope}";
+            if (Campaign.LastRiftbeastGrowthAward > 0)
+            {
+                if (progress.Length > 0) progress += "  ·  ";
+                progress += $"裂兽成长 +{Campaign.LastRiftbeastGrowthAward} 层（{Campaign.RiftbeastGrowthLayers}/12）";
+            }
             SettlementText(new Rect(x, y + 369, width, 20), progress, 15, SettlementMuted, details);
 
             if (!campaignSettlementHasLootRow)

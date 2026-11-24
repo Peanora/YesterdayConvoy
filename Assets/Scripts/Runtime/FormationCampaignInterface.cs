@@ -177,21 +177,24 @@ namespace YesterdayConvoy
         void DrawPracticeResult()
         {
             var trial=Campaign.SynergyTrial;
+            bool riftbeastTrial=trial?.IsRiftbeastTrial==true;
             string progress=Campaign.LastTrialProgress;
-            if(trial?.IsRiftbeastTrial==true)
+            if(riftbeastTrial)
             {
                 var stats=Model.RiftbeastTrialReadout();
-                string action=stats.SkillCasts==0?"—":$"×{stats.LastActionMultiplier:0.00}";
-                progress=$"裂兽补击 {stats.ComboTriggers} 次 · 异响 {stats.ResonanceTriggers} 次 · 狂躁切割 {stats.SkillCasts} 次\n"+
-                    $"技能 {stats.SkillBeats} 拍 · 补击 {stats.ComboBeats:0.#} 拍 · 最近技能动作 {action}";
+                double dps=Model.Clock>0?stats.PersonalDamage/Model.Clock:0;
+                progress=$"裂兽自身伤害 {stats.PersonalDamage:N0}  ·  场均 {dps:N0}/秒\n"+
+                    $"狂躁切割 {stats.SkillCasts} 次  ·  连击补击 {stats.ComboTriggers} 次  ·  重斩 {stats.HeavyStrikes} 次";
             }
             bool showProgress=!string.IsNullOrEmpty(progress);
             var r=new Rect(350,198,580,showProgress?270:234);Fill(r,ApprovedUi.Paper);ApprovedUi.Border(r,ApprovedUi.Rule,2);
-            string outcome=Model.Phase==FormationPhase.Won?"蓝门突破":"本关失利";
+            string outcome=riftbeastTrial?"测伤完成":Model.Phase==FormationPhase.Won?"蓝门突破":"本关失利";
             string title=Campaign.GuardTrialArt is { } guardArt ? FormationCampaignRules.DefenderByArtId(guardArt).Name :
                 Campaign.BossTrialName ?? trial?.Title ?? Campaign.CurrentNode.Id;
             CampaignLabel(new Rect(r.x+25,r.y+20,r.width-50,40),$"{title}  ·  {outcome}",25,true);
-            CampaignLabel(new Rect(r.x+25,r.y+84,r.width-50,35),$"用时 {Model.Clock:0.0} 秒  ·  剩余守军 {Model.RemainingDefenders}/{Model.InitialDefenderCount}  ·  守军生命削减 {Model.EncounterProgress:P0}",15);
+            string summary=riftbeastTrial ? $"用时 {Model.Clock:0.0} 秒  ·  本局成长 {Campaign.RiftbeastGrowthLayers}/12 层" :
+                $"用时 {Model.Clock:0.0} 秒  ·  剩余守军 {Model.RemainingDefenders}/{Model.InitialDefenderCount}  ·  守军生命削减 {Model.EncounterProgress:P0}";
+            CampaignLabel(new Rect(r.x+25,r.y+84,r.width-50,35),summary,15);
             if(showProgress)CampaignLabel(new Rect(r.x+25,r.y+122,r.width-50,67),progress,14,true);
             if(Button(new Rect(r.x+25,r.yMax-72,254,46),"重试本关",true,true)){ResetDemo();return;}
             bool guardTrial = Campaign.GuardTrialArt != null;

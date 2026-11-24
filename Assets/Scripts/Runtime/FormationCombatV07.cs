@@ -8,6 +8,7 @@ namespace YesterdayConvoy
     /// <summary>v0.7 combat. All events use the battle clock; the campaign owns economic state.</summary>
     public sealed partial class FormationBattleModel
     {
+        internal const float RiftbeastAttackPerLayer = .08f;
         const float AnastasioSkillRange = 1.1f;
 
         public FormationCampaignRun Campaign { get; private set; }
@@ -34,9 +35,14 @@ namespace YesterdayConvoy
             public int ResonanceTriggers { get; }
             public int SkillCasts { get; }
             public float LastActionMultiplier { get; }
+            public int EffectiveSkillCasts { get; }
+            public int HeavyStrikes { get; }
+            public float PersonalDamage { get; }
+            public float Attack { get; }
 
             public RiftbeastTrialStats(int comboTriggers, int skillBeats, float comboBeats,
-                int resonanceTriggers, int skillCasts, float lastActionMultiplier)
+                int resonanceTriggers, int skillCasts, float lastActionMultiplier,
+                int effectiveSkillCasts, int heavyStrikes, float personalDamage, float attack)
             {
                 ComboTriggers = comboTriggers;
                 SkillBeats = skillBeats;
@@ -44,17 +50,40 @@ namespace YesterdayConvoy
                 ResonanceTriggers = resonanceTriggers;
                 SkillCasts = skillCasts;
                 LastActionMultiplier = lastActionMultiplier;
+                EffectiveSkillCasts = effectiveSkillCasts;
+                HeavyStrikes = heavyStrikes;
+                PersonalDamage = personalDamage;
+                Attack = attack;
             }
         }
 
         internal RiftbeastTrialStats RiftbeastTrialReadout()
         {
             var unit = Named("B22");
-            if (unit == null) return new RiftbeastTrialStats(0, 0, 0, 0, 0, 1);
+            if (unit == null) return new RiftbeastTrialStats(0, 0, 0, 0, 0, 1, 0, 0, 0, 0);
             var state = State(unit);
             float lastHaste = Stack(unit, "hasteused");
-            return new RiftbeastTrialStats(state.TrialComboTriggers, state.TrialSkillBeats, state.TrialComboBeats,
-                state.TrialResonanceTriggers, state.Casts, lastHaste > 0 ? lastHaste : 1);
+            return new RiftbeastTrialStats(state.RiftbeastComboTriggers, state.RiftbeastSkillBeats, state.RiftbeastComboBeats,
+                state.RiftbeastResonanceTriggers, state.Casts, lastHaste > 0 ? lastHaste : 1,
+                state.RiftbeastEffectiveCasts, state.RiftbeastHeavyStrikes, RiftbeastTrialPersonalDamage(unit), unit.Attack);
+        }
+
+        internal float RiftbeastTrialPersonalDamage(FormationFighter unit) =>
+            Mathf.Max(0, unit.DamageDone - State(unit).TrialSaintDamage);
+
+        internal int RiftbeastGrowthGrade()
+        {
+            var unit = Campaign != null ? Named("B22") : null;
+            if (unit == null) return 0;
+            var state = State(unit);
+            int combo = Level("连击");
+            if (combo >= 4 && Level("同频") >= 2 && ResonanceLeader() == unit &&
+                state.RiftbeastComboBeats > 0 && state.RiftbeastHastedEffectiveCast)
+            {
+                if (combo >= 6 && state.RiftbeastSkillBeats > 0 && ResonancePartner()?.ArtId == "B13") return 3;
+                return 2;
+            }
+            return Level("迅攻") >= 2 && state.RiftbeastEffectiveCasts >= 2 ? 1 : 0;
         }
 
         readonly Dictionary<int,CombatState> combat = new Dictionary<int,CombatState>();
@@ -84,8 +113,10 @@ namespace YesterdayConvoy
             public float GuardInitialSP, GuardActionSeconds;
             public float SPFraction, Echo, ComboProgress, SkillSPReturned, PromptReturned, RecordDamage, LowestHealth;
             public int LifeVersion, Action, ActionHits, ComboPerAction, Autos, Casts, NativeLives, LastTarget=-1, HandoffStacks, SkillBeats;
-            public int TrialComboTriggers, TrialSkillBeats, TrialResonanceTriggers;
-            public float TrialComboBeats;
+            public int RiftbeastComboTriggers, RiftbeastSkillBeats, RiftbeastResonanceTriggers;
+            public int RiftbeastEffectiveCasts, RiftbeastHeavyStrikes;
+            public bool RiftbeastHastedEffectiveCast;
+            public float RiftbeastComboBeats, TrialSaintDamage;
             public int RidingCarrier, Passenger, Template, Stage;
             public double NativeReturnAt, NativeReturnHealth, BusyUntil, ExpiresAt, NextPulseAt, RecordUntil;
             public double HeraldHealCooldown;
@@ -180,6 +211,7 @@ namespace YesterdayConvoy
             if(Tagged(u,"迅攻")){int l=Level("迅攻");aspeed+=l>=6?.5f:l>=4?.3f:l>=2?.15f:0;}
             s.BaseArmor=p.Armor+new[]{0,4,10,18}[star]+armor;s.BaseMR=p.MagicResistance+new[]{0,5,10,15}[star]+mr;
             attack+=Campaign.PreplanId=="P12"?Campaign.VeteranStacks(p.Id)*.02f:0;
+            if(p.Id=="B22")attack+=Campaign.RiftbeastGrowthLayers*RiftbeastAttackPerLayer;
             if(Campaign.HasAugment("CG3"))attack+=Mathf.Min(.24f,Mathf.Floor(s.BaseArmor/10)*.04f);
             s.BaseAttack=p.Attack*attackMultiplier;s.AttackPct=attack;s.Power=power;s.AttackSpeed=aspeed;s.NaturalRate=1+sp;
             s.BaseRange=p.Range+(Campaign.HasAugment("CG4")?.4f:0);s.BaseSpeed=p.MoveSpeed*(Campaign.HasAugment("CS2")?1.1f:1);
@@ -251,11 +283,12 @@ namespace YesterdayConvoy
             if (Campaign.SynergyTrial?.IsRiftbeastTrial == true)
             {
                 PlaceSingleGuard("D02");
+                LimitSeconds = 60;
                 var guard = Defenders[0];
                 var state = State(guard);
-                guard.Health = guard.MaxHealth = state.LowestHealth = 35000;
+                guard.Health = guard.MaxHealth = state.LowestHealth = 250000;
                 guard.Attack = state.BaseAttack = 18;
-                guard.Armor = state.BaseArmor = 8;
+                guard.Armor = state.BaseArmor = 60;
                 guard.SkillRequired = float.PositiveInfinity;
                 return;
             }

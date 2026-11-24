@@ -222,15 +222,25 @@ namespace YesterdayConvoy.Tests
         public void OverlappingDelayedSkillsKeepTheirOriginalCastOrdinalAndAllFourSegments()
         {
             var model = Fixture(out _, "B22"); var profile = Profile();
-            profile.HasOrdinaryAttack = false; profile.SkillDuration = 6; profile.SkillContact = 4;
+            profile.HasOrdinaryAttack = false; profile.SkillDuration = 12; profile.SkillContact = 8;
             model.SetAnimationProfile("B22", profile); Enter(model); var actor = model.Units.Single();
-            actor.SkillCharge = actor.SkillRequired; Advance(model, 1.1f);
+            actor.SkillCharge = actor.SkillRequired; Advance(model, .025f);
+            var first = model.PresentationActions.Single(action => action.Skill);
+            actor.SkillCharge = actor.SkillRequired; Advance(model, 3.4f);
             Assert.That(model.SkillCasts.Count, Is.EqualTo(1));
-            Assert.That(actor.DamageDone, Is.Zero);
-            actor.SkillCharge = actor.SkillRequired; Advance(model, 2.8f);
+            Advance(model, .15f);
             Assert.That(model.SkillCasts.Count, Is.EqualTo(2));
+            var second = model.PresentationActions.Single(action => action.Skill && action != first);
+            Assert.That(second.At - first.At, Is.GreaterThanOrEqualTo(3.5 - .0001));
+            Assert.That(second.At, Is.LessThan(first.ContactAt), "The first cast is still waiting for its source contact.");
+            Assert.That(actor.DamageDone, Is.Zero);
+
+            Advance(model, 1.4f);
+            Assert.That(actor.DamageDone, Is.EqualTo(actor.Attack * 4 * .55f).Within(.02));
+            Assert.That(model.Hits.Count(hit => hit.Skill && !hit.Heal && hit.FromId == actor.Id), Is.EqualTo(4));
+            Advance(model, 3.75f);
             Assert.That(actor.DamageDone, Is.EqualTo(actor.Attack * 4 * (.55f + .57f)).Within(.02));
-            Assert.That(model.Hits.Count(hit => hit.Skill && !hit.Heal && hit.FromId == actor.Id), Is.EqualTo(8));
+            Assert.That(model.Hits.Count(hit => hit.Skill && !hit.Heal && hit.FromId == actor.Id), Is.EqualTo(4));
         }
 
         [Test]

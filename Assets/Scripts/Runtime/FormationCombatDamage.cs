@@ -35,7 +35,11 @@ namespace YesterdayConvoy
                 if(Tagged(source,"海嗣")&&Level("海嗣")>=2&&seaCells.Any(c=>(source.Position-c).sqrMagnitude<=.6f*.6f))Element(source,t,Level("海嗣")>=5?15:Level("海嗣")>=4?10:6,false);
                 if(Tagged(source,"深池")&&Level("深池")>=2)DeepBurn(source,t);
                 if(Buff(source,"eblana_fire")>0&&s.ActionHits==1&&i==0)Element(source,t,30,true);
-                if(Buff(source,"saint_damage")>0&&t.Alive)CombatDamage(source,t,Buff(source,"saint_damage"),type,skill,false);
+                if(Buff(source,"saint_damage")>0&&t.Alive)
+                {
+                    float loss=CombatDamage(source,t,Buff(source,"saint_damage"),type,skill,false);
+                    if(Campaign.SynergyTrial?.IsRiftbeastTrial==true)s.TrialSaintDamage+=loss;
+                }
                 if(skill&&HasItem(source,"AF")&&s.MeasuredTargets.Add(t.Id))AddStack(source,"measure",1,8);
             }
             if(Tagged(source,"伊比利亚")&&Level("伊比利亚")>=2)AddStack(source,"evidence",1,24);
@@ -58,7 +62,7 @@ namespace YesterdayConvoy
                 {
                     s.ComboProgress-=required;s.ComboPerAction++;var t=FighterTarget(source);
                     if(t!=null)CombatDamage(source,t,source.Attack*(combo>=8?1.4f:combo>=6?1:combo>=4?.8f:.6f),type,skill,false);
-                    if (Campaign.SynergyTrial?.IsRiftbeastTrial == true) s.TrialComboTriggers++;
+                    if(s.Spec?.Id=="B22")s.RiftbeastComboTriggers++;
                     Beat(source,.5f,false);if(combo>=6)GainSP(source,combo>=8?2:1);
                     if(HasItem(source,"AC")&&Stack(source,"tape_auto")<1){GainSP(source,.25f);AddStack(source,"tape_auto",.25f,1);}
                 }

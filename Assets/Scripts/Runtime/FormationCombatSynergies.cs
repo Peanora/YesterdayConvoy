@@ -21,12 +21,13 @@ namespace YesterdayConvoy
         {
             int l=Level("同频");if(l<2)return;var leader=ResonanceLeader();var partner=ResonancePartner();
             if(leader?.Alive!=true||partner?.Alive!=true||!IsResonanceMember(source))return;
-            bool readout=Campaign.SynergyTrial?.IsRiftbeastTrial==true;
-            if(readout)
+            var sourceState=State(source);
+            if(sourceState.Spec?.Id=="B22")
             {
-                if(skill)State(source).TrialSkillBeats+=(int)amount;
-                else if(amount==.5f)State(source).TrialComboBeats+=amount;
+                if(skill)sourceState.RiftbeastSkillBeats+=(int)amount;
+                else if(amount==.5f)sourceState.RiftbeastComboBeats+=amount;
             }
+            var leaderState=State(leader);
             resonanceBeats+=amount;
             while(resonanceBeats>=4)
             {
@@ -35,7 +36,7 @@ namespace YesterdayConvoy
                 if(Key(partner)=="B11")GainSP(leader,1,false,true);
                 if(Key(partner)=="M32"&&Clock-State(partner).LastResShield>=2){State(partner).LastResShield=Clock;Shield(partner,leader,leader.MaxHealth*.08f,4,"resonance");}
                 if(Campaign.HasAugment("CP3")){GiveBuff(leader,"skill_bonus",.25f,999);State(leader).Stacks["resonant_cast"]=1;}
-                if(readout)State(leader).TrialResonanceTriggers++;
+                if(leaderState.Spec?.Id=="B22")leaderState.RiftbeastResonanceTriggers++;
                 BattleEvents.Add($"{Clock:0.00}:同频:{leader.Instance}");
             }
         }

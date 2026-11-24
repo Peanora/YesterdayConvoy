@@ -167,7 +167,7 @@ namespace YesterdayConvoy
         }
         void DrawFormationRanking()
         {
-            if (Model.Phase == FormationPhase.Preparation)
+            if (Model.Phase == FormationPhase.Preparation || Campaign?.SynergyTrial?.IsRiftbeastTrial == true)
             {
                 formationRankingScroll = Vector2.zero;
                 return;
@@ -314,8 +314,8 @@ namespace YesterdayConvoy
                 var card=new Rect(r.x+22+i%3*300,r.y+90+i/3*62,287,55);
                 bool current=Campaign?.SynergyTrial?.Id==trial.Id;
                 bool clicked=Button(card,string.Empty,true,current);
-                string subtitle=trial.Id==FormationSynergyTrial.RiftbeastLinkId ? "6 连击 ＋ 2 同频" :
-                    trial.IsRiftbeastTrial ? "6 连击 · 同频未激活" : "人数档位  "+string.Join(" / ",trial.Trait.Levels);
+                string subtitle=trial.Id==FormationSynergyTrial.RiftbeastLinkId ? "四星 · 12 层 · 6 连击 ＋ 2 同频" :
+                    trial.IsRiftbeastTrial ? "四星 · 单人上阵 · 0 层" : "人数档位  "+string.Join(" / ",trial.Trait.Levels);
                 CampaignLabel(new Rect(card.x+12,card.y+5,card.width-24,19),trial.Title,15,true);
                 CampaignLabel(new Rect(card.x+12,card.y+29,card.width-24,19),subtitle,11);
                 if(clicked){SelectSynergyTrial(trial.Id);return;}

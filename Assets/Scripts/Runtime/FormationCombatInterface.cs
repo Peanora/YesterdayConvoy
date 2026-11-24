@@ -29,9 +29,11 @@ namespace YesterdayConvoy
             var phase=new Rect(16,12,232,44);
             Fill(phase,surface);ApprovedUi.Border(phase,rule);
             bool riftbeastTrial=Campaign?.SynergyTrial?.IsRiftbeastTrial==true;
-            string node = riftbeastTrial ? "裂兽验证" : Campaign?.IsStandaloneBossTrial == true ? "首领试玩" : Campaign?.CurrentNode.Id ?? Model.Round.ToString();
-            Label(new Rect(28,15,207,22),node+" · "+(Model.Phase==FormationPhase.Exiting?"前往蓝门":"自动攻坚"),16,White);
-            Label(new Rect(28,36,207,17),"目标：清空守军并进入蓝门",12,White);
+            string node = riftbeastTrial ? Campaign.SynergyTrial.Title :
+                Campaign?.IsStandaloneBossTrial == true ? "首领试玩" : Campaign?.CurrentNode.Id ?? Model.Round.ToString();
+            if (!riftbeastTrial) node += Model.Phase == FormationPhase.Exiting ? " · 前往蓝门" : " · 自动攻坚";
+            Label(new Rect(28,15,207,22),node,16,White);
+            Label(new Rect(28,36,207,17),riftbeastTrial ? "60 秒单靶伤害测试" : "目标：清空守军并进入蓝门",12,White);
 
             var status=new Rect(486,12,308,44);
             Fill(status,surface);ApprovedUi.Border(status,rule);
@@ -42,13 +44,13 @@ namespace YesterdayConvoy
 
             if(riftbeastTrial)
             {
-                var panel=new Rect(255,12,224,67);
+                var panel=new Rect(255,12,224,81);
                 var stats=Model.RiftbeastTrialReadout();
-                string action=stats.SkillCasts==0?"—":$"×{stats.LastActionMultiplier:0.00}";
+                double dps=Model.Clock>0?stats.PersonalDamage/Model.Clock:0;
                 Fill(panel,surface);ApprovedUi.Border(panel,rule);
-                Label(new Rect(264,16,205,17),$"裂兽补击 {stats.ComboTriggers} 次　异响 {stats.ResonanceTriggers} 次",13,White);
-                Label(new Rect(264,35,205,17),$"技能 {stats.SkillBeats} 拍　补击 {stats.ComboBeats:0.#} 拍",13,White);
-                Label(new Rect(264,54,205,17),$"狂躁切割 {stats.SkillCasts} 次　最近动作 {action}",13,Cyan);
+                Label(new Rect(264,16,205,22),$"裂兽自身伤害  {stats.PersonalDamage:N0}",16,Cyan);
+                Label(new Rect(264,40,205,20),$"场均 {dps:N0}/秒　攻击 {stats.Attack:N0}",13,White);
+                Label(new Rect(264,63,205,19),$"切割 {stats.SkillCasts}　补击 {stats.ComboTriggers}　重斩 {stats.HeavyStrikes}",13,White);
             }
             DrawFormationRespawnCountdowns(surface, rule);
         }

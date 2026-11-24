@@ -90,8 +90,14 @@ namespace YesterdayConvoy
                 var pieces = bossTrial != FormationBossTrial.None
                     ? BossTrialPieces()
                     : starting.Select(id => new ShopTrialModel.Piece { Id = id,
-                        Star = trial?.Trait.Id == "泥岩" && FormationCampaignRun.HasNativeTrait(id, "泥岩") ? 3 : 1 }).ToArray();
+                        Star = trial?.IsRiftbeastTrial == true && id == FormationSynergyTrial.RiftbeastCardId ? 4 :
+                            trial?.Trait.Id == "泥岩" && FormationCampaignRun.HasNativeTrait(id, "泥岩") ? 3 : 1 }).ToArray();
                 Shop.Preset(pieces, Array.Empty<string>(), level: Math.Max(3, pieces.Length), xp: 0, gold: 8);
+                if (trial?.IsRiftbeastTrial == true)
+                {
+                    var riftbeast = Shop.Bench.Single(piece => piece.Id == FormationSynergyTrial.RiftbeastCardId);
+                    instancePositions.Add(riftbeast.Instance, DefaultPosition(riftbeast.Id));
+                }
                 Run=new FormationCampaignRun(Shop,seed,practiceNode,trial,
                     practiceNode.HasValue ? null : DrawOpeningRoster(Shop, random), bossTrial);
                 if (Run.IsBossTrial) EquipBossTrialRoster();
@@ -448,7 +454,8 @@ namespace YesterdayConvoy
                 return null;
             }
             bool already=Run.NodeSettled;
-            LastReward=Run.SettleBattle(won,progress,initialCount,remainingCount,bossAlive);
+            int growthGrade = already || model == null || Run.CurrentNode.Kind == "奖励" ? 0 : model.RiftbeastGrowthGrade();
+            LastReward=Run.SettleBattle(won,progress,initialCount,remainingCount,bossAlive,growthGrade);
             if(!already&&model!=null)Shop.AddGold(model.BattleGold);
             Synchronize();return LastReward;
         }

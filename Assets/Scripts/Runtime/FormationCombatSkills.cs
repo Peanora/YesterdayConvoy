@@ -8,6 +8,9 @@ namespace YesterdayConvoy
     {
         internal const float WisadelShellInterval = 1.1f;
         internal const float WisadelShellMinimumFlight = .5f;
+        internal const float RiftbeastSkillInterval = 3.5f;
+        const int RiftbeastHeavyStrikeLayers = 8;
+        const float RiftbeastHeavyStrikeMultiplier = 2.4f;
         const int TalulahRainDuration = 8;
 
         internal double TalulahRainEnd(FormationActor fighter)
@@ -20,6 +23,7 @@ namespace YesterdayConvoy
         {
             var s=State(u);string k=Key(u);var main=Carry;
             if(s.Spec==null||(!free&&target==null))return false;
+            if(k=="B22"&&Clock+1e-8<u.LastSkillAt+RiftbeastSkillInterval)return false;
             if(k=="B21"&&s.BusyUntil+1>Clock&&s.Casts>0)return false;
             if(k=="WIS"&&Campaign.WisadelSkill==2&&Buff(u,"wisadel")>0)return false;
             if (!free && (k is "M25" or "B10") && target.HasBossHealthPhases &&
@@ -27,11 +31,12 @@ namespace YesterdayConvoy
                 return false;
             if(!free)u.SkillCharge=Mathf.Max(0,u.SkillCharge-u.SkillRequired);
             if(s.Echo>0){GainSP(u,s.Echo,true);s.Echo=0;}
-            float action=s.Spec.ActionSeconds*(Buff(u,"haste")>0?Buff(u,"haste"):1)*(k=="B04"&&s.Stage>0?.8f:1);
+            float haste=Buff(u,"haste");
+            float action=s.Spec.ActionSeconds*(haste>0?haste:1)*(k=="B04"&&s.Stage>0?.8f:1);
             action=Mathf.Max(.35f,action);
             if(k=="TAL")action=Campaign.TalulahCost==5?2:Campaign.TalulahCost==4?1.5f:1.2f;
             if(k=="WIS"&&Campaign.WisadelSkill==2)action=.6f;
-            var presentation=BeginAction(u,action,true,k=="B23"?target:null);s.Casts++;SkillCasts.Add(new CastEvent{At=Clock,Instance=u.Instance,UnitId=k});s.Stacks["hasteused"]=Buff(u,"haste");s.Buffs.Remove("haste");
+            var presentation=BeginAction(u,action,true,k=="B23"?target:null);s.Casts++;SkillCasts.Add(new CastEvent{At=Clock,Instance=u.Instance,UnitId=k});s.Stacks["hasteused"]=haste;s.Buffs.Remove("haste");
             if(k=="TAL"&&Campaign.TalulahCost==5)
                 foreach(var pending in presentationActions)
                     if(pending.ActorId==u.Id&&!pending.Skill&&pending.ContactAt>Clock+1e-8)pending.Cancelled=true;
@@ -185,9 +190,32 @@ namespace YesterdayConvoy
             }
             if(Tagged(u,"雪怪")&&Level("雪怪")>=4&&target!=null)Cold(target);
             });
-            ScheduleSkillCompletion(u,presentation,presentation.At+Math.Max(k=="B22"?action-.001f:action,s.BusyUntil-presentation.At),()=>SkillFinished(u));
+            ScheduleSkillCompletion(u,presentation,presentation.At+Math.Max(k=="B22"?action-.001f:action,s.BusyUntil-presentation.At),()=>
+            {
+                if(k=="B22")FinishRiftbeastSkill(u,target,haste>0);
+                SkillFinished(u);
+            });
             return true;
         }
+
+        void FinishRiftbeastSkill(FormationFighter fighter, FormationDefender originalTarget, bool usedHaste)
+        {
+            var state = State(fighter);
+            if (!state.SkillDamage.Values.Any(damage => damage > 0)) return;
+            state.RiftbeastEffectiveCasts++;
+            if (!usedHaste) return;
+            state.RiftbeastHastedEffectiveCast = true;
+            if (Campaign.RiftbeastGrowthLayers < RiftbeastHeavyStrikeLayers) return;
+
+            bool StillInRangeAndHit(FormationDefender candidate) => candidate?.Alive == true && candidate.Health > 0 &&
+                (candidate.Position - fighter.Position).sqrMagnitude <= fighter.Range * fighter.Range + 1e-5f &&
+                state.SkillDamage.TryGetValue(candidate.Id, out float damage) && damage > 0;
+            var target = StillInRangeAndHit(originalTarget) ? originalTarget : Defenders.FirstOrDefault(StillInRangeAndHit);
+            if (target == null) return;
+            CombatDamage(fighter, target, fighter.Attack * RiftbeastHeavyStrikeMultiplier, 0, true, false, out bool landed);
+            if (landed) state.RiftbeastHeavyStrikes++;
+        }
+
         float SkillSingle(FormationFighter u,FormationDefender target,float mult,int type)
         {if(target==null)return 0;return NativeSegment(u,new[]{target},u.Attack*mult,type,true,0,false);}
         float AreaRadius(FormationActor u,float radius)

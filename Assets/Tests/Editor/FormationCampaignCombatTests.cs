@@ -708,12 +708,13 @@ namespace YesterdayConvoy.Tests
             model.BindCampaign(run);Assert.That(model.ActiveSynergies["连击"],Is.EqualTo(8));Assert.That(model.ActiveSynergies["同频"],Is.EqualTo(5));
             run.ResonanceLeaderInstance=beast;run.ResonancePartnerInstance=model.Units.First(u=>u.Name=="圣徒").Instance;run.MainCarryInstance=beast;
             Target(model);Assert.That(model.StartBattle(),Is.True);Enter(model);Advance(model,75);
-            Assert.That(model.BattleEvents.Count(e=>e.Contains("同频")),Is.GreaterThan(30));
+            Assert.That(model.BattleEvents.Count(e=>e.Contains("同频")),Is.GreaterThan(15));
             Assert.That(model.Units.First(u=>u.Instance==beast).LastSkillAt,Is.GreaterThan(65));
             var casts=model.SkillCasts.Where(c=>c.Instance==beast&&c.At>=45).Select(c=>c.At).ToArray();
             var gaps=casts.Skip(1).Zip(casts,(later,earlier)=>later-earlier).ToArray();
             TestContext.WriteLine($"RIPPER_RUNTIME casts={casts.Length}; mature_gap={gaps.DefaultIfEmpty(0).Min():0.000}..{gaps.DefaultIfEmpty(0).Max():0.000}");
-            Assert.That(gaps.Length,Is.GreaterThan(10));Assert.That(gaps.Min(),Is.GreaterThanOrEqualTo(.89));
+            Assert.That(gaps.Length,Is.GreaterThanOrEqualTo(6));
+            Assert.That(gaps.Min(),Is.InRange(3.5-.0001,3.6));
         }
 
         [TestCase(1)][TestCase(2)][TestCase(3)]
@@ -745,16 +746,23 @@ namespace YesterdayConvoy.Tests
             // documented assembled board, not acquisition probability or a natural full run.
             string[] ids=nodeId=="1-3"?new[]{"M03","M11","M12"}:nodeId=="2-4"?new[]{"M14","M12","M13","M25","M18","B23"}:new[]{"B22","B23","B25","WIS","M20","B13","M25","M32","B11"};
             var model=Fixture(out var run,ids);
+            var settleTraining = nodeId == "3-7" ? typeof(FormationCampaignRun).GetMethod("SettleBattle",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic) : null;
             int safety=0;
             while(run.CurrentNode.Id!=nodeId)
             {
                 Assert.That(++safety,Is.LessThan(30));
-                if(!run.NodeSettled)run.SettleBattle(true,1,3,0,false);
+                if (!run.NodeSettled)
+                {
+                    if (settleTraining == null) run.SettleBattle(true,1,3,0,false);
+                    else settleTraining.Invoke(run, new object[] { true, 1f, 3, 0, false, run.CurrentNode.Plane });
+                }
                 FormationCampaignRunTests.CollectDrops(run);
                 Assert.That(run.AdvanceNode(),Is.True);
                 while(run.HasBlockingChoice)Assert.That(run.Choose(0).Success,Is.True);
             }
-            run.Shop.Preset(ids.Select(id=>new ShopTrialModel.Piece{Id=FormationCampaignRules.Find(id).CardId,Star=id=="B22"?3:2}),Array.Empty<string>(),10,0,80);
+            // The endgame case follows the fully cultivated four-star route.
+            run.Shop.Preset(ids.Select(id=>new ShopTrialModel.Piece{Id=FormationCampaignRules.Find(id).CardId,Star=id=="B22"?4:2}),Array.Empty<string>(),10,0,80);
             Assert.That(model.ApplyRoster(run.Shop.Bench.Select((p,i)=>new FormationRosterEntry{Instance=p.Instance,Star=p.Star,ArtId=p.Id,Spawn=new Vector2(9-(i/4)*3,(i%4)*2)}),10),Is.True);
             if(nodeId=="3-7")
             {

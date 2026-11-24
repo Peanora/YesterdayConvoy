@@ -41,7 +41,7 @@ namespace YesterdayConvoy.Tests
         }
 
         [Test]
-        public void RiftbeastComparisonKeepsTheSameFormationAndTarget()
+        public void RiftbeastComparisonKeepsTheSameBeastPlacementAndTarget()
         {
             var (linkedSession, linked) = Start("riftbeast-link");
             var (controlSession, control) = Start("riftbeast-control");
@@ -51,18 +51,17 @@ namespace YesterdayConvoy.Tests
             var controlBeast = control.Units.Single(unit => unit.ArtId == "B22");
 
             Assert.That(linkedRun.CurrentNode, Is.SameAs(controlRun.CurrentNode));
-            Assert.That(linked.LimitSeconds, Is.EqualTo(control.LimitSeconds));
+            Assert.That(linked.LimitSeconds, Is.EqualTo(60).And.EqualTo(control.LimitSeconds));
             Assert.That(linkedRun.HasBlockingChoice || controlRun.HasBlockingChoice, Is.False);
-            var expectedCards = new[] { "B22", "B13", "M20", "B23", "B25", "WIS" }
-                .Select(id => FormationCampaignRules.Find(id).CardId);
-            Assert.That(linkedSession.Shop.Bench.Select(piece => piece.Id), Is.EquivalentTo(expectedCards));
-            Assert.That(linked.Units.Count, Is.EqualTo(6));
-            Assert.That(linked.Units.All(unit => unit.Enabled && unit.Star == 1), Is.True);
-            Assert.That(linked.Units.Select(unit => (unit.ArtId, unit.Star, unit.Spawn)),
-                Is.EqualTo(control.Units.Select(unit => (unit.ArtId, unit.Star, unit.Spawn))));
+            Assert.That(linked.Units.Select(unit => unit.ArtId), Is.EquivalentTo(new[] { "B22", "B13", "M20", "B23", "M17", "B10" }));
+            Assert.That(linked.Units.Where(unit => unit != linkedBeast).All(unit => unit.Enabled && unit.Star == 1), Is.True);
+            Assert.That(control.Units.Single(), Is.SameAs(controlBeast));
+            Assert.That((linkedBeast.Star, linkedBeast.Spawn), Is.EqualTo((4, controlBeast.Spawn)));
+            Assert.That(linkedBeast.Star, Is.EqualTo(controlBeast.Star));
             var linkedGuard = linked.Defenders.Single();
             var controlGuard = control.Defenders.Single();
             Assert.That(terrain.CanPlaceDefender(linkedGuard.Position), Is.True);
+            Assert.That((linkedGuard.ArtId, linkedGuard.MaxHealth, linkedGuard.Armor), Is.EqualTo(("D02", 250000f, 60f)));
             Assert.That((linkedGuard.ArtId, linkedGuard.Position, linkedGuard.MaxHealth, linkedGuard.Attack,
                 linkedGuard.Armor, linkedGuard.MagicResistance, linkedGuard.Interval, linkedGuard.Range),
                 Is.EqualTo((controlGuard.ArtId, controlGuard.Position, controlGuard.MaxHealth, controlGuard.Attack,
@@ -74,15 +73,19 @@ namespace YesterdayConvoy.Tests
             Assert.That(linkedRun.ResonancePartnerInstance,
                 Is.EqualTo(linked.Units.Single(unit => unit.ArtId == "B13").Instance));
             Assert.That(linkedRun.AllEquipment.Single(item => item.Key == "徽章:同频").Owner, Is.EqualTo(linkedBeast.Instance));
-            Assert.That(controlRun.AllEquipment.Single(item => item.Key == "徽章:同频").Owner, Is.Zero);
+            Assert.That(linkedRun.AllEquipment.Count(item => item.Key == "徽章:连击" && item.Owner > 0), Is.EqualTo(2));
+            Assert.That(controlRun.AllEquipment, Is.Empty);
+            Assert.That(RiftbeastGrowthLayers(linkedRun), Is.EqualTo(12));
+            Assert.That(RiftbeastGrowthLayers(controlRun), Is.Zero);
+            Assert.That(linkedBeast.Attack, Is.EqualTo(controlBeast.Attack * 1.96f).Within(.01f));
             Assert.That(linked.ActiveSynergies["连击"], Is.EqualTo(6));
-            Assert.That(control.ActiveSynergies["连击"], Is.EqualTo(6));
+            Assert.That(control.ActiveSynergies["连击"], Is.Zero);
             Assert.That(linked.ActiveSynergies["同频"], Is.EqualTo(2));
             Assert.That(control.ActiveSynergies["同频"], Is.Zero);
         }
 
         [Test]
-        public void RiftbeastTrialExposesNativeSkillAndComboBeatsDuringOrdinaryCombat()
+        public void RiftbeastTrialMeasuresPersonalDamageAcrossTheSameSixtySeconds()
         {
             var (_, linked) = Start("riftbeast-link");
             var (_, control) = Start("riftbeast-control");
@@ -91,7 +94,7 @@ namespace YesterdayConvoy.Tests
 
             float quickestLinkedAction = 1;
             float quickestControlAction = 1;
-            for (int i = 0; i < 80 && linked.Phase == FormationPhase.Fighting && control.Phase == FormationPhase.Fighting; i++)
+            for (int i = 0; i < 120; i++)
             {
                 linked.Advance(.5f);
                 control.Advance(.5f);
@@ -107,9 +110,16 @@ namespace YesterdayConvoy.Tests
             int linkedCasts = RiftbeastTrialValue<int>(linkedReadout, "SkillCasts");
             int linkedResonances = RiftbeastTrialValue<int>(linkedReadout, "ResonanceTriggers");
             int controlCasts = RiftbeastTrialValue<int>(controlReadout, "SkillCasts");
-            Assert.That(linked.Clock, Is.EqualTo(control.Clock).Within(.001));
+            var linkedBeast = linked.Units.Single(unit => unit.ArtId == "B22");
+            var controlBeast = control.Units.Single();
+            float linkedDamage = RiftbeastTrialValue<float>(linkedReadout, "PersonalDamage");
+            float controlDamage = RiftbeastTrialValue<float>(controlReadout, "PersonalDamage");
+            Assert.That(linked.Clock, Is.EqualTo(60).Within(.001));
+            Assert.That(control.Clock, Is.EqualTo(linked.Clock).Within(.001));
+            Assert.That(linked.Phase, Is.EqualTo(FormationPhase.Lost));
+            Assert.That(control.Phase, Is.EqualTo(FormationPhase.Lost));
             Assert.That(linkedCombos, Is.GreaterThan(0));
-            Assert.That(RiftbeastTrialValue<int>(controlReadout, "ComboTriggers"), Is.GreaterThan(0));
+            Assert.That(RiftbeastTrialValue<int>(controlReadout, "ComboTriggers"), Is.Zero);
             Assert.That(RiftbeastTrialValue<int>(linkedReadout, "SkillBeats"),
                 Is.GreaterThan(0).And.LessThanOrEqualTo(4 * linkedCasts));
             Assert.That(RiftbeastTrialValue<float>(linkedReadout, "ComboBeats"),
@@ -117,6 +127,8 @@ namespace YesterdayConvoy.Tests
             Assert.That(RiftbeastTrialValue<int>(controlReadout, "SkillBeats"), Is.Zero);
             Assert.That(RiftbeastTrialValue<float>(controlReadout, "ComboBeats"), Is.Zero);
             Assert.That(RiftbeastTrialValue<int>(controlReadout, "ResonanceTriggers"), Is.Zero);
+            Assert.That(RiftbeastTrialValue<int>(linkedReadout, "HeavyStrikes"), Is.GreaterThan(0));
+            Assert.That(RiftbeastTrialValue<int>(controlReadout, "HeavyStrikes"), Is.Zero);
             Assert.That(linkedResonances, Is.GreaterThan(0));
             Assert.That(linkedResonances, Is.EqualTo(linked.BattleEvents.Count(message =>
                 message.EndsWith($":同频:{linked.Campaign.MainCarryInstance}", StringComparison.Ordinal))));
@@ -124,8 +136,24 @@ namespace YesterdayConvoy.Tests
             Assert.That(quickestControlAction, Is.EqualTo(1f).Within(.001f));
             Assert.That(controlCasts, Is.EqualTo(control.SkillCasts.Count(cast => cast.UnitId == "B22")));
             Assert.That(linkedCasts, Is.EqualTo(linked.SkillCasts.Count(cast => cast.UnitId == "B22")));
-            TestContext.WriteLine($"At {linked.Clock:0.0}s: linked casts={linkedCasts}, control casts={controlCasts}; " +
-                $"linked resonances={linkedResonances}");
+            foreach (var model in new[] { linked, control })
+            {
+                var times = model.SkillCasts.Where(cast => cast.UnitId == "B22").Select(cast => cast.At).ToArray();
+                Assert.That(times.Length, Is.GreaterThan(1));
+                var gaps = times.Skip(1).Zip(times, (later, earlier) => later - earlier);
+                Assert.That(gaps.Min(), Is.GreaterThanOrEqualTo(3.5 - .0001));
+            }
+            Assert.That(RiftbeastGrowthGrade(linked), Is.EqualTo(3));
+            Assert.That(RiftbeastGrowthGrade(control), Is.Zero);
+            Assert.That(controlDamage, Is.EqualTo(controlBeast.DamageDone).Within(.01f).And.GreaterThan(0));
+            Assert.That(linkedDamage, Is.GreaterThan(controlDamage * 2).And.LessThanOrEqualTo(linkedBeast.DamageDone));
+            Assert.That(linkedDamage, Is.GreaterThan(linked.Units.Where(unit => unit != linkedBeast).Max(unit => unit.DamageDone)));
+            Assert.That(controlDamage, Is.EqualTo(250000f - control.Defenders.Single().Health).Within(.1f));
+            Assert.That(linked.Units.Sum(unit => unit.DamageDone),
+                Is.EqualTo(250000f - linked.Defenders.Single().Health).Within(2f));
+            TestContext.WriteLine($"At {linked.Clock:0.0}s: linked personal damage={linkedDamage:0.0}, " +
+                $"control={controlDamage:0.0}, ratio={linkedDamage / controlDamage:0.00}; " +
+                $"linked casts={linkedCasts}, control casts={controlCasts}");
         }
 
         static object RiftbeastTrialReadout(FormationBattleModel model) =>
@@ -133,6 +161,54 @@ namespace YesterdayConvoy.Tests
 
         static T RiftbeastTrialValue<T>(object readout, string property) =>
             (T)readout.GetType().GetProperty(property).GetValue(readout);
+
+        static int RiftbeastGrowthLayers(FormationCampaignRun run) => GrowthValue(run, "RiftbeastGrowthLayers");
+
+        static int GrowthValue(FormationCampaignRun run, string property) =>
+            (int)typeof(FormationCampaignRun).GetProperty(property, SessionCommand).GetValue(run);
+
+        static int RiftbeastGrowthGrade(FormationBattleModel model) =>
+            (int)typeof(FormationBattleModel).GetMethod("RiftbeastGrowthGrade", SessionCommand).Invoke(model, null);
+
+        [Test]
+        public void RiftbeastSettlementAwardsOnceAndHonorsEachTrainingCap()
+        {
+            var shop = new ShopTrialModel(FormationCampaignRules.AllUnits.Select(unit => new ShopTrialModel.Role
+            {
+                Id = unit.CardId, Name = unit.Name, Cost = unit.Cost
+            }), Seed);
+            shop.EnableFormationEconomy();
+            shop.Preset(Array.Empty<ShopTrialModel.Piece>(), Array.Empty<string>(), 6, 0, 8);
+            var run = new FormationCampaignRun(shop, Seed);
+            var settle = typeof(FormationCampaignRun).GetMethod("SettleBattle", SessionCommand);
+            var training = new[]
+            {
+                ("1-1", 3, 0), ("1-2", 3, 0), ("1-3", 1, 1), ("1-4", 1, 2), ("1-5", 3, 2),
+                ("1-6", 1, 3), ("1-7", 1, 4), ("1-8", 3, 4), ("1-9", 1, 4),
+                ("2-1", 2, 6), ("2-2", 2, 8), ("2-3", 3, 8), ("2-4", 2, 10),
+                ("2-5", 2, 10), ("2-6", 3, 10), ("2-7", 3, 12), ("3-1", 3, 12)
+            };
+
+            foreach (var (nodeId, grade, expectedTotal) in training)
+            {
+                FormationCampaignRunTests.CollectDrops(run);
+                var node = run.CurrentNode;
+                Assert.That(node.Id, Is.EqualTo(nodeId));
+                int before = RiftbeastGrowthLayers(run);
+                bool won = nodeId != "1-3";
+                var args = new object[] { won, won ? 1f : .25f, node.DefenderCount, won ? 0 : node.DefenderCount, false, grade };
+                var receipt = settle.Invoke(run, args);
+                Assert.That(receipt == null, Is.EqualTo(node.Kind == "补给"));
+                Assert.That(RiftbeastGrowthLayers(run), Is.EqualTo(expectedTotal), nodeId);
+                Assert.That(GrowthValue(run, "LastRiftbeastGrowthAward"), Is.EqualTo(expectedTotal - before), nodeId);
+                Assert.That(settle.Invoke(run, args), Is.Null);
+                Assert.That(RiftbeastGrowthLayers(run), Is.EqualTo(expectedTotal), "Duplicate settlement: " + nodeId);
+                FormationCampaignRunTests.CollectDrops(run);
+                Assert.That(run.AdvanceNode(), Is.True);
+                Assert.That(RiftbeastGrowthLayers(run), Is.EqualTo(expectedTotal), "Node advance: " + nodeId);
+                Assert.That(GrowthValue(run, "LastRiftbeastGrowthAward"), Is.Zero);
+            }
+        }
 
         [TestCaseSource(nameof(TrialIds))]
         public void PresetStartsAtHighestTierOnTheSavedBoard(string id)

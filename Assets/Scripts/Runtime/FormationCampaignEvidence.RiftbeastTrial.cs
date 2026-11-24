@@ -15,9 +15,10 @@ namespace YesterdayConvoy
         sealed class RiftbeastTrialStage
         {
             public string id, outcome;
-            public int comboTriggers, skillBeats, resonanceTriggers, skillCasts;
-            public float comboBeats, actionDurationMultiplier;
-            public double sampleAt, battleSeconds;
+            public int growthLayers, trainingGrade, heavyStrikes, comboTriggers, skillBeats, resonanceTriggers, skillCasts, effectiveSkillCasts;
+            public float startingAttack, targetMaxHealth, targetArmor, comboBeats, actionDurationMultiplier;
+            public float personalDamage, personalDps, saintGrantedDamage, teamDamage, targetHealthLoss;
+            public double sampleAt, battleSeconds, shortestCastGap;
             public double[] firstCastTimes;
             public string[] resonanceEvents;
         }
@@ -29,16 +30,17 @@ namespace YesterdayConvoy
             yield return ResolveChoices();
             yield return WaitForStrategyUi(() => !controller.FormationDecisionVisible, "The opening choice has closed");
             bool useMouse = Application.platform == RuntimePlatform.WindowsPlayer && StrategyUiWindow() != IntPtr.Zero;
-            result.scope = "Authored FormationBattle Windows Player. Both selectable Riftbeast presets run on the same board through ordinary combat. " +
-                "First measurable beats and the cast sample run at natural speed. The remainder advances the real simulation to its own outcome. " +
+            result.scope = "Authored FormationBattle Windows Player. Fully trained and solo four-star Riftbeast presets fight the same guard for 60 simulated seconds. " +
+                "First damage and cast observations run at normal speed. The remainder advances the real battle simulation. Damage measures actual guard HP loss. " +
                 (useMouse ? "Menu and start accept Windows mouse input." : "Selection and start use the production controller commands.");
 
             FormationBattleModel linked = null;
-            (string ArtId, Vector2 Position, float Health, float Attack)[] linkedGuards = null;
+            FormationFighter linkedBeast = null;
+            (string id, Vector2 cell, float health, float attack, float armor, float interval, float range, float resist) linkedGuard = default;
             foreach (bool link in new[] { true, false })
             {
                 string id = link ? FormationSynergyTrial.RiftbeastLinkId : FormationSynergyTrial.RiftbeastControlId;
-                string prefix = link ? "01-linked" : "02-combo-only";
+                string prefix = link ? "01-linked" : "02-solo";
                 result.node = id;
                 if (useMouse)
                 {
@@ -54,51 +56,76 @@ namespace YesterdayConvoy
                 Assert(run.SynergyTrial == FormationSynergyTrial.Find(id) && run.SynergyTrial != null && !run.HasBlockingChoice &&
                     model.Phase == FormationPhase.Preparation, id + " opens as a fresh playable preset");
                 var bear = model.Units.Single(unit => unit.Enabled && unit.ArtId == "B22");
-                var saint = model.Units.Single(unit => unit.Enabled && unit.ArtId == "B13");
-                Assert(run.TraitCount("连击") == 6 && run.TraitCount("同频") == (link ? 2 : 1) &&
-                    run.AllEquipment.Single(item => item.Key == "徽章:同频").Owner == (link ? bear.Instance : 0),
-                    id + " equips the only test variable and preserves the six native Combo members");
+                Assert(bear.Star == 4 && run.MainCarryInstance == bear.Instance &&
+                    run.RiftbeastGrowthLayers == (link ? 12 : 0) && run.TraitCount("连击") == (link ? 6 : 1) &&
+                    run.TraitCount("同频") == (link ? 2 : 0), id + " has the expected four-star build and training");
                 if (link)
-                    Assert(run.ResonanceLeaderInstance == bear.Instance && run.ResonancePartnerInstance == saint.Instance,
-                        "The preset assigns Riftbeast as leader and Saint as support");
-                var guards = model.Defenders.Select(guard => (guard.ArtId, guard.Position, guard.MaxHealth, guard.Attack)).ToArray();
-                Assert(guards.Length > 0 && model.Defenders.All(guard => model.Terrain.CanPlaceDefender(guard.Position)),
-                    id + " uses a legal guard placement on the saved board");
-                if (link) { linked = model; linkedGuards = guards; }
+                {
+                    var saint = model.Units.Single(unit => unit.Enabled && unit.ArtId == "B13");
+                    Assert(model.EnabledCount == 6 && model.Units.Where(unit => unit != bear).All(unit => unit.Star == 1) &&
+                        run.ResonanceLeaderInstance == bear.Instance && run.ResonancePartnerInstance == saint.Instance &&
+                        run.AllEquipment.Single(item => item.Key == "徽章:同频").Owner == bear.Instance &&
+                        run.AllEquipment.Count(item => item.Key == "徽章:连击" && item.Owner != 0) == 2,
+                        "The full preset uses one-star support, two Combo badges, and Riftbeast leading with Saint");
+                }
                 else
-                    Assert(model.Terrain.Regions.SequenceEqual(linked.Terrain.Regions),
-                        "Both presets open the same board layout");
-                if (!link)
-                    Assert(guards.SequenceEqual(linkedGuards) && model.LimitSeconds == linked.LimitSeconds &&
-                        model.Units.Select(unit => (unit.ArtId, unit.Star, unit.Spawn))
-                            .SequenceEqual(linked.Units.Select(unit => (unit.ArtId, unit.Star, unit.Spawn))),
-                        "Both presets share guards, timer, roster, stars and deployment positions");
+                    Assert(model.EnabledCount == 1 && run.AllEquipment.Count == 0, "The baseline is a bare solo Riftbeast");
+                var guard = model.Defenders.Single();
+                Assert(guard.ArtId == "D02" && model.Terrain.CanPlaceDefender(guard.Position) &&
+                    Mathf.Approximately(guard.MaxHealth, 250000) && Mathf.Approximately(guard.Armor, 60) &&
+                    Math.Abs(model.LimitSeconds - 60) < .001, id + " uses the 60-second durable guard test");
+                var guardSetup = (guard.ArtId, guard.Position, guard.MaxHealth, guard.Attack, guard.Armor, guard.Interval, guard.Range,
+                    guard.MagicResistance);
+                if (link) { linked = model; linkedBeast = bear; linkedGuard = guardSetup; }
+                else
+                {
+                    Assert(model.Terrain.Regions.SequenceEqual(linked.Terrain.Regions) && bear.Spawn == linkedBeast.Spawn &&
+                        guardSetup == linkedGuard,
+                        "Both presets share the board, Riftbeast star and spawn, and guard placement and stats");
+                }
+
+                var stage = new RiftbeastTrialStage
+                {
+                    id = id, growthLayers = run.RiftbeastGrowthLayers, startingAttack = model.RiftbeastTrialReadout().Attack,
+                    targetMaxHealth = guard.MaxHealth, targetArmor = guard.Armor
+                };
+                result.riftbeastTrials.Add(stage);
 
                 yield return ReadyArt();
                 yield return WaitForScoutingView(false);
                 yield return Frame(prefix + "-preparation");
                 if (useMouse) yield return ClickStrategyUi(FormationBattleController.FormationStartRect.center);
                 else Assert(controller.StartFormationBattleOpening(), "The start button action accepts the " + id + " preset");
-                Assert(model.Phase == FormationPhase.Fighting && model.Speed == 1 && model.ActiveSynergies["连击"] == 6 &&
+                Assert(model.Phase == FormationPhase.Fighting && model.Speed == 1 && model.ActiveSynergies["连击"] == (link ? 6 : 0) &&
                     model.ActiveSynergies["同频"] == (link ? 2 : 0), id + " locks the actual tiers at normal battle speed");
                 yield return WaitForStrategyUi(() => !controller.FormationBattleOpeningActive, id + " completes the standard battle opening", 8);
                 yield return WaitForStrategyUi(() =>
                 {
                     var readout = model.RiftbeastTrialReadout();
-                    return readout.ComboTriggers > 0 && (!link || readout.ResonanceTriggers > 0);
-                }, id + " reaches the first measured trigger without fast-forwarding", Math.Min(model.LimitSeconds + 5, 40));
-                var stage = new RiftbeastTrialStage { id = id, sampleAt = model.Clock };
-                result.riftbeastTrials.Add(stage);
+                    return readout.PersonalDamage > 0 && (!link || (readout.ComboTriggers > 0 && readout.ResonanceTriggers > 0));
+                }, id + " reaches the first measured personal damage without fast-forwarding", 40);
+                stage.sampleAt = model.Clock;
                 yield return Frame(prefix + "-trigger");
                 yield return CaptureInterfaceClip(prefix + "-trigger-and-follow-through", 48, RiftbeastTrialClipsFlag, () => IsBattleRunning);
 
                 yield return WaitForStrategyUi(() =>
                 {
                     var readout = model.RiftbeastTrialReadout();
-                    return link ? readout.LastActionMultiplier < 1 : readout.SkillCasts >= 2;
-                }, id + " plays the next observed casts without fast-forwarding", Math.Min(model.LimitSeconds + 5, 40));
+                    return link ? readout.LastActionMultiplier < 1 && readout.HeavyStrikes > 0 : readout.SkillCasts >= 2;
+                }, id + " plays the measured skill actions without fast-forwarding", 40);
                 stage.actionDurationMultiplier = model.RiftbeastTrialReadout().LastActionMultiplier;
                 yield return Frame(prefix + "-cast");
+                model.Paused = true;
+                double clockBeforePause = model.Clock;
+                var beforePause = model.RiftbeastTrialReadout();
+                model.Advance(2f);
+                yield return null;
+                var afterPause = model.RiftbeastTrialReadout();
+                Assert(model.Clock == clockBeforePause && beforePause.PersonalDamage == afterPause.PersonalDamage &&
+                    beforePause.HeavyStrikes == afterPause.HeavyStrikes,
+                    id + " freezes damage, strikes, and clock while paused");
+                model.Paused = false;
+
                 while (IsBattleRunning)
                 {
                     if (model.Clock > model.LimitSeconds + .01)
@@ -113,32 +140,55 @@ namespace YesterdayConvoy
                 stage.comboBeats = final.ComboBeats;
                 stage.resonanceTriggers = final.ResonanceTriggers;
                 stage.skillCasts = final.SkillCasts;
+                stage.effectiveSkillCasts = final.EffectiveSkillCasts;
+                stage.trainingGrade = model.RiftbeastGrowthGrade();
+                stage.heavyStrikes = final.HeavyStrikes;
+                stage.personalDamage = final.PersonalDamage;
+                stage.saintGrantedDamage = bear.DamageDone - stage.personalDamage;
+                stage.teamDamage = model.Units.Sum(unit => unit.DamageDone);
+                stage.targetHealthLoss = stage.targetMaxHealth - guard.Health;
                 stage.battleSeconds = model.Clock;
+                stage.personalDps = stage.personalDamage / (float)stage.battleSeconds;
                 stage.outcome = model.Phase.ToString();
-                stage.firstCastTimes = model.SkillCasts.Where(cast => cast.Instance == bear.Instance).Take(8).Select(cast => cast.At).ToArray();
+                var castTimes = model.SkillCasts.Where(cast => cast.Instance == bear.Instance).Select(cast => cast.At).ToArray();
+                stage.firstCastTimes = castTimes.Take(8).ToArray();
+                stage.shortestCastGap = castTimes.Skip(1).Zip(castTimes, (later, earlier) => later - earlier).DefaultIfEmpty(0).Min();
                 stage.resonanceEvents = model.BattleEvents.Where(line => line.Contains(":同频:")).ToArray();
-                Assert((model.Phase is FormationPhase.Won or FormationPhase.Lost) && model.Clock <= model.LimitSeconds + .01 &&
-                    model.EncounterProgress > 0 &&
-                    stage.comboTriggers > 0 && stage.skillCasts > 0, id + " reaches ordinary settlement after real attacks and skills");
+                Assert(model.Phase == FormationPhase.Lost && Math.Abs(model.Clock - 60) < .001 && guard.Alive &&
+                    stage.personalDamage > 0 && stage.effectiveSkillCasts >= 2 && stage.shortestCastGap >= 3.5 - .0001 &&
+                    stage.trainingGrade == (link ? 3 : 0),
+                    id + " measures ordinary combat for the full 60 seconds with a surviving target");
+                Assert(Math.Abs(stage.teamDamage - stage.targetHealthLoss) < 2 &&
+                    stage.saintGrantedDamage >= 0 && (link
+                        ? stage.saintGrantedDamage > 0 && stage.personalDamage > model.Units.Where(unit => unit != bear).Max(unit => unit.DamageDone)
+                        : Mathf.Approximately(stage.saintGrantedDamage, 0) && Mathf.Approximately(stage.personalDamage, stage.teamDamage)),
+                    id + " reconciles actual target health loss with attributed damage and Riftbeast leads damage");
                 Assert(link
-                    ? stage.skillBeats > 0 && stage.comboBeats > 0 && stage.resonanceTriggers > 0 &&
+                    ? stage.heavyStrikes > 0 && stage.comboTriggers > 0 && stage.skillBeats > 0 && stage.comboBeats > 0 && stage.resonanceTriggers > 0 &&
                         stage.resonanceEvents.Length == stage.resonanceTriggers &&
                         stage.resonanceEvents.All(line => line.EndsWith(":" + bear.Instance, StringComparison.Ordinal)) &&
                         stage.actionDurationMultiplier < 1
-                    : stage.skillBeats == 0 && stage.comboBeats == 0 && stage.resonanceTriggers == 0 &&
+                    : stage.heavyStrikes == 0 && stage.comboTriggers == 0 && stage.skillBeats == 0 && stage.comboBeats == 0 && stage.resonanceTriggers == 0 &&
                         stage.resonanceEvents.Length == 0 && Mathf.Approximately(stage.actionDurationMultiplier, 1),
-                    id + " establishes the expected connection between Combo, Resonance beats and Riftbeast's next cast");
+                    id + " shows the expected trained strikes, Combo, Resonance, and action duration");
                 result.battles++;
                 yield return Frame(prefix + "-result");
             }
 
+            var full = result.riftbeastTrials[0];
+            var solo = result.riftbeastTrials[1];
+            Assert(Mathf.Approximately(full.startingAttack, solo.startingAttack * 1.96f) &&
+                Math.Abs(full.battleSeconds - solo.battleSeconds) < .001 && full.personalDamage > solo.personalDamage * 1.8f,
+                "The mature build gains 96% starting attack and delivers more than 1.8 times the solo personal damage in the same window");
+            controller.SelectSynergyTrial(FormationSynergyTrial.RiftbeastLinkId);
             var previous = controller.Model;
             controller.ResetDemo();
             var retry = controller.Model.RiftbeastTrialReadout();
             Assert(controller.Model != previous && controller.Model.Phase == FormationPhase.Preparation &&
                 retry.ComboTriggers == 0 && retry.SkillBeats == 0 && retry.ComboBeats == 0 && retry.ResonanceTriggers == 0 &&
-                controller.Campaign.SynergyTrial == FormationSynergyTrial.Find(FormationSynergyTrial.RiftbeastControlId),
-                "Retry preserves the selected preset and clears observations from the last battle");
+                retry.PersonalDamage == 0 && retry.HeavyStrikes == 0 && controller.Campaign.RiftbeastGrowthLayers == 12 &&
+                controller.Campaign.SynergyTrial == FormationSynergyTrial.Find(FormationSynergyTrial.RiftbeastLinkId),
+                "Retry preserves the selected grown preset and clears observations from the battle");
         }
     }
 }
