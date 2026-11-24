@@ -1,5 +1,10 @@
 # 验证证据与回归
 
+## 2026-11-24 裂兽取消固定起手间隔
+
+- Windows 运行源码 `b8efd2e0198e50390f4114a06d415c5feb897d78`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,460,534 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `42B98A3777FC63B2437E3859015411A6F634DDB3236F0F06391D7A6FC8B12806`。EditMode 1244/1244。裸卡夹具提前充满技力后，第二刀按 1 秒逻辑动作锁起手，延迟到达的两个原作接触各自结算四段并保留施法倍率。3-7 固定阵容模型在 105.850 秒进门。 [构建日志](../artifacts/formation-riftbeast-no-fixed-delay/build.log) · [EditMode](../artifacts/formation-riftbeast-no-fixed-delay/edit.xml)
+- D3D11 Windows Player 裂兽 30 秒测伤 50/50、原 18 个羁绊试玩 128/128，均零异常、退出 0。完整组 11 次有效切割、10 次重斩、15 次补击、19 次异响，最短起手间隔 1.25 秒。裂兽自身伤害 42,420.80，比上一版多 10,322.09，圣徒赐福 2,160 单列。裸卡 3 次有效切割、3,984.32 自身伤害。后台通过正式控制器运行并核对报告，本轮角色说明未重新目视验收。 [测伤报告](../artifacts/formation-riftbeast-no-fixed-delay/player/riftbeast-trial-smoke.json) · [原羁绊试玩](../artifacts/formation-riftbeast-no-fixed-delay/synergies/synergy-smoke.json)
+
 ## 2026-11-24 裂兽满配异响切割节奏
 
 - Windows 运行源码 `d40044f43e1e36357c10cbc44ebd43a980ce4934`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,461,110 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `A7348300381AFC865EA54621E3A2595355E116EABF1BDF288E371860EE0A9C68`。EditMode 1244/1244，含裸卡正常出手、未培养的八连击五同频仍以 3.5 秒起手、完整预设可低于 3.5 秒的回归。3-7 固定阵容模型通过，136.925 秒进门。 [构建日志](../artifacts/formation-riftbeast-trained-cut/build.log) · [EditMode](../artifacts/formation-riftbeast-trained-cut/edit.xml)
