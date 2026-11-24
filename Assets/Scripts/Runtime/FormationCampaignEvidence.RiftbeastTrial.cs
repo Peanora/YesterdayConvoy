@@ -96,6 +96,9 @@ namespace YesterdayConvoy
                 yield return Frame(prefix + "-preparation");
                 if (useMouse) yield return ClickStrategyUi(FormationBattleController.FormationStartRect.center);
                 else Assert(controller.StartFormationBattleOpening(), "The start button action accepts the " + id + " preset");
+                // Starting from the real preparation UI reprojects shop actors before combat.
+                bear = model.Units.Single(unit => unit.Enabled && unit.ArtId == "B22");
+                guard = model.Defenders.Single();
                 Assert(model.Phase == FormationPhase.Fighting && model.Speed == 1 && model.ActiveSynergies["连击"] == (link ? 6 : 0) &&
                     model.ActiveSynergies["同频"] == (link ? 2 : 0), id + " locks the actual tiers at normal battle speed");
                 yield return WaitForStrategyUi(() => !controller.FormationBattleOpeningActive, id + " completes the standard battle opening", 8);
