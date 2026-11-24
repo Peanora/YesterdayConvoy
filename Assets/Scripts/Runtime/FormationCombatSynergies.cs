@@ -6,6 +6,8 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleModel
     {
+        internal const int RiftbeastSaintResonanceSP = 5;
+
         FormationFighter ResonanceLeader()
         {
             var u=PairMember(Campaign.ResonanceLeaderInstance);
@@ -31,7 +33,12 @@ namespace YesterdayConvoy
             resonanceBeats+=amount;
             while(resonanceBeats>=4)
             {
-                resonanceBeats-=4;GainSP(leader,l>=5?5:l>=4?3:l>=3?2:1,false,true);
+                resonanceBeats -= 4;
+                int recovery = l >= 5 ? 5 : l >= 4 ? 3 : l >= 3 ? 2 : 1;
+                if (Key(leader) == "B22" && Key(partner) == "B13" &&
+                    Campaign.Equipment(leader.Instance).Any(item => BadgeTag(item.Key) == "同频"))
+                    recovery = RiftbeastSaintResonanceSP;
+                GainSP(leader, recovery, echo: true);
                 GiveBuff(leader,"haste",l>=5?.55f:l>=4?.65f:l>=3?.75f:.85f,999);
                 if(Key(partner)=="B11")GainSP(leader,1,false,true);
                 if(Key(partner)=="M32"&&Clock-State(partner).LastResShield>=2){State(partner).LastResShield=Clock;Shield(partner,leader,leader.MaxHealth*.08f,4,"resonance");}

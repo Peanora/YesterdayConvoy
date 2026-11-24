@@ -717,6 +717,30 @@ namespace YesterdayConvoy.Tests
             Assert.That(gaps.Min(),Is.InRange(3.5-.0001,3.6));
         }
 
+        [TestCase("B22", "B13", "徽章:同频", 5)]
+        [TestCase("B22", "B13", "徽章:同频:E", 5)]
+        [TestCase("B22", "B13", null, 0)]
+        [TestCase("B22", "M32", "徽章:同频", 1)]
+        [TestCase("M25", "B13", null, 1)]
+        public void ResonanceRecoveryRewardsRiftbeastBadgeAndSaintPair(string leadId, string partnerId, string badge, int recovery)
+        {
+            var model = Fixture(out var run, leadId, partnerId);
+            run.ResonanceLeaderInstance = model.Units[0].Instance;
+            run.ResonancePartnerInstance = model.Units[1].Instance;
+            if (badge != null) Assert.That(run.Equip(run.AddItem(badge).Instance, run.ResonanceLeaderInstance).Success, Is.True);
+            model.BindCampaign(run);
+            Assert.That(model.StartBattle(), Is.True);
+            var leader = model.Units.Single(unit => unit.Instance == run.ResonanceLeaderInstance);
+            leader.SkillCharge = 3;
+
+            var beat = typeof(FormationBattleModel).GetMethod("Beat", BindingFlags.Instance | BindingFlags.NonPublic);
+            var args = new object[] { leader, 1f, false };
+            for (int i = 0; i < 3; i++) beat.Invoke(model, args);
+            Assert.That(leader.SkillCharge, Is.EqualTo(3));
+            beat.Invoke(model, args);
+            Assert.That(leader.SkillCharge, Is.EqualTo(3 + recovery));
+        }
+
         [TestCase(1)][TestCase(2)][TestCase(3)]
         public void WisadelThreePreparationChoicesUseDifferentRecoveryAndActionStates(int skill)
         {
