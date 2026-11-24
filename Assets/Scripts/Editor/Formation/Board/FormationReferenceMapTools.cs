@@ -26,6 +26,8 @@ namespace YesterdayConvoy.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Stop Play before authoring.");
             for (int i = 0; i < SceneManager.sceneCount; i++)
                 if (SceneManager.GetSceneAt(i).isDirty) throw new InvalidOperationException("Save dirty scenes first.");
+            if (File.Exists(FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon)))
+                throw new InvalidOperationException("Concrete battlefield is a retired authoring pass. Open Canyon for the current map.");
             // The existing native importer retains source meshes, gates and their provenance.
             FormationNativeMapTools.Apply();
             var scene = SceneManager.GetActiveScene();

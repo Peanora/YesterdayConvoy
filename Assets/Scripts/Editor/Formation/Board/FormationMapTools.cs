@@ -15,7 +15,6 @@ namespace YesterdayConvoy.Editor
     public static class FormationMapTools
     {
         const string Art = "Assets/Art/Environment/Formation/Variants";
-        const string MapRoot = "Formation map variants";
         const float FloorHeight = .12f;
         static readonly (string folder, FormationBattleMaps.Board board)[] Maps =
         {
@@ -48,123 +47,78 @@ namespace YesterdayConvoy.Editor
         [MenuItem("Yesterday Convoy/Formation Battle/Author Approved Map Variants")]
         public static void Apply()
         {
-            var scene = OpenForAuthoring();
-            var controller = Object.FindAnyObjectByType<FormationBattleController>();
-            if (controller == null || controller.terrain == null)
-                throw new InvalidOperationException("The default formation board must be authored first.");
-            var formerRoot = scene.GetRootGameObjects().SingleOrDefault(root => root.name == MapRoot);
-            if (formerRoot != null) Object.DestroyImmediate(formerRoot);
-            var mapRoot = new GameObject(MapRoot);
-            var maps = mapRoot.AddComponent<FormationBattleMaps>();
-            controller.maps = maps;
-            BindCanyon(scene, maps);
-            FormationCanyonTools.ResurfaceHighStations(controller.terrain);
+            FormationMapScene canyon = OpenForAuthoring();
             foreach (var (folder, board) in Maps)
-            {
-                string directory = Art + "/" + folder;
-                var builder = new MapBuilder(directory, board);
-                var prefab = builder.SavePrefab();
-                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, mapRoot.transform);
-                var authoring = instance.GetComponent<FormationBattleTerrainAuthoring>();
-                switch (board)
-                {
-                    case FormationBattleMaps.Board.Street: maps.street = authoring; break;
-                    case FormationBattleMaps.Board.Hall: maps.hall = authoring; break;
-                    case FormationBattleMaps.Board.Ice: maps.ice = authoring; break;
-                }
-            }
-            EditorSceneManager.MarkSceneDirty(scene);
-            AssetDatabase.SaveAssets();
-            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save the formation board bindings.");
-            Validate();
+                new MapBuilder(Art + "/" + folder, board).SavePrefab();
+            SaveCanyonSurfaces(canyon);
         }
 
         [MenuItem("Yesterday Convoy/Formation Battle/Refresh Route Surfaces")]
         public static void RefreshRoutes()
         {
-            var scene = OpenForAuthoring();
-            var controller = Object.FindAnyObjectByType<FormationBattleController>();
-            FormationCanyonTools.ResurfaceHighStations(controller.terrain);
+            FormationMapScene canyon = OpenForAuthoring();
             foreach (var (folder, board) in Maps)
                 new MapBuilder(Art + "/" + folder, board).RefreshRoutes();
-            EditorSceneManager.MarkSceneDirty(scene);
-            AssetDatabase.SaveAssets();
-            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save the map surfaces.");
-            Validate();
+            SaveCanyonSurfaces(canyon);
         }
 
-        static Scene OpenForAuthoring()
+        static FormationMapScene OpenForAuthoring()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || Enumerable.Range(0, SceneManager.sceneCount)
                 .Any(index => SceneManager.GetSceneAt(index).isDirty))
                 throw new InvalidOperationException("Save open scenes and stop Play before authoring the maps.");
-            return EditorSceneManager.OpenScene(FormationBattleTools.ScenePath, OpenSceneMode.Single);
+            return FormationBattleTools.OpenEditorComposition(out _, out _);
         }
 
-        internal static void BindCanyon(Scene scene, FormationBattleMaps maps)
+        static void SaveCanyonSurfaces(FormationMapScene canyon)
         {
-            if (maps == null) return;
-            var roots = scene.GetRootGameObjects();
-            var courtyard = roots.Single(root => root.name == FormationNativeMapTools.RootName).transform;
-            maps.canyonScenery = new[]
+            FormationCanyonTools.ResurfaceHighStations(canyon.terrain);
+            EditorSceneManager.MarkSceneDirty(canyon.gameObject.scene);
+            AssetDatabase.SaveAssets();
+            if (!EditorSceneManager.SaveScene(canyon.gameObject.scene))
+                throw new InvalidOperationException("Could not save the Canyon map surfaces.");
+            Validate();
+        }
+
+        internal static void BindCanyonScenery(FormationMapScene canyon)
+        {
+            var roots = canyon.transform.Cast<Transform>().ToArray();
+            var courtyard = roots.Single(root => root.name == FormationNativeMapTools.RootName);
+            canyon.canyonScenery = new[]
             {
-                roots.Single(root => root.name.StartsWith("Authored rectangle", StringComparison.Ordinal)),
-                roots.Single(root => root.name == FormationCanyonTools.DressingName),
+                roots.Single(root => root.name.StartsWith("Authored rectangle", StringComparison.Ordinal)).gameObject,
+                roots.Single(root => root.name == FormationCanyonTools.DressingName).gameObject,
                 courtyard.Find("Original LS-5 surrounding city").gameObject,
                 courtyard.Find("Original LS-5 raised perimeter").gameObject
             };
-            maps.sunlight = Object.FindObjectsByType<Light>().Single(light => light.type == LightType.Directional);
-            EditorUtility.SetDirty(maps);
+            EditorUtility.SetDirty(canyon);
         }
 
         [MenuItem("Yesterday Convoy/Formation Battle/Validate Saved Map Variants")]
         public static void Validate()
         {
-            var maps = Object.FindAnyObjectByType<FormationBattleMaps>();
-            var canyon = Object.FindAnyObjectByType<FormationBattleController>()?.terrain;
-            if (maps == null || maps.sunlight == null || canyon == null || !canyon.gameObject.activeSelf ||
-                maps.canyonScenery.Any(root => root == null || !root.activeSelf))
+            var canyon = FormationBattleTools.OpenEditorComposition(out _, out var controller);
+            if (controller.maps == null || controller.maps.sunlight == null || canyon.terrain == null ||
+                !canyon.terrain.gameObject.activeInHierarchy || canyon.canyonScenery == null ||
+                canyon.canyonScenery.Length != 4 ||
+                canyon.canyonScenery.Any(root => root == null || !root.activeInHierarchy || root.scene != canyon.gameObject.scene))
                 throw new InvalidOperationException("Missing formation map bindings or Canyon scenery.");
-            var snapshots = new Dictionary<FormationBattleMaps.Board, FormationBattleTerrainLayout>();
+
+            var snapshots = new Dictionary<FormationBattleMaps.Board, FormationBattleTerrainLayout>
+            {
+                { FormationBattleMaps.Board.Canyon, canyon.terrain.BuildLayout() }
+            };
             foreach (var (folder, board) in Maps)
             {
-                var authoring = board switch
+                bool alreadyOpen = SceneManager.GetSceneByPath(FormationBattleMaps.ScenePath(board)).isLoaded;
+                var map = FormationBattleTools.OpenMapForEditing(board);
+                try { snapshots.Add(board, ValidateVariant(map, folder)); }
+                finally
                 {
-                    FormationBattleMaps.Board.Street => maps.street,
-                    FormationBattleMaps.Board.Hall => maps.hall,
-                    _ => maps.ice
-                };
-                if (authoring == null || authoring.gameObject.activeSelf || authoring.guardPositions.Length != 2 ||
-                    authoring.preferredGround.Length == 0 || authoring.offRoadCost <= 0 ||
-                    PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(authoring.gameObject) != Art + "/" + folder + "/Board.prefab")
-                    throw new InvalidOperationException("Map prefab missing or enabled at startup: " + folder);
-                var layout = authoring.BuildLayout();
-                snapshots.Add(board, layout);
-                var tiles = authoring.transform.Find("Board cells");
-                if (tiles.childCount != FormationBattleModel.Width * FormationBattleModel.Height ||
-                    authoring.GetComponentsInChildren<MeshRenderer>(true).Any(renderer =>
-                        renderer.sharedMaterials.Any(mat => mat == null || !AssetDatabase.GetAssetPath(mat).StartsWith(Art + "/" + folder + "/", StringComparison.Ordinal))))
-                    throw new InvalidOperationException("Incomplete tiles or mixed source materials in " + folder);
-                for (int row = 0; row < FormationBattleModel.Height; row++)
-                    for (int col = 0; col < FormationBattleModel.Width; col++)
-                    {
-                        var cell = new Vector2(col, row);
-                        if (col <= FormationBattleModel.DeploymentColumns + 1 && !layout.IsWalkable(cell) ||
-                            layout.IsWalkable(cell) && !layout.TryExit(cell, out _))
-                            throw new InvalidOperationException($"No route to a blue gate on {folder} at {cell}.");
-                    }
-                foreach (var formation in authoring.guardPositions)
-                {
-                    var start = new Vector2(11, 3);
-                    var cells = formation.front.Concat(formation.rear).Append(formation.reconstruction).Append(formation.chess);
-                    if (formation.front.Length != 4 || formation.rear.Length != 5 ||
-                        cells.Distinct().Count() != cells.Count() ||
-                        formation.front.Any(cell => !layout.IsWalkable(cell)) ||
-                        formation.rear.Any(cell => !layout.CanPlaceDefender(cell) || !layout.TryApproach(start, cell, .8f, out _, out _)) ||
-                        !layout.IsWalkable(formation.reconstruction) || !layout.IsWalkable(formation.chess))
-                        throw new InvalidOperationException("Illegal guard formation or skill cell in " + folder);
+                    if (!alreadyOpen) EditorSceneManager.CloseScene(map.gameObject.scene, true);
                 }
             }
+
             foreach (int seed in new[] { 17, 20261117 })
             {
                 var shop = new ShopTrialModel(FormationCampaignRules.AllUnits.Select(role =>
@@ -200,6 +154,50 @@ namespace YesterdayConvoy.Editor
             Debug.Log("FORMATION_VARIANT_MAPS_PASS: 3 saved boards, 528 cells, guard formations and blue-gate routes");
         }
 
+        static FormationBattleTerrainLayout ValidateVariant(FormationMapScene map, string folder)
+        {
+            var authoring = map.terrain;
+            if (authoring == null || !authoring.gameObject.activeInHierarchy ||
+                authoring.gameObject.scene != map.gameObject.scene ||
+                authoring.guardPositions.Length != 2 || authoring.preferredGround.Length == 0 ||
+                authoring.offRoadCost <= 0 ||
+                PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(authoring.gameObject) != Art + "/" + folder + "/Board.prefab")
+                throw new InvalidOperationException("Map scene is missing its active authored board: " + folder);
+
+            if (map.gates == null || !map.gates.gameObject.activeInHierarchy ||
+                map.gates.gameObject.scene != map.gameObject.scene ||
+                map.gates.childCount != 2 * FormationBattleModel.Height ||
+                !PrefabUtility.IsPartOfPrefabInstance(map.gates.gameObject))
+                throw new InvalidOperationException("Map scene is missing its shared gates: " + folder);
+
+            var layout = authoring.BuildLayout();
+            var tiles = authoring.transform.Find("Board cells");
+            if (tiles == null || tiles.childCount != FormationBattleModel.Width * FormationBattleModel.Height ||
+                authoring.GetComponentsInChildren<MeshRenderer>(true).Any(renderer =>
+                    renderer.sharedMaterials.Any(mat => mat == null || !AssetDatabase.GetAssetPath(mat).StartsWith(Art + "/" + folder + "/", StringComparison.Ordinal))))
+                throw new InvalidOperationException("Incomplete tiles or mixed source materials in " + folder);
+            for (int row = 0; row < FormationBattleModel.Height; row++)
+                for (int col = 0; col < FormationBattleModel.Width; col++)
+                {
+                    var cell = new Vector2(col, row);
+                    if (col <= FormationBattleModel.DeploymentColumns + 1 && !layout.IsWalkable(cell) ||
+                        layout.IsWalkable(cell) && !layout.TryExit(cell, out _))
+                        throw new InvalidOperationException($"No route to a blue gate on {folder} at {cell}.");
+                }
+            foreach (var formation in authoring.guardPositions)
+            {
+                var start = new Vector2(11, 3);
+                var cells = formation.front.Concat(formation.rear).Append(formation.reconstruction).Append(formation.chess);
+                if (formation.front.Length != 4 || formation.rear.Length != 5 ||
+                    cells.Distinct().Count() != cells.Count() ||
+                    formation.front.Any(cell => !layout.IsWalkable(cell)) ||
+                    formation.rear.Any(cell => !layout.CanPlaceDefender(cell) || !layout.TryApproach(start, cell, .8f, out _, out _)) ||
+                    !layout.IsWalkable(formation.reconstruction) || !layout.IsWalkable(formation.chess))
+                    throw new InvalidOperationException("Illegal guard formation or skill cell in " + folder);
+            }
+            return layout;
+        }
+
         sealed class MapBuilder
         {
             readonly string directory, title;
@@ -232,7 +230,7 @@ namespace YesterdayConvoy.Editor
                 if (shader == null) throw new InvalidOperationException("Missing formation board surface shader.");
             }
 
-            public GameObject SavePrefab()
+            public void SavePrefab()
             {
                 var root = new GameObject(title);
                 try
@@ -248,7 +246,7 @@ namespace YesterdayConvoy.Editor
                     foreach (var placement in catalog.placements) Place(placement, placement.tile ? cells : surroundings);
                     board.BuildLayout();
                     root.SetActive(false);
-                    return PrefabUtility.SaveAsPrefabAsset(root, directory + "/Board.prefab") ??
+                    if (PrefabUtility.SaveAsPrefabAsset(root, directory + "/Board.prefab") == null)
                         throw new InvalidOperationException("Could not save " + title);
                 }
                 finally { Object.DestroyImmediate(root); }

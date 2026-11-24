@@ -118,8 +118,9 @@ namespace YesterdayConvoy.Tests
             if(!found)throw new InvalidOperationException("The native gate has no rendered triangles.");
             return bounds;
         }
-        static MeshFilter[] Terrain()=>Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)
-            .Where(m=>m.gameObject.scene==SceneManager.GetActiveScene()&&m.sharedMesh!=null).ToArray();
+        MeshFilter[] Terrain()=>controller.maps.ActiveScene.GetRootGameObjects()
+            .SelectMany(root=>root.GetComponentsInChildren<MeshFilter>())
+            .Where(filter=>filter.sharedMesh!=null).ToArray();
         static bool OutsideBoard(Bounds bounds)=>bounds.max.x<=-FormationBattleModel.Width*.5f+.01f||bounds.min.x>=FormationBattleModel.Width*.5f-.01f||
             bounds.max.z<=-FormationBattleModel.Height*.5f+.01f||bounds.min.z>=FormationBattleModel.Height*.5f-.01f;
         void Drag(Vector2 from,Vector2 to)
@@ -234,16 +235,17 @@ namespace YesterdayConvoy.Tests
         [UnityTest] public IEnumerator SavedNativeCourtyardKeepsSourceLayeredTransparentGatesAtFullCellSize()
         {
             yield return Ready();
-            var scene=SceneManager.GetActiveScene();
-            Assert.That(scene.path,Is.EqualTo("Assets/Scenes/FormationBattle.unity"));
-            var roots=scene.GetRootGameObjects();
-            var courtyard=roots.FirstOrDefault(r=>r.name=="LS5 native formation courtyard");
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo("Assets/Scenes/FormationBattle.unity"));
+            var scene = controller.maps.ActiveScene;
+            Assert.That(scene.path, Is.EqualTo(FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon)));
+            var canyon = controller.maps.Canyon;
+            var courtyard = canyon.transform.Find("LS5 native formation courtyard")?.gameObject;
             Assert.That(courtyard,Is.Not.Null,"The original LS-5 courtyard must be part of the saved independent scene.");
             Assert.That(courtyard.GetComponentsInChildren<MeshRenderer>(true).Length,Is.GreaterThan(0));
 #if UNITY_EDITOR
             Assert.That(courtyard.GetComponentsInChildren<MeshFilter>(true).Any(filter=>filter.sharedMesh!=null&&AssetDatabase.GetAssetPath(filter.sharedMesh).StartsWith("Assets/Art/Environment/Formation/Native/",StringComparison.Ordinal)),Is.True,"The saved environment must reference imported LS-5 source geometry.");
 #endif
-            var transforms=roots.SelectMany(r=>r.GetComponentsInChildren<Transform>(true)).ToArray();
+            var transforms=canyon.GetComponentsInChildren<Transform>(true);
             var red=transforms.Where(t=>t.name.StartsWith("Red gate row ",StringComparison.Ordinal)).ToArray();
             var blue=transforms.Where(t=>t.name.StartsWith("Blue gate row ",StringComparison.Ordinal)).ToArray();
             CollectionAssert.AreEquivalent(Enumerable.Range(0,FormationBattleModel.Height).Select(row=>"Red gate row "+row).ToArray(),red.Select(t=>t.name).ToArray());
@@ -323,7 +325,7 @@ namespace YesterdayConvoy.Tests
             var raised=perimeter.GetComponentsInChildren<MeshRenderer>(true);Assert.That(raised.Length,Is.EqualTo(2*FormationBattleModel.Width+2*FormationBattleModel.Height));
             Assert.That(raised.All(r=>OutsideBoard(r.bounds)),Is.True,"Raised decoration must not occupy the flat fighting board or deployment cells.");
             Assert.That(perimeter.GetComponentsInChildren<Collider>(true).All(c=>!c.enabled),Is.True);
-            var guardTerrain=roots.SingleOrDefault(r=>r.name=="Defender terrain");
+            var guardTerrain=canyon.transform.Find("Defender terrain")?.gameObject;
             Assert.That(guardTerrain,Is.Not.Null,"Guard platforms and cover must be saved scene geometry, not a runtime-built replacement.");
             Assert.That(controller.terrain,Is.Not.Null);
             Assert.That(controller.terrain.transform.IsChildOf(guardTerrain.transform),Is.True,"The controller must read the saved guard terrain authoring.");

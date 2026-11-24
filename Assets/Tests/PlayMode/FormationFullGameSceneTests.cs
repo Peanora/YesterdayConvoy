@@ -68,12 +68,12 @@ namespace YesterdayConvoy.Tests
 
             void CaptureAuthoredBoard(Scene scene, LoadSceneMode mode)
             {
-                if (scene.name != FormationBattleController.SceneName) return;
-                controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
-                var scenery = controller.maps.canyonScenery;
-                outerTile = scenery[0].transform.Find("Tile 00,03");
-                basinTile = scenery[0].transform.Find("Tile 12,01").GetComponent<Renderer>();
-                blueGate = scenery[3].transform.parent.Find("Blue gate row 3").GetComponentsInChildren<Renderer>(true);
+                if (scene.path != FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon)) return;
+                var canyon = scene.GetRootGameObjects().Single().GetComponent<FormationMapScene>();
+                var tiles = canyon.canyonScenery[0].transform;
+                outerTile = tiles.Find("Tile 00,03");
+                basinTile = tiles.Find("Tile 12,01").GetComponent<Renderer>();
+                blueGate = canyon.gates.Find("Blue gate row 3").GetComponentsInChildren<Renderer>(true);
                 authoredPosition = outerTile.localPosition;
                 authoredRotation = outerTile.localRotation;
                 authoredScale = outerTile.localScale;
@@ -83,12 +83,16 @@ namespace YesterdayConvoy.Tests
             try
             {
                 yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+                controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
+                Assert.That(controller, Is.Not.Null);
+                double boardDeadline = Time.realtimeSinceStartupAsDouble + 600;
+                while (outerTile == null && Time.realtimeSinceStartupAsDouble < boardDeadline) yield return null;
             }
             finally
             {
                 SceneManager.sceneLoaded -= CaptureAuthoredBoard;
             }
-            Assert.That(outerTile, Is.Not.Null, "The authored board must be present before controller startup.");
+            Assert.That(outerTile, Is.Not.Null, "The additive map must provide the authored board before its opening animation.");
             Assert.That(blueGate, Is.Not.Empty);
             Assert.That(basinTile.enabled, Is.False);
 
@@ -183,6 +187,8 @@ namespace YesterdayConvoy.Tests
             var starter=controller.Campaign.Inventory.First();
             Assert.That(controller.Campaign.Equip(starter.Instance,deployed[0].Instance).Success,Is.True);
 
+            var mapPaths = ((FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board)))
+                .Select(FormationBattleMaps.ScenePath).ToArray();
             foreach(int index in Enumerable.Range(0,nodes.Length))
             {
                 int previous=controller.Campaign.NodeIndex;
@@ -193,6 +199,14 @@ namespace YesterdayConvoy.Tests
                     continue;
                 }
                 Assert.That(controller.Campaign.CurrentNode.Id,Is.EqualTo(nodes[index].Id));
+                var expectedBoard = FormationBattleMaps.ForNode(nodes[index].Id, nodes[index].Plane);
+                Assert.That(controller.maps.ActiveBoard, Is.EqualTo(expectedBoard));
+                string expectedScene = FormationBattleMaps.ScenePath(expectedBoard);
+                Assert.That(controller.maps.ActiveScene.path, Is.EqualTo(expectedScene));
+                var visibleMaps = mapPaths.Select(SceneManager.GetSceneByPath)
+                    .Where(scene => scene.isLoaded && scene.GetRootGameObjects().Any(root => root.activeInHierarchy))
+                    .Select(scene => scene.path);
+                CollectionAssert.AreEqual(new[] { expectedScene }, visibleMaps);
                 Assert.That(controller.Model.Round,Is.EqualTo(index+1));
                 Assert.That(controller.Model.Defenders.Count,Is.EqualTo(nodes[index].DefenderCount));
                 Assert.That(controller.Model.LimitSeconds,Is.EqualTo(nodes[index].TimeLimit));

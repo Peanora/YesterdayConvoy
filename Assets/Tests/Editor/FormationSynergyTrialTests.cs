@@ -5,7 +5,6 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using YesterdayConvoy.Editor;
 
 namespace YesterdayConvoy.Tests
 {
@@ -22,12 +21,11 @@ namespace YesterdayConvoy.Tests
         [OneTimeSetUp]
         public void ReadBoard()
         {
-            var scene = EditorSceneManager.OpenPreviewScene(FormationBattleTools.ScenePath);
+            var scene = EditorSceneManager.OpenPreviewScene(FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon));
             try
             {
-                var controller = scene.GetRootGameObjects()
-                    .SelectMany(root => root.GetComponentsInChildren<FormationBattleController>(true)).Single();
-                terrain = controller.terrain.BuildLayout();
+                var map = scene.GetRootGameObjects().Single().GetComponent<FormationMapScene>();
+                terrain = map.terrain.BuildLayout();
             }
             finally
             {

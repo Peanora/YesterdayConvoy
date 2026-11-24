@@ -5,7 +5,6 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using YesterdayConvoy.Editor;
 
 namespace YesterdayConvoy.Tests
 {
@@ -35,13 +34,12 @@ namespace YesterdayConvoy.Tests
 
         static FormationBattleTerrainLayout SavedTerrain()
         {
-            var scene = EditorSceneManager.OpenPreviewScene(FormationBattleTools.ScenePath);
+            var scene = EditorSceneManager.OpenPreviewScene(FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon));
             try
             {
-                var controller = scene.GetRootGameObjects()
-                    .SelectMany(root => root.GetComponentsInChildren<FormationBattleController>(true)).Single();
-                Assert.That(controller.terrain, Is.Not.Null);
-                return controller.terrain.BuildLayout();
+                var map = scene.GetRootGameObjects().Single().GetComponent<FormationMapScene>();
+                Assert.That(map.terrain, Is.Not.Null);
+                return map.terrain.BuildLayout();
             }
             finally
             {

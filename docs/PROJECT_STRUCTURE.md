@@ -1,6 +1,19 @@
 # 工程目录与场景规范
 
-当前正式版本的唯一地图和构建入口是 `Assets/Scenes/FormationBattle.unity`。三个位面共用这张实体棋盘。旧场景从当前工程和菜单退役，旧地图与已淘汰的进攻方模型由 Git 历史留存。现役角色与完整守军资源库位于 `Assets/Art/Characters`，动态加载清单位于 `Assets/Data/ArtCatalogs`，棋盘复用的门、地面材质与角色特效继续保留。使用 Unity 的 `Yesterday Convoy → Baseline → Validate` 或 `Build Windows` 校验和构建。
+正式游戏入口是 `Assets/Scenes/FormationBattle.unity`，负责相机、灯光、战役与交互。四张现役地图各自保存在 `Assets/Scenes/Maps`，可以在 Unity 项目窗口双击打开。现役角色与完整守军资源库位于 `Assets/Art/Characters`，动态加载清单位于 `Assets/Data/ArtCatalogs`。
+
+## 编辑现役地图
+
+| 场景 | 正式挑战 |
+| --- | --- |
+| [Canyon.unity](../Assets/Scenes/Maps/Canyon.unity) | 同源石谷，1-1 至 1-3 |
+| [SyracuseStreet.unity](../Assets/Scenes/Maps/SyracuseStreet.unity) | 叙拉古街庭，第一位面从 1-4 起 |
+| [GildedHall.unity](../Assets/Scenes/Maps/GildedHall.unity) | 金饰回廊，第二位面 |
+| [BlueIceValley.unity](../Assets/Scenes/Maps/BlueIceValley.unity) | 蓝冰雪谷，第三位面 |
+
+每个场景包含该图的地块、地形配置和进出门。地图变体的原始 Board Prefab 和材质仍在 `Assets/Art/Environment/Formation/Variants`，四张场景的门都引用 `Assets/Art/Environment/Shared/FormationGates.prefab`。编辑某张地图时保存自己的场景。预览完整游戏灯光和战斗时，打开 `FormationBattle.unity` 按 Play，再从游戏的「难度试玩」切换关卡。
+
+使用 Unity 菜单「Yesterday Convoy → Baseline → Validate」校验，使用「Build Windows」构建。构建命令把四张地图场景作为依赖打进 Player。挑战启动时加载地图场景，按现有节点规则启用其中一张。关卡切换沿用同一战役会话和现有布阵。
 
 ## 当前目录
 

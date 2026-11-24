@@ -38,16 +38,16 @@ namespace YesterdayConvoy.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
                 Enumerable.Range(0, SceneManager.sceneCount).Any(index => SceneManager.GetSceneAt(index).isDirty))
                 throw new InvalidOperationException("Save open scenes and stop Play before authoring the canyon.");
-            var scene = EditorSceneManager.OpenScene(FormationBattleTools.ScenePath, OpenSceneMode.Single);
-            var roots = scene.GetRootGameObjects();
-            var controller = Object.FindAnyObjectByType<FormationBattleController>();
+            var canyon = FormationBattleTools.OpenEditorComposition(out var entry, out var controller);
+            var scene = canyon.gameObject.scene;
+            var roots = canyon.transform.Cast<Transform>().Select(child => child.gameObject).ToArray();
             var courtyard = roots.Single(root => root.name==FormationNativeMapTools.RootName).transform;
             var tiles = roots.Single(root => root.name.StartsWith("Authored rectangle",StringComparison.Ordinal)).transform;
-            var terrain = controller.terrain.transform;
+            var terrain = canyon.terrain.transform;
             var shelf = roots.SelectMany(root=>root.GetComponentsInChildren<Transform>())
                 .Single(node=>node.name=="Front reward shelf");
             var shelfBounds = shelf.GetComponent<MeshRenderer>().bounds;
-            shelf.SetParent(null,true);
+            shelf.SetParent(canyon.transform, true);
             foreach (var root in roots.Where(root=>root.name==DressingName || root.name=="Reference industrial dressing" ||
                 root.name=="Industrial service deck backdrop"))
                 Object.DestroyImmediate(root);
@@ -55,7 +55,10 @@ namespace YesterdayConvoy.Editor
                 if (courtyard.Find(name) is Transform old && old!=null) Object.DestroyImmediate(old.gameObject);
             foreach (var child in terrain.Cast<Transform>().ToArray()) Object.DestroyImmediate(child.gameObject);
 
-            var art = new Dressing(new GameObject(DressingName).transform);
+            var dressing = new GameObject(DressingName);
+            SceneManager.MoveGameObjectToScene(dressing, scene);
+            dressing.transform.SetParent(canyon.transform, false);
+            var art = new Dressing(dressing.transform);
             shelf.SetParent(art.Root,true);
             art.Fit(shelf,Sandstone[1],Top(shelfBounds),shelfBounds.size);
             foreach (var edge in courtyard.Find("Original LS-5 raised perimeter").GetComponentsInChildren<MeshRenderer>())
@@ -71,21 +74,21 @@ namespace YesterdayConvoy.Editor
                     tile.GetComponent<MeshRenderer>().enabled=!Basin.Contains(cell);
                 }
 
-            controller.terrain.regions = new[]
+            canyon.terrain.regions = new[]
             {
                 new FormationBattleTerrainRegion(new RectInt(17,1,2,2),.48f,true),
                 new FormationBattleTerrainRegion(new RectInt(18,5,2,2),.48f,true),
                 new FormationBattleTerrainRegion(Basin,WaterDepth,false),
                 new FormationBattleTerrainRegion(Ridge,.36f,false)
             };
-            foreach (var region in controller.terrain.regions.Where(region=>region.allowDefender))
+            foreach (var region in canyon.terrain.regions.Where(region=>region.allowDefender))
                 for (int col=region.cells.xMin;col<region.cells.xMax;col++)
                     for (int row=region.cells.yMin;row<region.cells.yMax;row++)
                         art.Add(terrain,"Native high station",HighStone(col,row),Point(col,row,FloorHeight+region.height),
                             new Vector3(1,region.height+.11f,1));
             art.Landscape(terrain);
-            art.Root.gameObject.AddComponent<FormationCanyonWater>().Bind(controller,art.Surfaces.ToArray());
-            var sun=Object.FindObjectsByType<Light>().Single(light=>light.type==LightType.Directional);
+            art.Root.gameObject.AddComponent<FormationCanyonWater>().Bind(null, art.Surfaces.ToArray());
+            var sun = controller.maps.sunlight;
             sun.name="Canyon reflected sunlight";
             sun.color=new Color(1,.94f,.84f);
             sun.intensity=.87f;
@@ -96,12 +99,14 @@ namespace YesterdayConvoy.Editor
             RenderSettings.ambientEquatorColor=new Color(.31f,.32f,.33f);
             RenderSettings.ambientGroundColor=new Color(.24f,.22f,.17f);
             RenderSettings.ambientIntensity=1;
-            controller.terrain.BuildLayout();
-            FormationMapTools.BindCanyon(scene, controller.maps);
-            EditorUtility.SetDirty(controller.terrain);
+            canyon.terrain.BuildLayout();
+            FormationMapTools.BindCanyonScenery(canyon);
+            EditorUtility.SetDirty(canyon.terrain);
             EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.MarkSceneDirty(entry);
             AssetDatabase.SaveAssets();
-            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Unable to save Formation Canyon.");
+            if (!EditorSceneManager.SaveScene(scene) || !EditorSceneManager.SaveScene(entry))
+                throw new InvalidOperationException("Unable to save Formation Canyon and its shared lighting.");
             Validate();
             Debug.Log("FORMATION_CANYON_AUTHOR_PASS");
         }
@@ -125,19 +130,18 @@ namespace YesterdayConvoy.Editor
         [MenuItem("Yesterday Convoy/Formation Battle/Validate Formation Canyon")]
         public static void Validate()
         {
-            FormationNativeMapTools.ValidateSavedGeometry(renderer=>renderer.sharedMaterials.All(material=>
-                material.shader.name=="YesterdayConvoy/Formation Canyon Surface"),ArtPath+"/");
-            var controller=Object.FindAnyObjectByType<FormationBattleController>();
-            var layout=controller.terrain.BuildLayout();
+            var canyon = FormationNativeMapTools.ValidateSavedGeometry(renderer => renderer.sharedMaterials.All(material =>
+                material.shader.name == "YesterdayConvoy/Formation Canyon Surface"), ArtPath + "/");
+            var layout = canyon.terrain.BuildLayout();
             bool WalkRow(int row)=>layout.CanTravel(new Vector2(10,row),new Vector2(21,row));
             if (!WalkRow(0)||!WalkRow(3)||!layout.CanTravel(new Vector2(14,0),new Vector2(14,3))||
                 layout.CanTravel(new Vector2(11,1),new Vector2(16,1)))
                 throw new InvalidOperationException("Canyon must leave the banks and the bridge open while blocking the recessed basin.");
-            if (GameObject.Find(DressingName)?.GetComponent<FormationCanyonWater>()==null)
+            if (canyon.canyonScenery[1].GetComponent<FormationCanyonWater>() == null)
                 throw new InvalidOperationException("Canyon water motion is not saved.");
             for (int row=Basin.yMin;row<Basin.yMax;row++)
                 for (int column=Basin.xMin;column<Basin.xMax;column++)
-                    if (GameObject.Find($"Tile {column:00},{row:00}").GetComponent<MeshRenderer>().enabled ||
+                    if (canyon.canyonScenery[0].transform.Find($"Tile {column:00},{row:00}").GetComponent<MeshRenderer>().enabled ||
                         layout.CanPlaceDefender(new Vector2(column,row)))
                         throw new InvalidOperationException("Canyon basin height or occupation does not match the saved mesh.");
             Debug.Log("FORMATION_CANYON_VALIDATE_PASS");

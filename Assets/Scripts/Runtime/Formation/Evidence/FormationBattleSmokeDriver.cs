@@ -119,8 +119,8 @@ namespace YesterdayConvoy
             finally{Destroy(frame);}
             SnapshotAt(name);yield return null;
         }
-        static MeshFilter[] Terrain()=>Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)
-            .Where(m=>m.gameObject.scene==SceneManager.GetActiveScene()&&m.sharedMesh!=null).ToArray();
+        MeshFilter[] Terrain()=>controller.maps.ActiveMap.GetComponentsInChildren<MeshFilter>()
+            .Where(m=>m.sharedMesh!=null).ToArray();
         static bool OutsideBoard(Bounds bounds)=>bounds.max.x<=-FormationBattleModel.Width*.5f+.01f||bounds.min.x>=FormationBattleModel.Width*.5f-.01f||
             bounds.max.z<=-FormationBattleModel.Height*.5f+.01f||bounds.min.z>=FormationBattleModel.Height*.5f-.01f;
         static bool FlatBoardCell(Transform tile)
@@ -135,7 +135,7 @@ namespace YesterdayConvoy
         }
         bool SavedDefenderTerrain()
         {
-            var root=SceneManager.GetActiveScene().GetRootGameObjects().SingleOrDefault(go=>go.name=="Defender terrain");
+            var root=controller.maps.ActiveMap.transform.Find("Defender terrain");
             if(root==null||controller.terrain==null||!controller.terrain.transform.IsChildOf(root.transform)||controller.Model.Terrain==null)return false;
             var regions=controller.terrain.regions;
             var footprints=new[]{new RectInt(17,1,2,2),new RectInt(18,5,2,2),new RectInt(12,1,2,1),new RectInt(15,4,2,1)};
@@ -265,14 +265,16 @@ namespace YesterdayConvoy
             result.scene=SceneManager.GetActiveScene().name;result.width=Screen.width;result.height=Screen.height;
             var m=controller.Model;var terrain=Terrain();var terrainSet=new HashSet<MeshFilter>(terrain);result.savedMeshes=terrain.Length;
             CheckThat("compact-board-has-ten-column-deployment-and-guard-areas",FormationBattleModel.Width==22&&FormationBattleModel.Height==8&&FormationBattleModel.DeploymentColumns==10);
-            CheckThat("authored-rectangle-has-saved-meshes",terrain.Length>20&&SceneManager.GetActiveScene().path=="Assets/Scenes/FormationBattle.unity");
+            CheckThat("authored-rectangle-has-saved-meshes",terrain.Length>20&&
+                controller.maps.ActiveScene.path==FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon));
             var cam=controller.battleCamera;
             CheckThat("native-map-keeps-full-virtual-camera-and-forward-view",cam!=null&&cam.rect==TacticalViewport.Current.CameraRect(new Rect(0,0,1280,720))&&Mathf.Abs(Mathf.DeltaAngle(cam.transform.eulerAngles.y,0))<.1f&&Mathf.Abs(Mathf.DeltaAngle(cam.transform.eulerAngles.z,0))<.1f);
-            var nativeRoot=SceneManager.GetActiveScene().GetRootGameObjects().SingleOrDefault(go=>go.name=="LS5 native formation courtyard");
-            CheckThat("saved-native-ls5-root-and-expanded-unit-spaced-tiles",nativeRoot!=null&&nativeRoot.GetComponentsInChildren<MeshFilter>(true).Any(filter=>filter.sharedMesh!=null&&filter.sharedMesh.name.Contains(" / source "))&&SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(go=>go.GetComponentsInChildren<Transform>(true)).Count(t=>t.gameObject.activeInHierarchy&&t.name.StartsWith("Tile ",StringComparison.Ordinal))==FormationBattleModel.Width*FormationBattleModel.Height&&Vector3.Distance(FormationBattleController.WorldPoint(Vector2.up)-FormationBattleController.WorldPoint(Vector2.zero),Vector3.forward)<.0001f);
+            var map=controller.maps.ActiveMap;
+            var nativeRoot=map.transform.Find("LS5 native formation courtyard");
+            var boardCells=map.GetComponentsInChildren<Transform>().Where(t=>t.name.StartsWith("Tile ",StringComparison.Ordinal)).ToArray();
+            CheckThat("saved-native-ls5-root-and-expanded-unit-spaced-tiles",nativeRoot!=null&&nativeRoot.GetComponentsInChildren<MeshFilter>(true).Any(filter=>filter.sharedMesh!=null&&filter.sharedMesh.name.Contains(" / source "))&&boardCells.Length==FormationBattleModel.Width*FormationBattleModel.Height&&Vector3.Distance(FormationBattleController.WorldPoint(Vector2.up)-FormationBattleController.WorldPoint(Vector2.zero),Vector3.forward)<.0001f);
             var nativeTransforms=nativeRoot.GetComponentsInChildren<Transform>(true);
-            CheckThat("source-native-gates-keep-four-transparent-full-cell-layers",Enumerable.Range(0,FormationBattleModel.Height).All(row=>NativeGate(nativeTransforms.SingleOrDefault(t=>t.name=="Red gate row "+row),new Vector2(FormationBattleModel.DeploymentColumns,row))&&NativeGate(nativeTransforms.SingleOrDefault(t=>t.name=="Blue gate row "+row),new Vector2(FormationBattleModel.Width-1,row))));
-            var boardCells=SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(go=>go.GetComponentsInChildren<Transform>(true)).Where(t=>t.gameObject.activeInHierarchy&&t.name.StartsWith("Tile ",StringComparison.Ordinal)).ToArray();
+            CheckThat("source-native-gates-keep-four-transparent-full-cell-layers",Enumerable.Range(0,FormationBattleModel.Height).All(row=>NativeGate(map.gates.Find("Red gate row "+row),new Vector2(FormationBattleModel.DeploymentColumns,row))&&NativeGate(map.gates.Find("Blue gate row "+row),new Vector2(FormationBattleModel.Width-1,row))));
             CheckThat("saved-base-board-uses-native-canyon-paving",boardCells.Length==FormationBattleModel.Width*FormationBattleModel.Height&&boardCells.All(FlatBoardCell));
             var perimeter=nativeTransforms.SingleOrDefault(t=>t.name=="Original LS-5 raised perimeter");
             CheckThat("saved-raised-perimeter-leaves-fighting-board-clear",perimeter!=null&&perimeter.GetComponentsInChildren<MeshRenderer>(true).Length==2*FormationBattleModel.Width+2*FormationBattleModel.Height&&perimeter.GetComponentsInChildren<MeshRenderer>(true).All(r=>OutsideBoard(r.bounds))&&!perimeter.GetComponentsInChildren<Collider>(true).Any(c=>c.enabled));

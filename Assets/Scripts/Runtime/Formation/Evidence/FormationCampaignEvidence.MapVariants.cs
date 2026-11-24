@@ -12,7 +12,9 @@ namespace YesterdayConvoy
         IEnumerator VerifyMapVariants()
         {
             result.scope = "Windows Player. Fixture settlements reach 1-4 through the production campaign transition. The difficulty selector command then switches maps for scouting and real auto-battle with repeatable legal armies. Initial clips run at 1x; finish is accelerated.";
-            Assert(controller.maps.ActiveBoard == FormationBattleMaps.Board.Canyon, "Default campaign opens on Canyon");
+            Assert(controller.maps.ActiveBoard == FormationBattleMaps.Board.Canyon &&
+                controller.maps.ActiveScene.path == FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon),
+                "Default campaign opens on the authored Canyon scene");
             yield return WaitForOpeningDelivery("00-opening");
             yield return ResolveChoices();
             DeployOpeningRecruits();
@@ -43,7 +45,8 @@ namespace YesterdayConvoy
                 var oldArmy = controller.Model.Units.ToDictionary(unit => unit.Instance, unit => unit.Spawn);
                 int node = Array.FindIndex(FormationCampaignRules.Nodes, entry => entry.Id == sample.node);
                 controller.SelectPracticeBattle(node);
-                Assert(controller.Campaign.CurrentNode.Id == sample.node && controller.maps.ActiveBoard == sample.board,
+                Assert(controller.Campaign.CurrentNode.Id == sample.node && controller.maps.ActiveBoard == sample.board &&
+                    controller.maps.ActiveScene.path == FormationBattleMaps.ScenePath(sample.board),
                     sample.node + " loads the matching authored map");
                 if (oldSession.Run.IsDifficultyTrial)
                     Assert(controller.Session == oldSession && controller.Model.Units.Count == oldArmy.Count && controller.Model.Units.All(unit =>
@@ -55,7 +58,7 @@ namespace YesterdayConvoy
                     FormationBattleMaps.Board.Hall => controller.maps.hall,
                     _ => controller.maps.ice
                 };
-                Assert(authoring.gameObject.activeInHierarchy &&
+                Assert(authoring.gameObject.activeInHierarchy && controller.maps.ActiveMap.gates.gameObject.activeInHierarchy &&
                     new[] { controller.maps.street, controller.maps.hall, controller.maps.ice }.Count(a => a.gameObject.activeInHierarchy) == 1 &&
                     !controller.terrain.gameObject.activeInHierarchy &&
                     controller.maps.canyonScenery.All(root => !root.activeInHierarchy), sample.node + " renders one terrain only, including raised surfaces");
@@ -113,6 +116,7 @@ namespace YesterdayConvoy
             }
             controller.SelectPracticeBattle(0);
             Assert(controller.maps.ActiveBoard == FormationBattleMaps.Board.Canyon &&
+                controller.maps.ActiveScene.path == FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon) &&
                 controller.terrain.gameObject.activeInHierarchy &&
                 controller.maps.canyonScenery.All(root => root.activeInHierarchy), "Returning to 1-1 restores the Canyon scenery");
         }

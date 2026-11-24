@@ -57,8 +57,7 @@ namespace YesterdayConvoy
                         boardUnfoldParts.Add(new BoardUnfoldPart(piece));
             }
 
-            var courtyard = perimeter.parent;
-            foreach (Transform piece in courtyard)
+            foreach (Transform piece in maps.Canyon.gates)
             {
                 bool red = piece.name.StartsWith("Red gate row ", StringComparison.Ordinal);
                 if (!red && !piece.name.StartsWith("Blue gate row ", StringComparison.Ordinal)) continue;

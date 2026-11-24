@@ -29,7 +29,7 @@ namespace YesterdayConvoy.Tests
         void AssertJoinedSeam()
         {
             var camera = controller.battleCamera;
-            var board = SceneManager.GetActiveScene().GetRootGameObjects()
+            var board = controller.maps.ActiveScene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<Transform>());
             int row = FormationBattleModel.Height / 2;
             foreach (int column in new[] { FormationBattleModel.DeploymentColumns - 1, FormationBattleModel.DeploymentColumns + 1 })

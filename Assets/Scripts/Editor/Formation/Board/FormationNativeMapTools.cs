@@ -23,6 +23,8 @@ namespace YesterdayConvoy.Editor
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode)throw new InvalidOperationException("Stop Play before authoring.");
             for(int i=0;i<SceneManager.sceneCount;i++)if(SceneManager.GetSceneAt(i).isDirty)throw new InvalidOperationException("Save dirty scenes first.");
+            if (File.Exists(FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon)))
+                throw new InvalidOperationException("The original LS-5 authoring pass targets the retired combined scene. Edit the Canyon scene or use Author Formation Canyon.");
             var catalog=FormationNativeAssetTools.EnsureImported();
             FormationBoardMaterialTools.EnsureImported();
             var scene=EditorSceneManager.OpenScene(FormationBattleTools.ScenePath,OpenSceneMode.Single);
@@ -212,14 +214,16 @@ namespace YesterdayConvoy.Editor
             renderer.sharedMaterials.All(material=>material.shader.name==FormationBoardMaterialTools.SurfaceShaderName),
             FormationNativeAssetTools.ArtPath+"/");
 
-        internal static void ValidateSavedGeometry(Func<MeshRenderer,bool> validSurface,string nativeMeshRoot)
+        internal static FormationMapScene ValidateSavedGeometry(Func<MeshRenderer,bool> validSurface,string nativeMeshRoot)
         {
-            FormationBattleTools.Validate();var scene=SceneManager.GetActiveScene();
-            var root=scene.GetRootGameObjects().Single(g=>g.name==RootName);var camera=Object.FindAnyObjectByType<FormationBattleController>().battleCamera;
+            FormationBattleTools.Validate();
+            var canyon = FormationBattleTools.OpenMapForEditing(FormationBattleMaps.Board.Canyon);
+            var root = canyon.transform.Find(RootName);
+            var camera = Object.FindAnyObjectByType<FormationBattleController>().battleCamera;
             // Camera.aspect is an editor override, not a serialized scene property. Validate the
             // actual virtual 16:9 presentation, independent of the batch editor's Game View size.
             camera.aspect=1280f/720;
-            var baseBoard=scene.GetRootGameObjects().Single(g=>g.name.StartsWith("Authored rectangle",StringComparison.Ordinal));
+            var baseBoard = canyon.canyonScenery[0];
             var tiles=baseBoard.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith("Tile ",StringComparison.Ordinal)).ToArray();
             if(tiles.Length!=FormationBattleModel.Width*FormationBattleModel.Height)throw new InvalidOperationException("Native floor must match current saved board dimensions.");
             foreach(var tile in tiles)
@@ -239,8 +243,8 @@ namespace YesterdayConvoy.Editor
             }
             foreach(string color in new[]{"Red","Blue"})for(int row=0;row<FormationBattleModel.Height;row++)
             {
-                var gate=root.GetComponentsInChildren<Transform>().Single(t=>t.name==color+" gate row "+row);
-                if(gate.localScale!=Vector3.one||gate.GetComponentsInChildren<MeshRenderer>().Length!=4||gate.GetComponentsInChildren<Collider>().Length>0)throw new InvalidOperationException("Gate must keep all original full-size transparent layers.");
+                var gate = canyon.gates.Find(color + " gate row " + row);
+                if(gate==null||gate.localScale!=Vector3.one||gate.GetComponentsInChildren<MeshRenderer>().Length!=4||gate.GetComponentsInChildren<Collider>().Length>0)throw new InvalidOperationException("Gate must keep all original full-size transparent layers.");
                 var expected=FormationBattleController.WorldPoint(new Vector2(color=="Red"?FormationBattleModel.DeploymentColumns:FormationBattleModel.Width-1,row));
                 if(Vector3.Distance(gate.position,expected)>.0001f)throw new InvalidOperationException("Gate is not centred on its full cell.");
             }
@@ -249,12 +253,14 @@ namespace YesterdayConvoy.Editor
             foreach(var renderer in root.GetComponentsInChildren<MeshRenderer>())
                 if(renderer.sharedMaterials.Any(m=>m==null||string.IsNullOrEmpty(AssetDatabase.GetAssetPath(m))))throw new InvalidOperationException("Unsaved native material.");
             Debug.Log("FORMATION_BOARD_VALIDATE_PASS: "+(FormationBattleModel.Width*FormationBattleModel.Height)+" saved base cells, "+raised.Length+" raised perimeter cells, "+FormationBattleModel.Height+"+"+FormationBattleModel.Height+" full transparent gates, 60deg/40FOV camera, floorFrame="+projected);
+            return canyon;
         }
 
         [MenuItem("Yesterday Convoy/Formation Battle/Capture Original LS-5 Scene")]
         public static void CapturePreview()
         {
-            var camera=Object.FindAnyObjectByType<FormationBattleController>().battleCamera;
+            FormationBattleTools.OpenEditorComposition(out _, out var controller);
+            var camera = controller.battleCamera;
             var original=camera.targetTexture;var active=RenderTexture.active;
             var target=new RenderTexture(1600,900,24);var pixels=new Texture2D(1600,900,TextureFormat.RGB24,false);
             try

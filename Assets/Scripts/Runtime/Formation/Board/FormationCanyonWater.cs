@@ -12,9 +12,11 @@ namespace YesterdayConvoy
 
         public void Bind(FormationBattleController owner, Renderer[] surfaces)
         {
-            controller = owner;
+            Bind(owner);
             water = surfaces;
         }
+
+        public void Bind(FormationBattleController owner) => controller = owner;
 
         void LateUpdate()
         {

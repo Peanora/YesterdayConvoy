@@ -21,7 +21,7 @@ namespace YesterdayConvoy
         public static Rect BattleRect=>new Rect(0,0,1280,720);
         public static Rect BoardInputRect=>new Rect(188,64,816,514);
         public Camera battleCamera;
-        public FormationBattleTerrainAuthoring terrain;
+        [NonSerialized] public FormationBattleTerrainAuthoring terrain;
         public FormationBattleMaps maps;
         public Material actorTemplate,lineTemplate;
         public CardDefinition[] formationCards=Array.Empty<CardDefinition>();
@@ -48,6 +48,17 @@ namespace YesterdayConvoy
                 fullCampaign&&!FormationCampaignEvidence.Requested ? Guid.NewGuid().GetHashCode() : seed,fullCampaign:fullCampaign);
             seed=Session.Seed;
             if(Session.Run?.OpeningRewardsPending==true)notice=Session.Run.LastSummary;
+            if (maps != null)
+            {
+                // Keep the loading view while Unity activates the authored additive scenes.
+                bool cameraWasEnabled = battleCamera != null && battleCamera.enabled;
+                if (cameraWasEnabled) battleCamera.enabled = false;
+                try { yield return maps.LoadScenes(); }
+                finally { if (cameraWasEnabled && battleCamera != null) battleCamera.enabled = true; }
+                terrain = maps.Canyon.terrain;
+                foreach (var water in maps.Canyon.GetComponentsInChildren<FormationCanyonWater>(true))
+                    water.Bind(this);
+            }
             Model=new FormationBattleModel(seed,SelectFormationTerrain(Session.Run));Session.ApplyTo(Model);
             if(Session.Run!=null)Model.BindCampaign(Session.Run);
             else {Model.LimitSeconds=roundSeconds;Model.ReviveSeconds=reviveSeconds;}
@@ -78,7 +89,7 @@ namespace YesterdayConvoy
             var board = run == null || run.GuardTrialArt != null || run.IsStandaloneBossTrial || run.SynergyTrial != null
                 ? FormationBattleMaps.Board.Canyon
                 : FormationBattleMaps.ForNode(run.CurrentNode.Id, run.CurrentNode.Plane);
-            return maps.Select(board, terrain);
+            return maps.Select(board);
         }
         void Update()
         {

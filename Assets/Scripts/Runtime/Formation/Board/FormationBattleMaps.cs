@@ -1,5 +1,10 @@
 using System;
+using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+#if UNITY_EDITOR
+using UnityEditor.SceneManagement;
+#endif
 
 namespace YesterdayConvoy
 {
@@ -9,15 +14,33 @@ namespace YesterdayConvoy
     {
         public enum Board { Canyon, Street, Hall, Ice }
 
-        public GameObject[] canyonScenery;
-        public FormationBattleTerrainAuthoring street, hall, ice;
         public Light sunlight;
 
-        FormationBattleTerrainLayout[] layouts;
+        static readonly Board[] Boards = { Board.Canyon, Board.Street, Board.Hall, Board.Ice };
+        readonly FormationMapScene[] maps = new FormationMapScene[Boards.Length];
+        readonly FormationBattleTerrainLayout[] layouts = new FormationBattleTerrainLayout[Boards.Length];
         Color canyonLight;
         Quaternion canyonDirection;
         float canyonIntensity;
+        bool scenesLoaded;
+
         public Board ActiveBoard { get; private set; }
+        public FormationMapScene Canyon => maps[(int)Board.Canyon];
+        public FormationMapScene ActiveMap => maps[(int)ActiveBoard];
+        public Scene ActiveScene => ActiveMap == null ? default : ActiveMap.gameObject.scene;
+        public GameObject[] canyonScenery => Canyon?.canyonScenery;
+        public FormationBattleTerrainAuthoring street => maps[(int)Board.Street]?.terrain;
+        public FormationBattleTerrainAuthoring hall => maps[(int)Board.Hall]?.terrain;
+        public FormationBattleTerrainAuthoring ice => maps[(int)Board.Ice]?.terrain;
+
+        public static string ScenePath(Board board) => board switch
+        {
+            Board.Canyon => "Assets/Scenes/Maps/Canyon.unity",
+            Board.Street => "Assets/Scenes/Maps/SyracuseStreet.unity",
+            Board.Hall => "Assets/Scenes/Maps/GildedHall.unity",
+            Board.Ice => "Assets/Scenes/Maps/BlueIceValley.unity",
+            _ => throw new ArgumentOutOfRangeException(nameof(board), board, null)
+        };
 
         public static Board ForNode(string nodeId, int plane)
         {
@@ -38,24 +61,50 @@ namespace YesterdayConvoy
             _ => "同源石谷"
         };
 
-        public FormationBattleTerrainLayout Select(Board board, FormationBattleTerrainAuthoring canyon)
+        public IEnumerator LoadScenes()
         {
-            if (layouts == null)
+            if (scenesLoaded) yield break;
+            if (sunlight == null) throw new InvalidOperationException("The formation host is missing its sunlight.");
+            canyonLight = sunlight.color;
+            canyonDirection = sunlight.transform.rotation;
+            canyonIntensity = sunlight.intensity;
+
+            // Campaign and practice transitions select scenery and terrain together
+            // synchronously after these saved scenes are available.
+            foreach (Board board in Boards)
             {
-                layouts = new FormationBattleTerrainLayout[Enum.GetValues(typeof(Board)).Length];
-                canyonLight = sunlight.color;
-                canyonDirection = sunlight.transform.rotation;
-                canyonIntensity = sunlight.intensity;
+                string path = ScenePath(board);
+                var scene = SceneManager.GetSceneByPath(path);
+                if (!scene.isLoaded)
+                {
+#if UNITY_EDITOR
+                    yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path,
+                        new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+                    yield return SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
+#endif
+                    scene = SceneManager.GetSceneByPath(path);
+                }
+
+                if (!scene.isLoaded) throw new InvalidOperationException("Could not load formation map " + path);
+                var roots = scene.GetRootGameObjects();
+                if (roots.Length != 1 || !roots[0].TryGetComponent(out FormationMapScene map) ||
+                    map.terrain == null || map.gates == null)
+                    throw new InvalidOperationException("Missing authored board or gates in " + path);
+
+                map.gameObject.SetActive(false);
+                maps[(int)board] = map;
             }
-            var authoring = board switch { Board.Street => street, Board.Hall => hall, Board.Ice => ice, _ => canyon };
-            var layout = layouts[(int)board] ??= authoring.BuildLayout();
-            bool showCanyon = board == Board.Canyon;
-            foreach (var scenery in canyonScenery) scenery.SetActive(showCanyon);
-            canyon.gameObject.SetActive(showCanyon);
-            street.gameObject.SetActive(board == Board.Street);
-            hall.gameObject.SetActive(board == Board.Hall);
-            ice.gameObject.SetActive(board == Board.Ice);
+            scenesLoaded = true;
+        }
+
+        public FormationBattleTerrainLayout Select(Board board)
+        {
+            var map = maps[(int)board];
+            var layout = layouts[(int)board] ??= map.terrain.BuildLayout();
+            if (ActiveMap != map) ActiveMap.gameObject.SetActive(false);
             ActiveBoard = board;
+            map.gameObject.SetActive(true);
             sunlight.color = board switch
             {
                 Board.Street => new Color(1f, .95f, .86f),
@@ -64,7 +113,7 @@ namespace YesterdayConvoy
                 _ => canyonLight
             };
             sunlight.intensity = board switch { Board.Street => .95f, Board.Hall => .88f, Board.Ice => 1.03f, _ => canyonIntensity };
-            sunlight.transform.rotation = showCanyon ? canyonDirection :
+            sunlight.transform.rotation = board == Board.Canyon ? canyonDirection :
                 Quaternion.LookRotation(new Vector3(.35f, -1f, .40f));
             return layout;
         }
