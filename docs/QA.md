@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-24 四张现役地图拆为独立场景
+
+- 用 Unity 移出四份已保存地图，每份含 176 个棋盘格和同一个 8 红门、8 蓝门预制件的实例。核对主场景原有 368 个网格和 368 个材质引用、三份变体 Board Prefab 的 GUID、主场景 RenderSettings。正式入口仍为 Build Profiles 的唯一选中场景，项目构建器把四份地图作为 Player 场景依赖。仓库静态检查覆盖 17,774 个跟踪文件。 [Unity 拆分日志](../artifacts/formation-map-scenes-split/author.log) · [场景校验](../artifacts/formation-map-scenes-split/validate.log)
+- 完整 EditMode **1248/1248**。D3D11 非批处理 PlayMode **11/11**，覆盖地图单独保存并重开、共用门体检查、23 个节点选图、一次启用一张地图、开局展开、镜头、暂停与重试。 [EditMode](../artifacts/formation-map-scenes-split/editmode.xml) · [PlayMode](../artifacts/formation-map-scenes-split/playmode.xml)
+- Windows x64 Development 源码 `e88180ecbf1ada2bd7a20a2c02674eaa88fb4cb8`。Unity 6000.6.5f1 构建 **1,399,587,993 字节、0 错误、退出 0**。Runtime DLL SHA256 为 `D055A6193A7BF934C59214D03BDE893A9CD51E2A3FD4ACE1021509F0AB7744D0`。D3D11 Player 切图专项 **76/76**，核对石谷进入街庭时保留布阵，街庭、回廊、雪谷逐张战斗并实际进蓝门、重试，再切回石谷。独立 Player 正式前三战 **142/142**。两个报告均零托管异常，进程退出 0。 [构建日志](../artifacts/formation-map-scenes-split/build.log) · [切图报告](../artifacts/formation-map-scenes-split/player-maps/map-variants-smoke.json) · [正式前三战](../artifacts/formation-map-scenes-split/player-campaign/campaign-smoke.json)
+- Windows 两个隐藏窗口批次的截图为黑帧，验收使用运行报告。PlayMode 的棋盘和招募截图有有效画面。切图专项日志仍出现 11 月 21 日同类报告已有的原包粒子 Shader 和脚本引用提示。
+
 ## 2026-11-24 脚本与美术目录整理
 
 - 使用 Unity AssetDatabase 移动 406 个脚本和 22 个美术目录。迁移前后核对了 2,838 个原 `.meta`、1,748 个美术文件和 937 个 `Resources` 资源入口。脚本保持原程序集边界。仓库静态检查通过，覆盖 17,761 个跟踪文件。

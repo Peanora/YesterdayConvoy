@@ -1,5 +1,10 @@
 # 当前工程状态
 
+## 2026-11-24 四张现役地图拆为独立场景
+
+- 同源石谷、叙拉古街庭、金饰回廊、蓝冰雪谷各有一个 `Assets/Scenes/Maps` 下的 Unity 场景。每张可独立打开和保存，并引用共同的红蓝门预制件。`FormationBattle.unity` 是游戏入口，按现有节点选择地图，切换时沿用战役会话和布阵。 [场景与编辑方法](PROJECT_STRUCTURE.md#编辑现役地图)
+- 场景校验、EditMode **1248/1248**、棋盘 PlayMode **11/11**。Windows 切图专项 **76/76**、正式前三战 **142/142**。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-11-24-四张现役地图拆为独立场景)
+
 ## 2026-11-24 脚本与美术目录整理
 
 - 将 406 个平铺脚本按职责归位。正式棋盘在 `Runtime/Formation` 下按棋盘、对局战斗、战役、运营、表现和取证组织。地图美术集中到 `Environment/Formation` 与 `Environment/Shared`，特效按进攻方、守军与共享归位。 [工程目录](PROJECT_STRUCTURE.md)
