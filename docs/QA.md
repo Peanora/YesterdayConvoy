@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-24 裂兽本局成长与单靶测伤
+
+- Windows 运行源码 `15e056f158780caa4bcf00168760a0caad662d12`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,455,666 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `2E79B1CBD5BCFE4D6D6ECA83AC930E59F7AEB459709A87A8CE15F097E4AAFB68`。原 Windows Player 正在运行，本轮在 `Builds/Windows-RiftbeastGrowth` 构建。 [构建日志](../artifacts/formation-riftbeast-growth/build-delivery.log)
+- 同源码完整 EditMode 1239/1239。重点覆盖两组同星同格、有效连击和同频事件、3.5 秒最短起手间隔、成长结算的 4/10/12 层上限、奖励关与补给排除、重复结算和跨关继承。3-7 旧预设跳过了前置成长，三星空层时削减 95.38%，三星满层清场后超时。更新为四星满培养预算后，原守军下 137.250 秒实际进门。跳过的前置关按结算档位预置，未覆盖自然追星与成型率。 [EditMode](../artifacts/formation-riftbeast-growth/edit-delivery.xml)
+- 1280×720 D3D11 独立 Player 通过正式选关和开战处理，专项 38/38、零异常、退出 0。两组均跑满 60 秒，前几次触发以正常速度执行，随后推进相同战斗时钟至结算。完整组 63,781.54 自身伤害、1,063.03 DPS、13 次切割、23 次补击和 12 次重斩，圣徒附伤 3,312 单独扣除。裸卡组 8,931.15 自身伤害、148.85 DPS 和 6 次切割。伤害登记与守军掉血差小于 1 点，完整组自身伤害为裸卡的 7.14 倍。暂停与重试也通过专项。 [测伤报告](../artifacts/formation-riftbeast-growth/player-delivery/riftbeast-trial-smoke.json)
+- 同构建正式挑战前三战 142/142、零异常、退出 0。本轮独立 Player 后台执行，截图为空白，以上数值由报告和战斗日志核验。 [正式前三战](../artifacts/formation-riftbeast-growth/campaign/campaign-smoke.json)
+
 ## 2026-11-24 裂兽羁绊联动试玩
 
 - 运行源码 `5097dcfc1c03c196a0f9beb4c9cef854eccfeac4`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,446,473 字节、BuildReport 0 错误、退出 0。构建日志有编辑器 Burst 编译服务启动失败的消息，Player 构建仍完成。Runtime DLL SHA-256 `06600535717FE68DEAE187B0BEECAA213BE52A1D9B0525BC7661D5AC3F10DCE6`。 [构建日志](../artifacts/formation-riftbeast-trial/build.log)
