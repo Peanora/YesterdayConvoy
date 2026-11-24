@@ -19,6 +19,11 @@ namespace YesterdayConvoy
             return u!=null&&u!=lead&&Tagged(u,"同频")?u:Units.FirstOrDefault(f=>f.Enabled&&f!=lead&&Tagged(f,"同频"));
         }
         bool IsResonanceMember(FormationFighter u)=>u==ResonanceLeader()||u==ResonancePartner();
+
+        bool IsRiftbeastSaintResonancePair(FormationFighter leader, FormationFighter partner) =>
+            leader?.Alive == true && partner?.Alive == true && Key(leader) == "B22" && Key(partner) == "B13" &&
+            Campaign.Equipment(leader.Instance).Any(item => BadgeTag(item.Key) == "同频");
+
         void Beat(FormationFighter source,float amount,bool skill)
         {
             int l=Level("同频");if(l<2)return;var leader=ResonanceLeader();var partner=ResonancePartner();
@@ -35,8 +40,7 @@ namespace YesterdayConvoy
             {
                 resonanceBeats -= 4;
                 int recovery = l >= 5 ? 5 : l >= 4 ? 3 : l >= 3 ? 2 : 1;
-                if (Key(leader) == "B22" && Key(partner) == "B13" &&
-                    Campaign.Equipment(leader.Instance).Any(item => BadgeTag(item.Key) == "同频"))
+                if (IsRiftbeastSaintResonancePair(leader, partner))
                     recovery = RiftbeastSaintResonanceSP;
                 GainSP(leader, recovery, echo: true);
                 GiveBuff(leader,"haste",l>=5?.55f:l>=4?.65f:l>=3?.75f:.85f,999);

@@ -88,6 +88,7 @@ namespace YesterdayConvoy
             "TAL" when Campaign.TalulahCost == 5 =>
                 "火雨：全场至多8人，6段各260%攻击力法伤；8秒灼烧，每秒50%。火雨结束后恢复普攻。三星令本次灼烧的一半转为真伤，并获得整合三星终局奖励。",
             "B21" => SuiClawDescription,
+            "B22" => spec.Effect + $"达到8层且激活6连击与2同频后，戴同频徽章的裂兽领奏、圣徒伴奏时，异响加速的切割起手间隔下限为{FormationBattleModel.TrainedRiftbeastSkillInterval:0.##}秒。",
             _ => spec.Effect
         };
 

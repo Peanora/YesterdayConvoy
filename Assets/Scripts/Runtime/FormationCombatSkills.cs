@@ -9,6 +9,7 @@ namespace YesterdayConvoy
         internal const float WisadelShellInterval = 1.1f;
         internal const float WisadelShellMinimumFlight = .5f;
         internal const float RiftbeastSkillInterval = 3.5f;
+        internal const float TrainedRiftbeastSkillInterval = 2.75f;
         const int RiftbeastHeavyStrikeLayers = 8;
         const float RiftbeastHeavyStrikeMultiplier = 2.4f;
         const int TalulahRainDuration = 8;
@@ -23,7 +24,7 @@ namespace YesterdayConvoy
         {
             var s=State(u);string k=Key(u);var main=Carry;
             if(s.Spec==null||(!free&&target==null))return false;
-            if(k=="B22"&&Clock+1e-8<u.LastSkillAt+RiftbeastSkillInterval)return false;
+            if (k == "B22" && Clock + 1e-8 < u.LastSkillAt + RiftbeastCastInterval(u)) return false;
             if(k=="B21"&&s.BusyUntil+1>Clock&&s.Casts>0)return false;
             if(k=="WIS"&&Campaign.WisadelSkill==2&&Buff(u,"wisadel")>0)return false;
             if (!free && (k is "M25" or "B10") && target.HasBossHealthPhases &&
@@ -197,6 +198,11 @@ namespace YesterdayConvoy
             });
             return true;
         }
+
+        float RiftbeastCastInterval(FormationFighter fighter) =>
+            Campaign.RiftbeastGrowthLayers >= RiftbeastHeavyStrikeLayers && Level("连击") >= 6 && Level("同频") >= 2 &&
+            Buff(fighter, "haste") > 0 && fighter == ResonanceLeader() && IsRiftbeastSaintResonancePair(fighter, ResonancePartner())
+                ? TrainedRiftbeastSkillInterval : RiftbeastSkillInterval;
 
         void FinishRiftbeastSkill(FormationFighter fighter, FormationDefender originalTarget, bool usedHaste)
         {

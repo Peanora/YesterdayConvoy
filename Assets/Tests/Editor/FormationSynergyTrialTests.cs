@@ -142,12 +142,14 @@ namespace YesterdayConvoy.Tests
             Assert.That(quickestControlAction, Is.EqualTo(1f).Within(.001f));
             Assert.That(controlCasts, Is.EqualTo(control.SkillCasts.Count(cast => cast.UnitId == "B22")));
             Assert.That(linkedCasts, Is.EqualTo(linked.SkillCasts.Count(cast => cast.UnitId == "B22")));
-            foreach (var model in new[] { linked, control })
+            foreach (var (model, minimumGap) in new[] { (linked, 2.75), (control, 3.5) })
             {
                 var times = model.SkillCasts.Where(cast => cast.UnitId == "B22").Select(cast => cast.At).ToArray();
                 Assert.That(times.Length, Is.GreaterThan(1));
                 var gaps = times.Skip(1).Zip(times, (later, earlier) => later - earlier);
-                Assert.That(gaps.Min(), Is.GreaterThanOrEqualTo(3.5 - .0001));
+                double shortestGap = gaps.Min();
+                Assert.That(shortestGap, Is.GreaterThanOrEqualTo(minimumGap - .0001));
+                if (model == linked) Assert.That(shortestGap, Is.LessThan(3.5));
             }
             Assert.That(RiftbeastGrowthGrade(linked), Is.EqualTo(3));
             Assert.That(RiftbeastGrowthGrade(control), Is.Zero);
