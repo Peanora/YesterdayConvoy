@@ -1,5 +1,11 @@
 # 验证证据与回归
 
+## 2026-11-24 战斗顶栏与裂兽伤害排行
+
+- Windows 运行源码 `d8b6846f374eb595c02e9959f3334f20899cedce`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,459,929 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `4FD01624388313226C6AE5C711F7C66AE84123CC734F3A7559EE544474940161`。完整 EditMode 1239/1239。 [构建日志](../artifacts/formation-combat-hud-refresh/build.log) · [EditMode](../artifacts/formation-combat-hud-refresh/edit.xml)
+- D3D11 Windows Player 裂兽测伤专项 50/50、正式前三战 142/142，均零异常、退出 0。暂停和结算的排行使用同一批角色数据。完整组结算七行，裂兽 63,781.54 排第一，「圣徒 · 赐福」独立记录 3,312。裸卡组只有裂兽一行，共 8,931.15。行合计与全队扣血账一致。 [测伤报告](../artifacts/formation-combat-hud-refresh/player/riftbeast-trial-smoke.json) · [前三战](../artifacts/formation-combat-hud-refresh/campaign/campaign-smoke.json)
+- 同构建正常窗口通过菜单进入完整构筑并实际开战、暂停。目视核对左上关卡信息和右上计时的浅灰面板，守军与计时左缘同下面排行对齐。暂停按钮切为「继续」，计时和排行同时留在画面右侧。
+
 ## 2026-11-24 裂兽本局成长与单靶测伤
 
 - Windows 运行源码 `15e056f158780caa4bcf00168760a0caad662d12`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,455,666 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `2E79B1CBD5BCFE4D6D6ECA83AC930E59F7AEB459709A87A8CE15F097E4AAFB68`。原 Windows Player 正在运行，本轮在 `Builds/Windows-RiftbeastGrowth` 构建。 [构建日志](../artifacts/formation-riftbeast-growth/build-delivery.log)
