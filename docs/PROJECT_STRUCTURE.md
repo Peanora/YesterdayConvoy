@@ -6,8 +6,8 @@
 
 | 位置 | 内容 |
 | --- | --- |
-| `Assets/Scripts/Runtime/Formation/Board` | 棋盘控制器、对局模型、地形与部署 |
-| `Assets/Scripts/Runtime/Formation/Combat` | 攻击、伤害、角色技能、守军与羁绊结算 |
+| `Assets/Scripts/Runtime/Formation/Board` | 棋盘控制器、布局、地形与部署 |
+| `Assets/Scripts/Runtime/Formation/Combat` | 对局模型、攻击、伤害、角色技能、守军与羁绊结算 |
 | `Assets/Scripts/Runtime/Formation/Campaign` | 三个位面流程、遭遇、战备规则与守军编制 |
 | `Assets/Scripts/Runtime/Formation/Operations` | 商店、备战、运营界面与奖励选择 |
 | `Assets/Scripts/Runtime/Formation/Presentation` | 镜头、动作、血条、特效与战斗表现 |

@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-24 脚本与美术目录整理
+
+- 使用 Unity AssetDatabase 移动 406 个脚本和 22 个美术目录。迁移前后核对了 2,838 个原 `.meta`、1,748 个美术文件和 937 个 `Resources` 资源入口。脚本保持原程序集边界。仓库静态检查通过，覆盖 17,761 个跟踪文件。
+- Unity 6000.6.5f1 素材源校验通过，含 142 份运行清单和 5,297 张源 PNG。完整 EditMode **1248/1248**。D3D11 非批处理正式棋盘 PlayMode **6/6**，覆盖地形和透明门引用、角色显示、招募、部署及暂停。首轮批处理 **4/6**，两项截图用例因批处理不执行 `WaitForEndOfFrame` 中断。 [素材校验](../artifacts/project-organization/art-source.log) · [EditMode](../artifacts/project-organization/editmode.xml) · [PlayMode](../artifacts/project-organization/formation-playmode-graphics.xml)
+- Windows x64 Development 运行源码 `c4e9022eda684e486cb2dbe1369a572eb4efd01a`。构建 **1,399,465,128 字节、0 错误、退出 0**，包含 5,516 个运行美术文件。Runtime DLL SHA256 为 `038A312C677A8EFE97E3C5D59DAE44FE4ACD9C442AB6DD2282FC623B79989828`。D3D11 独立 Player 正式前三战 **142/142、0 异常、退出 0**。 [构建日志](../artifacts/project-organization/build.log) · [Windows Player 记录](../artifacts/project-organization/player/campaign-smoke.json)
+- 本轮 Windows 取证参数误写，默认输出覆盖了 11 月 18 日本地 `artifacts/formation-combat-view/player` 中的 14 个文件，未找到该批原件的备份。本轮证据已归入 `artifacts/project-organization/player`。11 月 18 日 QA 引用的 `player-1280` 与 `player-1600` 两份 **71/71** 报告仍可核对。
+
 ## 2026-11-24 裂兽连击补击回技力
 
 - Windows 运行源码 `71283c8e4eec561e4f330ccc6ac0ba219a1daf2e`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,460,582 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `A5D7C9372948E5CE2AA746D60AC4D142B0159F495C050977F2905687C7FB4B45`。EditMode 1248/1248，含四档逐段检查补击发放、裂兽额外回复和普通成员原有回复。 [构建日志](../artifacts/formation-riftbeast-combo-sp/build.log) · [EditMode](../artifacts/formation-riftbeast-combo-sp/edit.xml)

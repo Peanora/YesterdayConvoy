@@ -1,5 +1,10 @@
 # 当前工程状态
 
+## 2026-11-24 脚本与美术目录整理
+
+- 将 406 个平铺脚本按职责归位。正式棋盘在 `Runtime/Formation` 下按棋盘、对局战斗、战役、运营、表现和取证组织。地图美术集中到 `Environment/Formation` 与 `Environment/Shared`，特效按进攻方、守军与共享归位。 [工程目录](PROJECT_STRUCTURE.md)
+- Unity 素材与场景校验通过，EditMode **1248/1248**、正式棋盘 PlayMode **6/6**、Windows 正式前三战 **142/142**。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-11-24-脚本与美术目录整理)
+
 ## 2026-11-24 裂兽连击补击回技力
 
 - 裂兽在 6 连击和 8 连击时每次补击分别回复 2 点和 3 点自然技力。连击详情和完整构筑提示说明了额外回复。
