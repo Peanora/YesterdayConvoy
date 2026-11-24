@@ -9,6 +9,7 @@ namespace YesterdayConvoy
     {
         const string RiftbeastTrialFlag = "-formationRiftbeastTrialEvidence";
         const string RiftbeastTrialClipsFlag = "-formationRiftbeastTrialClips";
+        const int ExpectedRiftbeastTrialSeconds = 30;
         static bool RiftbeastTrialRequested => Array.IndexOf(Environment.GetCommandLineArgs(), RiftbeastTrialFlag) >= 0;
 
         [Serializable]
@@ -65,7 +66,7 @@ namespace YesterdayConvoy
             yield return ResolveChoices();
             yield return WaitForStrategyUi(() => !controller.FormationDecisionVisible, "The opening choice has closed");
             bool useMouse = Application.platform == RuntimePlatform.WindowsPlayer && StrategyUiWindow() != IntPtr.Zero;
-            result.scope = "Authored FormationBattle Windows Player. Fully trained and solo four-star Riftbeast presets fight the same guard for 60 simulated seconds. " +
+            result.scope = $"Authored FormationBattle Windows Player. Fully trained and solo four-star Riftbeast presets fight the same guard for {ExpectedRiftbeastTrialSeconds} simulated seconds. " +
                 "First damage and cast observations run at normal speed. The remainder advances the real battle simulation. Damage measures actual guard HP loss. " +
                 (useMouse ? "Menu and start accept Windows mouse input." : "Selection and start use the production controller commands.");
 
@@ -108,7 +109,8 @@ namespace YesterdayConvoy
                 var guard = model.Defenders.Single();
                 Assert(guard.ArtId == "D02" && model.Terrain.CanPlaceDefender(guard.Position) &&
                     Mathf.Approximately(guard.MaxHealth, 250000) && Mathf.Approximately(guard.Armor, 60) &&
-                    Math.Abs(model.LimitSeconds - 60) < .001, id + " uses the 60-second durable guard test");
+                    Math.Abs(model.LimitSeconds - ExpectedRiftbeastTrialSeconds) < .001,
+                    $"{id} uses the {ExpectedRiftbeastTrialSeconds}-second durable guard test");
                 var guardSetup = (guard.ArtId, guard.Position, guard.MaxHealth, guard.Attack, guard.Armor, guard.Interval, guard.Range,
                     guard.MagicResistance);
                 if (link) { linked = model; linkedBeast = bear; linkedGuard = guardSetup; }
@@ -196,10 +198,10 @@ namespace YesterdayConvoy
                 stage.firstCastTimes = castTimes.Take(8).ToArray();
                 stage.shortestCastGap = castTimes.Skip(1).Zip(castTimes, (later, earlier) => later - earlier).DefaultIfEmpty(0).Min();
                 stage.resonanceEvents = model.BattleEvents.Where(line => line.Contains(":同频:")).ToArray();
-                Assert(model.Phase == FormationPhase.Lost && Math.Abs(model.Clock - 60) < .001 && guard.Alive &&
+                Assert(model.Phase == FormationPhase.Lost && Math.Abs(model.Clock - ExpectedRiftbeastTrialSeconds) < .001 && guard.Alive &&
                     stage.personalDamage > 0 && stage.effectiveSkillCasts >= 2 && stage.shortestCastGap >= 3.5 - .0001 &&
                     stage.trainingGrade == (link ? 3 : 0),
-                    id + " measures ordinary combat for the full 60 seconds with a surviving target");
+                    $"{id} measures ordinary combat for the full {ExpectedRiftbeastTrialSeconds} seconds with a surviving target");
                 Assert(Math.Abs(stage.teamDamage - stage.targetHealthLoss) < 2 &&
                     stage.saintGrantedDamage >= 0 && (link
                         ? stage.saintGrantedDamage > 0 && stage.personalDamage > model.Units.Where(unit => unit != bear).Max(unit => unit.DamageDone)

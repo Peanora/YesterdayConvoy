@@ -34,7 +34,7 @@ namespace YesterdayConvoy
             ApprovedUi.Border(phase, ApprovedUi.Rule);
             GUI.Label(new Rect(27, 17, 210, 20), node,
                 approvedShop.LoopText(15, TextAnchor.MiddleLeft, ApprovedUi.Ink, 700));
-            GUI.Label(new Rect(27, 37, 210, 16), riftbeastTrial ? "60 秒单靶测伤" : "清空守军后进入蓝门",
+            GUI.Label(new Rect(27, 37, 210, 16), riftbeastTrial ? $"{Model.LimitSeconds:0} 秒单靶测伤" : "清空守军后进入蓝门",
                 approvedShop.LoopText(11, TextAnchor.MiddleLeft, ApprovedUi.Muted));
 
             var status = new Rect(ApprovedUi.RecruitList.x, 12, 155, phase.height);

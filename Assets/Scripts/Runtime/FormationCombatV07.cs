@@ -283,7 +283,7 @@ namespace YesterdayConvoy
             if (Campaign.SynergyTrial?.IsRiftbeastTrial == true)
             {
                 PlaceSingleGuard("D02");
-                LimitSeconds = 60;
+                LimitSeconds = 30;
                 var guard = Defenders[0];
                 var state = State(guard);
                 guard.Health = guard.MaxHealth = state.LowestHealth = 250000;

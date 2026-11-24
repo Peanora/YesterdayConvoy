@@ -12,6 +12,7 @@ namespace YesterdayConvoy.Tests
     public sealed class FormationSynergyTrialTests
     {
         const int Seed = 20261117;
+        const int ExpectedRiftbeastTrialSeconds = 30;
         const BindingFlags SessionCommand = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic;
         FormationBattleTerrainLayout terrain;
 
@@ -51,7 +52,7 @@ namespace YesterdayConvoy.Tests
             var controlBeast = control.Units.Single(unit => unit.ArtId == "B22");
 
             Assert.That(linkedRun.CurrentNode, Is.SameAs(controlRun.CurrentNode));
-            Assert.That(linked.LimitSeconds, Is.EqualTo(60).And.EqualTo(control.LimitSeconds));
+            Assert.That(linked.LimitSeconds, Is.EqualTo(ExpectedRiftbeastTrialSeconds).And.EqualTo(control.LimitSeconds));
             Assert.That(linkedRun.HasBlockingChoice || controlRun.HasBlockingChoice, Is.False);
             Assert.That(linked.Units.Select(unit => unit.ArtId), Is.EquivalentTo(new[] { "B22", "B13", "M20", "B23", "M17", "B10" }));
             Assert.That(linked.Units.Where(unit => unit != linkedBeast).All(unit => unit.Enabled && unit.Star == 1), Is.True);
@@ -85,24 +86,29 @@ namespace YesterdayConvoy.Tests
         }
 
         [Test]
-        public void RiftbeastTrialMeasuresPersonalDamageAcrossTheSameSixtySeconds()
+        public void RiftbeastTrialMeasuresPersonalDamageAcrossTheSameThirtySeconds()
         {
             var (_, linked) = Start("riftbeast-link");
             var (_, control) = Start("riftbeast-control");
             Assert.That(linked.StartBattle(), Is.True);
             Assert.That(control.StartBattle(), Is.True);
 
+            const float sampleInterval = .5f;
             float quickestLinkedAction = 1;
             float quickestControlAction = 1;
-            for (int i = 0; i < 120; i++)
+            for (var at = sampleInterval; at < ExpectedRiftbeastTrialSeconds; at += sampleInterval)
             {
-                linked.Advance(.5f);
-                control.Advance(.5f);
+                linked.Advance(sampleInterval);
+                control.Advance(sampleInterval);
                 quickestLinkedAction = Mathf.Min(quickestLinkedAction,
                     RiftbeastTrialValue<float>(RiftbeastTrialReadout(linked), "LastActionMultiplier"));
                 quickestControlAction = Mathf.Min(quickestControlAction,
                     RiftbeastTrialValue<float>(RiftbeastTrialReadout(control), "LastActionMultiplier"));
             }
+            Assert.That(linked.Phase, Is.EqualTo(FormationPhase.Fighting));
+            Assert.That(control.Phase, Is.EqualTo(FormationPhase.Fighting));
+            linked.Advance(sampleInterval);
+            control.Advance(sampleInterval);
 
             var linkedReadout = RiftbeastTrialReadout(linked);
             var controlReadout = RiftbeastTrialReadout(control);
@@ -114,7 +120,7 @@ namespace YesterdayConvoy.Tests
             var controlBeast = control.Units.Single();
             float linkedDamage = RiftbeastTrialValue<float>(linkedReadout, "PersonalDamage");
             float controlDamage = RiftbeastTrialValue<float>(controlReadout, "PersonalDamage");
-            Assert.That(linked.Clock, Is.EqualTo(60).Within(.001));
+            Assert.That(linked.Clock, Is.EqualTo(ExpectedRiftbeastTrialSeconds).Within(.001));
             Assert.That(control.Clock, Is.EqualTo(linked.Clock).Within(.001));
             Assert.That(linked.Phase, Is.EqualTo(FormationPhase.Lost));
             Assert.That(control.Phase, Is.EqualTo(FormationPhase.Lost));
