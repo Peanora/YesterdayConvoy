@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-24 裂兽羁绊联动试玩
+
+- 运行源码 `5097dcfc1c03c196a0f9beb4c9cef854eccfeac4`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,446,473 字节、BuildReport 0 错误、退出 0。构建日志有编辑器 Burst 编译服务启动失败的消息，Player 构建仍完成。Runtime DLL SHA-256 `06600535717FE68DEAE187B0BEECAA213BE52A1D9B0525BC7661D5AC3F10DCE6`。 [构建日志](../artifacts/formation-riftbeast-trial/build.log)
+- 完整 EditMode 1238/1238。两项专项分别验证两组站位、卡牌星级、守军面板与唯一佩戴差异，以及实际战斗中技能段计拍、补击半拍、异响事件和动作倍率。在共同的前 21 秒，联动组施法 3 次，对照组 2 次。仓库检查通过 17,725 个跟踪文件。 [EditMode](../artifacts/formation-riftbeast-trial/edit-final.xml)
+- 同版 1280×720 D3D11 Player 裂兽两组专项 33/33，正式挑战前三战 142/142，均零异常、退出 0。专项通过正式控制器入口选关、开战，前几次触发按正常速度运行，随后推进战斗时钟到自然结算。两组均触发 5 次裂兽补击且完成进门。联动组技能计 12 拍、补击计 2.5 拍、异响 7 次，第二、三次施法分别在 13.75、18.25 秒，实测动作倍率 ×0.85。对照组两类拍点和异响均为 0，相同两次施法分别在 15.25、21.25 秒，倍率 ×1.00。重试保留当前对照预设并清空本场计数。 [专项报告](../artifacts/formation-riftbeast-trial/player/riftbeast-trial-smoke.json) · [联动实机](../artifacts/formation-riftbeast-trial/player/01-linked-cast.png) · [对照实机](../artifacts/formation-riftbeast-trial/player/02-combo-only-cast.png) · [正式挑战](../artifacts/formation-riftbeast-trial/campaign/campaign-smoke.json)
+- 同版常规启动的游戏窗口另外走过「菜单 → 羁绊试玩 → 裂兽 · 连击 × 同频 → 开始进攻」。联动组以正常速度完成蓝门胜利并显示 7 次异响。随后从结算打开对照入口，确认同频徽章在装备栏，并通过开战按钮进入对照战斗。
+
 ## 2026-11-23 顶部抉择抽屉
 
 - 运行源码 `ef6a5d803a4d9fb7e55145379ac60265c2b8e579`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,429,710 字节、0 错误、退出 0。Runtime DLL SHA-256 `7F58487C853CFDFFFCF1944FF9814BE615FF0DF3AE40FD9384484E2C37D33FA6`。同源码完整 EditMode **1236/1236**、正式挑战场景定向 PlayMode **1/1**。最初包含截图用例的无图形 PlayMode 运行卡在场景加载后的用例阶段，已停止。 [构建日志](../artifacts/formation-decision-drawer/build-verified.log) · [EditMode](../artifacts/formation-decision-drawer/edit-verified.xml) · [PlayMode](../artifacts/formation-decision-drawer/play-verified.xml)
