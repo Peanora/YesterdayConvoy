@@ -195,12 +195,11 @@ namespace YesterdayConvoy
                 stage.personalDps = stage.personalDamage / (float)stage.battleSeconds;
                 stage.outcome = model.Phase.ToString();
                 var castTimes = model.SkillCasts.Where(cast => cast.Instance == bear.Instance).Select(cast => cast.At).ToArray();
-                stage.firstCastTimes = castTimes.Take(8).ToArray();
+                stage.firstCastTimes = castTimes;
                 stage.shortestCastGap = castTimes.Skip(1).Zip(castTimes, (later, earlier) => later - earlier).DefaultIfEmpty(0).Min();
                 stage.resonanceEvents = model.BattleEvents.Where(line => line.Contains(":同频:")).ToArray();
-                float minimumCastGap = link ? FormationBattleModel.TrainedRiftbeastSkillInterval : FormationBattleModel.RiftbeastSkillInterval;
                 Assert(model.Phase == FormationPhase.Lost && Math.Abs(model.Clock - ExpectedRiftbeastTrialSeconds) < .001 && guard.Alive &&
-                    stage.personalDamage > 0 && stage.effectiveSkillCasts >= 2 && stage.shortestCastGap >= minimumCastGap - .0001 &&
+                    stage.personalDamage > 0 && stage.effectiveSkillCasts >= 2 && stage.shortestCastGap > 0 &&
                     stage.trainingGrade == (link ? 3 : 0),
                     $"{id} measures ordinary combat for the full {ExpectedRiftbeastTrialSeconds} seconds with a surviving target");
                 Assert(Math.Abs(stage.teamDamage - stage.targetHealthLoss) < 2 &&
@@ -209,8 +208,7 @@ namespace YesterdayConvoy
                         : Mathf.Approximately(stage.saintGrantedDamage, 0) && Mathf.Approximately(stage.personalDamage, stage.teamDamage)),
                     id + " reconciles actual target health loss with attributed damage and Riftbeast leads damage");
                 Assert(link
-                    ? stage.heavyStrikes >= 6 && stage.shortestCastGap < FormationBattleModel.RiftbeastSkillInterval &&
-                        stage.comboTriggers > 0 && stage.skillBeats > 0 && stage.comboBeats > 0 && stage.resonanceTriggers > 0 &&
+                    ? stage.heavyStrikes >= 6 && stage.comboTriggers > 0 && stage.skillBeats > 0 && stage.comboBeats > 0 && stage.resonanceTriggers > 0 &&
                         stage.resonanceEvents.Length == stage.resonanceTriggers &&
                         stage.resonanceEvents.All(line => line.EndsWith(":" + bear.Instance, StringComparison.Ordinal)) &&
                         stage.actionDurationMultiplier < 1

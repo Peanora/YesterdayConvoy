@@ -226,21 +226,21 @@ namespace YesterdayConvoy.Tests
             model.SetAnimationProfile("B22", profile); Enter(model); var actor = model.Units.Single();
             actor.SkillCharge = actor.SkillRequired; Advance(model, .025f);
             var first = model.PresentationActions.Single(action => action.Skill);
-            actor.SkillCharge = actor.SkillRequired; Advance(model, 3.4f);
+            actor.SkillCharge = actor.SkillRequired; Advance(model, .95f);
             Assert.That(model.SkillCasts.Count, Is.EqualTo(1));
-            Advance(model, .15f);
+            Advance(model, .10f);
             Assert.That(model.SkillCasts.Count, Is.EqualTo(2));
             var second = model.PresentationActions.Single(action => action.Skill && action != first);
-            Assert.That(second.At - first.At, Is.GreaterThanOrEqualTo(3.5 - .0001));
+            Assert.That(second.At - first.At, Is.EqualTo(1).Within(.026), "A filled skill can start as soon as the normal action lock clears.");
             Assert.That(second.At, Is.LessThan(first.ContactAt), "The first cast is still waiting for its source contact.");
             Assert.That(actor.DamageDone, Is.Zero);
 
-            Advance(model, 1.4f);
+            Advance(model, (float)(second.ContactAt - model.Clock - .05));
             Assert.That(actor.DamageDone, Is.EqualTo(actor.Attack * 4 * .55f).Within(.02));
-            Assert.That(model.Hits.Count(hit => hit.Skill && !hit.Heal && hit.FromId == actor.Id), Is.EqualTo(4));
-            Advance(model, 3.75f);
+            Assert.That(model.Hits.Count(hit => hit.Action == first), Is.EqualTo(4));
+            Advance(model, 1f);
             Assert.That(actor.DamageDone, Is.EqualTo(actor.Attack * 4 * (.55f + .57f)).Within(.02));
-            Assert.That(model.Hits.Count(hit => hit.Skill && !hit.Heal && hit.FromId == actor.Id), Is.EqualTo(4));
+            Assert.That(model.Hits.Count(hit => hit.Action == second), Is.EqualTo(4));
         }
 
         [Test]

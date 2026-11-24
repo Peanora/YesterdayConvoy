@@ -714,7 +714,7 @@ namespace YesterdayConvoy.Tests
             var gaps=casts.Skip(1).Zip(casts,(later,earlier)=>later-earlier).ToArray();
             TestContext.WriteLine($"RIPPER_RUNTIME casts={casts.Length}; mature_gap={gaps.DefaultIfEmpty(0).Min():0.000}..{gaps.DefaultIfEmpty(0).Max():0.000}");
             Assert.That(gaps.Length,Is.GreaterThanOrEqualTo(6));
-            Assert.That(gaps.Min(),Is.InRange(3.5-.0001,3.6));
+            Assert.That(gaps.Min(), Is.LessThan(2.75), "Full charge can start another cut before the removed fixed delay.");
         }
 
         [TestCase("B22", "B13", "徽章:同频", 5)]
