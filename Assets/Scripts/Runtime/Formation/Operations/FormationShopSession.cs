@@ -92,7 +92,7 @@ namespace YesterdayConvoy
                     : starting.Select(id => new ShopTrialModel.Piece { Id = id,
                         Star = trial?.IsRiftbeastTrial == true && id == FormationSynergyTrial.RiftbeastCardId ? 4 :
                             trial?.Trait.Id == "泥岩" && FormationCampaignRun.HasNativeTrait(id, "泥岩") ? 3 : 1 }).ToArray();
-                Shop.Preset(pieces, Array.Empty<string>(), level: Math.Max(3, pieces.Length), xp: 0, gold: 8);
+                Shop.Preset(pieces, Array.Empty<string>(), level: trial?.Trait.Id == "泥岩" ? 9 : Math.Max(3, pieces.Length), xp: 0, gold: 8);
                 if (trial?.IsRiftbeastTrial == true)
                 {
                     var riftbeast = Shop.Bench.Single(piece => piece.Id == FormationSynergyTrial.RiftbeastCardId);
