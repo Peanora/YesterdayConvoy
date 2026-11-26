@@ -1,5 +1,14 @@
 # 验证证据与回归
 
+## 2026-11-26 v0.8 本地集成与深池档位
+
+- 本地运行源码 94defb04d29c4b2d97d079b3c490068a7ebaa82e，包含霍利屹 PR #116 的 630ebd2b 和本地地图拆分分支 75cdb559 的历史。仓库静态检查通过，覆盖 18,618 个跟踪文件。核对 811 个新增美术和数据路径的 Git 对象和元数据一致，四张保存地图内容一致，主场景只增蒸汽卡牌引用。
+- Unity 6000.6.5f1 完整 EditMode **1302/1302**，深池 4／5／6／7 人边界用例同时检查燎烧伤害、余烬增幅、回技力和永恒灼烧，另有 7 人入场生命锁定和增援用例。D3D11 图形 PlayMode **12/12**，包括准备、侦察、战斗切图、拖放布阵、蒸汽重拳、肩炮、死亡和标准 8 秒返场。两轮零失败、零跳过。 [EditMode XML](../artifacts/formation-v08-local-integration/editmode.xml) · [PlayMode XML](../artifacts/formation-v08-local-integration/playmode.xml)
+- Windows x64 Development 构建 **1,404,895,889 字节、0 错误、退出 0**。144 份清单、5,753 张已处理纹理，默认 D3D11。构建后还原 Unity 本次自动序列化的等价图形设置。运行 DLL SHA-256 为 6C19C59E6571CBA325CB159B9BE6E74397AC180CA18A120BAE2B5C5DE439D958。 [构建日志](../artifacts/formation-v08-local-integration/build.log)
+- 独立 Player 正式前三战 **142/142**、切图 **76/76**、22 羁绊样板 **152/152**、裂兽测伤 **50/50**。全部进程退出 0，零托管异常。30 秒完整裂兽自身伤害 48,430.60、13 次有效切割、12 次重斩，裸卡对照自身伤害 3,984.32。 [正式前三战](../artifacts/formation-v08-local-integration/campaign/campaign-smoke.json) · [切图](../artifacts/formation-v08-local-integration/map-variants/map-variants-smoke.json) · [羁绊](../artifacts/formation-v08-local-integration/synergies/synergy-smoke.json) · [裂兽](../artifacts/formation-v08-local-integration/riftbeast/riftbeast-trial-smoke.json)
+- 战前抉择同一构建复跑 **180/180**、退出 0。隐藏启动时未捕捉到抽屉绘制，普通窗口首轮通过两次升费后漏掉了一次锁费卡点击。无边框窗口复跑调用生产抽屉和指针处理器，通过升费、锁费、伊比利亚双选、军需、画境及主驾驶各项检查。系统鼠标和键盘只完成部分覆盖。 [复跑报告](../artifacts/formation-v08-local-integration/decisions-windowed-retry/decision-drawer-smoke.json)
+- 同一 EXE 实录三档蒸汽、标准返场和五费塔露拉，1280×720／60fps，时长 16／21.47／22 秒，退出 0。核对起降后肩炮命中、死亡期间的原动作与实际返场、塔露拉横向火浪和前排命中。用高生命展示靶及预置演示条件。全路线长局平衡、缩短返场的战备组合及第二台电脑尚未验收。 [录像清单](../artifacts/formation-v08-local-integration/showcase/manifest.json)
+
 ## 2026-11-25 蒸汽骑士 V2 与火雨阻挡
 
 - 用户确认“按 V2 接入”，沿用 `codex/v08-balance-synergies-20261125` 和 PR #116。仅本轮角色与战斗规则接入；未更改保存场景、Prefab、Packages或项目设置。既存 `.vscode/` 保留；Unity测试临时场景不提交。
