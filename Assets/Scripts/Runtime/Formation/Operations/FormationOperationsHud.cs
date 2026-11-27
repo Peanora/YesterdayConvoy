@@ -287,7 +287,7 @@ namespace YesterdayConvoy
             if (Campaign.RankedDifficulty)
             {
                 if (OperationsButton(context, $"难度 {Campaign.Difficulty:00}"))
-                    formationDifficultyBriefOpen = true;
+                    formationStartPage = FormationStartPage.Brief;
             }
             else
                 OperationsLabel(context,

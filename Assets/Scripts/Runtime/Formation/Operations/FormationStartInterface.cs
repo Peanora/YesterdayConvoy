@@ -14,11 +14,19 @@ namespace YesterdayConvoy
         static readonly Color StartGold = new Color32(223, 190, 126, 255);
         static readonly string[] StartStrengthNames = { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ" };
 
+        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief }
+
+        static readonly Color TitlePrimarySurface = new Color32(31, 27, 23, 255);
+        static readonly Color TitleSecondarySurface = new Color32(28, 26, 24, 230);
+        static readonly Color TitleRule = new Color32(102, 87, 65, 255);
+
         FormationDifficultyProgress formationProgress;
-        bool formationStartOpen, formationTrainingOpen, formationDifficultyBriefOpen;
+        FormationStartPage formationStartPage;
+        Texture2D formationTitleArtwork;
         int formationDifficultySelection = 1;
 
-        internal bool FormationStartOverlayVisible => formationStartOpen || formationDifficultyBriefOpen;
+        internal bool FormationStartOverlayVisible => formationStartPage != FormationStartPage.Closed;
+        bool CanContinueFormation => Ready && Campaign?.Finished != true;
         FormationDifficultyProgress FormationProgress => formationProgress ??= FormationDifficultyProgress.Load();
 
         internal void OpenFormationStart(int? suggestedDifficulty = null)
@@ -26,9 +34,7 @@ namespace YesterdayConvoy
             CloseFormationMenu();
             CancelFormationDrag();
             formationDifficultySelection = suggestedDifficulty ?? FormationProgress.HighestUnlocked;
-            formationTrainingOpen = false;
-            formationDifficultyBriefOpen = false;
-            formationStartOpen = true;
+            formationStartPage = FormationStartPage.Title;
         }
 
         internal bool LaunchFormationDifficulty(int difficulty)
@@ -38,9 +44,8 @@ namespace YesterdayConvoy
             int newSeed = Guid.NewGuid().GetHashCode();
             SetNewFormationSession(FormationShopSession.StartChallenge(newSeed, FormationProgress, difficulty),
                 fullCampaign: true);
-            formationStartOpen = false;
-            formationTrainingOpen = false;
-            formationDifficultyBriefOpen = Campaign.DifficultyTags.Count > 0;
+            formationStartPage = Campaign.DifficultyTags.Count > 0
+                ? FormationStartPage.Brief : FormationStartPage.Closed;
             return true;
         }
 
@@ -48,26 +53,32 @@ namespace YesterdayConvoy
         {
             bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             bool cancel = Input.GetKeyDown(KeyCode.Escape);
-            if (formationDifficultyBriefOpen)
+            switch (formationStartPage)
             {
-                if (confirm || cancel) formationDifficultyBriefOpen = false;
-                return;
+                case FormationStartPage.Title:
+                    if (confirm) formationStartPage = FormationStartPage.Difficulty;
+                    else if (cancel && CanContinueFormation) formationStartPage = FormationStartPage.Closed;
+                    break;
+                case FormationStartPage.Training:
+                    if (cancel) formationStartPage = FormationStartPage.Title;
+                    break;
+                case FormationStartPage.Difficulty:
+                    if (cancel)
+                    {
+                        formationStartPage = FormationStartPage.Title;
+                        break;
+                    }
+
+                    int step = Input.GetKeyDown(KeyCode.LeftArrow) ? -1 : Input.GetKeyDown(KeyCode.RightArrow) ? 1 :
+                        Input.GetKeyDown(KeyCode.UpArrow) ? -5 : Input.GetKeyDown(KeyCode.DownArrow) ? 5 : 0;
+                    if (step != 0)
+                        formationDifficultySelection = Mathf.Clamp(formationDifficultySelection + step, 1, FormationDifficulty.MaxLevel);
+                    if (confirm) LaunchFormationDifficulty(formationDifficultySelection);
+                    break;
+                case FormationStartPage.Brief:
+                    if (confirm || cancel) formationStartPage = FormationStartPage.Closed;
+                    break;
             }
-            if (formationTrainingOpen)
-            {
-                if (cancel) formationTrainingOpen = false;
-                return;
-            }
-            if (cancel && Ready && Campaign?.Finished != true)
-            {
-                formationStartOpen = false;
-                return;
-            }
-            int step = Input.GetKeyDown(KeyCode.LeftArrow) ? -1 : Input.GetKeyDown(KeyCode.RightArrow) ? 1 :
-                Input.GetKeyDown(KeyCode.UpArrow) ? -5 : Input.GetKeyDown(KeyCode.DownArrow) ? 5 : 0;
-            if (step != 0)
-                formationDifficultySelection = Mathf.Clamp(formationDifficultySelection + step, 1, FormationDifficulty.MaxLevel);
-            if (confirm) LaunchFormationDifficulty(formationDifficultySelection);
         }
 
         static string FormationDifficultyMultipliers(FormationDifficultyLevel difficulty) =>
@@ -100,31 +111,80 @@ namespace YesterdayConvoy
 
         void DrawFormationStartOverlay()
         {
-            if (formationDifficultyBriefOpen)
+            switch (formationStartPage)
             {
-                DrawFormationDifficultyBrief();
+                case FormationStartPage.Title:
+                    DrawFormationTitle();
+                    return;
+                case FormationStartPage.Brief:
+                    DrawFormationDifficultyBrief();
+                    return;
+            }
+
+            bool training = formationStartPage == FormationStartPage.Training;
+            Fill(BattleRect, StartBackground);
+            Fill(new Rect(0, 0, 1280, 5), StartGold);
+            StartLabel(new Rect(96, 84, 740, 64), training ? "属性加点" : "选择难度", 50, StartInk, 700);
+            StartLabel(new Rect(99, 151, 760, 30), training ? "加点在下一局挑战生效" : "三个位面挑战",
+                20, StartMuted);
+            Fill(new Rect(96, 201, 1088, 1), StartLine);
+
+            if (StartButton(new Rect(96, 633, 179, 47), "返回标题"))
+            {
+                formationStartPage = FormationStartPage.Title;
                 return;
             }
 
-            Fill(BattleRect, StartBackground);
-            Fill(new Rect(0, 0, 1280, 5), StartGold);
-            StartLabel(new Rect(96, 47, 740, 72), "昨日圆车", 56, StartInk, 700);
-            StartLabel(new Rect(99, 117, 760, 28), "三个位面挑战", 20, StartMuted);
-            if (StartButton(new Rect(1062, 74, 122, 38), "退出游戏")) Application.Quit();
-
-            Fill(new Rect(96, 201, 1088, 1), StartLine);
-            if (StartButton(new Rect(96, 155, 154, 46), "选择难度", accent: !formationTrainingOpen))
-                formationTrainingOpen = false;
-            if (StartButton(new Rect(258, 155, 187, 46), $"局外加点  {FormationProgress.AvailablePoints}",
-                accent: formationTrainingOpen))
-                formationTrainingOpen = true;
-
-            if (formationTrainingOpen) DrawFormationStartTraining();
+            if (training) DrawFormationStartTraining();
             else DrawFormationStartDifficulties();
+        }
 
-            if (Ready && Campaign?.Finished != true &&
-                StartButton(new Rect(96, 633, 165, 47), "继续本局"))
-                formationStartOpen = false;
+        void DrawFormationTitle()
+        {
+            if (formationTitleArtwork == null)
+                formationTitleArtwork = Resources.Load<Texture2D>("UI/Title/formation-opening");
+            if (formationTitleArtwork != null)
+                GUI.DrawTexture(BattleRect, formationTitleArtwork, ScaleMode.StretchToFill, false);
+            else
+            {
+                Fill(BattleRect, StartBackground);
+                StartLabel(new Rect(60, 215, 820, 155), "昨日圆车", 91, StartGold, 700);
+            }
+
+            // The opaque main button covers the preview's placeholder while leaving the approved artwork intact.
+            if (TitleButton(new Rect(60, 484, 270, 52), "开始游戏", primary: true))
+            {
+                formationStartPage = FormationStartPage.Difficulty;
+                return;
+            }
+
+            int points = FormationProgress.AvailablePoints;
+            string training = points > 0 ? $"属性加点  ·  {points} 点" : "属性加点";
+            if (TitleButton(new Rect(60, 544, 270, 40), training))
+            {
+                formationStartPage = FormationStartPage.Training;
+                return;
+            }
+
+            if (TitleButton(new Rect(60, 592, 270, 40), "退出游戏"))
+                Application.Quit();
+
+            if (CanContinueFormation && TitleButton(new Rect(342, 484, 156, 52), "继续本局"))
+                formationStartPage = FormationStartPage.Closed;
+        }
+
+        static bool TitleButton(Rect rect, string text, bool primary = false)
+        {
+            bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
+            Color surface = primary ? TitlePrimarySurface : TitleSecondarySurface;
+            Fill(rect, hover ? Color.Lerp(surface, StartGold, .19f) : surface);
+            ApprovedUi.Border(rect, hover ? StartGold : TitleRule);
+            if (primary)
+                Fill(new Rect(rect.x + 4, rect.y + 10, 5, rect.height - 20), StartGold);
+
+            StartLabel(new Rect(rect.x + 24, rect.y, rect.width - 34, rect.height), text,
+                primary ? 25 : 19, StartInk, primary ? 700 : 650);
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
         void DrawFormationStartDifficulties()
@@ -178,7 +238,6 @@ namespace YesterdayConvoy
         void DrawFormationStartTraining()
         {
             Fill(new Rect(96, 226, 1088, 381), StartSurface);
-            StartLabel(new Rect(117, 241, 666, 35), "局外加点", 24, StartInk, 700);
             StartLabel(new Rect(956, 241, 204, 35), $"可用属性点  {FormationProgress.AvailablePoints}",
                 18, StartGold, 650, TextAnchor.MiddleRight);
             int row = 0;
@@ -204,12 +263,9 @@ namespace YesterdayConvoy
                     FormationProgress.TryUpgrade(stat);
             }
 
-            if (StartButton(new Rect(828, 633, 166, 47), "重置加点",
+            if (StartButton(new Rect(1005, 633, 179, 47), "重置加点",
                 FormationDifficultyProgress.TrainingStats.Any(stat => FormationProgress.Ranks(stat) > 0)))
                 FormationProgress.ResetTraining();
-
-            if (StartButton(new Rect(1005, 633, 179, 47), "返回难度", accent: true))
-                formationTrainingOpen = false;
         }
 
         void DrawFormationDifficultyBrief()
@@ -233,7 +289,7 @@ namespace YesterdayConvoy
             }
             if (StartButton(new Rect(817, 554, 201, 48), Ready && !FormationBoardUnfoldActive ? "返回" : "进入整备",
                 accent: true))
-                formationDifficultyBriefOpen = false;
+                formationStartPage = FormationStartPage.Closed;
         }
     }
 }
