@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-28 游戏标题与局外加点
+
+- 运行纹理与确认稿 SHA-256 一致。同版本 Windows 实机核对金色字标、左侧延伸笔画、闸门暖光、轨道及菜单文字。标题按钮运行时绘制，主按钮底板覆盖预览中的静态提示。 [素材来源与字形参考](art/source-records/formation-opening-title.md) · [标题实机](../artifacts/formation-opening-title/01-normal-title.jpg)
+- 真实鼠标走通「属性加点 → 返回标题」「开始游戏 → 选择难度 → 返回标题」「退出游戏」。加点实机使用零余额查看五项训练。EditMode 覆盖扣点、重置和新局快照，本次实机未修改本机进度。另一次正常启动从难度 1 进入 1-1 的战略预案，经系统菜单回到标题并继续同一局，三张预案保持一致。冷启动和已加载 1-1 后的标题退出按钮均返回退出码 0。 [加点实机](../artifacts/formation-opening-title/02-normal-training.jpg) · [难度实机](../artifacts/formation-opening-title/03-normal-difficulty.jpg) · [1-1 实机](../artifacts/formation-opening-title/05-normal-1-1.jpg) · [继续本局](../artifacts/formation-opening-title/07-normal-continued.jpg)
+- Windows x64 Development D3D11 运行源码 `558fc83e294715b67277d0a71cabc26e1d39d813`，构建 **1,412,456,922 字节，0 错误，退出 0**。Unity 6000.6.5f1 EditMode **1319/1319**，独立 Player 前三场 **142/142**，完成 1-3、0 托管异常、退出 0。仓库检查覆盖 18,651 个跟踪文件。 [构建日志](../artifacts/formation-opening-title/build.log) · [EditMode XML](../artifacts/formation-opening-title/editmode.xml) · [Player 回归](../artifacts/formation-opening-title/campaign/campaign-smoke.json)
+- 在 1-1 返回标题并继续本局后，使用 Windows 窗口右上角关闭键，两次复现原生退出异常 `0xc0000005`。Windows 事件与转储无法定位模块。标题内「退出游戏」在冷启动及已进入 1-1 的验证中分别正常退出。 [系统关闭复测日志](../artifacts/formation-opening-title/normal-active-window-close-retry.log)
+
 ## 2026-11-27 正式挑战难度与开始页
 
 - Unity 6000.6.5f1 EditMode **1319/1319**，涵盖评级边界、同档补点、锁档、失败、训练快照、难度 20 遭遇与首领生命阶段、奖励关豁免、治疗、复活和两条增伤合计上限。按合法组合枚举，高档为 1,146 组。D3D11 非批处理 PlayMode **9/9**，含难度选择、简报出现、开局、装备、布阵及蒸汽骑士既有实机回归。另有一轮批处理图形验证因截图用例等待帧尾而停止，使用非批处理结果作为图形验证。 [EditMode XML](../artifacts/formation-difficulty/editmode.xml) · [PlayMode XML](../artifacts/formation-difficulty/playmode.xml)
