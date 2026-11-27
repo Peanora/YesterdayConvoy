@@ -109,6 +109,10 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.MarketVisible, Is.False, "Ordinary preparation starts with the coin drawer collapsed.");
             yield return Market(false);
             AssertNormalBoardUncovered(false);
+            var population = controller.transform.Find("Formation population marker").GetComponent<TextMesh>();
+            Assert.That(population.gameObject.activeInHierarchy, Is.True);
+            Assert.That(population.text, Is.EqualTo("3 / 3"));
+            Assert.That(Vector3.Dot(population.transform.forward, Vector3.down), Is.EqualTo(1).Within(.001f));
             Assert.That(Enumerable.Range(0, 11).All(i => FormationBattleController.FormationLineupRect(i) == Rect.zero), Is.True);
             Assert.That(controller.Model.Units.All(u => controller.ShopBenchModel(u.Instance) == null || !controller.ShopBenchModel(u.Instance).enabled), Is.True, "Deployed actors must not have a duplicate lineup model in the bottom reserve stage.");
             var dock = FormationBattleController.FormationBenchRect;
@@ -125,7 +129,9 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.FormationDisplayedInterest, Is.EqualTo(Math.Min(controller.Shop.InterestCap, controller.Shop.Gold / controller.Shop.InterestDivisor)));
             controller.SetFormationView(true, immediate: true); yield return null;
             AssertNormalBoardUncovered(true);
+            Assert.That(population.gameObject.activeInHierarchy, Is.False);
             controller.SetFormationView(false, immediate: true); yield return null;
+            Assert.That(population.gameObject.activeInHierarchy, Is.True);
             var cameraPose = controller.battleCamera.transform.position;
             controller.ToggleFormationMarket();
             yield return Market(true);
@@ -210,11 +216,14 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.FormationInspectedCardId, Is.Null, "Dragging a body to the bench must not open its detail.");
             Assert.That(controller.Session.Seats.InLineup(bought.Instance), Is.False, "The actual board body can return directly to a reserve slot.");
             Assert.That(controller.Model.EnabledCount, Is.EqualTo(2));
+            yield return null;
+            Assert.That(population.text, Is.EqualTo("2 / 3"));
             controller.ProcessPointer(EventType.MouseDown, controller.FormationPieceRect(bought.Instance).center);
             controller.ProcessPointer(EventType.MouseDrag, target);
             controller.ProcessPointer(EventType.MouseUp, target);
             Assert.That(controller.Model.EnabledCount, Is.EqualTo(3));
             yield return RosterReady();
+            Assert.That(population.text, Is.EqualTo("3 / 3"));
             yield return Capture("playmode-currency-reserve-only-preparation");
 
             string inspected = controller.FormationTraitRows.First().Id;
@@ -228,6 +237,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.BuyOffer(0).Success, Is.False);
             yield return new WaitForSecondsRealtime(.3f);
             Assert.That(controller.CombatViewActive, Is.True, "Pause must retain the battle-only layout.");
+            Assert.That(population.gameObject.activeInHierarchy, Is.False);
             Assert.That(controller.FormationPreparationUiVisible, Is.False, "Traits, reserve slots, gold, XP and operating controls share the hidden preparation layer.");
             Assert.That(controller.InspectFormationTrait(inspected), Is.False);
             controller.ToggleFormationMarket(); controller.SetMarketVisible(true);
@@ -271,6 +281,8 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Shop.Level, Is.EqualTo(4), "The paid four XP and ordinary battle's two XP unlock the fourth population through production settlement.");
             Assert.That(controller.ContinueCampaign(), Is.True);
             yield return null; yield return Market(false);
+            Assert.That(population.gameObject.activeInHierarchy, Is.True);
+            Assert.That(population.text, Is.EqualTo("3 / 4"));
             Assert.That(controller.FormationPreparationUiVisible, Is.True);
             Assert.That(controller.CombatViewActive, Is.False);
             Assert.That(controller.ShopBenchModel(replaced.Instance), Is.Not.Null);
@@ -284,7 +296,13 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Session.Seats.InLineup(replaced.Instance), Is.True);
             Assert.That(controller.Model.EnabledCount, Is.EqualTo(4), "New population is filled directly from reserve onto the board, without a screen lineup slot.");
             yield return RosterReady();
+            Assert.That(population.text, Is.EqualTo("4 / 4"));
             yield return Capture("playmode-currency-four-population");
+            controller.Campaign.AddItem("CROWN");
+            Assert.That(controller.Shop.PopulationCap, Is.EqualTo(5));
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            Assert.That(population.text, Is.EqualTo("4 / 5"));
         }
 
         [UnityTest]
