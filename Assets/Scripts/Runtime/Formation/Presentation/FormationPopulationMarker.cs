@@ -12,6 +12,7 @@ namespace YesterdayConvoy
         static readonly Vector3 PopulationPaintGrid = WorldPoint(new Vector2(-.5f, -.5f));
         static readonly int PopulationPaintAtlas = Shader.PropertyToID("_PopulationPaintAtlas");
         static readonly int PopulationPaintRect = Shader.PropertyToID("_PopulationPaintRect");
+        static readonly int PopulationPaintPigment = Shader.PropertyToID("_PopulationPaintPigment");
         static readonly int PopulationPaintGridOrigin = Shader.PropertyToID("_PopulationPaintGridOrigin");
         static readonly int PopulationPaintGlyphs = Shader.PropertyToID("_PopulationPaintGlyphs");
         static readonly int PopulationPaintCount = Shader.PropertyToID("_PopulationPaintCount");
@@ -51,11 +52,14 @@ namespace YesterdayConvoy
             var rect = new Vector4(PopulationPaintCenter.x - width * .5f,
                 PopulationPaintCenter.z - PopulationPaintHeight * .5f, width, PopulationPaintHeight);
             var grid = new Vector4(PopulationPaintGrid.x, PopulationPaintGrid.z, 0, 0);
+            var pigment = maps.ActiveBoard == FormationBattleMaps.Board.Ice
+                ? new Color(.49f, .495f, .48f) : new Color(.69f, .63f, .54f);
             foreach (var tile in populationPaintTiles)
             {
                 tile.GetPropertyBlock(populationPaintProperties);
                 populationPaintProperties.SetTexture(PopulationPaintAtlas, populationPaintAtlas);
                 populationPaintProperties.SetVector(PopulationPaintRect, rect);
+                populationPaintProperties.SetColor(PopulationPaintPigment, pigment);
                 populationPaintProperties.SetVector(PopulationPaintGridOrigin, grid);
                 populationPaintProperties.SetFloatArray(PopulationPaintGlyphs, populationPaintGlyphs);
                 populationPaintProperties.SetFloat(PopulationPaintCount, glyphCount);

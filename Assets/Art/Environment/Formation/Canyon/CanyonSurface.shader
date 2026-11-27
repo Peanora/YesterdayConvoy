@@ -9,6 +9,7 @@ Shader "YesterdayConvoy/Formation Canyon Surface"
         _TintMix ("Tint strength", Range(0,1)) = 0
         [HideInInspector] _PopulationPaintAtlas ("Population paint coverage", 2D) = "black" {}
         [HideInInspector] _PopulationPaintRect ("Paint area (world XZ)", Vector) = (0,0,0,0)
+        [HideInInspector] _PopulationPaintPigment ("Paint pigment", Color) = (.69,.63,.54,1)
     }
     SubShader
     {
@@ -19,7 +20,7 @@ Shader "YesterdayConvoy/Formation Canyon Surface"
         #pragma target 3.0
         sampler2D _MainTex, _PopulationPaintAtlas;
         float _Cutoff,_Fill,_TintMix;
-        fixed4 _Tint;
+        fixed4 _Tint, _PopulationPaintPigment;
         float4 _PopulationPaintRect, _PopulationPaintGridOrigin;
         float _PopulationPaintCount, _PopulationPaintGlyphs[6];
         struct Input { float2 uv_MainTex; float3 worldPos; float3 worldNormal; };
@@ -43,7 +44,7 @@ Shader "YesterdayConvoy/Formation Canyon Surface"
             coverage *= smoothstep(.65, .93, input.worldNormal.y);
 
             fixed grain = dot(stone, fixed3(.30, .59, .11));
-            fixed3 pigment = fixed3(.69, .63, .54) * (.80 + .23 * grain);
+            fixed3 pigment = _PopulationPaintPigment.rgb * (.80 + .23 * grain);
             return lerp(stone, pigment, coverage * (.86 + .10 * grain));
         }
 
