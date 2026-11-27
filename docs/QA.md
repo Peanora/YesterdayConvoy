@@ -1,5 +1,11 @@
 # 验证证据与回归
 
+## 2026-11-27 正式挑战难度与开始页
+
+- Unity 6000.6.5f1 EditMode **1319/1319**，涵盖评级边界、同档补点、锁档、失败、训练快照、难度 20 遭遇与首领生命阶段、奖励关豁免、治疗、复活和两条增伤合计上限。按合法组合枚举，高档为 1,146 组。D3D11 非批处理 PlayMode **9/9**，含难度选择、简报出现、开局、装备、布阵及蒸汽骑士既有实机回归。另有一轮批处理图形验证因截图用例等待帧尾而停止，使用非批处理结果作为图形验证。 [EditMode XML](../artifacts/formation-difficulty/editmode.xml) · [PlayMode XML](../artifacts/formation-difficulty/playmode.xml)
+- 本地运行源码 `e9fd43cb5d093842b9d4731c139293f3dcaf7f17`。Windows x64 D3D11 Development 构建 **1,406,161,409 字节，0 错误，退出 0**。仓库校验覆盖 18,644 个跟踪文件。独立 Player 的战役前三战 **142/142**，退出 0，零异常。 [构建日志](../artifacts/formation-difficulty/build.log) · [Player 报告](../artifacts/formation-difficulty/player-campaign/campaign-smoke.json)
+- 同一 EXE 无验证参数启动。用真实鼠标查看难度 20 的锁定状态和倍率，再打开五项加点。回选难度 1 后用回车进 1-1，看到正常战略预案。高档使用受控阵容校验，20 档自然长局胜率待试玩。 [开始页](../artifacts/formation-difficulty/start-menu.jpg) · [加点页](../artifacts/formation-difficulty/start-training.jpg) · [1-1 开局](../artifacts/formation-difficulty/start-1-1.jpg)
+
 ## 2026-11-27 整备人口升级反馈
 
 - 对照《货币战争》官方演示 04:16.2–04:18.6，前两次买经验只反馈左下角，实际升阶后地面上限由 `5 / 5` 变为 `5 / 6` 并短暂转青。带原声的实录在 08:35.85 买经验、约 08:35.97 给出短确认音。箭头和柔和升阶音来自用户确认稿，音效为原创合成。两个运行 WAV 与确认稿 PCM 对应区间逐样本一致，确认稿 SHA-256 为 `7BC6B3703D7F24DB7C264532B1F5BC1D6E0FECC27DB8676EC01CE4F78244481F`。 [官方演示](https://www.bilibili.com/video/BV1kc1uBkE4s/?t=256) · [带原声实录](https://www.bilibili.com/video/BV18Kk9BTEcJ/?p=2&t=515) · [原创音效源](../tools/art/synthesize_formation_experience_audio.py)
