@@ -1,58 +1,100 @@
+using System;
+using System.Linq;
 using UnityEngine;
 
 namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        TextMesh populationMarker, populationMarkerShadow;
+        const float PopulationPaintGlyphWidth = .88f, PopulationPaintHeight = .96f;
+        const int PopulationHeadGlyph = 11, PopulationSlashGlyph = 10;
+        static readonly Vector3 PopulationPaintCenter = WorldPoint(new Vector2((FormationBattleModel.DeploymentColumns - 1) * .5f, 5.05f));
+        static readonly Vector3 PopulationPaintGrid = WorldPoint(new Vector2(-.5f, -.5f));
+        static readonly int PopulationPaintAtlas = Shader.PropertyToID("_PopulationPaintAtlas");
+        static readonly int PopulationPaintRect = Shader.PropertyToID("_PopulationPaintRect");
+        static readonly int PopulationPaintGridOrigin = Shader.PropertyToID("_PopulationPaintGridOrigin");
+        static readonly int PopulationPaintGlyphs = Shader.PropertyToID("_PopulationPaintGlyphs");
+        static readonly int PopulationPaintCount = Shader.PropertyToID("_PopulationPaintCount");
+
+        // One profile, up to two digits on each side, and the slash.
+        readonly float[] populationPaintGlyphs = new float[6];
+        MeshRenderer[] populationPaintTiles = Array.Empty<MeshRenderer>();
+        FormationMapScene populationPaintMap;
+        Texture2D populationPaintAtlas;
+        MaterialPropertyBlock populationPaintProperties;
         int displayedPopulation = -1, displayedPopulationCap = -1;
 
         void LateUpdate()
         {
-            if (!CanEditFormationView || FormationBattleOpeningActive)
+            if (!CanEditFormationView || FormationBattleOpeningActive || maps?.ActiveMap == null)
             {
-                if (populationMarker != null && populationMarker.gameObject.activeSelf)
-                    populationMarker.gameObject.SetActive(false);
+                HidePopulationPaint();
                 return;
             }
 
-            if (populationMarker == null) CreatePopulationMarker();
-            var anchor = new Vector2((FormationBattleModel.DeploymentColumns - 1) * .5f, .65f);
-            populationMarker.transform.position = ActorWorldPoint(anchor) + Vector3.up * .034f;
-            if (!populationMarker.gameObject.activeSelf) populationMarker.gameObject.SetActive(true);
+            var map = maps.ActiveMap;
+            if (populationPaintMap != map) BindPopulationPaint(map);
+            if (populationPaintAtlas == null) return;
 
             int population = Model.EnabledCount;
             int cap = Shop.PopulationCap;
             if (displayedPopulation == population && displayedPopulationCap == cap) return;
             displayedPopulation = population;
             displayedPopulationCap = cap;
-            populationMarker.text = populationMarkerShadow.text = $"{population} / {cap}";
-            populationMarker.color = population >= cap ? FormationPreparationPalette.Amber : FormationPreparationPalette.Text;
+
+            int glyphCount = 1;
+            populationPaintGlyphs[0] = PopulationHeadGlyph;
+            foreach (char glyph in FormattableString.Invariant($"{population}/{cap}"))
+                populationPaintGlyphs[glyphCount++] = glyph == '/' ? PopulationSlashGlyph : glyph - '0';
+
+            float width = glyphCount * PopulationPaintGlyphWidth;
+            var rect = new Vector4(PopulationPaintCenter.x - width * .5f,
+                PopulationPaintCenter.z - PopulationPaintHeight * .5f, width, PopulationPaintHeight);
+            var grid = new Vector4(PopulationPaintGrid.x, PopulationPaintGrid.z, 0, 0);
+            foreach (var tile in populationPaintTiles)
+            {
+                tile.GetPropertyBlock(populationPaintProperties);
+                populationPaintProperties.SetTexture(PopulationPaintAtlas, populationPaintAtlas);
+                populationPaintProperties.SetVector(PopulationPaintRect, rect);
+                populationPaintProperties.SetVector(PopulationPaintGridOrigin, grid);
+                populationPaintProperties.SetFloatArray(PopulationPaintGlyphs, populationPaintGlyphs);
+                populationPaintProperties.SetFloat(PopulationPaintCount, glyphCount);
+                tile.SetPropertyBlock(populationPaintProperties);
+            }
         }
 
-        void CreatePopulationMarker()
+        void BindPopulationPaint(FormationMapScene map)
         {
-            populationMarker = CreatePopulationText("Formation population marker", transform, 1);
-            populationMarker.transform.rotation = Quaternion.Euler(90, 0, 0);
-            populationMarkerShadow = CreatePopulationText("Population stencil shadow", populationMarker.transform, 0);
-            populationMarkerShadow.transform.localPosition = new Vector3(.018f, -.024f, .006f);
-            populationMarkerShadow.color = FormationPreparationPalette.Ink;
+            HidePopulationPaint();
+            populationPaintMap = map;
+            populationPaintProperties ??= new MaterialPropertyBlock();
+            populationPaintAtlas = Resources.Load<Texture2D>("FormationPopulationPaintAtlas");
+            float maxWidth = populationPaintGlyphs.Length * PopulationPaintGlyphWidth;
+            var footprint = new Rect(PopulationPaintCenter.x - maxWidth * .5f,
+                PopulationPaintCenter.z - PopulationPaintHeight * .5f, maxWidth, PopulationPaintHeight);
+            // The map authoring tools name their saved floor meshes "Tile CC,RR".
+            populationPaintTiles = map.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(tile => tile.name.StartsWith("Tile ", StringComparison.Ordinal) && OverlapsPopulationPaint(tile.bounds, footprint))
+                .ToArray();
         }
 
-        static TextMesh CreatePopulationText(string name, Transform parent, int sortingOrder)
+        static bool OverlapsPopulationPaint(Bounds bounds, Rect footprint) =>
+            bounds.min.x < footprint.xMax && bounds.max.x > footprint.xMin &&
+            bounds.min.z < footprint.yMax && bounds.max.z > footprint.yMin;
+
+        void OnDisable() => HidePopulationPaint();
+
+        void HidePopulationPaint()
         {
-            var text = new GameObject(name).AddComponent<TextMesh>();
-            text.transform.SetParent(parent, false);
-            text.anchor = TextAnchor.MiddleCenter;
-            text.alignment = TextAlignment.Center;
-            text.font = ApprovedUi.Font(text.font, 700);
-            text.fontSize = 96;
-            text.characterSize = .1f;
-            var renderer = text.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = text.font.material;
-            // Preparation actors sort later so their bodies can cover floor markings.
-            renderer.sortingOrder = sortingOrder;
-            return text;
+            if (displayedPopulation < 0) return;
+            displayedPopulation = -1;
+            foreach (var tile in populationPaintTiles)
+            {
+                if (tile == null) continue;
+                tile.GetPropertyBlock(populationPaintProperties);
+                populationPaintProperties.SetVector(PopulationPaintRect, Vector4.zero);
+                tile.SetPropertyBlock(populationPaintProperties);
+            }
         }
     }
 }
