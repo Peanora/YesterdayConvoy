@@ -324,6 +324,75 @@ namespace YesterdayConvoy.Tests
         }
 
         [UnityTest]
+        public IEnumerator ExperiencePurchaseAndPopulationIncreaseUseSeparateFeedback()
+        {
+            yield return OpenFinitePreparation();
+            Assert.That(controller.Shop.Level, Is.EqualTo(3));
+            Assert.That(controller.Shop.XP, Is.Zero);
+            controller.Shop.AddGold(8 - controller.Shop.Gold);
+            var tile = controller.maps.ActiveMap.GetComponentsInChildren<MeshRenderer>()
+                .Single(renderer => renderer.name == "Tile 04,05");
+            var paint = new MaterialPropertyBlock();
+
+            var normalPurchase = controller.BuyExperience();
+            Assert.That(normalPurchase.Success, Is.True);
+            Assert.That((controller.Shop.Level, controller.Shop.XP, controller.Shop.Gold), Is.EqualTo((3, 4, 4)));
+            yield return new WaitForEndOfFrame();
+            AssertPopulationPaint(11, 3, 10, 3);
+            tile.GetPropertyBlock(paint);
+            Assert.That(paint.GetVector("_PopulationPaintOldRect"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintSweep"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintArrow"), Is.EqualTo(Vector4.zero));
+            Assert.That(controller.GetComponents<AudioSource>().Any(source => source.clip?.name == "formation-experience-purchase"), Is.True);
+            Assert.That(controller.GetComponents<AudioSource>().Any(source => source.clip?.name == "formation-experience-level"), Is.False);
+
+            var upgrade = controller.BuyExperience();
+            Assert.That(upgrade.Success, Is.True);
+            Assert.That((controller.Shop.Level, controller.Shop.XP, controller.Shop.Gold), Is.EqualTo((4, 2, 0)));
+            Assert.That(controller.Model.Capacity, Is.EqualTo(4));
+            Assert.That(controller.BuyExperience().Success, Is.False);
+            Assert.That((controller.Shop.Level, controller.Shop.XP, controller.Shop.Gold), Is.EqualTo((4, 2, 0)));
+
+            bool retainedOld = false, sawSweep = false, sawArrow = false;
+            double end = Time.realtimeSinceStartupAsDouble + 1.65;
+            while (Time.realtimeSinceStartupAsDouble < end)
+            {
+                yield return new WaitForEndOfFrame();
+                tile.GetPropertyBlock(paint);
+                if (paint.GetVector("_PopulationPaintOldRect").z > 0)
+                {
+                    Assert.That(paint.GetFloatArray("_PopulationPaintOldGlyphs").Take(4), Is.EqualTo(new float[] { 11, 3, 10, 3 }));
+                    retainedOld = true;
+                }
+                sawSweep |= paint.GetVector("_PopulationPaintSweep").y > .1f;
+                var arrow = paint.GetVector("_PopulationPaintArrow");
+                sawArrow |= arrow.z > .3f && arrow.w > .3f;
+            }
+
+            Assert.That((retainedOld, sawSweep, sawArrow), Is.EqualTo((true, true, true)));
+            AssertPopulationPaint(11, 3, 10, 4);
+            Assert.That(paint.GetVector("_PopulationPaintOldRect"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintSweep"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintArrow"), Is.EqualTo(Vector4.zero));
+            Assert.That(controller.GetComponents<AudioSource>().Any(source => source.clip?.name == "formation-experience-level"), Is.True);
+
+            controller.Shop.AddExperience(6);
+            controller.Shop.AddGold(4);
+            Assert.That(controller.BuyExperience().Success, Is.True);
+            Assert.That(controller.Shop.Level, Is.EqualTo(5));
+            controller.SetFormationView(true, immediate: true);
+            yield return new WaitForEndOfFrame();
+            AssertPopulationPaint();
+            controller.SetFormationView(false, immediate: true);
+            yield return new WaitForEndOfFrame();
+            AssertPopulationPaint(11, 3, 10, 5);
+            tile.GetPropertyBlock(paint);
+            Assert.That(paint.GetVector("_PopulationPaintOldRect"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintSweep"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintArrow"), Is.EqualTo(Vector4.zero));
+        }
+
+        [UnityTest]
         public IEnumerator TraitDetailsFollowOwnedReserveLineupAndBadgeActivationWithoutPointerLeakage()
         {
             yield return OpenFinitePreparation();

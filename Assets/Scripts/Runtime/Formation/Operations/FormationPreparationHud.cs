@@ -83,32 +83,7 @@ namespace YesterdayConvoy
         void DrawFormationEconomyHud(bool preparing)
         {
             bool enabled = GUI.enabled;
-            var xp = FormationExperienceRect;
-            bool maxLevel = Shop.Level >= ShopTrialModel.Odds.Length;
-            bool canBuyExperience = enabled && preparing && CanTrade && !maxLevel && Shop.CanAfford(4);
-            bool xpHovered = canBuyExperience && xp.Contains(Event.current.mousePosition);
-            var xpAccent = maxLevel ? FormationPreparationPalette.Amber : FormationPreparationPalette.Muted;
-            Fill(xp, xpHovered ? FormationPreparationPalette.Hover : FormationPreparationPalette.Surface);
-            ApprovedUi.Border(xp, xpHovered || maxLevel ? xpAccent : FormationPreparationPalette.Edge);
-            Fill(new Rect(xp.x, xp.y, xp.width, 2), xpAccent);
-            EconomyLabel(new Rect(xp.x + 7, xp.y + 6, xp.width - 14, 14), "团队等级", 10, FormationPreparationPalette.Muted);
-            EconomyLabel(new Rect(xp.x + 7, xp.y + 20, 42, 27), Shop.Level + "级", 20, FormationPreparationPalette.Text, true);
-            EconomyLabel(new Rect(xp.x + 44, xp.y + 23, xp.width - 51, 22),
-                maxLevel ? "已满级" : $"{Shop.XP}/{Shop.NextLevelXP}", 11, xpAccent, false, TextAnchor.MiddleRight);
-            var track = new Rect(xp.x + 7, xp.y + 51, xp.width - 14, 2);
-            Fill(track, FormationPreparationPalette.Line);
-            float progress = maxLevel ? 1 : Mathf.Clamp01((float)Shop.XP / Shop.NextLevelXP);
-            Fill(new Rect(track.x, track.y, track.width * progress, track.height), xpAccent);
-            if (!maxLevel)
-            {
-                string xpPrice = Shop.UnlimitedGold ? "免费" : "4金";
-                EconomyLabel(new Rect(xp.x + 5, xp.y + 58, xp.width - 10, 22),
-                    $"经验 +{Shop.PurchasedXP}  {xpPrice}", 11,
-                    canBuyExperience ? FormationPreparationPalette.Text : FormationPreparationPalette.Muted,
-                    true, TextAnchor.MiddleCenter);
-                GUI.enabled = canBuyExperience;
-                if (TraitHit(xp, "购买团队经验")) BuyExperience();
-            }
+            DrawFormationExperiencePanel(preparing, enabled);
             GUI.enabled = enabled && preparing;
 
             var coin = FormationCoinRect;
@@ -132,6 +107,93 @@ namespace YesterdayConvoy
                 "招募商店 · 点击或按 Tab 切换"), GUIStyle.none))
                 ToggleFormationMarket();
             GUI.enabled = enabled;
+        }
+
+        void DrawFormationExperiencePanel(bool preparing, bool enabled)
+        {
+            var xp = FormationExperienceRect;
+            var actual = new ExperienceReadout(Shop);
+            float purchaseAge = ExperiencePurchaseAge, levelAge = ExperienceLevelAge;
+            var display = levelAge < ExperienceLevelBeat ? experienceBeforeLevel : actual;
+            float press = 1 - FeedbackEase(purchaseAge / .16f);
+            float levelFlash = levelAge >= ExperienceLevelBeat ? Mathf.Exp(-(levelAge - ExperienceLevelBeat) * 4.7f) : 0;
+            float flash = Mathf.Max(press * .63f, levelFlash);
+            bool canBuyExperience = enabled && preparing && CanTrade && !actual.MaxLevel && Shop.CanAfford(4);
+            bool xpHovered = canBuyExperience && xp.Contains(Event.current.mousePosition);
+            var idleAccent = display.MaxLevel ? FormationPreparationPalette.Amber : FormationPreparationPalette.Muted;
+            var xpAccent = Color.Lerp(idleAccent, ExperienceCyan, flash);
+            var panel = xpHovered ? FormationPreparationPalette.Hover : FormationPreparationPalette.Surface;
+            Fill(xp, Color.Lerp(panel, ExperienceCyan, .13f * flash));
+            ApprovedUi.Border(xp, Color.Lerp(xpHovered || display.MaxLevel ? idleAccent : FormationPreparationPalette.Edge,
+                ExperienceCyan, flash));
+            Fill(new Rect(xp.x, xp.y, xp.width, 2), xpAccent);
+            DrawExperienceScan(xp, levelAge - ExperienceLevelBeat);
+            EconomyLabel(new Rect(xp.x + 7, xp.y + 6, xp.width - 14, 14), "团队等级", 10, FormationPreparationPalette.Muted);
+            DrawExperienceLevelNumber(new Rect(xp.x + 7, xp.y + 20, 47, 27), display.Level, levelAge, levelFlash);
+            string experienceText = display.ExperienceText;
+            if (levelAge >= ExperienceFillSeconds && levelAge < ExperienceLevelBeat)
+                experienceText = $"{display.RequiredXP}/{display.RequiredXP}";
+            EconomyLabel(new Rect(xp.x + 44, xp.y + 23, xp.width - 51, 22), experienceText,
+                11, xpAccent, false, TextAnchor.MiddleRight);
+            var track = new Rect(xp.x + 7, xp.y + 51, xp.width - 14, 2);
+            Fill(track, FormationPreparationPalette.Line);
+            float progress = FormationExperienceProgress(actual, levelAge, purchaseAge);
+            var trackColor = purchaseAge < ExperienceFillSeconds && levelAge < ExperienceLevelBeat
+                ? FormationPreparationPalette.Amber : xpAccent;
+            Fill(new Rect(track.x, track.y, track.width * progress, track.height), trackColor);
+            if (populationIncrease > 0 && levelAge >= ExperienceLevelBeat && levelAge < 1.24f)
+            {
+                float up = levelAge - ExperienceLevelBeat;
+                var color = FormationPreparationPalette.Amber;
+                color.a = FeedbackEaseOut(up / .10f) * (1 - FeedbackEase((up - .50f) / .43f));
+                EconomyLabel(new Rect(xp.x, xp.y - 21 - 15 * FeedbackEaseOut(up / .58f), xp.width, 20),
+                    $"人口上限 +{populationIncrease}", 14, color, true, TextAnchor.MiddleCenter);
+            }
+            if (!display.MaxLevel)
+            {
+                string xpPrice = Shop.UnlimitedGold ? "免费" : "4金";
+                EconomyLabel(new Rect(xp.x + 5, xp.y + 58 + 1.5f * press, xp.width - 10, 22),
+                    $"经验 +{Shop.PurchasedXP}  {xpPrice}", 11,
+                    canBuyExperience ? FormationPreparationPalette.Text : FormationPreparationPalette.Muted,
+                    true, TextAnchor.MiddleCenter);
+                GUI.enabled = canBuyExperience;
+                if (TraitHit(xp, "购买团队经验")) BuyExperience();
+            }
+        }
+
+        void DrawExperienceLevelNumber(Rect area, int level, float age, float flash)
+        {
+            var color = Color.Lerp(FormationPreparationPalette.Text, ExperienceCyan, flash);
+            float t = (age - ExperienceLevelBeat) / ExperienceRollSeconds;
+            if (t < 0 || t >= 1)
+            {
+                EconomyLabel(area, level + "级", 20, color, true);
+                return;
+            }
+            float roll = FeedbackEase(t);
+            var old = FormationPreparationPalette.Text;
+            old.a = 1 - roll;
+            color.a = roll;
+            GUI.BeginGroup(area);
+            EconomyLabel(new Rect(0, -12 * roll, area.width, area.height), experienceBeforeLevel.Level + "级", 20, old, true);
+            EconomyLabel(new Rect(0, 12 * (1 - roll), area.width, area.height), level + "级", 22, color, true);
+            GUI.EndGroup();
+        }
+
+        static void DrawExperienceScan(Rect body, float age)
+        {
+            if (age < 0 || age >= .27f || Event.current.type != EventType.Repaint) return;
+            float progress = age / .27f;
+            float y = Mathf.Lerp(body.yMax - 2, body.yMin + 2, FeedbackEase(progress));
+            for (int i = -5; i <= 5; i++)
+            {
+                float top = Mathf.Max(body.yMin + 1, y + 2 * i);
+                float bottom = Mathf.Min(body.yMax - 1, y + 2 * i + 2);
+                if (bottom <= top) continue;
+                var ink = ExperienceCyan;
+                ink.a = .23f * Mathf.Sin(Mathf.PI * progress) * (1 - Mathf.Abs(i) / 6f);
+                Fill(new Rect(body.x + 1, top, body.width - 2, bottom - top), ink);
+            }
         }
 
         void DrawFormationCoin(Rect rect)

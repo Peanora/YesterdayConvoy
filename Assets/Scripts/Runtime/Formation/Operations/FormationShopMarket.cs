@@ -168,7 +168,14 @@ namespace YesterdayConvoy
         ShopTrialModel.Result BuyOfferAt(int index,Vector2 origin)=>ShopAction(()=>Session.Purchase(index),true,origin);
         public ShopTrialModel.Result BuyOffer(int index)=>BuyOfferAt(index,FormationOfferRect(index).center);
         public ShopTrialModel.Result RefreshMarket()=>ShopAction(()=>Session.Refresh());
-        public ShopTrialModel.Result BuyExperience()=>ShopAction(()=>Session.BuyExperience());
+        public ShopTrialModel.Result BuyExperience() => ShopAction(() =>
+        {
+            var before = new ExperienceReadout(Shop);
+            float drawnProgress = FormationExperienceProgress(before, ExperienceLevelAge, ExperiencePurchaseAge);
+            var result = Session.BuyExperience();
+            if (result.Success) BeginFormationExperienceFeedback(before, drawnProgress);
+            return result;
+        });
         public ShopTrialModel.Result SellPiece(int instance)=>ShopAction(()=>Session.Sell(instance));
         public ShopTrialModel.Result MovePiece(int instance,bool lineup,int seat)=>ShopAction(()=>Session.Move(instance,lineup,seat));
         bool FormationShopBlocksPoint(Vector2 point)=>CampaignInteractionBlocked||shopOddsVisible||formationMenuOpen||

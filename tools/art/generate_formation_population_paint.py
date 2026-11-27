@@ -41,11 +41,20 @@ def digit_mask(glyph):
     return mask.resize((CELL, CELL), Image.Resampling.LANCZOS)
 
 
+def arrow_mask():
+    outline = [(64, 10), (120, 56), (89, 56), (89, 118),
+               (39, 118), (39, 56), (8, 56)]
+    mask = Image.new("L", (CELL * SCALE, CELL * SCALE))
+    ImageDraw.Draw(mask).polygon([(x * SCALE, y * SCALE) for x, y in outline], fill=255)
+    return mask.resize((CELL, CELL), Image.Resampling.LANCZOS)
+
+
 def main():
     atlas = Image.new("L", (4 * CELL, 4 * CELL))
     for index, glyph in enumerate("0123456789/H"):
         mask = head_mask() if glyph == "H" else digit_mask(glyph)
         atlas.paste(mask, ((index % 4) * CELL, (index // 4) * CELL))
+    atlas.paste(arrow_mask(), (0, 3 * CELL))
     atlas.save(OUTPUT, optimize=True)
 
 
