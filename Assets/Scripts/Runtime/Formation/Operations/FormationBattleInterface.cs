@@ -36,7 +36,7 @@ namespace YesterdayConvoy
         {
             var input=Event.current;
             if (input?.type == EventType.KeyDown && input.keyCode == KeyCode.Escape) ApprovedUi.ReleaseScrollDrag();
-            if(Ready&&!FormationBoardUnfoldActive&&input!=null&&input.button==0&&(input.type==EventType.MouseDown||input.type==EventType.MouseDrag||input.type==EventType.MouseUp))
+            if(Ready&&!FormationStartOverlayVisible&&!FormationBoardUnfoldActive&&input!=null&&input.button==0&&(input.type==EventType.MouseDown||input.type==EventType.MouseDrag||input.type==EventType.MouseUp))
             {
                 var point=TacticalViewport.Current.FromTopLeft(input.mousePosition);
                 if (!CampaignSettlementBlocksPoint(point))
@@ -49,6 +49,7 @@ namespace YesterdayConvoy
             var previous=GUI.matrix;bool enabled=GUI.enabled;GUI.matrix=TacticalViewport.Current.Matrix;
             try
             {
+                if (FormationStartOverlayVisible) { DrawFormationStartOverlay(); return; }
                 if(!Ready){Fill(new Rect(0,0,1280,720),Dark);Label(new Rect(150,250,980,80),loading,23,Cyan,TextAnchor.MiddleCenter);return;}
                 if (FormationBoardUnfoldActive) return;
                 GUI.enabled=enabled&&!formationMenuOpen;
@@ -265,7 +266,7 @@ namespace YesterdayConvoy
             var r=ApprovedUi.Menu;r.y=operations?83:r.y;
             bool preparation = operations && Model.Phase == FormationPhase.Preparation && !CampaignInteractionBlocked;
             bool history = operations && Campaign.BallRewards.Count > 0;
-            r.height=(practice?383:345)+(preparation?37:0)+(history?37:0);
+            r.height=383+(preparation?37:0)+(history?37:0);
             Fill(r,ApprovedUi.Paper);ApprovedUi.Border(r,ApprovedUi.Rule);
             GUI.Label(new Rect(r.x+12,r.y+9,r.width-60,27),"系统菜单",approvedShop.LoopText(19,TextAnchor.MiddleLeft,null,700));
             if(Button(new Rect(r.xMax-36,r.y+9,24,24),"×"))CloseFormationMenu();
@@ -277,8 +278,9 @@ namespace YesterdayConvoy
             if(Button(new Rect(r.x+12,r.y+229,r.width-24,30),"首领试玩 · 维什戴尔·超新星")){SelectSupernovaBossTrial();return;}
             if(Button(new Rect(r.x+12,r.y+266,r.width-24,30),"六星守军试玩"))OpenFormationTrialPicker(FormationMenuPage.GuardTrials);
             if(Button(new Rect(r.x+12,r.y+303,r.width-24,30),"首领试玩 · 结城理")){SelectMakotoBossTrial();return;}
-            if(practice&&Button(new Rect(r.x+12,r.y+340,r.width-24,30),"返回正式挑战（新开）"))StartNewFormationChallenge(true);
-            float next = r.y + (practice ? 377 : 340);
+            if (Button(new Rect(r.x + 12, r.y + 340, r.width - 24, 30), "返回开始页"))
+            { OpenFormationStart(); return; }
+            float next = r.y + 377;
             if (preparation)
             {
                 if (Button(new Rect(r.x + 12, next, r.width - 24, 30), "装备与合成"))

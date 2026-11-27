@@ -121,7 +121,7 @@ namespace YesterdayConvoy
                 .Where(pair => pair.Wolf != null && GuardInRange(pair.Wolf.Position, pair.Unit, kit.Effect.Radius))
                 .OrderBy(pair => (pair.Wolf.Position - pair.Unit.Position).sqrMagnitude).ThenBy(pair => pair.Unit.Id).Take(2).ToArray();
             foreach (var pair in nearby)
-                EmitLapplandHuntHit(guard, pair.Wolf, pair.Unit, .75f, Array.IndexOf(wolves, pair.Wolf));
+                EmitLapplandHuntHit(guard, pair.Wolf, pair.Unit, .75f, Array.IndexOf(wolves, pair.Wolf), aura:true);
         }
 
         void AdvanceHuntWolf(FormationDefender guard, GuardHuntWolf wolf, int index, float dt)
@@ -154,7 +154,7 @@ namespace YesterdayConvoy
             wolf.DamageScale = Mathf.Min(LapplandMultiplierCap, wolf.DamageScale + LapplandMultiplierStep);
         }
 
-        void EmitLapplandHuntHit(FormationDefender guard, GuardHuntWolf wolf, FormationFighter target, float multiplier, int index)
+        void EmitLapplandHuntHit(FormationDefender guard, GuardHuntWolf wolf, FormationFighter target, float multiplier, int index, bool aura = false)
         {
             var attack = new FormationPresentationAction
             {
@@ -163,7 +163,8 @@ namespace YesterdayConvoy
                 Rate = 2, Animation = LapplandHuntAttack, Skill = true, ProjectileOnly = true, ProjectileIndex = index
             };
             presentationActions.Add(attack);
-            GuardContact(guard, attack, () => CombatDamage(guard, target, guard.Attack * multiplier, 1, true, false), trackedTarget: target);
+            GuardContact(guard, attack, () => CombatDamage(guard, target, guard.Attack * multiplier, 1, true, false,
+                guardArea:aura, guardPeriodic:aura), trackedTarget: target);
         }
 
         void StartGuardSilverAshSkill(FormationDefender guard, GuardKit kit, FormationFighter target)
@@ -226,7 +227,8 @@ namespace YesterdayConvoy
                     {
                         hit.Add(victim.Id);
                         action.ContactAt = Clock;
-                        RunInPresentationContext(guard, context, () => CombatDamage(guard, victim, guard.Attack * 2.4f, 0, true, false));
+                        RunInPresentationContext(guard, context, () => CombatDamage(guard, victim, guard.Attack * 2.4f, 0, true, false,
+                            guardArea:true));
                     }
                 });
                 previous = at;

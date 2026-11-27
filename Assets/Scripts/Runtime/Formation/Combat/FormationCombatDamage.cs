@@ -82,11 +82,14 @@ namespace YesterdayConvoy
         }
 
         float CombatDamage(FormationActor source,FormationActor target,float raw,int type,bool skill,bool native,
-            bool transferred=false) =>
-            CombatDamage(source,target,raw,type,skill,native,out _,transferred);
+            bool transferred=false) => CombatDamage(source,target,raw,type,skill,native,out _,transferred);
+
+        float CombatDamage(FormationDefender source,FormationFighter target,float raw,int type,bool skill,bool native,
+            bool guardArea,bool guardPeriodic=false,int guardAction=0) =>
+            CombatDamage(source,target,raw,type,skill,native,out _,guardArea:guardArea,guardPeriodic:guardPeriodic,guardAction:guardAction);
 
         float CombatDamage(FormationActor source,FormationActor target,float raw,int type,bool skill,bool native,
-            out bool landed,bool transferred=false,bool showPeriodicDamage=false)
+            out bool landed,bool transferred=false,bool showPeriodicDamage=false,bool guardArea=false,bool guardPeriodic=false,int guardAction=0)
         {
             landed = target != null && target.Alive && raw > 0 &&
                 !(target is FormationDefender boss && (SnowBossTransitionActive(boss) || SupernovaBossTransitionActive(boss) ||
@@ -122,7 +125,14 @@ namespace YesterdayConvoy
             if(Buff(target,"shieldguard")>0&&Units.Any(u=>Key(u)=="M18"&&u.Alive&&u.Shield>0))reduction+=.15f;
             if(Tagged(target,"海嗣")&&Level("海嗣")>=2&&seaCells.Any(c=>(target.Position-c).sqrMagnitude<=.36f))reduction+=Level("海嗣")>=6?.2f:Level("海嗣")>=4?.15f:.1f;
             if(t.RidingCarrier!=0&&source is FormationDefender&&skill&&Campaign.HasAugment("CP4"))reduction+=.25f;
-            float amount=Mathf.Max(1,baseDamage*(1+amp)*(1-Mathf.Min(.85f,reduction)));
+            float amount=baseDamage*(1+amp)*(1-Mathf.Min(.85f,reduction));
+            if(target is FormationDefender) amount*=1-Buff(target,"difficulty_last_defense");
+            if (!transferred && target is FormationFighter body)
+            {
+                if (source is FormationDefender guard) amount *= 1 + DifficultyIncomingIncrease(guard,body,guardArea,!guardPeriodic,guardAction);
+                if (CampaignTraining.DamageReduction > 0 && IsDifficultyBody(body)) amount *= 1 - CampaignTraining.DamageReduction;
+            }
+            amount=Mathf.Max(1,amount);
             if(target is FormationFighter actor&&!transferred)
             {
                 int theatre=Level("剧场");var lead=PairMember(Campaign.TheaterLeadInstance)??Units.FirstOrDefault(u=>u.Enabled&&Tagged(u,"剧场"));
@@ -151,9 +161,10 @@ namespace YesterdayConvoy
                 }
                 if(amount<=0)break;
             }
-            target.Shield=t.Shields.Sum(sh=>Mathf.Max(0,sh.Amount));float healthLoss=Mathf.Min(target.Health,amount);target.Health=Mathf.Max(0,target.Health-healthLoss);
+            target.Shield=t.Shields.Sum(sh=>Mathf.Max(0,sh.Amount));float previousHealth=target.Health;float healthLoss=Mathf.Min(target.Health,amount);target.Health=Mathf.Max(0,target.Health-healthLoss);
             source.DamageDone+=healthLoss;target.LastHitAt=Clock;
             if(t.InitialGuard)t.LowestHealth=Mathf.Min(t.LowestHealth,target.Health);
+            if(target is FormationDefender defendingGuard) CheckLastDefense(defendingGuard,previousHealth);
             if(target is FormationFighter fighter)
             {
                 RecordTaken(fighter,healthLoss,type,originalAmount);
@@ -215,7 +226,10 @@ namespace YesterdayConvoy
         {
             if(target==null||!target.Alive||raw<=0)return;int renewal=Tagged(target,"复苏")?Level("复苏"):0;
             float receive=(renewal>=6?.4f:renewal>=4?.25f:renewal>=2?.15f:0)+Buff(target,"heal_received")-Buff(target,"heal_down");
-            float amount=raw*(1+receive)*(native&&skill&&source is FormationFighter resonanceHealer&&Campaign.HasAugment("CG1")&&IsResonanceMember(resonanceHealer)?1.1f:1),actual=Mathf.Min(amount,target.MaxHealth-target.Health),over=Mathf.Max(0,amount-actual);
+            float amount=raw*(1+receive)*(native&&skill&&source is FormationFighter resonanceHealer&&Campaign.HasAugment("CG1")&&IsResonanceMember(resonanceHealer)?1.1f:1);
+            if ((difficultyValues.Count > 0 || CampaignTraining.RecoveryPercent > 0) && IsDifficultyBody(target))
+                amount *= (1 + CampaignTraining.RecoveryPercent) * (1 - DifficultyValue(FormationDifficultyTagId.MedicalSuppression));
+            float actual=Mathf.Min(amount,target.MaxHealth-target.Health),over=Mathf.Max(0,amount-actual);
             target.Health+=actual;source.HealingDone+=actual;
             if(native&&skill){var owner=State(source);owner.SkillHealing[target.Id]=(owner.SkillHealing.TryGetValue(target.Id,out var prev)?prev:0)+amount;}
             if(actual>0&&showFeedback)Hits.Add(new FormationHit{At=Clock,From=source.Position,To=target.Position,FromId=source.Id,ToId=target.Id,Amount=actual,
@@ -236,6 +250,11 @@ namespace YesterdayConvoy
             if(source is FormationFighter&&source.LastSkillAt==Clock&&!key.StartsWith("mirror")){var owner=State(source);owner.SkillShields[target.Id]=(owner.SkillShields.TryGetValue(target.Id,out var prev)?prev:0)+amount;}
             if(Tagged(target,"泥岩")){int l=Level("泥岩");amount*=1+(l>=5?.4f:l>=3?.25f:l>=2?.15f:0);}
             amount*=1+Buff(target,"golem_shield");
+            if ((difficultyValues.Count > 0 || CampaignTraining.RecoveryPercent > 0) && IsDifficultyBody(target))
+            {
+                amount *= (1 + CampaignTraining.RecoveryPercent) * (1 - DifficultyValue(FormationDifficultyTagId.ShieldDepressurization));
+                if (seconds < 999) seconds *= 1 - DifficultyValue(FormationDifficultyTagId.ShortenedShields);
+            }
             var existing=t.Shields.FirstOrDefault(s=>s.Key==key);float old=existing?.Amount??0;
             float renewalOther=t.Shields.Where(s=>s.Renewal&&s!=existing).Sum(s=>s.Amount);
             float other=t.Shields.Where(s=>s!=existing).Sum(s=>s.Amount);

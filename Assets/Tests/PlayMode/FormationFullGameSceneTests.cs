@@ -56,6 +56,54 @@ namespace YesterdayConvoy.Tests
         }
 
         [UnityTest]
+        public IEnumerator RankedStartRoutesSelectionsIntoTheOfficialCampaign()
+        {
+            FormationShopSession.StartNew(20261117, fullCampaign: true);
+            yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+            controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
+            Assert.That(controller, Is.Not.Null);
+            double deadline = Time.realtimeSinceStartupAsDouble + 90;
+            while (!controller.Ready && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(controller.Ready, Is.True);
+
+            const BindingFlags nonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(FormationBattleController);
+            var progress = new FormationDifficultyProgress();
+            type.GetField("formationProgress", nonPublic).SetValue(controller, progress);
+            var open = type.GetMethod("OpenFormationStart", nonPublic);
+            var launch = type.GetMethod("LaunchFormationDifficulty", nonPublic);
+            var overlay = type.GetProperty("FormationStartOverlayVisible", nonPublic);
+            var finish = typeof(FormationDifficultyProgress).GetMethod("Finish", nonPublic);
+            var original = controller.Session;
+            open.Invoke(controller, new object[] { null });
+            Assert.That(overlay.GetValue(controller), Is.True);
+            Assert.That(controller.FormationPreparationUiVisible, Is.False);
+            Assert.That(launch.Invoke(controller, new object[] { 2 }), Is.False);
+            Assert.That(controller.Session, Is.SameAs(original));
+
+            Assert.That(launch.Invoke(controller, new object[] { 1 }), Is.True);
+            Assert.That(controller.Campaign.RankedDifficulty, Is.True);
+            Assert.That(controller.Campaign.CurrentNode.Id, Is.EqualTo("1-1"));
+            Assert.That(controller.Campaign.DifficultyTags, Is.Empty);
+            Assert.That(overlay.GetValue(controller), Is.False);
+            var withoutTags = controller.Campaign;
+            finish.Invoke(progress, new object[] { 1, true, 100, FormationDifficulty.Roll(1, 1234) });
+            finish.Invoke(progress, new object[] { 2, true, 85, FormationDifficulty.Roll(2, 1234) });
+            Assert.That(progress.TryUpgrade(FormationTrainingStat.Attack), Is.True);
+
+            open.Invoke(controller, new object[] { null });
+            Assert.That(launch.Invoke(controller, new object[] { 3 }), Is.True);
+            Assert.That(controller.Campaign, Is.Not.SameAs(withoutTags));
+            Assert.That(controller.Campaign.Difficulty, Is.EqualTo(3));
+            Assert.That(controller.Campaign.CurrentNode.Id, Is.EqualTo("1-1"));
+            Assert.That(controller.Campaign.SquadHP, Is.EqualTo(100));
+            Assert.That(controller.Campaign.Training.AttackPercent, Is.EqualTo(.02f));
+            Assert.That(controller.Campaign.DifficultyTags, Has.Count.EqualTo(1));
+            Assert.That(overlay.GetValue(controller), Is.True, "The tag briefing precedes opening preparation.");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator FreshChallengeUnfoldsSavedBoardBeforeOpeningGrants()
         {
             FormationShopSession.StartNew(20261117, fullCampaign: true);

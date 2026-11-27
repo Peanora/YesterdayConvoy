@@ -360,6 +360,96 @@ namespace YesterdayConvoy.Tests
             }
             Assert.That(battles,Is.EqualTo(20));Assert.That(supplies,Is.EqualTo(3));Assert.That(run.Won,Is.True);Assert.That(run.AdvanceNode(),Is.False);
         }
+
+        [TestCase(0, null)]
+        [TestCase(1, "C")]
+        [TestCase(64, "C")]
+        [TestCase(65, "B")]
+        [TestCase(84, "B")]
+        [TestCase(85, "A")]
+        [TestCase(99, "A")]
+        [TestCase(100, "S")]
+        public void DifficultyGradeUsesPostSettlementSquadLife(int life, string grade)
+        {
+            Assert.That(FormationDifficultyProgress.GradeFor(life), Is.EqualTo(grade));
+        }
+
+        [Test]
+        public void RankedRunsUnlockOncePayTheBestGradeDeltaAndSnapshotTraining()
+        {
+            const int seed = 64;
+            var profile = new FormationDifficultyProgress();
+            Assert.That(profile.HighestUnlocked, Is.EqualTo(1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new FormationCampaignRun(Shop(seed), seed, profile, 2));
+            var first = new FormationCampaignRun(Shop(seed), seed, profile, 1);
+            FinishRankedRun(first, "1-3", "1-4");
+            Assert.That(first.DifficultyResult.Grade, Is.EqualTo("B"));
+            Assert.That(first.DifficultyResult.PointsAwarded, Is.EqualTo(3));
+            Assert.That(first.DifficultyResult.UnlockedDifficulty, Is.EqualTo(2));
+            Assert.That(first.SettleBattle(true, 1, 5, 0, false), Is.Null);
+            Assert.That(profile.AvailablePoints, Is.EqualTo(3));
+
+            Assert.That(profile.TryUpgrade(FormationTrainingStat.Attack), Is.True);
+            Assert.That(first.Training.AttackPercent, Is.Zero);
+            var second = new FormationCampaignRun(Shop(seed), seed, profile, 1);
+            Assert.That(second.Training.AttackPercent, Is.EqualTo(.02f));
+            profile.ResetTraining();
+            Assert.That(profile.AvailablePoints, Is.EqualTo(3));
+            Assert.That(second.Training.AttackPercent, Is.EqualTo(.02f));
+            FinishRankedRun(second, "1-3");
+            Assert.That(second.DifficultyResult.Grade, Is.EqualTo("A"));
+            Assert.That(second.DifficultyResult.PointsAwarded, Is.EqualTo(1));
+            Assert.That(second.DifficultyResult.UnlockedDifficulty, Is.Null);
+
+            var perfect = new FormationCampaignRun(Shop(seed), seed, profile, 1);
+            FinishRankedRun(perfect);
+            Assert.That(perfect.DifficultyResult.Grade, Is.EqualTo("S"));
+            Assert.That(perfect.DifficultyResult.PointsAwarded, Is.EqualTo(1));
+            Assert.That(profile.RecordFor(1).BestSquadHP, Is.EqualTo(100));
+            Assert.That(profile.AvailablePoints, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void RankedTerminalLossRecordsItsTagsWithoutPayingOrUnlocking()
+        {
+            const int seed = 64;
+            var profile = new FormationDifficultyProgress();
+            FinishRankedRun(new FormationCampaignRun(Shop(seed), seed, profile, 1));
+            FinishRankedRun(new FormationCampaignRun(Shop(seed), seed, profile, 2));
+            var failed = new FormationCampaignRun(Shop(seed), seed, profile, 3);
+            FinishRankedRun(failed, "3-7");
+
+            Assert.That(failed.Won, Is.False);
+            Assert.That(failed.SquadHP, Is.GreaterThan(0));
+            Assert.That(failed.DifficultyResult.Grade, Is.Null);
+            Assert.That(failed.DifficultyResult.PointsAwarded, Is.Zero);
+            Assert.That(failed.DifficultyResult.UnlockedDifficulty, Is.Null);
+            Assert.That(profile.HighestUnlocked, Is.EqualTo(3));
+            Assert.That(profile.AvailablePoints, Is.EqualTo(10));
+            var recorded = profile.RecordFor(3);
+            Assert.That(recorded.LastWon, Is.False);
+            Assert.That(recorded.BestGrade, Is.Null);
+            Assert.That(recorded.LastTags, Has.Count.EqualTo(failed.DifficultyTags.Count));
+            Assert.That(recorded.LastTags, Is.Not.Empty);
+        }
+
+        static void FinishRankedRun(FormationCampaignRun run, params string[] losses)
+        {
+            while (!run.Finished)
+            {
+                ResolveChoices(run);
+                if (run.CurrentNode.Kind != "补给")
+                {
+                    bool won = !losses.Contains(run.CurrentNode.Id);
+                    run.LockBattleLineup();
+                    Assert.That(run.SettleBattle(won, won ? 1 : 0, 5, won ? 0 : 5,
+                        !won && run.CurrentNode.Kind == "首领"), Is.Not.Null);
+                    CollectDrops(run);
+                }
+                if (!run.Finished) Assert.That(run.AdvanceNode(), Is.True);
+            }
+        }
+
         [Test]
         public void InventoryHasNoArtificialCapacityAndHighestStarRewardsDoNotCreateStock()
         {

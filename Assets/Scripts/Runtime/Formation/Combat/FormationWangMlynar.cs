@@ -63,7 +63,7 @@ namespace YesterdayConvoy
 
         void PlaceGuardChess(FormationDefender guard, GuardKit kit, Vector2Int center)
         {
-            StartGuardCast(guard, kit, null, 5d / 60);
+            var action = StartGuardCast(guard, kit, null, 5d / 60);
             double firstDetonation = Clock + WangCrossOffsets.Length * WangPlacementInterval;
             double end = firstDetonation + (WangCrossOffsets.Length - 1) * WangDetonationInterval + WangAfterglow;
             kit.ActiveUntil = end;
@@ -82,19 +82,19 @@ namespace YesterdayConvoy
                     PlacedAt = placedAt, StartedAt = placedAt, EndsAt = end
                 };
                 kit.ChessPieces[index] = stone;
-                ScheduleOwned(guard, firstDetonation + index * WangDetonationInterval, () => DetonateWangStone(guard, stone));
+                ScheduleOwned(guard, firstDetonation + index * WangDetonationInterval, () => DetonateWangStone(guard, stone, action.Sequence));
             }
             ScheduleOwned(guard, end, () => BeginGuardAction(guard, true, 8d / 60, motion: "skill_end"));
         }
 
-        void DetonateWangStone(FormationDefender guard, FormationGuardEffect stone)
+        void DetonateWangStone(FormationDefender guard, FormationGuardEffect stone, int action)
         {
             stone.Kind = "chess_hit";
             stone.StartedAt = stone.ImpactAt = Clock;
             stone.EndsAt = Clock + WangAfterglow;
             foreach (var unit in GuardVictims(stone.Origin, stone.Radius, 3))
             {
-                CombatDamage(guard, unit, guard.Attack * 1.8f, 1, true, false);
+                CombatDamage(guard, unit, guard.Attack * 1.8f, 1, true, false, guardArea:true, guardAction:action);
                 if (unit.Alive) GiveBuff(unit, "guard_chess_slow", .25f, 2);
             }
         }
@@ -127,7 +127,7 @@ namespace YesterdayConvoy
                 GuardContact(guard, swing, () =>
                 {
                     foreach (var victim in MlynarTargets(guard, facing))
-                        CombatDamage(guard, victim, guard.Attack * 1.5f, 0, true, false);
+                        CombatDamage(guard, victim, guard.Attack * 1.5f, 0, true, false, guardArea:true);
                 });
                 return;
             }

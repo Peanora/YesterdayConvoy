@@ -160,7 +160,7 @@ namespace YesterdayConvoy
                 {
                     float physical = DamageAfterDefense(raw, 0, target.Armor, target.MagicResistance);
                     float arts = DamageAfterDefense(raw, 1, target.Armor, target.MagicResistance);
-                    CombatDamage(guard, target, raw, physical > arts ? 0 : 1, skill, false);
+                    CombatDamage(guard, target, raw, physical > arts ? 0 : 1, skill, false, guardArea:skill);
                 }
                 finally { state.ActionHits = actionHits; }
             });

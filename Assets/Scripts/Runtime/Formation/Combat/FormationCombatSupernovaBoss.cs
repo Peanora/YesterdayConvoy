@@ -174,7 +174,7 @@ namespace YesterdayConvoy
             GuardContact(guard, shell, () =>
             {
                 foreach (var victim in GuardVictims(shell.To, SupernovaBlastRadius, int.MaxValue))
-                    CombatDamage(guard, victim, guard.Attack * 2.60f, 0, true, false);
+                    CombatDamage(guard, victim, guard.Attack * 2.60f, 0, true, false, guardArea:true);
             }, trackedTarget: target);
         }
     }

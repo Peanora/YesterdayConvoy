@@ -13,6 +13,9 @@ namespace YesterdayConvoy
     {
         static readonly int[] OpeningCostWeights = { 75, 20, 5 };
         public static FormationShopSession Current { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetCurrent() => Current = null;
         public ShopTrialModel Shop { get; private set; }
         public ShopSeatLayout Seats { get; private set; }
         public int Seed { get; private set; }
@@ -30,6 +33,13 @@ namespace YesterdayConvoy
         public static FormationShopSession StartNew(int seed,bool fullCampaign=false)
         {
             Current = new FormationShopSession(seed,fullCampaign); return Current;
+        }
+
+        internal static FormationShopSession StartChallenge(int seed, FormationDifficultyProgress progress, int difficulty)
+        {
+            Current = new FormationShopSession(seed, fullCampaign: true, practiceNode: null,
+                difficultyProgress: progress, difficulty: difficulty);
+            return Current;
         }
 
         internal static FormationShopSession StartPractice(int seed,int node)
@@ -74,7 +84,8 @@ namespace YesterdayConvoy
         public FormationShopSession(int seed,bool fullCampaign=false) : this(seed,fullCampaign,null) {}
 
         FormationShopSession(int seed,bool fullCampaign,int? practiceNode,FormationSynergyTrial trial=null,
-            FormationBossTrial bossTrial = FormationBossTrial.None)
+            FormationBossTrial bossTrial = FormationBossTrial.None,
+            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1)
         {
             Seed = seed;
             Shop = new ShopTrialModel((fullCampaign?FormationCampaignRules.AllUnits.Select(role=>new ShopTrialModel.Role{Id=role.CardId,Name=role.Name,Cost=role.Cost}):FormationUnitCatalog.All.Where(role => role.ShopEligible).Select(role =>
@@ -99,7 +110,8 @@ namespace YesterdayConvoy
                     instancePositions.Add(riftbeast.Instance, DefaultPosition(riftbeast.Id));
                 }
                 Run=new FormationCampaignRun(Shop,seed,practiceNode,trial,
-                    practiceNode.HasValue ? null : DrawOpeningRoster(Shop, random), bossTrial);
+                    practiceNode.HasValue ? null : DrawOpeningRoster(Shop, random), bossTrial,
+                    difficultyProgress: difficultyProgress, difficulty: difficulty);
                 if (Run.IsBossTrial) EquipBossTrialRoster();
                 Round=Run.NodeIndex+1;
             }

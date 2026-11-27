@@ -186,6 +186,7 @@ namespace YesterdayConvoy
             FormationActor target = null, bool heal = false, string motion = null)
         {
             var action = BeginAction(guard, duration, skill, target, heal);
+            TrackDifficultyGuardAttack(guard, action, target);
             if (motion != null) action.Animation = guard.PresentationAction = motion;
             if ((guard.ArtId is "D23" or "D26" or "D28" or "D30" || guard.ArtId == "D21" && motion == "skill_end") && motion != null)
             {
@@ -368,7 +369,8 @@ namespace YesterdayConvoy
                 int hits = state.Template == 3 && ready ? 3 : 1;
                 float multiplier = ready ? (state.Template == 3 ? .8f : state.Template == 1 ? 1.5f : state.Template == 4 ? 1.8f : 1.6f) : 1;
                 for (int i = 0; i < hits; i++)
-                    foreach (var unit in targets) CombatDamage(guard, unit, guard.Attack * multiplier, type, ready, false);
+                    foreach (var unit in targets) CombatDamage(guard, unit, guard.Attack * multiplier, type, ready, false,
+                        guardArea:ready && state.Template is (1 or 4));
             }, trackedTarget: basic.ProjectileMovement != null || guard.ArtId == "D09" ? target : null);
             if (guard.ArtId == "D21" && !activeMotion) QueueLapplandOrdinaryWolf(guard, kit, target, basic);
         }
@@ -578,7 +580,7 @@ namespace YesterdayConvoy
             {
                 if (!GuardTransformed(guard)) return;
                 foreach (var unit in GuardVictims(guard.Position, guard.Range, 3))
-                    CombatDamage(guard, unit, guard.Attack * 3.8f, 2, true, false);
+                    CombatDamage(guard, unit, guard.Attack * 3.8f, 2, true, false, guardArea:true);
             });
         }
 
@@ -625,7 +627,7 @@ namespace YesterdayConvoy
                     ScheduleOwned(guard, snow.StartedAt + tick, () =>
                     {
                         foreach (var unit in GuardVictims(snow.Origin, snow.Radius, int.MaxValue))
-                            CombatDamage(guard, unit, guard.Attack * .60f, 1, true, false);
+                            CombatDamage(guard, unit, guard.Attack * .60f, 1, true, false, guardArea:true, guardPeriodic:true);
                     });
             }, 1d / 6);
         }
@@ -654,7 +656,7 @@ namespace YesterdayConvoy
                     var victims = GuardLine(slash, 5);
                     void Strike()
                     {
-                        foreach (var unit in victims) CombatDamage(guard, unit, guard.Attack * 1.6f, 0, true, false);
+                        foreach (var unit in victims) CombatDamage(guard, unit, guard.Attack * 1.6f, 0, true, false, guardArea:true);
                     }
                     if (strikes == 3)
                     {

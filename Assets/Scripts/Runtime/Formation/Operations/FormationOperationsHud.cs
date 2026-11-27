@@ -283,9 +283,16 @@ namespace YesterdayConvoy
             Fill(panel, OperationsSurface);
             Fill(new Rect(panel.x, panel.yMax - 1, panel.width, 1), OperationsEdge);
             OperationsLabel(new Rect(panel.x + 12, panel.y + 11, 66, 19), $"位面 {Campaign.CurrentNode.Plane}", 13, OperationsInk, true);
-            OperationsLabel(new Rect(panel.x + 12, panel.y + 30, 66, 15),
-                Campaign.IsPractice ? "难度试玩" : Model.Phase == FormationPhase.Preparation ? "整备阶段" : "本关结算",
-                10, OperationsMuted);
+            var context = new Rect(panel.x + 9, panel.y + 29, 63, 21);
+            if (Campaign.RankedDifficulty)
+            {
+                if (OperationsButton(context, $"难度 {Campaign.Difficulty:00}"))
+                    formationDifficultyBriefOpen = true;
+            }
+            else
+                OperationsLabel(context,
+                    Campaign.IsPractice ? "难度试玩" : Model.Phase == FormationPhase.Preparation ? "整备阶段" : "本关结算",
+                    10, OperationsMuted);
             Fill(new Rect(panel.x + 73, panel.y + 13, 1, 32), OperationsEdge);
             var nodes = OperationsPlaneNodes;
             float first = FormationRouteNodeRect(nodes[0]).center.x, last = FormationRouteNodeRect(nodes[nodes.Length - 1]).center.x;

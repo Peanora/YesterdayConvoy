@@ -262,6 +262,11 @@ namespace YesterdayConvoy
         void SkillFinished(FormationFighter u)
         {
             if(!u.Alive)return;var s=State(u);
+            if (!s.DifficultyRechargeStarted && DifficultyValue(FormationDifficultyTagId.RechargeInterference) > 0 && IsDifficultyBody(u))
+            {
+                s.DifficultyRechargeStarted = true;
+                s.DifficultyRechargeUntil = Clock + 8;
+            }
             if (Key(u) == "M24" && s.SkillTargets.Count > 0)
             {
                 float amount = u.Attack * 1.4f * Power(u);

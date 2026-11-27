@@ -113,7 +113,7 @@ namespace YesterdayConvoy
             GuardContact(guard, strike, () =>
             {
                 foreach (var unit in GuardVictims(strike.To, .85f, int.MaxValue))
-                    CombatDamage(guard, unit, guard.Attack, 0, false, false);
+                    CombatDamage(guard, unit, guard.Attack, 0, false, false, guardArea:true);
             }, trackedTarget: target);
         }
 
@@ -135,7 +135,7 @@ namespace YesterdayConvoy
                 {
                     if (!victim.Alive) return;
                     float scale = active ? (angelina ? 1.3f * 3.05f : 2f) : 1f;
-                    float healthLost = CombatDamage(guard, victim, guard.Attack * scale, 0, active, false);
+                    float healthLost = CombatDamage(guard, victim, guard.Attack * scale, 0, active, false, guardArea:active && !angelina);
                     if (active && !angelina && healthLost > 0)
                         AccumulateArchivedCorrosion(guard, kit, victim, healthLost);
                 }, trackedTarget: angelina ? victim : null);
@@ -192,7 +192,7 @@ namespace YesterdayConvoy
             State(target).Stacks["guard_corrosion_defense"] = Stack(target, "guard_corrosion_defense") + 12;
             GiveBuff(target, "guard_corrosion_immunity", 1, 8);
             kit.ArchivedAmmo--;
-            CombatDamage(guard, target, 500, 2, true, false);
+            CombatDamage(guard, target, 500, 2, true, false, guardArea:false, guardPeriodic:true);
             Vector2 origin = target.Position;
             presentationActions.Add(new FormationPresentationAction
             {
@@ -207,8 +207,8 @@ namespace YesterdayConvoy
                 {
                     foreach (var unit in GuardTargets().Where(unit => ArchivedCorrosionCross(origin, unit.Position)))
                     {
-                        CombatDamage(guard, unit, guard.Attack * 2.7f, 0, true, false);
-                        if (last) CombatDamage(guard, unit, guard.Attack * 2, 2, true, false);
+                        CombatDamage(guard, unit, guard.Attack * 2.7f, 0, true, false, guardArea:true, guardPeriodic:true);
+                        if (last) CombatDamage(guard, unit, guard.Attack * 2, 2, true, false, guardArea:true, guardPeriodic:true);
                     }
                 });
             }
@@ -257,7 +257,7 @@ namespace YesterdayConvoy
             }
             foreach (var target in GuardVictims(origin, radius, int.MaxValue))
             {
-                CombatDamage(guard, target, power * 3.5f, 2, true, false);
+                CombatDamage(guard, target, power * 3.5f, 2, true, false, guardArea:true);
                 if (primary && target.Alive) GiveBuff(target, "slow", .6f, 5);
             }
         }

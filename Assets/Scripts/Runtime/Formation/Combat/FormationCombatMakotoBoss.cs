@@ -173,7 +173,7 @@ namespace YesterdayConvoy
             GuardContact(guard, action, () =>
             {
                 foreach (var target in targets)
-                    if (target.Alive) CombatDamage(guard, target, guard.Attack * 2.3f, MakotoWeakPointDamage, true, false);
+                    if (target.Alive) CombatDamage(guard, target, guard.Attack * 2.3f, MakotoWeakPointDamage, true, false, guardArea:true);
             }, trackedTarget: targets[0]);
         }
 

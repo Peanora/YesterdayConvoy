@@ -16,7 +16,7 @@ namespace YesterdayConvoy
         public ShopTrialModel Shop=>Session?.Shop;
         public bool Ready {get;private set;}
         public bool CombatViewActive=>Ready&&Model!=null&&(Model.Phase==FormationPhase.Fighting||Model.Phase==FormationPhase.Exiting);
-        public bool FormationPreparationUiVisible=>Ready&&!FormationBoardUnfoldActive&&!CombatViewActive&&!CampaignSettlementKeepsBattleView;
+        public bool FormationPreparationUiVisible=>Ready&&!FormationStartOverlayVisible&&!FormationBoardUnfoldActive&&!CombatViewActive&&!CampaignSettlementKeepsBattleView;
         public int SelectedSlot {get;private set;}=0;
         public static Rect BattleRect=>new Rect(0,0,1280,720);
         public static Rect BoardInputRect=>new Rect(188,64,816,514);
@@ -44,7 +44,13 @@ namespace YesterdayConvoy
             Application.runInBackground = true;
             FormationUnitArt.RegisterCards(formationCards);
             bool fullCampaign=!FormationBattleSmokeDriver.Requested&&Array.IndexOf(Environment.GetCommandLineArgs(),"-formationLegacyDemo")<0;
-            Session=FormationShopSession.Current??FormationShopSession.StartNew(
+            if (fullCampaign && FormationShopSession.Current == null && !FormationCampaignEvidence.Requested &&
+                !FormationShowcaseRecorder.Requested && !Application.isBatchMode)
+            {
+                OpenFormationStart();
+                while (FormationStartOverlayVisible) yield return null;
+            }
+            Session = Session ?? FormationShopSession.Current ?? FormationShopSession.StartNew(
                 fullCampaign&&!FormationCampaignEvidence.Requested ? Guid.NewGuid().GetHashCode() : seed,fullCampaign:fullCampaign);
             seed=Session.Seed;
             if(Session.Run?.OpeningRewardsPending==true)notice=Session.Run.LastSummary;
@@ -93,6 +99,11 @@ namespace YesterdayConvoy
         }
         void Update()
         {
+            if (FormationStartOverlayVisible)
+            {
+                TickFormationStartInput();
+                return;
+            }
             if(!Ready)return;
             battleCamera.rect=TacticalViewport.Current.CameraRect(BattleRect);
             if (FormationBoardUnfoldActive)
@@ -245,7 +256,7 @@ namespace YesterdayConvoy
 
         bool TryStartFormationBattle(bool playOpening)
         {
-            if(!Ready||Model.Phase!=FormationPhase.Preparation||CampaignInteractionBlocked||openingGroundBall!=null||Campaign!=null&&(!Session.CanShop||Campaign.CurrentNode.Kind=="补给"))return false;
+            if(!Ready||FormationStartOverlayVisible||Model.Phase!=FormationPhase.Preparation||CampaignInteractionBlocked||openingGroundBall!=null||Campaign!=null&&(!Session.CanShop||Campaign.CurrentNode.Kind=="补给"))return false;
             if(OverflowCount>0){notice="备战席还有溢出角色，请先上阵或出售。";return false;}
             if(!RosterArtReady){notice="正在准备上阵角色动作，请稍候。";return false;}
             if(Campaign!=null&&!Model.ValidateSeaPlacement(out var seaReason)){notice=seaReason;return false;}
@@ -279,13 +290,22 @@ namespace YesterdayConvoy
                 return;
             }
             if(Campaign?.IsPractice==true){SelectPracticeBattle(Campaign.NodeIndex);return;}
-            StartNewFormationChallenge(Campaign!=null);
+            if (Campaign?.RankedDifficulty == true)
+                LaunchFormationDifficulty(Campaign.Difficulty);
+            else StartNewFormationChallenge(Campaign!=null);
         }
 
         void StartNewFormationChallenge(bool fullCampaign)
         {
             seed=fullCampaign&&!FormationCampaignEvidence.Requested ? Guid.NewGuid().GetHashCode() : unchecked(seed+1);
-            Session=FormationShopSession.StartNew(seed,fullCampaign:fullCampaign);
+            SetNewFormationSession(FormationShopSession.StartNew(seed, fullCampaign: fullCampaign), fullCampaign);
+        }
+
+        void SetNewFormationSession(FormationShopSession session, bool fullCampaign)
+        {
+            Session = session;
+            seed = session.Seed;
+            if (!Ready) return;
             Model=new FormationBattleModel(seed,SelectFormationTerrain(Session.Run));
             Session.ApplyTo(Model);
             if(!fullCampaign){Model.LimitSeconds=roundSeconds;Model.ReviveSeconds=reviveSeconds;}
@@ -388,7 +408,7 @@ namespace YesterdayConvoy
         }
         void OnRenderObject()
         {
-            if(!Ready||FormationBoardUnfoldActive||Camera.current!=battleCamera)return;
+            if(!Ready||FormationStartOverlayVisible||FormationBoardUnfoldActive||Camera.current!=battleCamera)return;
             DrawDeploymentGrid();
             DrawCampaignSeaCells();
             if (Campaign == null) DrawFormationContactFeedback();

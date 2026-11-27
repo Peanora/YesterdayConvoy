@@ -73,7 +73,7 @@ namespace YesterdayConvoy
         bool RecordAudio=>Array.IndexOf(Environment.GetCommandLineArgs(),"-showcaseSound")>=0;
         bool RoleVideos=>Array.IndexOf(Environment.GetCommandLineArgs(),"-showcaseRoleVideos")>=0;
         public static bool Drives(FormationBattleController target)=>current!=null&&current.controller==target&&!current.done;
-        static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationShowcase")>=0;
+        internal static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationShowcase")>=0;
         static string Argument(string key,string fallback)
         {var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,key);return at>=0&&at+1<args.Length?args[at+1]:fallback;}
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void Reset()=>current=null;

@@ -170,6 +170,25 @@ namespace YesterdayConvoy
         void DrawCampaignFinished()
         {
             var r=CampaignWindow(Campaign.Won?"三个位面突破 · 挑战完成":"挑战结束",Campaign.Won?"你的军阵已突破最终防线。":Campaign.SquadHP<=0?"队伍生命已耗尽，本局构筑到此结束。":"未能突破最终防线，本局挑战结束。",AwaitingOptionalRewards);
+            if (Campaign.DifficultyResult is { } result)
+            {
+                string grade = result.Won ? $"评级 {result.Grade}" : "本局未通关";
+                CampaignLabel(new Rect(r.x+25,r.y+110,r.width-50,49),
+                    $"难度 {result.Difficulty:00}   ·   {grade}   ·   队伍生命 {result.SquadHP}/100", 24, true);
+                string reward = $"本次获得 {result.PointsAwarded} 点属性点";
+                if (result.UnlockedDifficulty is int unlocked) reward += $"   ·   已解锁难度 {unlocked:00}";
+                CampaignLabel(new Rect(r.x+25,r.y+174,r.width-50,37), reward, 19, true);
+                CampaignLabel(new Rect(r.x+25,r.y+234,r.width-50,77), result.Tags.Count == 0 ? "本局无负面标签" :
+                    "本局标签    " + string.Join("、", result.Tags.Select(tag => tag.Name)), 16);
+                int next = result.Difficulty + 1;
+                bool canAdvance = result.Won && FormationProgress.CanPlay(next);
+                if (Button(new Rect(r.x + 25, r.yMax - 80, 204, 45), "返回开始页"))
+                { OpenFormationStart(canAdvance ? next : result.Difficulty); return; }
+                if (Button(new Rect(r.xMax - 255, r.yMax - 80, 230, 45),
+                    canAdvance ? $"挑战难度 {next:00}" : "再挑战本档", true, true))
+                    LaunchFormationDifficulty(canAdvance ? next : result.Difficulty);
+                return;
+            }
             CampaignLabel(new Rect(r.x+25,r.y+120,r.width-50,90),$"抵达 {Campaign.CurrentNode.Id}  ·  等级 {Shop.Level}  ·  金币 {Shop.Gold}  ·  希望 {Campaign.Hope}\n战略预案：{FormationCampaignRules.FindRecord(Campaign.PreplanId)?.Name??"未选择"}",18,true);
             CampaignLabel(new Rect(r.x+25,r.y+220,r.width-50,110),"本局战略战备：\n"+string.Join("、",Campaign.AugmentIds.Select(id=>FormationCampaignRules.FindRecord(id)?.Name??id)),15);
             if(Button(new Rect(r.center.x-137.5f,r.yMax-80,275,45),"重新开始完整挑战",true,true))ResetDemo();

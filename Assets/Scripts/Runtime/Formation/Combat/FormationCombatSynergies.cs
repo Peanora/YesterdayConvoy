@@ -181,7 +181,8 @@ namespace YesterdayConvoy
         void BeginModeDeath(FormationFighter f)
         {
             var s=State(f);s.NativePending=false;f.Deaths++;s.EmergencyUsedThisLife=false;
-            double wait=ReviveSeconds;
+            double wait=Math.Max(0, ReviveSeconds - CampaignTraining.ReviveSecondsReduction + DifficultyValue(FormationDifficultyTagId.SlowerReturn));
+            s.DifficultyReturnBurdenUntil = 0;
             if(f.Deaths==1&&Campaign.HasAugment("CS4"))wait=Math.Max(4,wait-2);
             if(f.Deaths==1&&Campaign.HasAugment("CP2"))wait=Math.Min(wait,4);
             if(Level("接棒")>=6&&s.HandoffStacks>=3&&!s.RelayQuickUsed){wait=Math.Min(wait,2);s.RelayQuickUsed=true;}
@@ -201,12 +202,19 @@ namespace YesterdayConvoy
                 }
             }
         }
-        void ReturnCampaignFighter(FormationFighter f)
+        void ReturnCampaignFighter(FormationFighter f, bool immediateRecall = false)
         {
             var s=State(f);bool native=s.NativePending;
             if(native&&Key(f)=="B08"&&!zones.Any(z=>z.Until>Clock&&(z.Kind=="burn"||z.Kind.StartsWith("deep:"))))
             {BeginModeDeath(f);return;}
-            s.NativePending=false;f.Alive=true;f.Health=f.MaxHealth*(native?(float)s.NativeReturnHealth:1);f.Position=native?f.Position:f.SpawnCenter;
+            float returnHealth = native ? (float)s.NativeReturnHealth : 1;
+            if (!native && !immediateRecall)
+            {
+                float weakenedReturn = DifficultyValue(FormationDifficultyTagId.WeakenedReturn);
+                if (weakenedReturn > 0) returnHealth = weakenedReturn;
+                if (DifficultyValue(FormationDifficultyTagId.BurdenedReturn) > 0) s.DifficultyReturnBurdenUntil = Clock + 4;
+            }
+            s.NativePending=false;f.Alive=true;f.Health=f.MaxHealth*returnHealth;f.Position=native?f.Position:f.SpawnCenter;
             RefreshV08PatriotAura();
             f.ActionUntil=Clock+.2;f.NextAttackAt=Math.Max(f.NextAttackAt,Clock+.2);f.TargetId=-1;f.Facing=Vector2.right;f.RespawnRemaining=0;
             if(native)

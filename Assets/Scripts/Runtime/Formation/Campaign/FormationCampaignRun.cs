@@ -139,6 +139,7 @@ namespace YesterdayConvoy
         sealed class Delivery { public string Id; public int Star=1, Remaining=1; public bool AtLeast, KeepWhenMax; public ShopTrialModel.RewardReservation Reservation; }
         readonly ShopTrialModel shop;
         readonly Random random;
+        readonly FormationDifficultyProgress difficultyProgress;
         readonly Queue<Selection> selections=new Queue<Selection>();
         readonly Queue<Selection> rewardSelections=new Queue<Selection>();
         readonly List<ItemInstance> items=new List<ItemInstance>();
@@ -206,6 +207,11 @@ namespace YesterdayConvoy
         internal int NextHopeMilestone => Array.Find(HopeMilestones, milestone => milestone > Hope);
         public bool Finished {get;private set;}
         public bool Won {get;private set;}
+        public bool RankedDifficulty => difficultyProgress != null;
+        public int Difficulty { get; } = 1;
+        public IReadOnlyList<FormationDifficultyTag> DifficultyTags { get; } = Array.Empty<FormationDifficultyTag>();
+        public FormationTrainingBonuses Training { get; }
+        public FormationDifficultyResult DifficultyResult { get; private set; }
         public bool NodeSettled=>settled.Contains(CurrentNode.Id);
         public int CurrentEncounterTier {get;set;}=1;
         public string PreplanId {get;private set;}
@@ -287,13 +293,29 @@ namespace YesterdayConvoy
 
         public FormationCampaignRun(ShopTrialModel shop,int seed) : this(shop,seed,null) {}
 
+        public FormationCampaignRun(ShopTrialModel shop, int seed, FormationDifficultyProgress difficultyProgress, int difficulty) :
+            this(shop, seed, null, difficultyProgress: difficultyProgress, difficulty: difficulty) { }
+
         internal FormationCampaignRun(ShopTrialModel shop,int seed,int? practiceNode,FormationSynergyTrial trial=null,
-            IReadOnlyList<string> openingStarters = null, FormationBossTrial bossTrial = FormationBossTrial.None)
+            IReadOnlyList<string> openingStarters = null, FormationBossTrial bossTrial = FormationBossTrial.None,
+            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1)
         {
             this.shop=shop??throw new ArgumentNullException(nameof(shop));random=new Random(seed^0x51f09);
             SynergyTrial=trial;
             this.bossTrial = bossTrial;
             IsPractice=practiceNode.HasValue;
+            if (!IsPractice && !IsBossTrial && trial == null)
+            {
+                if (difficultyProgress == null ? difficulty != 1 : !difficultyProgress.CanPlay(difficulty))
+                    throw new ArgumentOutOfRangeException(nameof(difficulty));
+                if (difficultyProgress != null)
+                {
+                    this.difficultyProgress = difficultyProgress;
+                    Difficulty = difficulty;
+                    DifficultyTags = FormationDifficulty.Roll(difficulty, seed);
+                    Training = difficultyProgress.Training;
+                }
+            }
             if(IsPractice&&!SelectPracticeNode(practiceNode.Value))throw new ArgumentOutOfRangeException(nameof(practiceNode));
             if (trial != null)
             {
@@ -524,6 +546,8 @@ namespace YesterdayConvoy
             OnShopChanged();
             if(SquadHP==0){Finished=true;Won=false;}
             else if(NodeIndex==FormationCampaignRules.Nodes.Length-1){Finished=true;Won=won;}
+            if (Finished && RankedDifficulty)
+                DifficultyResult = difficultyProgress.Finish(Difficulty, Won, SquadHP, DifficultyTags);
             int bonusGold = shop.UnlimitedGold ? 0 : shop.Gold - receipt.GoldBefore - receipt.Total;
             LastBattleSettlement = new BattleSettlement(key, receipt, healthBefore, SquadHP, debtPaid,
                 bonusGold, bonusExperience, gainedHope, pendingBalls.Where(drop => drop.Id > previousDropSequence).ToArray());

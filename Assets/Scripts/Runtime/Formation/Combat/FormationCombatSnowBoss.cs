@@ -151,7 +151,7 @@ namespace YesterdayConvoy
                 {
                     if (!guard.Alive || SnowBossTransitionActive(guard)) return;
                     GrowSnowBossFloor(kit, Vector2Int.RoundToInt(unit.Position));
-                    CombatDamage(guard, unit, guard.Attack * 1.65f, 1, true, false);
+                    CombatDamage(guard, unit, guard.Attack * 1.65f, 1, true, false, guardArea:true);
                 }
             });
         }
@@ -240,7 +240,7 @@ namespace YesterdayConvoy
                 foreach (var unit in GuardVictims(guard.Position, guard.Range, 5))
                 {
                     if (!guard.Alive) return;
-                    CombatDamage(guard, unit, guard.Attack * 1.90f, 1, true, false);
+                    CombatDamage(guard, unit, guard.Attack * 1.90f, 1, true, false, guardArea:true);
                 }
             });
         }
@@ -313,7 +313,8 @@ namespace YesterdayConvoy
             var context = CaptureActionContext(State(guard));
             context.Presentation = new FormationPresentationAction { ActorId = guard.Id, TargetId = victim.Id,
                 At = Clock, ContactAt = Clock, From = guard.Position, To = victim.Position, Skill = true, Animation = motion };
-            RunInPresentationContext(guard, context, () => CombatDamage(guard, victim, guard.Attack * multiplier, 1, true, false));
+            RunInPresentationContext(guard, context, () => CombatDamage(guard, victim, guard.Attack * multiplier, 1, true, false,
+                guardArea:true, guardPeriodic:true));
         }
     }
 }

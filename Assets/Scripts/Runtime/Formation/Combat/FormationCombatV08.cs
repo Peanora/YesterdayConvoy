@@ -170,7 +170,7 @@ namespace YesterdayConvoy
             {
                 AddStack(unit,"fire_recall",1,1);
                 foreach(var ally in Units.Where(ally=>ally.Enabled&&!ally.Alive&&!IsHiddenDriver(ally)&&!State(ally).NativePending).ToArray())
-                {ally.RebornAt=0;ReturnCampaignFighter(ally);ally.Health=ally.MaxHealth;}
+                {ally.RebornAt=0;ReturnCampaignFighter(ally, immediateRecall:true);ally.Health=ally.MaxHealth;}
             }
         }
         void ExpandV08Sea()
@@ -211,7 +211,8 @@ namespace YesterdayConvoy
             main.Name="蒸汽骑士";main.ArtId="STEAM";main.MaxHealth=hp*(Level("蒸汽")>=3?2:1);main.Health=main.MaxHealth;
             state.BaseAttack=atk*(Level("蒸汽")>=3?2:1);state.AttackPct=0;
             state.BaseArmor=armor+(Level("蒸汽")>=2?30:0);state.BaseMR=mr+(Level("蒸汽")>=2?20:0);state.BaseSP=24;
-            state.BaseInterval=2.2f;state.BaseRange=1.2f;state.BaseSpeed=.6f;main.SkillCharge=8;
+            state.BaseInterval=2.2f;state.BaseRange=1.2f;state.BaseSpeed=.6f;
+            main.SkillCharge=Mathf.Max(0, 8-DifficultyValue(FormationDifficultyTagId.SuppressedOpening));
             state.Stacks["patriot_hp_amount"]=drivers.Sum(driver=>Stack(driver,"patriot_hp_amount"))*1.6f*(Level("蒸汽")>=3?2:1);
             RefreshCampaignStats(main);
             SetAnimationProfile("STEAM",new FormationAnimationProfile{AttackDuration=2,AttackContact=1.1333333f,
