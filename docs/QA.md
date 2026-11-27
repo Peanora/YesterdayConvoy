@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-27 整备棋盘人口地漆
+
+- 对照用户确认稿 `exec-37a6d41b-f3fb-448c-9370-2182eea19825.png`，SHA-256 `14AC559B825063159BE24EF462EE8C0F75F6D731D57FA1432A197F311A286706`。头像按确认稿描成独立轮廓，数字取现有 OFL 粗体。泥岩徽章用于参考轮廓的视觉风格。地砖对照《明日方舟》四张现役图的原包与静态缩略图。 [头像与数字蒙版源稿](../tools/art/generate_formation_population_paint.py) · [字体许可](../Assets/Fonts/Resources/UI/OFL.txt) · [同源石谷](art/source-records/formation-canyon.md) · [其余三图](art/source-records/formation-map-variants.md)
+- 在地面着色器的底色阶段混入图案，由原有场景光照处理。世界坐标锁定在左侧布阵区中央偏上的第 6 排，按砖缝与表面法线收边。对照确认稿和石谷 PlayMode 画面，候选漆面像素局部亮度中位约从 186 降到 179，截图的分辨率和上阵人数不同。冰图单独使用更深的灰白漆色。
+- Unity 6000.6.5f1 图形 PlayMode **1/1**。覆盖拖上阵与退回备战席、升人口、冠冕加人口、回到整备和侦察／战斗暂停时的地砖状态。 [测试结果](../artifacts/formation-population-paint/final/playmode.xml) · [图形整备](../artifacts/formation-population-paint/final/playmode-4-of-4.png)
+- 运行源码 `a56b6dcff8af6375af211c1d450b0a352da313a1`。本机 Windows x64 D3D11 构建 **1,405,953,102 字节、0 错误**，正式入口前三战 **142/142**，切图 **76/76**，进程全部退出 0。逐张查看四图整备的头像、笔画、砖缝与漆色，并查看冰图侦察及暂停时的收起效果。切图使用预设阵容与阶段推进夹具。 [构建日志](../artifacts/formation-population-paint/final/build.log) · [石谷](../artifacts/formation-population-paint/final/campaign/03-left-preparation.png) · [街庭](../artifacts/formation-population-paint/final/maps/1-4-deploy.png) · [回廊](../artifacts/formation-population-paint/final/maps/2-1-deploy.png) · [冰谷](../artifacts/formation-population-paint/final/maps/3-1-deploy.png) · [战役报告](../artifacts/formation-population-paint/final/campaign/campaign-smoke.json) · [切图报告](../artifacts/formation-population-paint/final/maps/map-variants-smoke.json)
+
 ## 2026-11-27 整备棋盘人口标记
 
 - 运行源码 `cedca565`。贴地数字采用本作现有粗体及整备配色，位置在左棋盘近端中央，留出同源石谷奖励台前缘。人数读取 `Model.EnabledCount`，上限读取 `Shop.PopulationCap`，与部署校验使用同一上限。人口信息参考《金铲铲之战》指南的上阵人数静态图。地表沿用现役四图的已核对来源。 [上阵人数参考](https://bbs.4399.cn/thread-view-tid-41755859) · [同源石谷](art/source-records/formation-canyon.md) · [其余三图](art/source-records/formation-map-variants.md)
