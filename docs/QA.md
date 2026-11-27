@@ -1,5 +1,13 @@
 # 验证证据与回归
 
+## 2026-11-27 整备人口升级反馈
+
+- 对照《货币战争》官方演示 04:16.2–04:18.6，前两次买经验只反馈左下角，实际升阶后地面上限由 `5 / 5` 变为 `5 / 6` 并短暂转青。带原声的实录在 08:35.85 买经验、约 08:35.97 给出短确认音。箭头和柔和升阶音来自用户确认稿，音效为原创合成。两个运行 WAV 与确认稿 PCM 对应区间逐样本一致，确认稿 SHA-256 为 `7BC6B3703D7F24DB7C264532B1F5BC1D6E0FECC27DB8676EC01CE4F78244481F`。 [官方演示](https://www.bilibili.com/video/BV1kc1uBkE4s/?t=256) · [带原声实录](https://www.bilibili.com/video/BV18Kk9BTEcJ/?p=2&t=515) · [原创音效源](../tools/art/synthesize_formation_experience_audio.py)
+- 地面旧数、新数、扫光和箭头在现役地砖着色器内切换，沿用原有光照、砖缝遮罩和角色遮挡。正式交易即时更新阵容容量，显示按约 0.31 秒升阶、0.36 秒开始扫光、0.68 秒揭示箭头。人口装备等非买经验来源继续按实际人数更新。 [同源石谷](art/source-records/formation-canyon.md) · [其余三图](art/source-records/formation-map-variants.md)
+- Unity 6000.6.5f1 D3D11 图形 PlayMode **3/3**，覆盖购买经验与真实升阶的反馈分流、保留实际扣费与结转经验、余额不足、侦察收起和回到左侧时的显示，以及整备拖放与羁绊面板回归。仓库静态检查通过，覆盖 18,634 个跟踪文件。 [测试结果](../artifacts/formation-population-upgrade/playmode.xml)
+- 运行源码 `25bf7abe4bbdaf0ddc778267f4f8ea8989bcec46`。本机 Windows x64 D3D11 Development 构建 **1,406,126,706 字节、0 错误**，正式入口前三战 **142/142**，四图切换 **76/76**。已查看四图的常态地漆。各 Player 均退出 0，报告无托管异常。 [构建日志](../artifacts/formation-population-upgrade/build.log) · [战役报告](../artifacts/formation-population-upgrade/campaign/campaign-smoke.json) · [切图报告](../artifacts/formation-population-upgrade/maps/map-variants-smoke.json)
+- 同源石谷正常整备 **29/29**。第一次买经验保留 `3 / 3`，第二次升到 `3 / 4` 并结转 `2/10` 经验，第三次因金币不足无反馈。录制检出的扫光与箭头起点在第二次购买后约 0.40 秒与 0.69 秒，约 1.47 秒回到常态。已逐帧核对按钮、青光、箭头和消退，监听器 WAV 与两次购买及一次升级的运行音频波形相符。实机使用生产购买命令，系统鼠标路径因游戏窗口未获得前台而未验。切图回归覆盖四图常态，动态验收在同源石谷。 [有声实机](../artifacts/formation-population-upgrade/population-upgrade-windows.mp4) · [升级报告](../artifacts/formation-population-upgrade/player/population-upgrade-smoke.json) · [箭头关键帧](../artifacts/formation-population-upgrade/player/population-upgrade-normal-speed/045.png)
+
 ## 2026-11-27 整备棋盘人口地漆
 
 - 对照用户确认稿 `exec-37a6d41b-f3fb-448c-9370-2182eea19825.png`，SHA-256 `14AC559B825063159BE24EF462EE8C0F75F6D731D57FA1432A197F311A286706`。头像按确认稿描成独立轮廓，数字取现有 OFL 粗体。泥岩徽章用于参考轮廓的视觉风格。地砖对照《明日方舟》四张现役图的原包与静态缩略图。 [头像与数字蒙版源稿](../tools/art/generate_formation_population_paint.py) · [字体许可](../Assets/Fonts/Resources/UI/OFL.txt) · [同源石谷](art/source-records/formation-canyon.md) · [其余三图](art/source-records/formation-map-variants.md)
