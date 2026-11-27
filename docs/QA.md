@@ -1,5 +1,11 @@
 # 验证证据与回归
 
+## 2026-11-27 整备棋盘人口标记
+
+- 运行源码 `cedca565`。贴地数字采用本作现有粗体及整备配色，位置在左棋盘近端中央，留出同源石谷奖励台前缘。人数读取 `Model.EnabledCount`，上限读取 `Shop.PopulationCap`，与部署校验使用同一上限。人口信息参考《金铲铲之战》指南的上阵人数静态图。地表沿用现役四图的已核对来源。 [上阵人数参考](https://bbs.4399.cn/thread-view-tid-41755859) · [同源石谷](art/source-records/formation-canyon.md) · [其余三图](art/source-records/formation-map-variants.md)
+- Unity 6000.6.5f1 图形 PlayMode **1/1**。用生产拖放验证下阵、补回和升四人口，加入冠冕后确认 `4 / 4` 更新为 `4 / 5`。验证侦察和暂停隐藏，下一关整备重新出现。已查看同源石谷整备与暂停画面。 [测试结果](../artifacts/formation-population/playmode-final.xml) · [整备画面](../artifacts/formation-population/playmode-4-of-4.png) · [暂停画面](../artifacts/formation-population/playmode-paused.png)
+- 本机 Windows x64 Development 构建使用默认 D3D11，**1,404,897,810 字节、0 错误、退出 0**。独立 Player 正式入口前三战 **142/142**，地图切换试玩 **76/76**，两者均退出 0、零托管异常。已查看四张地图的左侧整备画面，以及同源石谷侦察和暂停画面。切图使用预设阵容与阶段推进夹具。 [构建日志](../artifacts/formation-population/build.log) · [正式入口实机](../artifacts/formation-population/campaign/03-left-preparation.png) · [战役报告](../artifacts/formation-population/campaign/campaign-smoke.json) · [切图报告](../artifacts/formation-population/maps/map-variants-smoke.json)
+
 ## 2026-11-26 v0.8 本地集成与深池档位
 
 - 本地运行源码 94defb04d29c4b2d97d079b3c490068a7ebaa82e，包含霍利屹 PR #116 的 630ebd2b 和本地地图拆分分支 75cdb559 的历史。仓库静态检查通过，覆盖 18,618 个跟踪文件。核对 811 个新增美术和数据路径的 Git 对象和元数据一致，四张保存地图内容一致，主场景只增蒸汽卡牌引用。
