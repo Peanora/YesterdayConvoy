@@ -138,9 +138,10 @@ namespace YesterdayConvoy
                 float mark = 1 - SettlementMotion(elapsed, 1.22f, 1.62f);
                 Fill(new Rect(bar + current, y + 178, original - current, 8), SettlementFade(SettlementDebit, mark));
             }
-            string caption = damage == 0 ? "本关未扣除生命" : $"本关扣除 {damage} 点生命";
-            SettlementText(new Rect(bar, y + 191, width, 29), caption, 18,
-                damage == 0 ? SettlementMuted : SettlementDebit, status, 500);
+            string caption = result.LastStandTriggered ? "名刀触发 · 队伍生命保留 1 点" :
+                damage == 0 ? "本关未扣除生命" : $"本关扣除 {damage} 点生命";
+            var captionColor = result.LastStandTriggered ? SettlementIncome : damage == 0 ? SettlementMuted : SettlementDebit;
+            SettlementText(new Rect(bar, y + 191, width, 29), caption, 18, captionColor, status, 500);
         }
 
         void DrawCampaignSettlementLedger(FormationCampaignRun.BattleSettlement result, float x, float right,
@@ -157,7 +158,9 @@ namespace YesterdayConvoy
             Fill(new Rect(x + 423, y + 287, 1, 56), SettlementFade(SettlementRule, reveal));
 
             var extras = new List<string>(5);
-            if (result.Streak > 0) extras.Add($"连胜 +{result.Streak}");
+            if (result.Streak > 0)
+                extras.Add(result.SpecialtyStreakBonus > 0 ? $"连胜 +{result.Streak}（专项 +{result.SpecialtyStreakBonus}）" :
+                    $"连胜 +{result.Streak}");
             if (result.DebtPaid > 0) extras.Add($"偿债 −{result.DebtPaid}");
             if (result.BonusGold > 0) extras.Add($"其他金币 +{result.BonusGold}");
             if (campaignSettlementBattleGold > 0) extras.Add($"战斗技能 +{campaignSettlementBattleGold}");

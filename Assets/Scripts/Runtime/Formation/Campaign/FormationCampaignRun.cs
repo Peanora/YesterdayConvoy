@@ -88,9 +88,11 @@ namespace YesterdayConvoy
             internal bool Won { get; }
             internal int SquadHPBefore { get; }
             internal int SquadHPAfter { get; }
+            internal bool LastStandTriggered { get; }
             internal int BaseGold { get; }
             internal int Interest { get; }
             internal int Streak { get; }
+            internal int SpecialtyStreakBonus { get; }
             internal int DebtPaid { get; }
             internal int BonusGold { get; }
             internal int Experience { get; }
@@ -99,15 +101,18 @@ namespace YesterdayConvoy
             internal IReadOnlyList<RewardDrop> Drops { get; }
 
             internal BattleSettlement(string nodeId, ShopTrialModel.RoundReward receipt, int squadHPBefore,
-                int squadHPAfter, int debtPaid, int bonusGold, int bonusExperience, int hope, RewardDrop[] drops)
+                int squadHPAfter, bool lastStandTriggered, int debtPaid, int bonusGold, int bonusExperience, int hope,
+                RewardDrop[] drops)
             {
                 NodeId = nodeId;
                 Won = receipt.Won;
                 SquadHPBefore = squadHPBefore;
                 SquadHPAfter = squadHPAfter;
+                LastStandTriggered = lastStandTriggered;
                 BaseGold = receipt.Base + debtPaid;
                 Interest = receipt.Interest;
                 Streak = receipt.Streak;
+                SpecialtyStreakBonus = receipt.SpecialtyStreakBonus;
                 DebtPaid = debtPaid;
                 BonusGold = bonusGold;
                 Experience = receipt.Experience + bonusExperience;
@@ -169,6 +174,7 @@ namespace YesterdayConvoy
         bool graduationPaid, talulahFinalReward, deferredAutoRefresh, deferredSupply;
         int lockedReunionCount;
         bool synergyTrialSettled;
+        bool lastStandUsed;
         IReadOnlyList<ChoiceOption> talulahThreeCostChoices, talulahFourCostChoices;
         public int NodeIndex {get;private set;}
         public FormationCampaignRules.NodeDefinition CurrentNode => bossTrial switch
@@ -513,12 +519,15 @@ namespace YesterdayConvoy
             int healthBefore = SquadHP;
             int previousDropSequence = ballSequence;
             bool reward=CurrentNode.Kind=="奖励";
+            bool finalNode = NodeIndex == FormationCampaignRules.Nodes.Length - 1;
             int debtPaid = Math.Min(3, debt);
             debt -= debtPaid;
-            var receipt=shop.SettleRound("formation-v07-"+key,won,5-debtPaid,2,!reward);
+            var receipt=shop.SettleRound("formation-v07-"+key,won,5-debtPaid,2,!reward,Training.StreakBonus);
             int loss=won||reward?0:Math.Min(18,(CurrentNode.Plane==1?3:CurrentNode.Plane==2?5:7)+(int)Math.Ceiling(6d*remainingCount/Math.Max(1,initialCount))+(bossAlive?3:0));
             if(!won&&!reward&&PreplanId=="P14"&&CurrentNode.Kind=="遭遇")loss=Math.Min(21,loss+3);
-            SquadHP=Math.Max(0,SquadHP-loss);
+            bool lastStandTriggered = Training.LastStand && !lastStandUsed && !finalNode && loss > 0 && loss >= healthBefore;
+            lastStandUsed |= lastStandTriggered;
+            SquadHP = lastStandTriggered ? 1 : Math.Max(0, healthBefore - loss);
             if(savings>0){shop.AddGold(2);savings--;}
             if(!won&&!reward&&lossCompensation>0){shop.AddGold(4);lossCompensation--;}
             int bonusExperience = 0;
@@ -542,14 +551,15 @@ namespace YesterdayConvoy
             foreach(var piece in shop.Bench.Where(p=>p.Star>=3&&shop.IsLineupInstance(p.Instance)&&FormationCampaignRules.Find(p.Id)?.Name=="坎诺特"))
                 if(commanderIncomeNodes.Add(key))shop.AddGold(30);
             LastRiftbeastGrowthAward = reward ? 0 : AwardRiftbeastGrowth(riftbeastGrowthGrade);
-            LastSummary=$"{key} {(won?"胜利":"结算")} · {receipt.Total}金币 +2XP"+(loss>0?$" · 队伍生命−{loss}":"");
+            LastSummary=$"{key} {(won?"胜利":"结算")} · {receipt.Total}金币 +2XP"+
+                (lastStandTriggered ? " · 名刀触发，队伍生命保留 1 点" : loss>0?$" · 队伍生命−{loss}":"");
             OnShopChanged();
             if(SquadHP==0){Finished=true;Won=false;}
-            else if(NodeIndex==FormationCampaignRules.Nodes.Length-1){Finished=true;Won=won;}
+            else if(finalNode){Finished=true;Won=won;}
             if (Finished && RankedDifficulty)
                 DifficultyResult = difficultyProgress.Finish(Difficulty, Won, SquadHP, DifficultyTags);
             int bonusGold = shop.UnlimitedGold ? 0 : shop.Gold - receipt.GoldBefore - receipt.Total;
-            LastBattleSettlement = new BattleSettlement(key, receipt, healthBefore, SquadHP, debtPaid,
+            LastBattleSettlement = new BattleSettlement(key, receipt, healthBefore, SquadHP, lastStandTriggered, debtPaid,
                 bonusGold, bonusExperience, gainedHope, pendingBalls.Where(drop => drop.Id > previousDropSequence).ToArray());
             return receipt;
         }

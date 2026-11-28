@@ -7,6 +7,9 @@ namespace YesterdayConvoy
 {
     public enum FormationTrainingStat { Attack, Health, Protection, Recovery, Revival }
 
+    [Flags]
+    internal enum FormationSpecialty { None = 0, LastStand = 1, StreakBonus = 2 }
+
     public readonly struct FormationTrainingBonuses
     {
         public float AttackPercent { get; }
@@ -14,14 +17,18 @@ namespace YesterdayConvoy
         public float DamageReduction { get; }
         public float RecoveryPercent { get; }
         public float ReviveSecondsReduction { get; }
+        internal bool LastStand { get; }
+        internal bool StreakBonus { get; }
 
-        internal FormationTrainingBonuses(int[] ranks)
+        internal FormationTrainingBonuses(int[] ranks, FormationSpecialty specialties)
         {
             AttackPercent = ranks[(int)FormationTrainingStat.Attack] * .02f;
             HealthPercent = ranks[(int)FormationTrainingStat.Health] * .03f;
             DamageReduction = ranks[(int)FormationTrainingStat.Protection] * .015f;
             RecoveryPercent = ranks[(int)FormationTrainingStat.Recovery] * .03f;
             ReviveSecondsReduction = ranks[(int)FormationTrainingStat.Revival] * .25f;
+            LastStand = (specialties & FormationSpecialty.LastStand) != 0;
+            StreakBonus = (specialties & FormationSpecialty.StreakBonus) != 0;
         }
     }
 
@@ -75,6 +82,8 @@ namespace YesterdayConvoy
         public const int MaxDifficulty = FormationDifficulty.MaxLevel;
         static readonly int[] RankCosts = { 2, 3, 4, 5, 6 };
         public const int MaxTrainingRank = 5;
+        internal const int FirstSpecialtyThreshold = 50;
+        internal const int SecondSpecialtyThreshold = 100;
         public static IReadOnlyList<FormationTrainingStat> TrainingStats { get; } = Array.AsReadOnly(new[]
         {
             FormationTrainingStat.Attack, FormationTrainingStat.Health, FormationTrainingStat.Protection,
@@ -95,6 +104,7 @@ namespace YesterdayConvoy
         sealed class SaveData
         {
             public int[] TrainingRanks = new int[TrainingStats.Count];
+            public FormationSpecialty Specialties;
             public SavedRecord[] Records = new SavedRecord[MaxDifficulty];
         }
 
@@ -121,9 +131,15 @@ namespace YesterdayConvoy
         }
 
         public int AvailablePoints => EarnedPoints - SpentPoints;
-        public FormationTrainingBonuses Training => new FormationTrainingBonuses(data.TrainingRanks);
+        public FormationTrainingBonuses Training => new FormationTrainingBonuses(data.TrainingRanks, data.Specialties);
         int EarnedPoints => data.Records.Sum(record => PointsFor(record?.BestSquadHP ?? 0));
         internal int SpentPoints => data.TrainingRanks.Sum(rank => RankCosts.Take(rank).Sum());
+        internal int SpecialtyCapacity => SpentPoints switch
+        {
+            >= SecondSpecialtyThreshold => 2,
+            >= FirstSpecialtyThreshold => 1,
+            _ => 0
+        };
 
         public static FormationDifficultyProgress Load()
         {
@@ -170,6 +186,9 @@ namespace YesterdayConvoy
             for (int index = 0; index < Math.Min(ranks.Length, TrainingStats.Count); index++)
                 data.TrainingRanks[index] = Math.Clamp(ranks[index], 0, MaxTrainingRank);
             if (SpentPoints > EarnedPoints) Array.Clear(data.TrainingRanks, 0, data.TrainingRanks.Length);
+            var specialties = saved.Specialties & (FormationSpecialty.LastStand | FormationSpecialty.StreakBonus);
+            if (CountSpecialties(specialties) <= SpecialtyCapacity)
+                data.Specialties = specialties;
         }
 
         public bool CanPlay(int difficulty) => difficulty >= 1 && difficulty <= HighestUnlocked;
@@ -194,9 +213,30 @@ namespace YesterdayConvoy
             return true;
         }
 
+        static int CountSpecialties(FormationSpecialty specialties) => specialties switch
+        {
+            FormationSpecialty.None => 0,
+            FormationSpecialty.LastStand or FormationSpecialty.StreakBonus => 1,
+            _ => 2
+        };
+
+        internal bool HasSpecialty(FormationSpecialty specialty) => (data.Specialties & specialty) != 0;
+
+        internal bool TryEnableSpecialty(FormationSpecialty specialty)
+        {
+            if (specialty is not (FormationSpecialty.LastStand or FormationSpecialty.StreakBonus) ||
+                HasSpecialty(specialty) || CountSpecialties(data.Specialties) >= SpecialtyCapacity)
+                return false;
+
+            data.Specialties |= specialty;
+            Save();
+            return true;
+        }
+
         public void ResetTraining()
         {
             Array.Clear(data.TrainingRanks, 0, data.TrainingRanks.Length);
+            data.Specialties = FormationSpecialty.None;
             Save();
         }
 

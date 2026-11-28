@@ -325,12 +325,61 @@ namespace YesterdayConvoy
             }
 
             DrawFormationTrainingDetails(points);
-            Fill(new Rect(48, 638, 1184, 1), ConsoleLine);
             int spent = FormationProgress.SpentPoints;
+            DrawFormationTrainingSpecialties(spent);
+            Fill(new Rect(48, 638, 1184, 1), ConsoleLine);
             StartLabel(new Rect(850, 652, 255, 49),
                 spent > 0 ? $"重置后返还 {spent} 点" : "属性点可自由分配", 14, ConsoleMuted, alignment: TextAnchor.MiddleRight);
             if (ConsoleButton(new Rect(1120, 652, 112, 50), "重置加点", null, spent > 0, false))
                 FormationProgress.ResetTraining();
+        }
+
+        void DrawFormationTrainingSpecialties(int spent)
+        {
+            int capacity = FormationProgress.SpecialtyCapacity;
+            bool lastStand = FormationProgress.HasSpecialty(FormationSpecialty.LastStand);
+            bool streakBonus = FormationProgress.HasSpecialty(FormationSpecialty.StreakBonus);
+            int selected = (lastStand ? 1 : 0) + (streakBonus ? 1 : 0);
+            bool canChoose = selected < capacity;
+            int target = capacity <= 1 && selected == 0 ? FormationDifficultyProgress.FirstSpecialtyThreshold
+                : FormationDifficultyProgress.SecondSpecialtyThreshold;
+
+            ConsolePlate(new Rect(48, 565, 224, 64), ConsoleTile);
+            StartLabel(new Rect(62, 568, 196, 24), "专项", 17, ConsoleInk, 700);
+            StartLabel(new Rect(62, 591, 196, 18), canChoose ? $"基础已投入 {spent} 点" : $"基础已投入 {spent} / {target} 点",
+                13, ConsoleCyan);
+            string unlockNote = capacity switch
+            {
+                0 => $"投入 {target} 点可选择一项",
+                1 when canChoose => "可从两项中选择一项",
+                1 => "基础加点全满可启用两项",
+                _ => "已解锁两个选择名额"
+            };
+            StartLabel(new Rect(62, 607, 196, 18), unlockNote, 12, ConsoleMuted);
+
+            DrawFormationSpecialty(new Rect(284, 565, 468, 64), FormationSpecialty.LastStand,
+                "名刀", "整局一次，非终局扣至 0 点队伍生命时保留 1 点。", lastStand, canChoose, capacity);
+            DrawFormationSpecialty(new Rect(764, 565, 468, 64), FormationSpecialty.StreakBonus,
+                "连胜奖金", "6 连胜起，连胜奖励由每胜 3 金提高至 4 金。", streakBonus, canChoose, capacity);
+
+            if (selected > 0)
+                StartLabel(new Rect(48, 652, 380, 49), "重置加点会清除已选专项。", 14, ConsoleMuted);
+        }
+
+        void DrawFormationSpecialty(Rect card, FormationSpecialty specialty, string name, string effect,
+            bool active, bool canChoose, int capacity)
+        {
+            ConsolePlate(card, active ? ConsoleRow : ConsoleTile);
+            if (active) Fill(new Rect(card.x + 1, card.y + 1, 3, card.height - 2), ConsoleAction);
+            StartLabel(new Rect(card.x + 14, card.y + 4, 336, 27), name, 17, active ? ConsoleCyan : ConsoleInk, 700);
+            StartLabel(new Rect(card.x + 14, card.y + 31, 336, 27), effect, 13, ConsoleMuted);
+
+            var action = new Rect(card.xMax - 108, card.y + 14, 94, 36);
+            if (active)
+                StartLabel(action, "已启用", 14, ConsoleCyan, 700, TextAnchor.MiddleCenter);
+            else if (ConsoleButton(action, canChoose ? "选择" : capacity == 0 ? "未解锁" : "名额已满",
+                null, canChoose, false))
+                FormationProgress.TryEnableSpecialty(specialty);
         }
 
         void DrawFormationTrainingDetails(int points)

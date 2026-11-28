@@ -433,6 +433,189 @@ namespace YesterdayConvoy.Tests
             Assert.That(recorded.LastTags, Is.Not.Empty);
         }
 
+        [Test]
+        public void RankedSpecialtiesUseSpentPointsAndSnapshotTheChosenSlots()
+        {
+            var profile = FundedSpecialtyProfile();
+            BuyTrainingRanks(profile, 5, 5, 3, 0, 0);
+            Assert.That(SpecialtyCapacity(profile), Is.Zero);
+            Assert.That(EnableSpecialty(profile, "LastStand"), Is.False);
+
+            profile.ResetTraining();
+            BuyTrainingRanks(profile, 5, 5, 2, 2, 0);
+            Assert.That(profile.AvailablePoints, Is.EqualTo(50));
+            Assert.That(SpecialtyCapacity(profile), Is.EqualTo(1));
+            Assert.That(EnableSpecialty(profile, "LastStand"), Is.True);
+            Assert.That(EnableSpecialty(profile, "LastStand"), Is.False);
+            Assert.That(EnableSpecialty(profile, "StreakBonus"), Is.False);
+            Assert.That(profile.AvailablePoints, Is.EqualTo(50));
+            var running = new FormationCampaignRun(Shop(), 17, profile, 1);
+
+            BuyTrainingRanks(profile, 5, 5, 5, 5, 4);
+            Assert.That(profile.AvailablePoints, Is.EqualTo(6));
+            Assert.That(SpecialtyCapacity(profile), Is.EqualTo(1));
+            Assert.That(EnableSpecialty(profile, "StreakBonus"), Is.False);
+            Assert.That(profile.TryUpgrade(FormationTrainingStat.Revival), Is.True);
+            Assert.That(SpecialtyCapacity(profile), Is.EqualTo(2));
+            Assert.That(TrainingFlag(profile.Training, "StreakBonus"), Is.False);
+            Assert.That(EnableSpecialty(profile, "StreakBonus"), Is.True);
+            var subsequent = new FormationCampaignRun(Shop(), 17, profile, 1);
+
+            profile.ResetTraining();
+            Assert.That(profile.AvailablePoints, Is.EqualTo(100));
+            Assert.That(SpecialtyCapacity(profile), Is.Zero);
+            Assert.That(TrainingFlag(profile.Training, "LastStand"), Is.False);
+            Assert.That(TrainingFlag(profile.Training, "StreakBonus"), Is.False);
+            Assert.That(TrainingFlag(running.Training, "LastStand"), Is.True);
+            Assert.That(TrainingFlag(running.Training, "StreakBonus"), Is.False);
+            Assert.That(TrainingFlag(subsequent.Training, "LastStand"), Is.True);
+            Assert.That(TrainingFlag(subsequent.Training, "StreakBonus"), Is.True);
+        }
+
+        [Test]
+        public void LegacyTrainingSaveRestoresRanksAndNewSpecialtiesRoundTrip()
+        {
+            var records = string.Join(",", Enumerable.Repeat(
+                "{\"Attempted\":true,\"BestSquadHP\":100,\"LastSquadHP\":100,\"LastWon\":true}", 10));
+            string legacy = $"{{\"TrainingRanks\":[5,5,2,2,0],\"Records\":[{records}]}}";
+            var loaded = RestoreTrainingSave(legacy);
+            Assert.That(loaded.HighestUnlocked, Is.EqualTo(11));
+            Assert.That(loaded.AvailablePoints, Is.Zero);
+            Assert.That(loaded.Ranks(FormationTrainingStat.Health), Is.EqualTo(5));
+            Assert.That(SpecialtyCapacity(loaded), Is.EqualTo(1));
+            Assert.That(TrainingFlag(loaded.Training, "LastStand"), Is.False);
+            Assert.That(TrainingFlag(loaded.Training, "StreakBonus"), Is.False);
+            Assert.That(EnableSpecialty(loaded, "StreakBonus"), Is.True);
+
+            var data = typeof(FormationDifficultyProgress).GetField("data", NonPublicInstance).GetValue(loaded);
+            var reloaded = RestoreTrainingSave(UnityEngine.JsonUtility.ToJson(data));
+            Assert.That(reloaded.Ranks(FormationTrainingStat.Health), Is.EqualTo(5));
+            Assert.That(TrainingFlag(reloaded.Training, "LastStand"), Is.False);
+            Assert.That(TrainingFlag(reloaded.Training, "StreakBonus"), Is.True);
+            Assert.That(EnableSpecialty(reloaded, "LastStand"), Is.False);
+        }
+
+        [TestCase(5)]
+        [TestCase(9)]
+        public void LastStandSavesOneNonFinalDefeatAndStillClearsTheStreak(int lifeBefore)
+        {
+            var run = RankedSpecialtyRun("LastStand");
+            FormationCampaignCombatTests.ReachNode(run, "1-4", collectDrops: false);
+            Assert.That(run.Shop.WinStreak, Is.EqualTo(1));
+            typeof(FormationCampaignRun).GetProperty(nameof(FormationCampaignRun.SquadHP)).SetValue(run, lifeBefore);
+
+            var loss = run.SettleBattle(false, 0, 5, 5, false);
+            Assert.That(loss.Won, Is.False);
+            Assert.That(loss.Streak, Is.Zero);
+            Assert.That(run.Shop.WinStreak, Is.Zero);
+            Assert.That(run.SquadHP, Is.EqualTo(1));
+            Assert.That(run.Finished, Is.False);
+            Assert.That(run.SettleBattle(false, 0, 5, 5, false), Is.Null);
+            Assert.That(run.SquadHP, Is.EqualTo(1));
+
+            FormationCampaignCombatTests.ReachNode(run, "1-6", collectDrops: false);
+            Assert.That(run.SettleBattle(false, 0, 5, 5, false).Won, Is.False);
+            Assert.That(run.SquadHP, Is.Zero);
+            Assert.That(run.Finished, Is.True);
+            Assert.That(run.AdvanceNode(), Is.False);
+        }
+
+        [Test]
+        public void LastStandDoesNotSaveAFinalBattleDefeat()
+        {
+            var run = RankedSpecialtyRun("LastStand");
+            FormationCampaignCombatTests.ReachNode(run, "3-7", collectDrops: false);
+            typeof(FormationCampaignRun).GetProperty(nameof(FormationCampaignRun.SquadHP)).SetValue(run, 16);
+
+            Assert.That(run.SettleBattle(false, 0, 5, 5, true).Won, Is.False);
+            Assert.That(run.SquadHP, Is.Zero);
+            Assert.That(run.Finished, Is.True);
+            Assert.That(run.DifficultyResult.Won, Is.False);
+            Assert.That(run.DifficultyResult.PointsAwarded, Is.Zero);
+        }
+
+        [Test]
+        public void StreakSpecialtyPaysOneExtraGoldOnSixthWinAndStopsAfterDefeat()
+        {
+            var profile = FundedSpecialtyProfile();
+            BuyTrainingRanks(profile, 5, 5, 2, 2, 0);
+            var baseline = new FormationCampaignRun(Shop(), 17, profile, 1);
+            Assert.That(EnableSpecialty(profile, "StreakBonus"), Is.True);
+            var enhanced = new FormationCampaignRun(Shop(), 17, profile, 1);
+            foreach (var run in new[] { baseline, enhanced })
+            {
+                ResolveChoices(run);
+                FormationCampaignCombatTests.ReachNode(run, "2-1", collectDrops: false);
+                Assert.That(run.Shop.WinStreak, Is.EqualTo(5));
+            }
+
+            Assert.That(enhanced.Shop.Gold, Is.EqualTo(baseline.Shop.Gold));
+            var ordinaryReward = baseline.SettleBattle(true, 1, 3, 0, false);
+            var enhancedReward = enhanced.SettleBattle(true, 1, 3, 0, false);
+            Assert.That(ordinaryReward.Streak, Is.EqualTo(3));
+            Assert.That(enhancedReward.Streak, Is.EqualTo(4));
+            Assert.That(enhanced.Shop.Gold, Is.EqualTo(baseline.Shop.Gold + 1));
+
+            int gold = enhanced.Shop.Gold;
+            Assert.That(enhanced.SettleBattle(true, 1, 3, 0, false), Is.Null);
+            Assert.That(enhanced.Shop.Gold, Is.EqualTo(gold));
+            FormationCampaignCombatTests.ReachNode(enhanced, "2-2", collectDrops: false);
+            Assert.That(enhanced.SettleBattle(false, 0, 3, 3, false).Streak, Is.Zero);
+            Assert.That(enhanced.Shop.WinStreak, Is.Zero);
+            FormationCampaignCombatTests.ReachNode(enhanced, "2-4", collectDrops: false);
+            Assert.That(enhanced.SettleBattle(true, 1, 3, 0, false).Streak, Is.Zero);
+        }
+
+        const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        static FormationDifficultyProgress FundedSpecialtyProfile()
+        {
+            var profile = new FormationDifficultyProgress();
+            var finish = typeof(FormationDifficultyProgress).GetMethod("Finish", NonPublicInstance);
+            for (int difficulty = 1; difficulty <= FormationDifficultyProgress.MaxDifficulty; difficulty++)
+                finish.Invoke(profile, new object[] { difficulty, true, 100, Array.Empty<FormationDifficultyTag>() });
+            return profile;
+        }
+
+        static void BuyTrainingRanks(FormationDifficultyProgress profile, params int[] ranks)
+        {
+            foreach (var stat in FormationDifficultyProgress.TrainingStats)
+                while (profile.Ranks(stat) < ranks[(int)stat])
+                    Assert.That(profile.TryUpgrade(stat), Is.True);
+        }
+
+        static int SpecialtyCapacity(FormationDifficultyProgress profile) =>
+            (int)typeof(FormationDifficultyProgress).GetProperty("SpecialtyCapacity", NonPublicInstance).GetValue(profile);
+
+        static bool EnableSpecialty(FormationDifficultyProgress profile, string specialty)
+        {
+            var enable = typeof(FormationDifficultyProgress).GetMethod("TryEnableSpecialty", NonPublicInstance);
+            var value = Enum.Parse(enable.GetParameters()[0].ParameterType, specialty);
+            return (bool)enable.Invoke(profile, new[] { value });
+        }
+
+        static bool TrainingFlag(FormationTrainingBonuses training, string specialty) =>
+            (bool)typeof(FormationTrainingBonuses).GetProperty(specialty, NonPublicInstance).GetValue(training);
+
+        static FormationDifficultyProgress RestoreTrainingSave(string json)
+        {
+            var profile = new FormationDifficultyProgress();
+            var restore = typeof(FormationDifficultyProgress).GetMethod("Restore", NonPublicInstance);
+            object saved = UnityEngine.JsonUtility.FromJson(json, restore.GetParameters()[0].ParameterType);
+            restore.Invoke(profile, new[] { saved });
+            return profile;
+        }
+
+        static FormationCampaignRun RankedSpecialtyRun(string specialty)
+        {
+            var profile = FundedSpecialtyProfile();
+            BuyTrainingRanks(profile, 5, 5, 2, 2, 0);
+            Assert.That(EnableSpecialty(profile, specialty), Is.True);
+            var run = new FormationCampaignRun(Shop(), 17, profile, 1);
+            ResolveChoices(run);
+            return run;
+        }
+
         static void FinishRankedRun(FormationCampaignRun run, params string[] losses)
         {
             while (!run.Finished)
