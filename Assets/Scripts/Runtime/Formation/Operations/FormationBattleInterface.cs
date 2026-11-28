@@ -349,6 +349,13 @@ namespace YesterdayConvoy
                 i++;
             }
         }
+        Vector2 FormationWorldLabelPoint(FormationActor actor)
+        {
+            float top = formationLabelHeights.TryGetValue(actor.Id, out var labelTop) ? labelTop : ActorPresentationHeight(actor);
+            var anchor = FormationDisplayPoint(actor) + battleCamera.transform.up * (top + .12f);
+            return TacticalViewport.Current.FromScreen(battleCamera.WorldToScreenPoint(anchor));
+        }
+
         void DrawWorldLabels()
         {
             var labelFrame=CombatViewActive?new Rect(0,64,1280,656):BoardInputRect;
@@ -357,8 +364,7 @@ namespace YesterdayConvoy
                 if(!actor.Alive||!FormationActorVisibleInView(actor))continue;
                 var guard = actor as FormationDefender;
                 bool isBoss = guard != null && Model.IsBossDefender(guard);
-                float top=formationLabelHeights.TryGetValue(actor.Id,out var labelTop)?labelTop:ActorPresentationHeight(actor);
-                var p=TacticalViewport.Current.FromScreen(battleCamera.WorldToScreenPoint(FormationDisplayPoint(actor)+battleCamera.transform.up*(top+.12f)));
+                var p = FormationWorldLabelPoint(actor);
                 if(p.y<labelFrame.yMin+5||p.y>labelFrame.yMax-3)continue;
                 float width = isBoss ? 260 : 46;
                 float height = isBoss ? 12 : 5;
@@ -378,7 +384,7 @@ namespace YesterdayConvoy
                 float nameWidth = showPhase ? 164 : 130;
                 Label(new Rect(p.x - nameWidth * .5f, p.y - 18, nameWidth, 18),name,isBoss?13:11,White,TextAnchor.MiddleCenter);
                 if (Model.Phase == FormationPhase.Preparation && actor is FormationFighter fighter)
-                    DrawEquippedItemStrip(fighter.Instance, new Vector2(p.x + 27, p.y - 6), 18);
+                    DrawEquippedItemStrip(fighter.Instance, BoardEquipmentStrip(p));
             }
             if(Model.Phase==FormationPhase.Preparation)
                 foreach(var u in Model.Units.Where(u=>u.Enabled))

@@ -352,6 +352,7 @@ namespace YesterdayConvoy.Tests
             var startingArmy = controller.Shop.Bench.ToArray();
             int onBoard = startingArmy[0].Instance;
             int inReserve = startingArmy[1].Instance;
+            int fullReserve = startingArmy[2].Instance;
             Assert.That(controller.MovePiece(onBoard, true, 0).Success, Is.True);
             controller.SetMarketVisible(false);
             controller.SetFormationView(false);
@@ -365,6 +366,8 @@ namespace YesterdayConvoy.Tests
             var fieldItem = controller.Campaign.AddItem("AB");
             var reserveItem = controller.Campaign.AddItem("D");
             var gem = controller.Campaign.AddItem("赤宝石");
+            foreach (var key in new[] { "A", "B", "C" })
+                Assert.That(controller.Campaign.Equip(controller.Campaign.AddItem(key).Instance, fullReserve).Success, Is.True);
             var originalPositions = controller.Model.Units.Select(unit => (unit.Instance, unit.Spawn)).ToArray();
             int gold = controller.Shop.Gold;
 
@@ -377,13 +380,21 @@ namespace YesterdayConvoy.Tests
                 .CreateDelegate(typeof(ItemTilePoint), controller);
             var inspectedItem = type.GetProperty("FormationInspectedItemId", nonPublic);
             var detailsRect = type.GetProperty("FormationEquipmentDetailsRect", nonPublic);
+            var hover = type.GetProperty("FormationEquipmentHover", nonPublic);
+            var feedback = type.GetProperty("FormationEquipmentFeedback", nonPublic);
+            var dismissInteraction = type.GetMethod("DismissFormationInteraction", nonPublic);
 
-            void DragItem(int item, Vector2 destination)
+            (int Owner, bool Allowed, string Message) Hover() =>
+                ((int, bool, string)) hover.GetValue(controller);
+
+            (int Item, int Owner, bool Equipped) Feedback() =>
+                ((int, int, bool)) feedback.GetValue(controller);
+
+            void DragOver(int item, Vector2 destination)
             {
                 Assert.That(equipmentTilePoint(item, out var source), Is.True, "The item must be visible on the equipment rail.");
                 Assert.That(equipmentPointer(EventType.MouseDown, source), Is.True);
                 Assert.That(equipmentPointer(EventType.MouseDrag, destination), Is.True);
-                Assert.That(equipmentPointer(EventType.MouseUp, destination), Is.True);
             }
 
             Assert.That(equipmentTilePoint(fieldItem.Instance, out var railPoint), Is.True);
@@ -394,19 +405,58 @@ namespace YesterdayConvoy.Tests
             Assert.That(fieldItem.Owner, Is.Zero, "Inspecting an inventory item must leave it unequipped.");
 
             var bodyPoint = controller.FormationPieceRect(onBoard).center;
+            var reservePoint = controller.FormationPieceRect(inReserve).center;
+            var fullReservePoint = controller.FormationPieceRect(fullReserve).center;
+            var emptySlotPoint = FormationBattleController.FormationReserveRect(controller.Session.Seats.FirstEmpty(false, 10)).center;
             Assert.That(FormationBattleController.BoardInputRect.Contains(bodyPoint), Is.True);
-            DragItem(fieldItem.Instance, bodyPoint);
+            DragOver(fieldItem.Instance, bodyPoint);
+            Assert.That(Hover().Owner, Is.EqualTo(onBoard));
+            Assert.That(Hover().Allowed, Is.True);
+            Assert.That(fieldItem.Owner, Is.Zero, "Hovering leaves the equipment in inventory.");
+            Assert.That(equipmentPointer(EventType.MouseDrag, emptySlotPoint), Is.True);
+            Assert.That(Hover().Owner, Is.Zero, "Moving off the character removes its preview.");
+            Assert.That(equipmentPointer(EventType.MouseDrag, bodyPoint), Is.True);
+            Assert.That(equipmentPointer(EventType.MouseUp, bodyPoint), Is.True);
             Assert.That(fieldItem.Owner, Is.EqualTo(onBoard));
+            Assert.That(Hover().Owner, Is.Zero);
+            Assert.That(Feedback(), Is.EqualTo((fieldItem.Instance, onBoard, true)));
             Assert.That(equipmentTilePoint(fieldItem.Instance, out _), Is.False);
 
-            var reservePoint = controller.FormationPieceRect(inReserve).center;
-            var emptySlot = controller.Session.Seats.FirstEmpty(false, 10);
-            DragItem(reserveItem.Instance, FormationBattleController.FormationReserveRect(emptySlot).center);
+            DragOver(reserveItem.Instance, emptySlotPoint);
+            Assert.That(Hover().Owner, Is.Zero);
+            Assert.That(equipmentPointer(EventType.MouseUp, emptySlotPoint), Is.True);
+            Assert.That(Feedback(), Is.EqualTo((reserveItem.Instance, 0, false)));
             Assert.That(reserveItem.Owner, Is.Zero, "An empty reserve seat cannot receive equipment.");
-            DragItem(gem.Instance, reservePoint);
+
+            DragOver(reserveItem.Instance, fullReservePoint);
+            Assert.That(Hover().Owner, Is.EqualTo(fullReserve));
+            Assert.That(Hover().Allowed, Is.False);
+            Assert.That(Hover().Message, Does.Contain("三件"));
+            Assert.That(equipmentPointer(EventType.MouseUp, fullReservePoint), Is.True);
+            Assert.That(Feedback(), Is.EqualTo((reserveItem.Instance, fullReserve, false)));
+            Assert.That(reserveItem.Owner, Is.Zero);
+            Assert.That(controller.Campaign.Equipment(fullReserve).Count, Is.EqualTo(3));
+
+            DragOver(gem.Instance, reservePoint);
+            Assert.That(Hover().Owner, Is.EqualTo(inReserve));
+            Assert.That(Hover().Allowed, Is.False);
+            Assert.That(equipmentPointer(EventType.MouseUp, reservePoint), Is.True);
             Assert.That(gem.Owner, Is.Zero, "A gem is a crafting material and must stay in inventory.");
-            DragItem(reserveItem.Instance, reservePoint);
+
+            DragOver(reserveItem.Instance, reservePoint);
+            Assert.That(Hover().Owner, Is.EqualTo(inReserve));
+            Assert.That(Hover().Allowed, Is.True);
+            dismissInteraction.Invoke(controller, null);
+            Assert.That(Hover().Owner, Is.Zero);
+            Assert.That(Feedback(), Is.EqualTo((reserveItem.Instance, 0, false)));
+            Assert.That(equipmentPointer(EventType.MouseUp, reservePoint), Is.False);
+            Assert.That(reserveItem.Owner, Is.Zero, "Escape cancels a legal hover before releasing the button.");
+
+            DragOver(reserveItem.Instance, reservePoint);
+            Assert.That(reserveItem.Owner, Is.Zero);
+            Assert.That(equipmentPointer(EventType.MouseUp, reservePoint), Is.True);
             Assert.That(reserveItem.Owner, Is.EqualTo(inReserve));
+            Assert.That(Feedback(), Is.EqualTo((reserveItem.Instance, inReserve, true)));
             Assert.That(controller.Model.Units.Select(unit => (unit.Instance, unit.Spawn)), Is.EqualTo(originalPositions));
             Assert.That(controller.Shop.Gold, Is.EqualTo(gold));
 
@@ -426,6 +476,8 @@ namespace YesterdayConvoy.Tests
             controller.StartBattle();
             Assert.That(controller.Model.Phase, Is.EqualTo(FormationPhase.Fighting));
             Assert.That(inspectedItem.GetValue(controller), Is.EqualTo(0));
+            Assert.That(Hover().Owner, Is.Zero);
+            Assert.That(Feedback().Item, Is.Zero);
             Assert.That(equipmentPointer(EventType.MouseDown, railPoint), Is.False);
             Assert.That(controller.Campaign.Equipment(onBoard).Single().Instance, Is.EqualTo(fieldItem.Instance));
             Assert.That(controller.Campaign.Equipment(inReserve).Single().Instance, Is.EqualTo(reserveItem.Instance));

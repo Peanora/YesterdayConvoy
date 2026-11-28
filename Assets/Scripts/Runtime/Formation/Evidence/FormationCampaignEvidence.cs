@@ -277,7 +277,7 @@ namespace YesterdayConvoy
             }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-formationItemArtEvidence") >= 0)
             {
-                result.scope = "Formal Windows board and real badge choice, inventory and equipment UI. The recipe materials are fixed test grants.";
+                result.scope = "Formal Windows board with production badge choice, inventory, equipment drag, and attachment feedback. Equipment and filled slots are fixed fixtures. Input is driven through the equipment pointer handler.";
                 yield return VerifyItemArt();
                 yield break;
             }
@@ -1238,13 +1238,62 @@ namespace YesterdayConvoy
                 "Crafted and reward forms share the same Combo badge texture");
             var wearer = controller.Shop.Bench.First(piece => controller.Session.Seats.InLineup(piece.Instance) &&
                 !controller.Campaign.HasTrait(piece, "连击"));
-            Assert(controller.TryEquipmentTilePoint(badge.Instance, out source), "Crafted badge appears in inventory");
-            target = controller.FormationPieceRect(wearer.Instance).center;
-            Assert(controller.ProcessFormationEquipmentPointer(EventType.MouseDown, source) &&
-                controller.ProcessFormationEquipmentPointer(EventType.MouseDrag, target) &&
-                controller.ProcessFormationEquipmentPointer(EventType.MouseUp, target) && badge.Owner == wearer.Instance,
-                "Equip the crafted badge by dragging it onto a real deployed unit");
+            var reserve = controller.Shop.Bench.First(piece => piece.Instance != wearer.Instance &&
+                controller.Session.Seats.InLineup(piece.Instance));
+            int reserveSeat = controller.Session.Seats.FirstEmpty(false, 10);
+            Assert(controller.MovePiece(reserve.Instance, false, reserveSeat).Success, "Set up a reserve wearer");
+            var anchors = new[] { new Vector2Int(4, 3), new Vector2Int(5, 4), new Vector2Int(3, 4) };
+            var anchor = anchors.First(cell => controller.Session.PreviewDeploy(wearer.Instance, cell) is { Valid: true, SwapInstance: 0 });
+            Assert(controller.Session.TryDeploy(wearer.Instance, anchor).Success, "Set up an isolated board wearer");
+            yield return null;
+
+            Vector2 BeginWear(FormationCampaignRun.ItemInstance item, int owner, bool allowed, string context)
+            {
+                Assert(controller.TryEquipmentTilePoint(item.Instance, out var origin), context + ": item appears in inventory");
+                var destination = controller.FormationPieceRect(owner).center;
+                Assert(controller.ProcessFormationEquipmentPointer(EventType.MouseDown, origin) &&
+                    controller.ProcessFormationEquipmentPointer(EventType.MouseDrag, destination), context + ": start the production drag");
+                var hover = controller.FormationEquipmentHover;
+                Assert(hover.Owner == owner && hover.Allowed == allowed && item.Owner == 0,
+                    context + ": hover checks the recipient while leaving the item in inventory");
+                return destination;
+            }
+
+            void ReleaseWear(FormationCampaignRun.ItemInstance item, int owner, Vector2 destination, bool allowed, string context)
+            {
+                Assert(controller.ProcessFormationEquipmentPointer(EventType.MouseUp, destination) &&
+                    controller.FormationEquipmentFeedback == (item.Instance, owner, allowed) && item.Owner == (allowed ? owner : 0),
+                    context + ": release starts the appropriate feedback and respects the slot rules");
+            }
+
+            target = BeginWear(badge, wearer.Instance, true, "Board badge");
+            yield return Frame("05-board-equipment-hover");
+            double releasedAt = Time.realtimeSinceStartupAsDouble;
+            ReleaseWear(badge, wearer.Instance, target, true, "Board badge");
+            yield return CaptureInterfaceClip("board-equipment-attachment", 7);
+            while (Time.realtimeSinceStartupAsDouble < releasedAt + .25) yield return null;
             yield return Frame("05-badge-equipped");
+
+            var blade = controller.Campaign.AddItem("A", false);
+            target = BeginWear(blade, reserve.Instance, true, "Reserve steel blade");
+            yield return Frame("07-reserve-equipment-hover");
+            ReleaseWear(blade, reserve.Instance, target, true, "Reserve steel blade");
+            yield return new WaitForSecondsRealtime(.25f);
+            yield return Frame("07-reserve-equipment-equipped");
+
+            foreach (string key in new[] { "B", "C" })
+                Assert(controller.Campaign.Equip(controller.Campaign.AddItem(key, false).Instance, reserve.Instance).Success,
+                    "Set a fixed test item in the reserve wearer's remaining slots");
+            var armor = controller.Campaign.AddItem("D", false);
+            target = BeginWear(armor, reserve.Instance, false, "Full reserve slots");
+            yield return Frame("08-full-equipment-hover");
+            releasedAt = Time.realtimeSinceStartupAsDouble;
+            ReleaseWear(armor, reserve.Instance, target, false, "Full reserve slots");
+            yield return CaptureInterfaceClip("full-equipment-return", 7);
+            while (Time.realtimeSinceStartupAsDouble < releasedAt + .25) yield return null;
+            Assert(controller.TryEquipmentTilePoint(armor.Instance, out _), "Rejected equipment returns to the visible rail");
+            yield return Frame("08-full-equipment-returned");
+            yield return new WaitForSecondsRealtime(.45f);
 
             foreach (string trait in FormationCampaignRun.BadgeTraits)
             {

@@ -968,17 +968,38 @@ namespace YesterdayConvoy
         }
         public static string BadgeTrait(string key)=>key!=null&&key.StartsWith("徽章:")?key.Split(':')[1]:null;
         public static string ItemName(string key)=>key.StartsWith("徽章:")?key.Split(':')[1]+"徽章":key=="复制器"?"完美复制器":FormationCampaignRules.FindRecord(key)?.Name??key;
-        public ShopTrialModel.Result Equip(int itemInstance,int pieceInstance)
+        internal ShopTrialModel.Result PreviewEquip(int itemInstance, int pieceInstance)
+            => ValidateEquip(itemInstance, pieceInstance, out _);
+
+        public ShopTrialModel.Result Equip(int itemInstance, int pieceInstance)
         {
-            if(HasBlockingChoice)return Fail("请先完成待选事项");var item=items.Find(x=>x.Instance==itemInstance);var piece=shop.Bench.FirstOrDefault(x=>x.Instance==pieceInstance);
-            if(item==null||piece==null)return Fail("角色或装备不存在");
-            if(item.Key.EndsWith("宝石")||item.Key=="复制器")return Fail("此道具不能装备");
-            if(item.Owner==pieceInstance)return Ok("装备保持原位");var equipped=Equipment(pieceInstance);
-            if(equipped.Count>=3)return Fail("每名角色最多三件装备");
-            string badge=BadgeTrait(item.Key);
-            if(badge!=null&&(HasNativeTrait(piece.Id,badge)||equipped.Any(x=>BadgeTrait(x.Key)!=null)))return Fail("已有该标签或已装备徽章");
-            if(equipped.Any(x=>x.Key==item.Key)&&item.Key.Length>1)return Fail("同名进阶装备不可重复装备");
-            item.Owner=pieceInstance;RefreshV08Economy();return Ok("装备已交给"+shop.Definition(piece.Id).Name);
+            var result = ValidateEquip(itemInstance, pieceInstance, out var item);
+            if (result.Success && item.Owner != pieceInstance)
+            {
+                item.Owner = pieceInstance;
+                RefreshV08Economy();
+            }
+            return result;
+        }
+
+        ShopTrialModel.Result ValidateEquip(int itemInstance, int pieceInstance, out ItemInstance item)
+        {
+            item = null;
+            if (HasBlockingChoice) return Fail("请先完成待选事项");
+            item = items.Find(x => x.Instance == itemInstance);
+            var piece = shop.Bench.FirstOrDefault(x => x.Instance == pieceInstance);
+            if (item == null || piece == null) return Fail("角色或装备不存在");
+            if (item.Key.EndsWith("宝石") || item.Key == "复制器") return Fail("此道具不能装备");
+            if (item.Owner == pieceInstance) return Ok("装备保持原位");
+            var equipped = Equipment(pieceInstance);
+            if (equipped.Count >= 3) return Fail("每名角色最多三件装备");
+            string key = item.Key;
+            string badge = BadgeTrait(key);
+            if (badge != null && (HasNativeTrait(piece.Id, badge) || equipped.Any(x => BadgeTrait(x.Key) != null)))
+                return Fail("已有该标签或已装备徽章");
+            if (key.Length > 1 && equipped.Any(x => x.Key == key))
+                return Fail("同名进阶装备不可重复装备");
+            return Ok("装备已交给" + shop.Definition(piece.Id).Name);
         }
         public ShopTrialModel.Result Unequip(int itemInstance)
         {if(HasBlockingChoice)return Fail("请先完成待选事项");var item=items.Find(x=>x.Instance==itemInstance);if(item==null)return Fail("装备不存在");item.Owner=0;return Ok("已免费卸装");}

@@ -433,10 +433,7 @@ namespace YesterdayConvoy
                     if (!slot.HasValue || slot.Value.Lineup) continue;
                     var reserve = FormationReserveOrOverflowRect(slot.Value.Index);
                     if (reserve.width > 0)
-                    {
-                        bool regular = slot.Value.Index < ShopSeatLayout.ReserveCapacity;
-                        DrawEquippedItemStrip(piece.Instance, reserve.position + new Vector2(4, regular ? 37 : 33), regular ? 17 : 12);
-                    }
+                        DrawEquippedItemStrip(piece.Instance, ReserveEquipmentStrip(reserve, slot.Value.Index));
                 }
             }
             if(Model.Phase!=FormationPhase.Preparation||marketVisible||ShopPanelTransitioning||Campaign?.CurrentNode.Kind=="补给")return;

@@ -29,6 +29,40 @@ namespace YesterdayConvoy
         Vector2 equipmentPointerStart, equipmentPointer;
         int equipmentPressedItem, equipmentCombinationFirst, equipmentCombinationSecond;
         bool equipmentDragging;
+        EquipmentTransfer equipmentTransfer;
+
+        const float EquipmentSettleSeconds = .185f, EquipmentReturnSeconds = .19f;
+        const float EquipmentConfirmSeconds = .95f, EquipmentRejectSeconds = .65f;
+        static readonly Vector2 EquipmentCarryOffset = new Vector2(-35, -21);
+        static readonly Color EquipmentReady = new Color(.55f, .93f, .80f);
+        static readonly Color EquipmentRejected = new Color(1f, .64f, .54f);
+        static readonly Color EquipmentLanded = new Color(1f, .82f, .49f);
+
+        sealed class EquipmentTransfer
+        {
+            public FormationCampaignRun.ItemInstance Item;
+            public int Owner;
+            public bool Equipped;
+            public string Reason;
+            public Vector2 From, ReturnTo;
+            public double Started;
+            public float Age => (float)(Time.unscaledTimeAsDouble - Started);
+        }
+
+        internal (int Item, int Owner, bool Equipped) FormationEquipmentFeedback => equipmentTransfer == null
+            ? default : (equipmentTransfer.Item.Instance, equipmentTransfer.Owner, equipmentTransfer.Equipped);
+
+        internal (int Owner, bool Allowed, string Message) FormationEquipmentHover
+        {
+            get
+            {
+                if (!equipmentDragging || !CanUseEquipmentTiles || !CanTrade) return default;
+                int owner = FormationEquipmentDropTarget(equipmentPointer);
+                if (owner == 0) return default;
+                var result = Campaign.PreviewEquip(equipmentPressedItem, owner);
+                return (owner, result.Success, result.Message);
+            }
+        }
         int inspectedEquipment;
         double equipmentDetailsOpenedAt;
         Rect equipmentDetailsAnchor;
@@ -98,6 +132,9 @@ namespace YesterdayConvoy
                 CloseFormationEquipmentDetails();
             }
             else if (inspectedEquipment > 0 && InspectedEquipment == null) CloseFormationEquipmentDetails();
+            if (equipmentTransfer is { } transfer && transfer.Age >= (transfer.Equipped
+                ? EquipmentSettleSeconds + EquipmentConfirmSeconds : EquipmentReturnSeconds + EquipmentRejectSeconds))
+                equipmentTransfer = null;
             TickGroundRewards(delta);
         }
 
@@ -174,7 +211,28 @@ namespace YesterdayConvoy
             bool handled = equipmentPressedItem > 0 || EquipmentCombinationPending;
             equipmentPressedItem = equipmentCombinationFirst = equipmentCombinationSecond = 0;
             equipmentDragging = false;
+            equipmentTransfer = null;
             return handled;
+        }
+
+        internal bool CancelFormationEquipmentDrag()
+        {
+            if (!equipmentDragging || !CanUseEquipmentTiles) return false;
+            var item = Campaign.Inventory.FirstOrDefault(entry => entry.Instance == equipmentPressedItem);
+            CancelFormationEquipmentInteraction();
+            if (item != null) StartEquipmentTransfer(item, 0, false, null);
+            return true;
+        }
+
+        void StartEquipmentTransfer(FormationCampaignRun.ItemInstance item, int owner, bool equipped, string reason)
+        {
+            equipmentTransfer = new EquipmentTransfer
+            {
+                Item = item, Owner = owner, Equipped = equipped, Reason = reason,
+                From = equipmentPointer + EquipmentCarryOffset,
+                ReturnTo = equipmentPointerStart,
+                Started = Time.unscaledTimeAsDouble
+            };
         }
 
         internal bool ProcessFormationEquipmentPointer(EventType type, Vector2 point)
@@ -214,11 +272,18 @@ namespace YesterdayConvoy
                     equipmentCombinationFirst = source;
                     equipmentCombinationSecond = target.Instance;
                 }
-                else if (dragged && target == null && CanTrade)
+                else if (dragged)
                 {
-                    int owner = FormationEquipmentDropTarget(point);
-                    if (owner > 0 && Campaign.Inventory.Any(item => item.Instance == source))
-                        CampaignAction(Campaign.Equip(source, owner));
+                    var item = Campaign.Inventory.FirstOrDefault(entry => entry.Instance == source);
+                    if (item == null) return true;
+                    int owner = target == null && CanTrade ? FormationEquipmentDropTarget(point) : 0;
+                    if (owner > 0)
+                    {
+                        var result = Campaign.Equip(source, owner);
+                        CampaignAction(result);
+                        StartEquipmentTransfer(item, owner, result.Success, result.Success ? null : result.Message);
+                    }
+                    else StartEquipmentTransfer(item, 0, false, null);
                 }
             }
             return true;
@@ -357,14 +422,29 @@ namespace YesterdayConvoy
                 DrawSupplyItem(new Rect(slot.x + 2, slot.y + 2, slot.width - 4, slot.height - 4), item.Key);
         }
 
-        void DrawEquippedItemStrip(int owner, Vector2 origin, float size)
+        static (Vector2 Origin, float Size) BoardEquipmentStrip(Vector2 label)
+            => (label + new Vector2(27, -6), 18);
+
+        static (Vector2 Origin, float Size) ReserveEquipmentStrip(Rect reserve, int seat)
+        {
+            bool regular = seat < ShopSeatLayout.ReserveCapacity;
+            return (reserve.position + new Vector2(4, regular ? 37 : 33), regular ? 17 : 12);
+        }
+
+        static Rect EquipmentStripSlot((Vector2 Origin, float Size) strip, int index)
+            => new Rect(strip.Origin.x + (strip.Size + 2) * index, strip.Origin.y, strip.Size, strip.Size);
+
+        void DrawEquippedItemStrip(int owner, (Vector2 Origin, float Size) strip)
         {
             if (Campaign == null || owner == shopDragInstance && DragPreviewVisible) return;
             var equipment = Campaign.Equipment(owner);
-            if (equipment.Count == 0) return;
-            float pitch = size + 2;
-            for (int i = 0; i < equipment.Count; i++)
-                DrawEquippedItemSlot(new Rect(origin.x + pitch * i, origin.y, size, size), equipment[i]);
+            for (int index = 0; index < equipment.Count; index++)
+            {
+                var item = equipment[index];
+                bool incoming = equipmentTransfer is { Equipped: true } transfer && transfer.Item == item &&
+                    transfer.Age < EquipmentSettleSeconds;
+                DrawEquippedItemSlot(EquipmentStripSlot(strip, index), incoming ? null : item);
+            }
         }
 
         static Color BallAccent(string color) => color switch
@@ -414,7 +494,12 @@ namespace YesterdayConvoy
                     PreviewEquipmentPair(equipmentPressedItem,item.Instance,out _);
                 Fill(slot,OperationsRail);
                 ApprovedUi.Border(slot,highlight?OperationsGold:OperationsEdge,highlight?2:1);
+                Color previous = GUI.color;
+                if ((equipmentDragging && item.Instance == equipmentPressedItem) || equipmentTransfer is { Equipped: false } returning &&
+                    returning.Item == item && returning.Age < EquipmentReturnSeconds)
+                    GUI.color *= new Color(1, 1, 1, .28f);
                 DrawSupplyItem(new Rect(slot.x+4,slot.y+3,39,38),item.Key);
+                GUI.color = previous;
                 GUI.Label(slot,new GUIContent(string.Empty,item.Name),GUIStyle.none);
             }
         }
@@ -430,13 +515,184 @@ namespace YesterdayConvoy
                 return;
             }
             DrawFormationEquipmentDetails();
-            if (!equipmentDragging) return;
-            var source = Campaign.Inventory.FirstOrDefault(item=>item.Instance==equipmentPressedItem);
+            if (Event.current.type != EventType.Repaint) return;
+            if (!equipmentDragging)
+            {
+                DrawFormationEquipmentTransfer();
+                return;
+            }
+
+            var source = Campaign.Inventory.FirstOrDefault(item => item.Instance == equipmentPressedItem);
             if (source == null) return;
             var target = EquipmentTileAt(equipmentPointer);
-            if (target != null && PreviewEquipmentPair(source.Instance,target.Instance,out string combined))
-                DrawEquipmentCombination(combined,source.Instance,target.Instance,false);
-            DrawSupplyItem(new Rect(equipmentPointer.x-21,equipmentPointer.y-23,42,42),source.Key);
+            if (target != null && PreviewEquipmentPair(source.Instance, target.Instance, out string combined))
+                DrawEquipmentCombination(combined, source.Instance, target.Instance, false);
+            else
+            {
+                var hover = FormationEquipmentHover;
+                if (hover.Owner > 0)
+                    DrawEquipmentWearPreview(source, hover.Owner, hover.Allowed ? null : hover.Message, false);
+            }
+            DrawEquipmentToken(equipmentPointer + EquipmentCarryOffset, 42, source.Key, EquipmentLanded);
+        }
+
+        void DrawFormationEquipmentTransfer()
+        {
+            var transfer = equipmentTransfer;
+            if (transfer == null) return;
+            float age = transfer.Age;
+            if (!transfer.Equipped)
+            {
+                if (transfer.Owner > 0)
+                    DrawEquipmentWearPreview(transfer.Item, transfer.Owner, transfer.Reason, false);
+                if (age < EquipmentReturnSeconds)
+                {
+                    var destination = TryEquipmentTilePoint(transfer.Item.Instance, out var rail) ? rail : transfer.ReturnTo;
+                    float t = Mathf.Clamp01(age / EquipmentReturnSeconds);
+                    float ease = 1 - Mathf.Pow(1 - t, 3);
+                    DrawEquipmentToken(Vector2.Lerp(transfer.From, destination, ease), Mathf.Lerp(42, 35, ease),
+                        transfer.Item.Key, EquipmentLanded);
+                }
+                return;
+            }
+
+            if (!TryEquipmentOwnerLayout(transfer.Owner, out _, out _, out var strip)) return;
+            var equipment = Campaign.Equipment(transfer.Owner);
+            int index = 0;
+            while (index < equipment.Count && equipment[index] != transfer.Item) index++;
+            if (index >= equipment.Count) return;
+            var slot = EquipmentStripSlot(strip, index);
+            if (age < EquipmentSettleSeconds)
+            {
+                float t = Mathf.Clamp01(age / EquipmentSettleSeconds);
+                float ease = 1 - Mathf.Pow(1 - t, 3);
+                var point = Vector2.Lerp(transfer.From, slot.center, ease);
+                point.y -= 20 * Mathf.Sin(ease * Mathf.PI);
+                DrawEquipmentToken(point, Mathf.Lerp(42, slot.width, ease), transfer.Item.Key, EquipmentLanded);
+                return;
+            }
+            DrawEquipmentWearPreview(transfer.Item, transfer.Owner, null, true);
+            float burst = Mathf.Clamp01((age - EquipmentSettleSeconds) / .34f);
+            if (burst < 1)
+            {
+                var halo = slot;
+                halo.xMin -= 2 + burst * 9; halo.xMax += 2 + burst * 9;
+                halo.yMin -= 2 + burst * 9; halo.yMax += 2 + burst * 9;
+                var glow = new Color(EquipmentLanded.r, EquipmentLanded.g, EquipmentLanded.b, 1 - burst);
+                Fill(slot, new Color(1, .89f, .57f, .40f * (1 - burst)));
+                ApprovedUi.Border(halo, glow, 2);
+            }
+        }
+
+        void DrawEquipmentToken(Vector2 point, float size, string key, Color color)
+        {
+            var rect = new Rect(point.x - size / 2, point.y - size / 2, size, size);
+            Fill(rect, OperationsRail);
+            ApprovedUi.Border(rect, color);
+            DrawSupplyItem(new Rect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4), key);
+        }
+
+        bool TryEquipmentOwnerLayout(int owner, out Rect bounds, out FormationFighter fighter,
+            out (Vector2 Origin, float Size) strip)
+        {
+            bounds = FormationPieceRect(owner);
+            fighter = null;
+            strip = default;
+            var seat = Session.Seats.For(owner);
+            if (!seat.HasValue || bounds.width <= 0) return false;
+            if (!seat.Value.Lineup)
+            {
+                strip = ReserveEquipmentStrip(bounds, seat.Value.Index);
+                return true;
+            }
+            fighter = Model.Units.FirstOrDefault(unit => unit.Instance == owner);
+            if (fighter == null) return false;
+            strip = BoardEquipmentStrip(FormationWorldLabelPoint(fighter));
+            return true;
+        }
+
+        void DrawEquipmentWearPreview(FormationCampaignRun.ItemInstance item, int owner, string reason, bool equipped)
+        {
+            if (!TryEquipmentOwnerLayout(owner, out var bounds, out var fighter, out _)) return;
+            var accent = equipped ? EquipmentLanded : reason == null ? EquipmentReady : EquipmentRejected;
+            DrawEquipmentTargetCorners(bounds, fighter, accent);
+            var equipment = Campaign.Equipment(owner);
+            const float width = 220, gap = 8;
+            float right = Mathf.Max(FormationTraitSidebarRect.xMax + width + gap, EquipmentRailLeft - gap);
+            var explanation = reason ?? CampaignItemDescription(item.Key) ?? string.Empty;
+            int newline = explanation.IndexOf('\n');
+            if (newline >= 0) explanation = explanation.Substring(0, newline);
+            var description = new GUIContent(explanation);
+            var style = TraitText(11, reason == null ? OperationsInk : accent, false, TextAnchor.UpperLeft);
+            style.wordWrap = true;
+            float height = 59 + Mathf.Max(12, style.CalcHeight(description, width - 20));
+            float x = fighter == null ? bounds.xMin : bounds.xMax + gap + width <= right
+                ? bounds.xMax + gap : bounds.xMin - width - gap;
+            float top = MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + gap : BoardInputRect.yMin + gap;
+            float y = fighter == null ? bounds.yMin - height - gap : bounds.yMin;
+            var panel = new Rect(Mathf.Clamp(x, fighter == null ? FormationBenchRect.xMin : FormationTraitSidebarRect.xMax + gap,
+                    right - width), Mathf.Clamp(y, top, FormationBenchRect.yMin - height - gap), width, height);
+            Fill(panel, OperationsSurface);
+            ApprovedUi.Border(panel, OperationsEdge);
+            Fill(new Rect(panel.x, panel.y, 3, panel.height), accent);
+            TraitLabel(new Rect(panel.x + 11, panel.y + 5, 134, 20), CampaignPieceName(owner), 14, OperationsInk, true);
+            string count = equipment.Count + "/3";
+            if (reason == null && !equipped) count += " → " + (equipment.Count + 1) + "/3";
+            TraitLabel(new Rect(panel.xMax - 83, panel.y + 5, 73, 20), count, 11, OperationsMuted, false, TextAnchor.MiddleRight);
+
+            var slots = (new Vector2(panel.x + 11, panel.y + 28), 24f);
+            for (int index = 0; index < 3; index++)
+            {
+                var slot = EquipmentStripSlot(slots, index);
+                var existing = index < equipment.Count ? equipment[index] : null;
+                DrawEquippedItemSlot(slot, existing);
+                if ((equipped && existing == item) || (reason == null && !equipped && index == equipment.Count))
+                {
+                    ApprovedUi.Border(slot, accent);
+                    if (existing == null)
+                    {
+                        var color = GUI.color;
+                        GUI.color *= new Color(1, 1, 1, .48f);
+                        DrawSupplyItem(new Rect(slot.x + 2, slot.y + 2, slot.width - 4, slot.height - 4), item.Key);
+                        GUI.color = color;
+                    }
+                }
+            }
+            string action = equipped ? "已装备" : reason == null ? "松手装备" :
+                reason == "每名角色最多三件装备" ? "装备槽已满" : "无法装备";
+            TraitLabel(new Rect(panel.xMax - 95, panel.y + 28, 85, 24), action, 12, accent, true, TextAnchor.MiddleRight);
+            GUI.Label(new Rect(panel.x + 11, panel.y + 58, width - 20, height - 57), description, style);
+        }
+
+        void DrawEquipmentTargetCorners(Rect bounds, FormationFighter fighter, Color accent)
+        {
+            Vector2 a, b, c, d;
+            if (fighter == null)
+            {
+                a = bounds.min;
+                b = new Vector2(bounds.xMax, bounds.yMin);
+                c = bounds.max;
+                d = new Vector2(bounds.xMin, bounds.yMax);
+            }
+            else
+            {
+                var foot = ActorWorldPoint(fighter.SpawnCenter) + Vector3.up * .025f;
+                float x = fighter.Footprint.x * .5f - .06f, z = fighter.Footprint.y * .5f - .06f;
+                Vector2 Project(float dx, float dz) => TacticalViewport.Current.FromScreen(
+                    battleCamera.WorldToScreenPoint(foot + new Vector3(dx, 0, dz)));
+                a = Project(-x, z); b = Project(x, z);
+                c = Project(x, -z); d = Project(-x, -z);
+            }
+
+            void Corner(Vector2 origin, Vector2 next, Vector2 previous)
+            {
+                DrawDecisionLine(origin, Vector2.Lerp(origin, next, .30f), accent, 2);
+                DrawDecisionLine(origin, Vector2.Lerp(origin, previous, .30f), accent, 2);
+            }
+            Corner(a, b, d);
+            Corner(b, c, a);
+            Corner(c, d, b);
+            Corner(d, a, c);
         }
 
         void DrawFormationEquipmentDetails()
