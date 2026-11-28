@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-28 加宽难度轮盘
+
+- 对照确认稿和同版本正常 EXE，检查 16:9、棋盘比例、两端渐隐和中央大字。参照素材及裁片来源已记录。 [确认稿裁片](art/source-records/formation-opening-title.md#2026-11-28-加宽难度轮盘) · [Windows 实机](../artifacts/formation-start-wheel/02-normal-wide-wheel.jpg)
+- 从正常标题页点击进入。实机鼠标下拖约一档距离，松手后从 01 继续到 03，多滑约一档，显示锁档详情且开始键禁用。窗口随后最小化，停止前台输入。慢拖、惯性中途打断与停稳上限通过 EditMode 验证，未在这一轮正常 EXE 中重做这些场景。 [快拖后实机帧](../artifacts/formation-start-wheel/03-normal-short-drag.jpg) · [鼠标记录](../artifacts/formation-start-wheel/normal-player-input.json)
+- Unity 6000.6.5f1 EditMode **1328/1328**，其中轮盘 **9/9**。覆盖两档上限、两个方向、188 毫秒缓停、慢拖就近对齐和四种输入取消。Windows x64 Development D3D11 内容 `405662a3f9aec53e5dcd59a12944a7219c437193`，构建 **1,413,137,690 字节，0 错误，退出 0**。 [测试 XML](../artifacts/formation-start-wheel/editmode.xml) · [构建日志](../artifacts/formation-start-wheel/build.log)
+- 同版本独立 Player 后台回归前三战 **142/142**，完成 1-3，0 托管异常，退出 0。此轮核对战役逻辑，视觉证据使用正常入口截图。 [Player 回归](../artifacts/formation-start-wheel/campaign/campaign-smoke.json)
+
 ## 2026-11-28 深蓝难度选择与属性加点
 
 - 对照用户截图及同版本正常 EXE，核对 16:9 深蓝界面、同源石谷棋盘贴图、档位亮条、三项数值读数、五项训练图标和所选训练详情。确认稿的难度 04 和余额 4 是示例，本次实机读取本机进度，从 01 与零点开始。棋盘贴图来自确认稿的静态裁片，按钮、标签、图标着色和状态均由 Unity 绘制。 [图像来源与对照时间](art/source-records/formation-opening-title.md#2026-11-28-深蓝难度选择与属性加点) · [正常入口实机](../artifacts/formation-start-console/02-normal-difficulty.jpg)

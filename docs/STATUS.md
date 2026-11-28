@@ -1,5 +1,10 @@
 # 当前工程状态
 
+## 2026-11-28 加宽难度轮盘
+
+- 难度页按确认稿加宽右侧档位栏。同源石谷在新的展示区按比例显示，档位越靠上下两端越淡，中央档号和亮条突出。快甩松手最多顺势多滑两档，惯性段为 188 毫秒。新拖动、滚轮或方向键会打断惯性。 [正常 Player 截图](../artifacts/formation-start-wheel/02-normal-wide-wheel.jpg)
+- Windows 构建对应 `405662a3`。实机下拖约一档后从 01 滑到 03，锁档显示正确。EditMode **1328/1328**，独立 Player 前三战 **142/142**。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-11-28-加宽难度轮盘)
+
 ## 2026-11-28 深蓝难度选择与属性加点
 
 - 接入用户截图确认的深蓝科技稿。难度页展示同源石谷与守军读数，右侧 20 至 01 从上到下排列，支持鼠标连续拖动、滚轮与逐档切换，锁档仍可查看。加点页使用五项图标，选中后显示当前和下一级收益、花费与重置返还点数。两页走同一局外进度，实际难度与训练规则保持原口径。 [难度实机](../artifacts/formation-start-console/04-normal-wheel-locked.jpg) · [加点实机](../artifacts/formation-start-console/07-normal-training-revival.jpg)
