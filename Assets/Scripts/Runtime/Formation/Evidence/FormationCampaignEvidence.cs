@@ -1282,7 +1282,13 @@ namespace YesterdayConvoy
             yield return Frame("05-board-equipment-equipped");
 
             target = BeginWear(badge, wearer.Instance, true, "Board badge");
+            var projectedSlots = controller.Campaign.EquipmentWithIncoming(wearer.Instance, badge);
+            Assert(projectedSlots.SequenceEqual(new[] { badge, flywheel }) && badge.Owner == 0,
+                "Hover previews an earlier item before the already equipped flywheel in the real slot order");
+            yield return Frame("05-older-badge-hover");
             ReleaseWear(badge, wearer.Instance, target, true, "Board badge");
+            Assert(controller.Campaign.Equipment(wearer.Instance).SequenceEqual(projectedSlots),
+                "The committed equipment strip matches its hover preview");
             yield return new WaitForSecondsRealtime(.25f);
             yield return Frame("05-badge-equipped");
 

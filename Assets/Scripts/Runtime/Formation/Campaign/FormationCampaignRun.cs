@@ -292,7 +292,9 @@ namespace YesterdayConvoy
         public bool CanRerollChoice=>shop.PendingTalulahChoice==0&&selections.Count>0&&selections.Peek().Reroll!=null&&!selections.Peek().Rerolled;
         public IReadOnlyList<ItemInstance> Inventory=>items.Where(x=>x.Owner==0).ToArray();
         public IReadOnlyList<ItemInstance> AllEquipment=>items;
-        public IReadOnlyList<ItemInstance> Equipment(int pieceInstance)=>items.Where(x=>x.Owner==pieceInstance).ToArray();
+        public IReadOnlyList<ItemInstance> Equipment(int pieceInstance) => EquipmentWithIncoming(pieceInstance, null);
+        internal IReadOnlyList<ItemInstance> EquipmentWithIncoming(int pieceInstance, ItemInstance incoming)
+            => items.Where(item => item.Owner == pieceInstance || item == incoming).ToArray();
         public bool HasAugment(string id)=>augments.Contains(id);
         public int VeteranStacks(string unitId)=>veteranStacks.TryGetValue(UnitId(unitId),out var value)?value:0;
         public ShopTrialModel Shop=>shop;

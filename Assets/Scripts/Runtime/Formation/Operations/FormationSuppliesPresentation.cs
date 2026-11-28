@@ -616,7 +616,8 @@ namespace YesterdayConvoy
             if (!TryEquipmentOwnerLayout(owner, out var bounds, out var fighter, out _)) return;
             var accent = equipped ? EquipmentLanded : reason == null ? EquipmentReady : EquipmentRejected;
             DrawEquipmentTargetCorners(bounds, fighter, accent);
-            var equipment = Campaign.Equipment(owner);
+            bool pending = !equipped && reason == null;
+            var equipment = Campaign.EquipmentWithIncoming(owner, pending ? item : null);
             const float width = 220, gap = 8;
             float right = Mathf.Max(FormationTraitSidebarRect.xMax + width + gap, EquipmentRailLeft - gap);
             var explanation = reason ?? CampaignItemDescription(item.Key) ?? string.Empty;
@@ -636,20 +637,20 @@ namespace YesterdayConvoy
             ApprovedUi.Border(panel, OperationsEdge);
             Fill(new Rect(panel.x, panel.y, 3, panel.height), accent);
             TraitLabel(new Rect(panel.x + 11, panel.y + 5, 134, 20), CampaignPieceName(owner), 14, OperationsInk, true);
-            string count = equipment.Count + "/3";
-            if (reason == null && !equipped) count += " → " + (equipment.Count + 1) + "/3";
+            string count = pending ? $"{equipment.Count - 1}/3 → {equipment.Count}/3" : $"{equipment.Count}/3";
             TraitLabel(new Rect(panel.xMax - 83, panel.y + 5, 73, 20), count, 11, OperationsMuted, false, TextAnchor.MiddleRight);
 
             var slots = (new Vector2(panel.x + 11, panel.y + 28), 24f);
             for (int index = 0; index < 3; index++)
             {
                 var slot = EquipmentStripSlot(slots, index);
-                var existing = index < equipment.Count ? equipment[index] : null;
-                DrawEquippedItemSlot(slot, existing);
-                if ((equipped && existing == item) || (reason == null && !equipped && index == equipment.Count))
+                var displayed = index < equipment.Count ? equipment[index] : null;
+                bool ghost = pending && displayed == item;
+                DrawEquippedItemSlot(slot, ghost ? null : displayed);
+                if (displayed == item && (pending || equipped))
                 {
                     ApprovedUi.Border(slot, accent);
-                    if (existing == null)
+                    if (ghost)
                     {
                         var color = GUI.color;
                         GUI.color *= new Color(1, 1, 1, .48f);
