@@ -1,5 +1,11 @@
 # 验证证据与回归
 
+## 2026-11-28 难度轮盘机械卡点音效
+
+- Windows x64 D3D11 Development 运行源码 930ba970，构建 1,413,141,794 字节、0 错误、退出 0。Unity 6000.6.5f1 EditMode 1328/1328，仓库静态检查覆盖 18,663 个跟踪文件。独立 Player 后台前三战 142/142，完成 1-3，零托管异常、退出 0。 [构建日志](../artifacts/formation-difficulty-wheel-audio/build.log) · [EditMode](../artifacts/formation-difficulty-wheel-audio/editmode.xml) · [战役报告](../artifacts/formation-difficulty-wheel-audio/campaign/campaign-smoke.json)
+- 从正常标题页用鼠标操作。单档短拨录到一声，01→03 快甩录到两声，间隔 85.3 毫秒。进入难度页、01 下限拖动、同档小幅拖动保持静音。进入 1-1 后通过系统菜单关闭音效，返回难度页拖动 01→02 也保持静音。WASAPI 回录中九声与确认稿 A 版波形的相关系数均为 0.9695。 [01→03 实机](../artifacts/formation-difficulty-wheel-audio/player/03-one-step.jpg) · [对应实机录音](../artifacts/formation-difficulty-wheel-audio/player/01-to-03-audio.wav) · [静音实机](../artifacts/formation-difficulty-wheel-audio/player/15-muted-detent.jpg)
+- 快速大跨度输入可合并反馈。实测 01→04 为两声，04→01 为一声，因此回录原始报告中这两项严格逐档计数未通过。未单独回录受控慢拖、滚轮和方向键。窗口由标题页「退出游戏」正常关闭并留下清理日志，未捕获该窗口的退出码。 [逐段匹配](../artifacts/formation-difficulty-wheel-audio/player/wheel-audio-wasapi.json) · [正常 Player 日志](../artifacts/formation-difficulty-wheel-audio/player/normal-player.log)
+
 ## 2026-11-28 加宽难度轮盘
 
 - 对照确认稿和同版本正常 EXE，检查 16:9、棋盘比例、两端渐隐和中央大字。参照素材及裁片来源已记录。 [确认稿裁片](art/source-records/formation-opening-title.md#2026-11-28-加宽难度轮盘) · [Windows 实机](../artifacts/formation-start-wheel/02-normal-wide-wheel.jpg)
