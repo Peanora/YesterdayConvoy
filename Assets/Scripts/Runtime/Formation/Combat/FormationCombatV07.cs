@@ -157,6 +157,7 @@ namespace YesterdayConvoy
         {
             if(Phase!=FormationPhase.Preparation)throw new InvalidOperationException("Bind campaign in preparation only.");
             Campaign=run;
+            GuardFormationId = GuardFormationName = null;
             if(run!=null) { ConfigureCampaignTeam(); BuildCampaignDefenders(); RefreshSeaPreview(); }
         }
 
@@ -293,6 +294,7 @@ namespace YesterdayConvoy
         {
             foreach (var key in combat.Keys.Where(k => k >= 100).ToArray()) combat.Remove(key);
             Defenders.Clear();
+            GuardFormationId = GuardFormationName = null;
             var node = Campaign.CurrentNode;
             ConfigureCombatDifficulty();
             LimitSeconds = node.TimeLimit;
@@ -322,8 +324,17 @@ namespace YesterdayConvoy
                 if (Terrain != null && (!Terrain.CanPlaceDefender(cell) || !Terrain.IsWalkable(cell) || Terrain.HeightAt(cell) > 0))
                     throw new InvalidOperationException($"No legal boss cell for campaign node {node.Id} at {cell}.");
                 AddCampaignDefender(node, null, boss.ArtId, cell, 1, boss);
+                if (!Campaign.IsPractice)
+                {
+                    var defense = FormationRandomDefenseRules.Choices(node.Id)[0];
+                    GuardFormationId = defense.Id;
+                    GuardFormationName = defense.Name;
+                }
                 return;
             }
+
+            int tier = node.Kind == "遭遇" ? Campaign.CurrentEncounterTier : 1;
+            if (!Campaign.IsPractice && PlaceRolledDefense(node, tier, boss)) return;
 
             var rng = new FormationRandom(unchecked((uint)Seed ^ ((uint)(Campaign.NodeIndex + 1) * 0x9e3779b9u)));
             var north = Terrain?.FirstGuardFormation ?? FormationCampaignRules.NorthGuardFormation;
@@ -337,7 +348,6 @@ namespace YesterdayConvoy
             if (!CanPlaceGuardFormation(guards))
                 throw new InvalidOperationException($"No legal guard formation for campaign node {node.Id}.");
 
-            int tier = node.Kind == "遭遇" ? Campaign.CurrentEncounterTier : 1;
             foreach (var guard in guards)
                 AddCampaignDefender(node, guard.Wing, guard.ArtId, guard.Cell, tier, boss, guard.WatchesApproach);
         }
@@ -399,7 +409,8 @@ namespace YesterdayConvoy
         }
 
         void AddCampaignDefender(FormationCampaignRules.NodeDefinition node, FormationCampaignRules.GuardFormation formation,
-            string artId, Vector2Int cell, int tier, FormationCampaignRules.BossDefinition boss, bool watchesApproach = false)
+            string artId, Vector2Int cell, int tier, FormationCampaignRules.BossDefinition boss, bool watchesApproach = false,
+            int? rolledHealth = null, float formationAttackScale = 1, bool? frontPost = null, float? approachCoverage = null)
         {
             var guard = FormationCampaignRules.DefenderByArtId(artId);
             var role = FormationCampaignRules.Defenders[guard.Role];
@@ -415,8 +426,10 @@ namespace YesterdayConvoy
             } : null;
             bool supernova = (isBoss || eliteKit != null) && artId == "D31";
             bool makoto = (isBoss || eliteKit != null) && artId == FormationCampaignRules.MakotoBossArtId;
-            float health = FormationCampaignRules.RoundedGuardStat(role.Health, node.HealthScale, elite ? 1.35m : 1m);
+            float health = rolledHealth ?? GuardBaseHealth(node, guard);
             float attack = FormationCampaignRules.RoundedGuardStat(role.Attack, node.AttackScale, elite ? 1.10m : 1m);
+            if (!elite && formationAttackScale != 1)
+                attack = FormationCampaignRules.RoundedGuardStat(attack, formationAttackScale, 1m);
             float encounterHealth = FormationCampaignRules.RoundedGuardStat(health, FormationCampaignRules.EncounterHealthScale(tier), 1m);
             if (eliteKit != null) attack = Mathf.Min(attack, eliteKit.Attack);
             var d = new FormationDefender
@@ -427,6 +440,7 @@ namespace YesterdayConvoy
                 Name = guard.Name,
                 Healer = guard.Role == 5,
                 Position = cell,
+                FrontGuardPost = frontPost,
                 SkillCell = formation?.SkillCell(artId),
                 IsSnowBoss = isBoss && artId == "D27",
                 SnowBossPhase = isBoss && artId == "D27" ? 1 : 0,
@@ -459,7 +473,8 @@ namespace YesterdayConvoy
                 }
                 else d.MaxHealth = FormationCampaignRules.RoundedGuardStat(d.MaxHealth, combatDifficulty.HealthMultiplier, 1m);
             }
-            if (watchesApproach)
+            if (approachCoverage is float rolledCoverage) d.Range = Mathf.Max(d.Range, rolledCoverage);
+            else if (watchesApproach)
             {
                 // Cover a 3.5-cell attacker on the approach to this wing's first frontliner.
                 Vector2 approach = (Vector2)formation.Front[0] - Vector2.right * 3.5f;

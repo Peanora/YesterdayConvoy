@@ -361,6 +361,10 @@ namespace YesterdayConvoy
                 if(controller.Campaign.CurrentNode.Kind=="补给")
                 {yield return ResolveChoices();Assert(controller.ContinueCampaign(),"Leave supply through normal node transition");continue;}
                 yield return ResolveChoices();
+                string defense = controller.Model.GuardFormationName;
+                var scouted = controller.Model.Defenders.Select(guard => (guard.ArtId, guard.Position, guard.MaxHealth)).ToArray();
+                Assert(!string.IsNullOrEmpty(defense) && scouted.Length == controller.Campaign.CurrentNode.DefenderCount,
+                    $"{controller.Campaign.CurrentNode.Id} scouts {defense} with {scouted.Length} guards");
                 if(battle==2)yield return VerifyEquipmentDragCombination();
                 yield return Market(true);
                 // Buy affordable duplicates or a first useful new kind; no free-card or money injection.
@@ -404,6 +408,9 @@ namespace YesterdayConvoy
                 yield return ReadyArt();controller.SetMarketVisible(false);
                 float deploymentTileWidth = TileScreenWidth(3);
                 controller.StartBattle();Assert(controller.Model.Phase==FormationPhase.Fighting,"Start real auto battle "+controller.Campaign.CurrentNode.Id);
+                Assert(controller.Model.GuardFormationName == defense &&
+                    controller.Model.Defenders.Select(guard => (guard.ArtId, guard.Position, guard.MaxHealth)).SequenceEqual(scouted),
+                    "Shop, equipment and the battle start keep the same scouted guards and positions");
                 controller.Model.Paused=true;yield return null;
                 Assert(controller.CombatViewActive&&!controller.FormationPreparationUiVisible,"Actual and paused battle hide traits, reserve, gold, XP and operating toolbar "+battle);
                 float battleTileWidth = TileScreenWidth(guardSampleColumn);

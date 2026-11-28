@@ -46,6 +46,7 @@ namespace YesterdayConvoy
     {
         public bool Healer;
         public Vector2Int? SkillCell { get; internal set; }
+        internal bool? FrontGuardPost { get; set; }
         public bool IsSnowBoss { get; internal set; }
         public int SnowBossPhase { get; internal set; }
         public double SnowBossTransitionStartedAt { get; internal set; }

@@ -312,8 +312,9 @@ namespace YesterdayConvoy
             {
                 var n = FormationCampaignRules.Nodes[i];
                 string state = i < Campaign.NodeIndex ? "✓" : i == Campaign.NodeIndex ? "▶" : "·";
-                string health = n.Kind == "奖励" ? "生命 1" : "生命×" + n.HealthScale;
-                string details = n.Kind == "补给" ? "补给包五选一" : $"{n.DefenderCount}守军 · {health} · 攻击×{n.AttackScale}";
+                string formation = i == Campaign.NodeIndex ? Model.GuardFormationName : null;
+                string details = n.Kind == "补给" ? "补给包五选一" : $"{n.DefenderCount} 名守军";
+                if (formation != null) details += " · " + formation;
                 CampaignLabel(new Rect(0, y, 850, 23), $"{state}  {n.Id}　{n.Kind}　{details}", 12, i == Campaign.NodeIndex);
                 y += 25;
             }
@@ -324,6 +325,7 @@ namespace YesterdayConvoy
             var trial=Campaign.SynergyTrial;
             string title = Campaign.IsStandaloneBossTrial ? Campaign.BossTrialName + " · 首领试玩" :
                 trial == null ? $"{Campaign.CurrentNode.Id} · {Campaign.CurrentNode.Kind}" : trial.Title + " · 羁绊试玩";
+            if (Model.GuardFormationName is string formation) title += " · " + formation;
             double limit=trial==null?Campaign.CurrentNode.TimeLimit:Model.LimitSeconds;
             string time=double.IsPositiveInfinity(limit)?"不限时":$"{limit:0} 秒";
             if (Event.current.type == EventType.MouseDown && Event.current.button == 0 &&
@@ -374,7 +376,7 @@ namespace YesterdayConvoy
             foreach(var d in Model.Defenders)
             {
                 var guard=FormationCampaignRules.DefenderByArtId(d.ArtId);
-                string line=guard==null?"":(guard.Role<=2?"前排":"后排")+(guard.Rarity==6?" · 六星　":"　");
+                string line=guard==null?"":((d.FrontGuardPost ?? guard.Role<=2)?"前排":"后排")+(guard.Rarity==6?" · 六星　":"　");
                 string life = d.HasBossHealthPhases
                     ? $"总生命 {d.MaxHealth + Model.GuardFutureHealth(d):0}（{d.BossHealthPhaseCount}段）"
                     : $"生命 {d.MaxHealth:0}";

@@ -206,6 +206,9 @@ namespace YesterdayConvoy
         public static GuardDefinition DefenderByArtId(string artId) =>
             artId != null && Guards.TryGetValue(artId, out var guard) ? guard : null;
 
+        internal static IEnumerable<GuardDefinition> OrdinaryGuards =>
+            Guards.Values.Where(guard => guard.Rarity == 3).OrderBy(guard => guard.ArtId, StringComparer.Ordinal);
+
         public static string DefenderSkillDescription(string nodeId, string artId)
         {
             if (nodeId == "1-6" && artId == "D22")

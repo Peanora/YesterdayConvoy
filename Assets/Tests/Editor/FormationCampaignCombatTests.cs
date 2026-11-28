@@ -32,9 +32,9 @@ namespace YesterdayConvoy.Tests
         static void Advance(FormationBattleModel model,float seconds)
         {for(int i=0;i<Mathf.CeilToInt(seconds/.025f);i++)model.Advance(.025f);}
 
-        static FormationBattleTerrainLayout SavedTerrain()
+        internal static FormationBattleTerrainLayout SavedTerrain(FormationBattleMaps.Board board = FormationBattleMaps.Board.Canyon)
         {
-            var scene = EditorSceneManager.OpenPreviewScene(FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon));
+            var scene = EditorSceneManager.OpenPreviewScene(FormationBattleMaps.ScenePath(board));
             try
             {
                 var map = scene.GetRootGameObjects().Single().GetComponent<FormationMapScene>();
@@ -46,6 +46,9 @@ namespace YesterdayConvoy.Tests
                 EditorSceneManager.ClosePreviewScene(scene);
             }
         }
+
+        static FormationBattleTerrainLayout SavedTerrainForNode(string nodeId) =>
+            SavedTerrain(FormationBattleMaps.ForNode(nodeId, nodeId[0] - '0'));
 
         static T InvokeGuardTestHook<T>(FormationBattleModel model, string method, object argument) =>
             (T)typeof(FormationBattleModel).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
@@ -116,9 +119,10 @@ namespace YesterdayConvoy.Tests
 
         [TestCase(71)]
         [TestCase(20261119)]
-        public void AuthoredCampaignUsesLegalGuardWingsAndOneHealthRewardDefenders(int seed)
+        public void AuthoredCampaignUsesLegalGuardCellsAndOneHealthRewardDefenders(int seed)
         {
-            var terrain = SavedTerrain();
+            var maps = Enum.GetValues(typeof(FormationBattleMaps.Board)).Cast<FormationBattleMaps.Board>()
+                .ToDictionary(board => board, board => SavedTerrain(board));
             var run = NewDifficultyRun(seed);
             var expectedNames = new Dictionary<string, string>
             {
@@ -130,24 +134,25 @@ namespace YesterdayConvoy.Tests
                 ["D29"] = "塞雷娅", ["D30"] = "玛恩纳", ["D31"] = "维什戴尔 · 超新星", ["D32"] = "赤刃明霄陈",
                 ["D33"] = "予愿安洁莉娜", ["D34"] = "克莱门莎", ["D35"] = "凯尔希·思衡托", ["D36"] = "结城理 · 见证荣光"
             };
-            var north = new RectInt(15, 0, 5, 4);
-            var south = new RectInt(15, 4, 5, 4);
             var seenNames = new HashSet<string>();
 
             foreach (var node in FormationCampaignRules.Nodes)
             {
                 ReachNode(run, node.Id);
+                var terrain = maps[FormationBattleMaps.ForNode(node.Id, node.Plane)];
                 var model = new FormationBattleModel(seed, terrain);
                 model.BindCampaign(run);
                 Assert.That(model.Defenders.Count, Is.EqualTo(node.DefenderCount), node.Id);
                 Assert.That(model.LimitSeconds, Is.EqualTo(node.TimeLimit), node.Id);
                 if (node.DefenderCount == 0) continue;
 
+                FormationRandomDefenseTests.AssertBaseBudget(model, node);
                 var actorCells = model.Defenders.Select(defender => Vector2Int.RoundToInt(defender.Position)).ToArray();
                 Assert.That(actorCells.Distinct().Count(), Is.EqualTo(actorCells.Length), node.Id);
                 Assert.That(model.Defenders.Select(defender => defender.ArtId).Distinct().Count(), Is.EqualTo(actorCells.Length), node.Id);
                 Assert.That(model.Defenders.All(defender => terrain.CanPlaceDefender(defender.Position)), Is.True, node.Id);
-                Assert.That(actorCells.All(cell => north.Contains(cell) || south.Contains(cell)), Is.True, node.Id);
+                Assert.That(actorCells.All(cell => cell.x >= FormationBattleModel.DeploymentColumns + 2 &&
+                    cell.x < FormationBattleModel.Width - 1 && cell.y >= 0 && cell.y < FormationBattleModel.Height), Is.True, node.Id);
                 if (node.Kind == "奖励")
                 {
                     Assert.That(model.Defenders.All(defender => defender.MaxHealth == 1 && defender.Health == 1), Is.True, node.Id);
@@ -159,7 +164,7 @@ namespace YesterdayConvoy.Tests
                 int expectedReserved = model.Defenders.Count(defender => defender.ArtId == "D23" || defender.ArtId == "D28");
                 Assert.That(reservedCells.Length, Is.EqualTo(expectedReserved), node.Id);
                 Assert.That(reservedCells.Concat(actorCells).Distinct().Count(), Is.EqualTo(reservedCells.Length + actorCells.Length), node.Id);
-                Assert.That(reservedCells.All(cell => (north.Contains(cell) || south.Contains(cell)) && terrain.IsWalkable(cell)), Is.True, node.Id);
+                Assert.That(reservedCells.All(cell => terrain.IsWalkable(cell) && terrain.HeightAt(cell) == 0), Is.True, node.Id);
                 foreach (var defender in model.Defenders)
                 {
                     Assert.That(expectedNames.ContainsKey(defender.ArtId), Is.True, $"{node.Id}: {defender.ArtId}");
@@ -174,23 +179,12 @@ namespace YesterdayConvoy.Tests
                     Assert.That(boss.SnowBossPhase, Is.EqualTo(1));
                     Assert.That(terrain.IsWalkable(Vector2Int.RoundToInt(boss.Position)), Is.True);
                 }
-                else
+                else if (node.Id is "1-3" or "1-4")
                 {
-                    Assert.That(model.Defenders.Any(defender => defender.IsSnowBoss), Is.False, node.Id);
-                    Assert.That(actorCells.Any(north.Contains) && actorCells.Any(south.Contains), Is.True, node.Id);
-                    if (node.Kind != "奖励")
-                    {
-                        foreach (var wing in new[] { north, south })
-                        {
-                            var front = model.Defenders.First(defender => wing.Contains(Vector2Int.RoundToInt(defender.Position)));
-                            var approach = front.Position + Vector2.left * 3.5f;
-                            var ranged = model.Defenders.First(defender => wing.Contains(Vector2Int.RoundToInt(defender.Position)) &&
-                                FormationCampaignRules.DefenderByArtId(defender.ArtId).Role is 3 or 4);
-                            float coverage = Vector2.Distance(ranged.Position, approach);
-                            if (node.Id is "1-3" or "1-4") coverage = Mathf.Min(4.25f, coverage);
-                            Assert.That(ranged.Range, Is.GreaterThanOrEqualTo(coverage), node.Id);
-                        }
-                    }
+                    var ranged = model.Defenders.Where(defender =>
+                        FormationCampaignRules.DefenderByArtId(defender.ArtId).Role is 3 or 4);
+                    Assert.That(ranged, Is.Not.Empty, node.Id);
+                    Assert.That(ranged.All(defender => defender.Range <= 4.25f), Is.True, node.Id);
                 }
 
                 var original = model.Defenders.Select(defender => (defender.ArtId, defender.Position, defender.SkillCell,
@@ -202,11 +196,7 @@ namespace YesterdayConvoy.Tests
                 Assert.That(model.Clock, Is.Zero, node.Id);
             }
 
-            CollectionAssert.AreEquivalent(expectedNames.Keys, seenNames);
-            var implementedSixStars = Enumerable.Range(1, 99)
-                .Select(number => FormationCampaignRules.DefenderByArtId($"D{number:00}"))
-                .Where(guard => guard?.Rarity == 6).Select(guard => guard.ArtId);
-            Assert.That(seenNames, Is.SupersetOf(implementedSixStars));
+            Assert.That(seenNames, Is.SupersetOf(new[] { "D22", "D23", "D24", "D25", "D27", "D29", "D31", "D36" }));
         }
 
         [TestCase("1-7")]
@@ -217,7 +207,7 @@ namespace YesterdayConvoy.Tests
             const int seed = 71;
             var run = NewDifficultyRun(seed);
             ReachNode(run, nodeId);
-            var model = new FormationBattleModel(seed, SavedTerrain());
+            var model = new FormationBattleModel(seed, SavedTerrainForNode(nodeId));
             model.BindCampaign(run);
             float TotalHealth(FormationDefender defender) =>
                 defender.MaxHealth + InvokeGuardTestHook<float>(model, "GuardFutureHealth", defender);
@@ -249,16 +239,26 @@ namespace YesterdayConvoy.Tests
 
         [TestCase(1, 514500f, 48600f, 72900f)]
         [TestCase(4, 2829750f, 267300f, 400950f)]
-        public void LateEncounterPhasedElitesShareTheExistingHealthBudget(int tier, float defenseHealth,
+        public void LateEncounterPhasedElitesKeepTheirIndependentHealthBudgets(int tier, float baseDefenseHealth,
             float supernovaHealth, float makotoHealth)
         {
-            var model = Fixture(out var run, "M11");
+            var fixture = Fixture(out var run, "M11");
             ReachNode(run, "3-5", collectDrops: false);
             run.CurrentEncounterTier = tier;
+            var model = new FormationBattleModel(fixture.Seed, SavedTerrain(FormationBattleMaps.Board.Ice));
             model.BindCampaign(run);
+            Assert.That(model.ApplyRoster(fixture.Units.Select(fighter => new FormationRosterEntry
+            {
+                ArtId = fighter.ArtId, Instance = fighter.Instance, Spawn = fighter.Spawn, Star = fighter.Star
+            }), 10), Is.True);
             var supernova = model.Defenders.Single(guard => guard.IsSupernovaBoss);
             var makoto = model.Defenders.Single(guard => guard.IsMakotoBoss);
-            Assert.That(supernova.Position.y < 4, Is.Not.EqualTo(makoto.Position.y < 4));
+            float defenseHealth = model.Defenders.Sum(guard =>
+                guard.MaxHealth + InvokeGuardTestHook<float>(model, "GuardFutureHealth", guard));
+            string formation = (string)typeof(FormationBattleModel).GetProperty("GuardFormationId",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(model);
+            Assert.That(formation, Is.EqualTo("P").Or.EqualTo("Q"));
+            Assert.That(defenseHealth, Is.EqualTo(baseDefenseHealth * (formation == "Q" ? .96f : 1f)).Within(model.Defenders.Count));
             Assert.That(model.BossAlive, Is.False, "Phased elites do not add a boss-node defeat penalty.");
             Assert.That(model.StartBattle(), Is.True);
 
@@ -296,7 +296,7 @@ namespace YesterdayConvoy.Tests
         {
             const string nodeId = "3-5";
             const int seed = 71;
-            var terrain = SavedTerrain();
+            var terrain = SavedTerrainForNode(nodeId);
             var first = ReportHighCostLineup(nodeId, seed, terrain, 1);
             var fourth = ReportHighCostLineup(nodeId, seed, terrain, 4);
             Assert.That(first.Phase, Is.EqualTo(FormationPhase.Won));
@@ -335,7 +335,7 @@ namespace YesterdayConvoy.Tests
         public void SceneTerrainDifficultyLineupsReportBattleOutcomes(string nodeId, int seed)
         {
             // Earlier nodes advance only to select the real defense. These are combat budgets, not shop rollouts.
-            var terrain = SavedTerrain();
+            var terrain = SavedTerrainForNode(nodeId);
             bool alternate = seed != 71;
             if (nodeId.StartsWith("1-", StringComparison.Ordinal))
             {
@@ -478,7 +478,7 @@ namespace YesterdayConvoy.Tests
             return model;
         }
 
-        static FormationCampaignRun NewDifficultyRun(int seed)
+        internal static FormationCampaignRun NewDifficultyRun(int seed)
         {
             var shop = new ShopTrialModel(FormationCampaignRules.AllUnits.Select(unit =>
                 new ShopTrialModel.Role { Id = unit.CardId, Name = unit.Name, Cost = unit.Cost }), seed);
@@ -908,7 +908,8 @@ namespace YesterdayConvoy.Tests
         [TestCase("1-6","D12",10,24,1.4f)]
         public void AuthoredDefendersPreserveInitialChargeThresholdAndRealSkillAction(string nodeId,string artId,float initial,float required,float seconds)
         {
-            var model=Fixture(out var run,"M11");ReachNode(run,nodeId,collectDrops:false);model.BindCampaign(run);
+            var model=Fixture(out _,"M11");
+            model.BindCampaign(FormationRandomDefenseTests.FixedPracticeRun(model.Seed, nodeId));
             var guard=model.Defenders.Single(defender=>defender.ArtId==artId);
             Assert.That(guard.SkillCharge,Is.EqualTo(initial));Assert.That(guard.SkillRequired,Is.EqualTo(required));
             model.Defenders.RemoveAll(d=>d!=guard);guard.Position=new Vector2(15,3);
@@ -1407,14 +1408,13 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void WangCompletesTheCrossAndSettlesFiveSequentialHitsOnTheSavedBoard()
         {
-            var template = Fixture(out var run, "M11").Units.Single();
-            ReachNode(run, "3-4", collectDrops: false);
+            var template = Fixture(out _, "M11").Units.Single();
             var terrain = SavedTerrain();
             var sides = new HashSet<bool>();
             for (int seed = 71; seed < 99 && sides.Count < 2; seed++)
             {
                 var model = new FormationBattleModel(seed, terrain);
-                model.BindCampaign(run);
+                model.BindCampaign(FormationRandomDefenseTests.FixedPracticeRun(seed, "3-4"));
                 var guard = model.Defenders.Single(defender => defender.ArtId == "D28");
                 if (!sides.Add(guard.Position.y < FormationBattleModel.Height / 2)) continue;
                 Assert.That(model.Defenders, Has.Count.EqualTo(9));

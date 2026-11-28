@@ -177,6 +177,7 @@ namespace YesterdayConvoy
         bool lastStandUsed;
         IReadOnlyList<ChoiceOption> talulahThreeCostChoices, talulahFourCostChoices;
         public int NodeIndex {get;private set;}
+        internal int DefenseSeed { get; }
         public FormationCampaignRules.NodeDefinition CurrentNode => bossTrial switch
         {
             FormationBossTrial.Supernova => SupernovaTrialNode,
@@ -309,6 +310,7 @@ namespace YesterdayConvoy
             FormationDifficultyProgress difficultyProgress = null, int difficulty = 1)
         {
             this.shop=shop??throw new ArgumentNullException(nameof(shop));random=new Random(seed^0x51f09);
+            DefenseSeed = seed;
             SynergyTrial=trial;
             this.bossTrial = bossTrial;
             IsPractice=practiceNode.HasValue;
