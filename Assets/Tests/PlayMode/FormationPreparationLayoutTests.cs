@@ -120,6 +120,56 @@ namespace YesterdayConvoy.Tests
         }
 
         [UnityTest]
+        public IEnumerator DraggingDeployedAndReserveCopiesToSaleSellsOnlyTheGrabbedInstance()
+        {
+            yield return OpenFinitePreparation();
+            yield return Market(false);
+
+            var shop = controller.Shop;
+            var model = controller.Model;
+            var field = model.Units.First();
+            foreach (var other in model.Units.Skip(1).ToArray())
+                Assert.That(controller.MovePiece(other.Instance, false,
+                    controller.Session.Seats.FirstEmpty(false, ShopSeatLayout.ReserveCapacity)).Success, Is.True);
+            var deployed = shop.Bench.Single(piece => piece.Instance == field.Instance);
+            var grant = shop.Grant(deployed.Id, 2);
+            Assert.That(grant.Success, Is.True);
+            controller.Session.ApplyTo(model);
+            yield return RosterReady();
+
+            int gold = shop.Gold, stock = shop.Available(deployed.Id);
+            int cost = shop.Definition(deployed.Id).Cost;
+            DragToSale(grant.Instance, new Vector2(50, 386));
+            Assert.That(shop.Bench.Any(piece => piece.Instance == grant.Instance), Is.False);
+            Assert.That(model.Units.Single().Instance, Is.EqualTo(deployed.Instance));
+            Assert.That(shop.Gold, Is.EqualTo(gold + 3 * cost - 1));
+            Assert.That(shop.Available(deployed.Id), Is.EqualTo(stock + 3));
+
+            var replacement = shop.Grant(deployed.Id, 2);
+            Assert.That(replacement.Success, Is.True);
+            controller.Session.ApplyTo(model);
+            var reserveSeat = controller.Session.Seats.For(replacement.Instance);
+            Assert.That(reserveSeat.HasValue && !reserveSeat.Value.Lineup, Is.True);
+
+            DragToSale(deployed.Instance, new Vector2(1230, 386));
+            Assert.That(shop.Bench.Any(piece => piece.Instance == deployed.Instance), Is.False);
+            Assert.That(controller.Session.Seats.For(replacement.Instance), Is.EqualTo(reserveSeat),
+                "The same-name reserve instance must stay in its original seat after the deployed instance is sold.");
+            Assert.That(model.Units, Is.Empty);
+            Assert.That(shop.Gold, Is.EqualTo(gold + 4 * cost - 1));
+            Assert.That(shop.Available(deployed.Id), Is.EqualTo(stock + 1));
+            shop.Validate();
+
+            void DragToSale(int instance, Vector2 salePoint)
+            {
+                var origin = controller.FormationPieceRect(instance).center;
+                controller.ProcessPointer(EventType.MouseDown, origin);
+                controller.ProcessPointer(EventType.MouseDrag, salePoint);
+                controller.ProcessPointer(EventType.MouseUp, salePoint);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CoinDrawerAndReserveOnlyLayoutSupportRealPurchaseUpgradeAndDirectDeployment()
         {
             yield return OpenFinitePreparation();

@@ -246,8 +246,14 @@ namespace YesterdayConvoy
         {
             if (!CanShop) return Unavailable();
             SavePositions(model);
+            bool wasDeployed = Seats.InLineup(instance);
             var result = Shop.Sell(instance);
-            if (result.Success) {Run?.OnShopChanged();Synchronize();}
+            if (result.Success)
+            {
+                if (wasDeployed) lineup.Remove(result.Id);
+                Run?.OnShopChanged();
+                Synchronize();
+            }
             return result;
         }
 
