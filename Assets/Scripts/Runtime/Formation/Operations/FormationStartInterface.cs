@@ -72,6 +72,7 @@ namespace YesterdayConvoy
                         break;
                     }
 
+                    int previousTier = formationDifficultyRail.SelectedTier;
                     formationDifficultyRail.Tick(Time.unscaledDeltaTime);
                     int step = Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.RightArrow) ? 1 :
                         Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.LeftArrow) ? -1 : 0;
@@ -80,6 +81,7 @@ namespace YesterdayConvoy
                         CancelFormationDifficultyPointer();
                         formationDifficultyRail.Select(formationDifficultyRail.SelectedTier + step);
                     }
+                    PlayFormationDifficultyTick(previousTier);
                     if (confirm) LaunchFormationDifficulty(formationDifficultyRail.SelectedTier);
                     break;
                 case FormationStartPage.Brief:

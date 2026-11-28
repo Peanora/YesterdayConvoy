@@ -27,6 +27,8 @@ namespace YesterdayConvoy
         Texture2D formationConsoleBoard, formationConsoleIcons;
         FormationTrainingStat formationConsoleStat;
         int formationDifficultyPointer;
+        AudioSource formationDifficultyTickAudio;
+        double lastFormationDifficultyTick = double.NegativeInfinity;
 
         void DrawFormationStartConsole()
         {
@@ -238,6 +240,7 @@ namespace YesterdayConvoy
             bool inside = ConsoleRail.Contains(position);
             int control = GUIUtility.GetControlID(FocusType.Passive, ConsoleRail);
             if (!GUI.enabled) return;
+            int previousTier = formationDifficultyRail.SelectedTier;
             switch (input.type)
             {
                 case EventType.MouseDown when input.button == 0 && inside && GUIUtility.hotControl == 0:
@@ -262,7 +265,21 @@ namespace YesterdayConvoy
                     formationDifficultyRail.ScrollWheel(input.delta.y);
                     input.Use();
                     break;
+                default:
+                    return;
             }
+
+            PlayFormationDifficultyTick(previousTier);
+        }
+
+        void PlayFormationDifficultyTick(int previousTier)
+        {
+            if (formationDifficultyRail.SelectedTier == previousTier || !soundEnabled) return;
+
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now - lastFormationDifficultyTick < .028) return;
+            lastFormationDifficultyTick = now;
+            PlayFormationUiAudio(ref formationDifficultyTickAudio, "formation-difficulty-tick");
         }
 
         void CancelFormationDifficultyPointer()

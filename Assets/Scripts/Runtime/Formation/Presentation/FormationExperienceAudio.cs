@@ -8,12 +8,12 @@ namespace YesterdayConvoy
         AudioSource formationExperienceLevelAudio;
 
         void PlayFormationExperiencePurchaseAudio() =>
-            PlayFormationExperienceAudio(ref formationExperiencePurchaseAudio, "formation-experience-purchase");
+            PlayFormationUiAudio(ref formationExperiencePurchaseAudio, "formation-experience-purchase");
 
         void PlayFormationExperienceLevelAudio() =>
-            PlayFormationExperienceAudio(ref formationExperienceLevelAudio, "formation-experience-level");
+            PlayFormationUiAudio(ref formationExperienceLevelAudio, "formation-experience-level");
 
-        void PlayFormationExperienceAudio(ref AudioSource source, string resource)
+        void PlayFormationUiAudio(ref AudioSource source, string resource)
         {
             if (!soundEnabled) return;
             if (source == null)
@@ -26,7 +26,7 @@ namespace YesterdayConvoy
                 source.clip = clip;
             }
 
-            // Restart only this cue so buying more XP leaves the level-up tail audible.
+            // Restart only this cue so other UI sounds can finish.
             source.Stop();
             source.Play();
         }

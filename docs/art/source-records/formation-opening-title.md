@@ -14,3 +14,7 @@
 ## 2026-11-28 加宽难度轮盘
 
 按最新确认稿调整左右占比，重取同一棋盘展示在 1120×630 看稿中的内部区域 `[43,604) × [146,396)`。现役贴图为 561×250，SHA-256 为 `94f7ad4afb8f062cfa129cbf4009172f7ee6cf36b89a5f9f51fcac5d98f6fba2`。加宽档位栏、上下渐隐和行缩放由 Unity 绘制，滚动参照上节两处实录，具体快甩惯性按确认稿实现。 [运行贴图](../../../Assets/Art/UI/Title/Resources/UI/Title/formation-start-board.png)
+
+## 2026-11-28 难度轮盘音效
+
+用户试听后选择 A「机械卡点」。运行 WAV 与项目外确认稿 `2026-11-28_难度轮盘音效-v1/A-mechanical.wav` 逐字节一致，48 kHz 单声道 16 位 PCM，38 毫秒，SHA-256 为 `35B1933F8A3E3F4D3673C15378B9BBC33F461B5D1C27910789F6BDE1A1DA9235`。由滤波噪声、振荡器与包络合成，未采样第三方录音。Unity 保留原采样率和 PCM，以二维音效播放。 [运行 WAV](../../../Assets/Audio/SFX/Resources/formation-difficulty-tick.wav)
