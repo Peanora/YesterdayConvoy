@@ -142,6 +142,7 @@ namespace YesterdayConvoy
         void OnApplicationFocus(bool focus)
         {
             if (focus) return;
+            CancelFormationDifficultyPointer();
             pressedGroundBall = null;
             CancelFormationEquipmentInteraction();
             CancelFormationDrag();

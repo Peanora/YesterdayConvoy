@@ -123,7 +123,7 @@ namespace YesterdayConvoy
         public int AvailablePoints => EarnedPoints - SpentPoints;
         public FormationTrainingBonuses Training => new FormationTrainingBonuses(data.TrainingRanks);
         int EarnedPoints => data.Records.Sum(record => PointsFor(record?.BestSquadHP ?? 0));
-        int SpentPoints => data.TrainingRanks.Sum(rank => RankCosts.Take(rank).Sum());
+        internal int SpentPoints => data.TrainingRanks.Sum(rank => RankCosts.Take(rank).Sum());
 
         public static FormationDifficultyProgress Load()
         {
@@ -213,13 +213,26 @@ namespace YesterdayConvoy
             _ => throw new ArgumentOutOfRangeException(nameof(stat))
         };
 
-        public static string TrainingBonusText(FormationTrainingStat stat, int rank) => stat switch
+        public static string TrainingBonusText(FormationTrainingStat stat, int rank) =>
+            $"{TrainingBonusLabel(stat)} {TrainingBonusValue(stat, rank)}";
+
+        internal static string TrainingBonusLabel(FormationTrainingStat stat) => stat switch
         {
-            FormationTrainingStat.Attack => $"攻击力 +{rank * 2}%",
-            FormationTrainingStat.Health => $"本体最大生命 +{rank * 3}%",
-            FormationTrainingStat.Protection => $"受到的最终伤害减少 {rank * 1.5f:0.#}%",
-            FormationTrainingStat.Recovery => $"所受治疗与护盾量 +{rank * 3}%",
-            FormationTrainingStat.Revival => $"常规复活时间缩短 {rank * .25f:0.##} 秒",
+            FormationTrainingStat.Attack => "攻击力",
+            FormationTrainingStat.Health => "本体最大生命",
+            FormationTrainingStat.Protection => "受到的最终伤害减少",
+            FormationTrainingStat.Recovery => "所受治疗与护盾量",
+            FormationTrainingStat.Revival => "常规复活时间缩短",
+            _ => throw new ArgumentOutOfRangeException(nameof(stat))
+        };
+
+        internal static string TrainingBonusValue(FormationTrainingStat stat, int rank) => stat switch
+        {
+            FormationTrainingStat.Attack => $"+{rank * 2}%",
+            FormationTrainingStat.Health => $"+{rank * 3}%",
+            FormationTrainingStat.Protection => $"{rank * 1.5f:0.#}%",
+            FormationTrainingStat.Recovery => $"+{rank * 3}%",
+            FormationTrainingStat.Revival => $"{rank * .25f:0.##} 秒",
             _ => throw new ArgumentOutOfRangeException(nameof(stat))
         };
 
