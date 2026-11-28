@@ -1191,6 +1191,12 @@ namespace YesterdayConvoy
                 string name = FormationCampaignRules.FindRecord(trait).Name;
                 string id = SynergyBadgePresentation.IconId(name);
                 var art = FormationBattleController.SupplyItemArt("徽章:" + trait);
+                if (trait is "伊比利亚" or "蒸汽")
+                {
+                    Assert(art != null && art == SynergyBadgePresentation.IconFor(name),
+                        "v0.8 badge equipment reuses its approved trait texture: " + name);
+                    continue;
+                }
                 Assert(art != null && art == Resources.Load<Texture2D>("UI/FormationSupplies/Badges/" + id) &&
                     art != SynergyBadgePresentation.IconFor(name) && art.width == 256 && art.height == 256,
                     "Badge equipment loads its own approved texture: " + name);
@@ -1266,12 +1272,18 @@ namespace YesterdayConvoy
                     context + ": release starts the appropriate feedback and respects the slot rules");
             }
 
-            target = BeginWear(badge, wearer.Instance, true, "Board badge");
+            var flywheel = controller.Campaign.AddItem("AB", false);
+            target = BeginWear(flywheel, wearer.Instance, true, "Board inertia flywheel");
             yield return Frame("05-board-equipment-hover");
             double releasedAt = Time.realtimeSinceStartupAsDouble;
-            ReleaseWear(badge, wearer.Instance, target, true, "Board badge");
+            ReleaseWear(flywheel, wearer.Instance, target, true, "Board inertia flywheel");
             yield return CaptureInterfaceClip("board-equipment-attachment", 7);
             while (Time.realtimeSinceStartupAsDouble < releasedAt + .25) yield return null;
+            yield return Frame("05-board-equipment-equipped");
+
+            target = BeginWear(badge, wearer.Instance, true, "Board badge");
+            ReleaseWear(badge, wearer.Instance, target, true, "Board badge");
+            yield return new WaitForSecondsRealtime(.25f);
             yield return Frame("05-badge-equipped");
 
             var blade = controller.Campaign.AddItem("A", false);
