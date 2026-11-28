@@ -1,5 +1,11 @@
 # 验证证据与回归
 
+## 2026-11-28 装备拖放预览与入槽
+
+- 以已确认的「惯性飞轮」项目外拖放稿为动效依据，复用现役装备图标、棋盘和备战席。原作对照为 2026-03-14《卫戍协议：盟约》公告的「交互体验」，确认整备区直接配装。闪光与轨迹采用本作看稿时间，原作公告未给出对应帧时序。悬停说明显示首行摘要，完整被动和徽章继承属性可在装备详情查看。 [原作公告](https://ak.hypergryph.com/news/5114) · [现有图标来源](art/source-records/formation-supplies-ui.json)
+- Windows x64 Development D3D11 构建对应 **6c648741f1d6f229d568148e4d0db2d782d77d72**，1,413,159,698 字节、零错误、退出 0。Unity 6000.6.5f1 完整 EditMode **1334/1334**，D3D11 正式棋盘拖装 PlayMode **1/1**。覆盖棋盘、备战席、空席、满槽、宝石禁装、Esc 和战斗交易锁。 [构建日志](../artifacts/formation-equipment-wear/build-delivery.log) · [EditMode](../artifacts/formation-equipment-wear/editmode-slot-order.xml) · [PlayMode](../artifacts/formation-equipment-wear/playmode-slot-order.xml)
+- 同版独立 Player 窗口模式通过 **64/64**，退出 0。实机核对青色目标、半透明槽位、落槽短闪、红色满槽提示和回退。截帧按 24 帧/秒记录入槽与退回各 7 帧。先获得的徽章在飞轮之后穿戴时，悬停和落定都按本局实际槽位顺序显示。验证用固定装备和生产指针处理器驱动，未另做手动鼠标试玩。 [Player 报告](../artifacts/formation-equipment-wear/player-delivery/campaign-smoke.json) · [悬停与顺序](../artifacts/formation-equipment-wear/player-delivery/05-older-badge-hover.png) · [入槽帧](../artifacts/formation-equipment-wear/player-delivery/board-equipment-attachment/004.png) · [备战席实机](../artifacts/formation-equipment-wear/player-delivery/07-reserve-equipment-hover.png) · [退回帧](../artifacts/formation-equipment-wear/player-delivery/full-equipment-return/002.png)
+
 ## 2026-11-28 上阵与备战角色出售
 
 - 修复前，定向 EditMode 复现了出售上阵实例后同名备战卡改变席位。修复后，Unity 6000.6.5f1 完整 EditMode **1334/1334**，覆盖同名卡保持原备战席、正确返还二星卡的三份库存、手动上阵后的站位继承，以及战斗交易锁。 [修复前结果](../artifacts/formation-sell-instance/editmode-before.xml) · [EditMode](../artifacts/formation-sell-instance/editmode.xml)
