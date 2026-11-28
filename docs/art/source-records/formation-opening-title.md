@@ -8,5 +8,9 @@
 
 用户选择了深蓝科技稿。界面按照 16:9 确认稿接入，借鉴《卫戍协议：规程》难度选择的棋盘展示、锁档和递减列表，以及《货币战争》难度列表的连续纵向滚动、蓝色选中条与投资卡的图标分组。本作使用同源石谷、自己的五项训练、三条守军读数和现有存档。 [《卫戍协议：规程》00:46–00:54](https://www.bilibili.com/video/BV1VfWH61E6B/?t=46) · [《货币战争》00:38–00:49](https://www.bilibili.com/video/BV1ta1uBHEyn/?t=38) · [投资卡 00:33–00:43](https://www.bilibili.com/video/BV1NYS3BPEZ7/?p=18&t=33)
 
-- 开始页棋盘贴图为确认稿静态棋盘区域的无控件裁片，647×250。底图来自《昨日圆车》同源石谷独立 Player 开场画面第 060 帧，保留原地形的来源和权利状态。SHA-256 为 `085a50834b170a6bc51cac0012eadc77da3d0ebd6f493d25c8db3635b831bf7b`。 [运行贴图](../../../Assets/Art/UI/Title/Resources/UI/Title/formation-start-board.png) · [同源石谷来源](formation-canyon.md)
+- 开始页棋盘底图来自《昨日圆车》同源石谷独立 Player 开场画面第 060 帧，保留原地形的来源和权利状态。初版 `a025d841` 使用确认稿的 647×250 无控件裁片，SHA-256 为 `085a50834b170a6bc51cac0012eadc77da3d0ebd6f493d25c8db3635b831bf7b`。 [同源石谷来源](formation-canyon.md)
 - 火力、体魄、防护、救护、复归图标使用项目素材库的 crossed-swords、heart-inside、checked-shield、health-normal、stopwatch。作者为 Lorc 和 sbed，来源 Game-icons.net，采用 CC BY 3.0。已缩放、排入透明图集并在界面着色。 [运行图集](../../../Assets/Art/UI/Title/Resources/UI/Title/formation-start-icons.png) · [图标署名与链接](../CREDITS.md)
+
+## 2026-11-28 加宽难度轮盘
+
+按最新确认稿调整左右占比，重取同一棋盘展示在 1120×630 看稿中的内部区域 `[43,604) × [146,396)`。现役贴图为 561×250，SHA-256 为 `94f7ad4afb8f062cfa129cbf4009172f7ee6cf36b89a5f9f51fcac5d98f6fba2`。加宽档位栏、上下渐隐和行缩放由 Unity 绘制，滚动参照上节两处实录，具体快甩惯性按确认稿实现。 [运行贴图](../../../Assets/Art/UI/Title/Resources/UI/Title/formation-start-board.png)

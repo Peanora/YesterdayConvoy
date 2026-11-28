@@ -15,11 +15,13 @@ namespace YesterdayConvoy
         static readonly Color ConsoleMuted = new Color32(171, 191, 213, 255);
         static readonly Color ConsoleCyan = new Color32(130, 225, 244, 255);
         static readonly Color ConsoleAction = new Color32(112, 216, 255, 255);
-        static readonly Color ConsoleSelection = new Color32(38, 107, 185, 255);
+        static readonly Color ConsoleSelection = new Color32(45, 116, 202, 255);
         static readonly Color ConsoleOutline = new Color32(114, 216, 252, 255);
-        static readonly Rect ConsoleRail = new Rect(850, 190, 367,
+        const int ConsoleBoardLeft = 48, ConsoleBoardWidth = 644;
+        static readonly Rect ConsoleRailPanel = new Rect(717, 95, 515, 474);
+        static readonly Rect ConsoleRail = new Rect(ConsoleRailPanel.x + 35, 190, ConsoleRailPanel.width - 50,
             FormationDifficultyRail.RowPitch * FormationDifficultyRail.VisibleRows);
-        static Texture2D consoleBackdrop, consoleHex;
+        static Texture2D consoleBackdrop, consoleHex, consoleRailFade;
 
         readonly FormationDifficultyRail formationDifficultyRail = new();
         Texture2D formationConsoleBoard, formationConsoleIcons;
@@ -89,19 +91,22 @@ namespace YesterdayConvoy
             var rules = FormationDifficulty.Get(tier);
             var record = FormationProgress.RecordFor(tier);
             bool available = FormationProgress.CanPlay(tier);
-            DrawFormationReadout(new Rect(48, 509, 240, 73), "守军生命",
+            const int gap = 9;
+            const float readoutWidth = (ConsoleBoardWidth - 2 * gap) / 3f;
+            DrawFormationReadout(new Rect(ConsoleBoardLeft, 509, readoutWidth, 73), "守军生命",
                 FormattableString.Invariant($"×{rules.HealthMultiplier:0.00}"), FormationTrainingStat.Health);
-            DrawFormationReadout(new Rect(297, 509, 241, 73), "守军攻击",
+            DrawFormationReadout(new Rect(ConsoleBoardLeft + readoutWidth + gap, 509, readoutWidth, 73), "守军攻击",
                 FormattableString.Invariant($"×{rules.AttackMultiplier:0.00}"), FormationTrainingStat.Attack);
-            DrawFormationReadout(new Rect(547, 509, 243, 73), "负面标签",
+            DrawFormationReadout(new Rect(ConsoleBoardLeft + 2 * (readoutWidth + gap), 509, readoutWidth, 73), "负面标签",
                 rules.TagCount == 0 ? "无" : $"随机 {rules.TagCount} 条", null,
                 rules.TagCount == 0 ? null : $"强度 {StartStrengthNames[rules.Strength]}");
 
             if (record?.BestGrade != null)
-                StartLabel(new Rect(48, 587, 742, 22),
+                StartLabel(new Rect(ConsoleBoardLeft, 587, ConsoleBoardWidth, 22),
                     $"最佳评级 {record.BestGrade}　剩余生命 {record.BestSquadHP}　已获 {record.BestPoints} 点", 13, ConsoleMuted);
             if (record?.LastTags.Count > 0)
-                StartLabel(new Rect(48, 610, 742, 22), "上局标签　" + string.Join("、", record.LastTags), 13, ConsoleMuted);
+                StartLabel(new Rect(ConsoleBoardLeft, 610, ConsoleBoardWidth, 22),
+                    "上局标签　" + string.Join("、", record.LastTags), 13, ConsoleMuted);
 
             Fill(new Rect(48, 638, 1184, 1), ConsoleLine);
             string note = !available ? $"通关难度 {tier - 1:00} 后解锁"
@@ -114,7 +119,7 @@ namespace YesterdayConvoy
 
         void DrawFormationConsoleBoard()
         {
-            var map = new Rect(48, 166, 742, 288);
+            var map = new Rect(ConsoleBoardLeft, 166, ConsoleBoardWidth, 288);
             if (formationConsoleBoard == null)
                 formationConsoleBoard = Resources.Load<Texture2D>("UI/Title/formation-start-board");
             ConsolePlate(new Rect(map.x, map.y, map.width, 333), ConsolePanel);
@@ -123,10 +128,10 @@ namespace YesterdayConvoy
             Fill(new Rect(map.x, map.yMax, map.width, 1), ConsoleLine);
             StartLabel(new Rect(63, 460, 53, 30), "首战棋盘", 12, ConsoleCyan, 500);
             StartLabel(new Rect(123, 460, 124, 30), "同源石谷", 17, ConsoleInk, 700);
-            Fill(new Rect(684, 472, 7, 7), new Color32(229, 143, 128, 255));
-            StartLabel(new Rect(697, 460, 42, 30), "红门", 12, ConsoleMuted);
-            Fill(new Rect(739, 472, 7, 7), new Color32(123, 196, 228, 255));
-            StartLabel(new Rect(752, 460, 34, 30), "蓝门", 12, ConsoleMuted);
+            Fill(new Rect(map.xMax - 106, 472, 7, 7), new Color32(229, 143, 128, 255));
+            StartLabel(new Rect(map.xMax - 93, 460, 42, 30), "红门", 12, ConsoleMuted);
+            Fill(new Rect(map.xMax - 51, 472, 7, 7), new Color32(123, 196, 228, 255));
+            StartLabel(new Rect(map.xMax - 38, 460, 34, 30), "蓝门", 12, ConsoleMuted);
         }
 
         void DrawFormationReadout(Rect rect, string name, string value, FormationTrainingStat? icon, string secondary = null)
@@ -143,21 +148,22 @@ namespace YesterdayConvoy
         void DrawFormationConsoleRail()
         {
             HandleFormationDifficultyPointer();
-            var panel = new Rect(815, 95, 417, 474);
+            var panel = ConsoleRailPanel;
+            float ruler = panel.x + 16;
             ConsolePlate(panel, ConsolePanel);
             Fill(new Rect(panel.x + 1, panel.y + 1, panel.width - 2, 3), new Color32(83, 135, 173, 255));
-            StartLabel(new Rect(836, 109, 236, 34), "挑战档位", 19, ConsoleInk, 700);
+            StartLabel(new Rect(panel.x + 21, 109, 236, 34), "挑战档位", 19, ConsoleInk, 700);
             StartLabel(new Rect(1090, 109, 127, 34),
                 $"{formationDifficultyRail.SelectedTier:00} / {FormationDifficulty.MaxLevel}", 17, ConsoleCyan, 650, TextAnchor.MiddleRight);
-            Fill(new Rect(831, 153, 386, 1), ConsoleLine);
-            StartLabel(new Rect(862, 159, 240, 25), "↑  更高难度", 13, ConsoleCyan, 500);
-            StartLabel(new Rect(862, 505, 240, 27), "↓  更低难度", 13, ConsoleMuted, 500);
+            Fill(new Rect(ruler, 153, ConsoleRail.xMax - ruler, 1), ConsoleLine);
+            StartLabel(new Rect(ConsoleRail.x + 12, 159, 240, 25), "↑  更高难度", 13, ConsoleCyan, 500);
+            StartLabel(new Rect(ConsoleRail.x + 12, 505, 240, 27), "↓  更低难度", 13, ConsoleMuted, 500);
             StartLabel(new Rect(988, 533, 224, 26), "拖动 / 滚轮 / [↑] [↓]", 12, ConsoleMuted, 400, TextAnchor.MiddleRight);
-            Fill(new Rect(839, ConsoleRail.y, 1, ConsoleRail.height), ConsoleLine);
+            Fill(new Rect(ruler + 8, ConsoleRail.y, 1, ConsoleRail.height), ConsoleLine);
             for (int i = 0; i < FormationDifficulty.MaxLevel; i++)
-                Fill(new Rect(831, ConsoleRail.y + i * (ConsoleRail.height - 1) / (FormationDifficulty.MaxLevel - 1), 8, 1), ConsoleLine);
+                Fill(new Rect(ruler, ConsoleRail.y + i * (ConsoleRail.height - 1) / (FormationDifficulty.MaxLevel - 1), 8, 1), ConsoleLine);
             float marker = (FormationDifficulty.MaxLevel - formationDifficultyRail.SelectedTier) / (float)(FormationDifficulty.MaxLevel - 1);
-            Fill(new Rect(831, ConsoleRail.y + (ConsoleRail.height - 5) * marker, 9, 5), ConsoleAction);
+            Fill(new Rect(ruler, ConsoleRail.y + (ConsoleRail.height - 5) * marker, 9, 5), ConsoleAction);
 
             var input = Event.current;
             bool pointerInside = ConsoleRail.Contains(input.mousePosition);
@@ -168,12 +174,20 @@ namespace YesterdayConvoy
                 float y = (FormationDifficulty.MaxLevel - tier) * pitch - formationDifficultyRail.Offset
                     + (ConsoleRail.height - pitch) * .5f;
                 if (y + pitch <= 0 || y >= ConsoleRail.height) continue;
-                var row = new Rect(0, y + 2, ConsoleRail.width, pitch - 5);
+                float centerY = y + pitch * .5f;
+                float depth = Mathf.Clamp01(Mathf.Abs(centerY - ConsoleRail.height * .5f) / (pitch * 2.5f));
+                float width = ConsoleRail.width * (1 - .065f * depth * depth);
+                float heightScale = 1 - .13f * depth;
+                float height = (pitch - 5) * heightScale;
+                var row = new Rect((ConsoleRail.width - width) * .5f, centerY - height * .5f, width, height);
                 bool selected = tier == formationDifficultyRail.SelectedTier;
                 if (selected)
                 {
                     DrawConsoleCut(row, ConsoleSelection);
-                    Fill(new Rect(row.x, row.y, 4, row.height), ConsoleOutline);
+                    var rim = new Color32(156, 223, 255, 255);
+                    Fill(new Rect(row.x, row.y, row.width - 9, 1), rim);
+                    Fill(new Rect(row.x, row.yMax - 1, row.width, 1), rim);
+                    Fill(new Rect(row.x, row.y, 5, row.height), new Color32(206, 239, 255, 255));
                 }
                 else ConsolePlate(row, pointerInside && row.Contains(input.mousePosition)
                     ? new Color32(37, 70, 101, 255) : ConsoleRow);
@@ -182,7 +196,7 @@ namespace YesterdayConvoy
                 string grade = FormationProgress.RecordFor(tier)?.BestGrade;
                 string state = grade != null ? $"评级 {grade}" : unlocked ? "可挑战" : "未解锁";
                 StartLabel(new Rect(row.x + 16, row.y, 110, row.height), $"{tier:00}",
-                    selected ? 30 : 26, ConsoleInk, 700);
+                    Mathf.RoundToInt((selected ? 45 : 28) * heightScale), ConsoleInk, 700);
                 var status = new Rect(row.xMax - 115, row.y, 100, row.height);
                 StartLabel(status, state, 14, selected ? ConsoleInk : unlocked ? ConsoleCyan : ConsoleMuted,
                     selected ? 650 : 500, TextAnchor.MiddleRight);
@@ -190,6 +204,31 @@ namespace YesterdayConvoy
                     DrawConsoleLock(new Rect(row.xMax - 71, row.center.y - 5, 10, 9), selected ? ConsoleInk : ConsoleMuted);
             }
             GUI.EndGroup();
+            DrawConsoleRailFade();
+        }
+
+        static void DrawConsoleRailFade()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (consoleRailFade == null)
+            {
+                const int height = 101;
+                var pixels = new Color32[height];
+                for (int y = 0; y < height; y++)
+                {
+                    // Mirror the preview's opacity stops over the top and bottom quarters.
+                    int edge = Mathf.Min(y, height - 1 - y);
+                    float alpha = edge < 8 ? Mathf.Lerp(13f / 15f, 8f / 15f, edge / 8f)
+                        : edge < 16 ? Mathf.Lerp(8f / 15f, 2f / 15f, (edge - 8) / 8f)
+                        : Mathf.Lerp(2f / 15f, 0, (edge - 16) / 9f);
+                    pixels[y] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255 * alpha));
+                }
+                consoleRailFade = MakeConsoleTexture(1, height, pixels, "Start console rail fade");
+            }
+            var previous = GUI.color;
+            GUI.color = ConsolePanel;
+            GUI.DrawTexture(ConsoleRail, consoleRailFade);
+            GUI.color = previous;
         }
 
         void HandleFormationDifficultyPointer()
@@ -203,16 +242,16 @@ namespace YesterdayConvoy
             {
                 case EventType.MouseDown when input.button == 0 && inside && GUIUtility.hotControl == 0:
                     GUIUtility.hotControl = formationDifficultyPointer = control;
-                    formationDifficultyRail.BeginPointer(position.y);
+                    formationDifficultyRail.BeginPointer(position.y, Time.realtimeSinceStartupAsDouble);
                     input.Use();
                     break;
                 case EventType.MouseDrag when formationDifficultyPointer == control:
-                    formationDifficultyRail.MovePointer(position.y);
+                    formationDifficultyRail.MovePointer(position.y, Time.realtimeSinceStartupAsDouble);
                     input.Use();
                     break;
                 case EventType.MouseUp when input.button == 0 && formationDifficultyPointer == control:
                     formationDifficultyPointer = GUIUtility.hotControl = 0;
-                    if (!formationDifficultyRail.EndPointer() && inside)
+                    if (!formationDifficultyRail.EndPointer(Time.realtimeSinceStartupAsDouble, allowMomentum: true) && inside)
                     {
                         int tier = formationDifficultyRail.TierAt(position.y - ConsoleRail.center.y);
                         if (tier > 0) formationDifficultyRail.Select(tier);
@@ -228,10 +267,11 @@ namespace YesterdayConvoy
 
         void CancelFormationDifficultyPointer()
         {
+            formationDifficultyRail.CancelMomentum();
             if (formationDifficultyPointer == 0) return;
             if (GUIUtility.hotControl == formationDifficultyPointer) GUIUtility.hotControl = 0;
             formationDifficultyPointer = 0;
-            formationDifficultyRail.EndPointer();
+            formationDifficultyRail.EndPointer(Time.realtimeSinceStartupAsDouble, allowMomentum: false);
         }
 
         void DrawFormationStartTraining()
