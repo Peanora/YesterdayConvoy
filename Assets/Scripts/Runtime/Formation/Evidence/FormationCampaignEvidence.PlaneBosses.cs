@@ -95,6 +95,8 @@ namespace YesterdayConvoy
             Assert(Mathf.Approximately(guard.MaxHealth + model.GuardFutureHealth(guard), totalHealth) &&
                 model.LimitSeconds == node.TimeLimit, $"{prefix} applies the finale's all-phase HP budget and timer");
 
+            // A fixture can advance several nodes in one frame. Let the camera register this round before scouting.
+            yield return null;
             yield return ReadyArt();
             controller.SetFormationView(true);
             yield return WaitForScoutingView(true);
