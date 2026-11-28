@@ -1,5 +1,10 @@
 # 验证证据与回归
 
+## 2026-11-28 局外专项
+
+- Unity 6000.6.5f1 完整 EditMode **1334/1334**，0 失败、0 跳过。新增 6 项覆盖投入门槛、免费选择与重置、旧存档、新局快照、非终局精确归零和溢出扣血、名刀仅触发一次、终局不触发、第六胜实收额外 1 金和战败断连胜。结算用例在预设进度下走正式战役结算。仓库静态检查覆盖 18,663 个跟踪文件。 [EditMode XML](../artifacts/formation-specialties/editmode.xml)
+- Windows x64 Development D3D11 源码 `112df04d9e04e267dd1736468611ce28bdc550fa`，构建 **1,413,146,282 字节、0 错误、退出 0**。同版独立 Player 后台前三战 **142/142**，完成 1-3，零托管异常、退出 0。正常 EXE 打开到标题后桌面切到另一应用，专项页布局和鼠标操作尚未实机复核。 [构建日志](../artifacts/formation-specialties/build.log) · [Player 回归](../artifacts/formation-specialties/campaign/campaign-smoke.json)
+
 ## 2026-11-28 难度轮盘机械卡点音效
 
 - Windows x64 D3D11 Development 运行源码 930ba970，构建 1,413,141,794 字节、0 错误、退出 0。Unity 6000.6.5f1 EditMode 1328/1328，仓库静态检查覆盖 18,663 个跟踪文件。独立 Player 后台前三战 142/142，完成 1-3，零托管异常、退出 0。 [构建日志](../artifacts/formation-difficulty-wheel-audio/build.log) · [EditMode](../artifacts/formation-difficulty-wheel-audio/editmode.xml) · [战役报告](../artifacts/formation-difficulty-wheel-audio/campaign/campaign-smoke.json)
