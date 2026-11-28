@@ -1,5 +1,11 @@
 # 验证证据与回归
 
+## 2026-11-28 上阵与备战角色出售
+
+- 修复前，定向 EditMode 复现了出售上阵实例后同名备战卡改变席位。修复后，Unity 6000.6.5f1 完整 EditMode **1334/1334**，覆盖同名卡保持原备战席、正确返还二星卡的三份库存、手动上阵后的站位继承，以及战斗交易锁。 [修复前结果](../artifacts/formation-sell-instance/editmode-before.xml) · [EditMode](../artifacts/formation-sell-instance/editmode.xml)
+- D3D11 PlayMode **1/1**。在正式棋盘有限金币整备阶段，向左侧拖售二星备战卡，确认同名上阵卡保留。再持有同名二星备战卡并向右侧拖售一星上阵卡，确认原站位空出、备战席不变，两次金币与库存均按所拖实例结算。仓库静态检查通过，覆盖 18,663 个跟踪文件。 [拖放测试结果](../artifacts/formation-sell-instance/playmode-final.xml)
+- Windows x64 Development D3D11 构建对应 `a2f31fb3`，1,413,146,322 字节，0 错误，退出 0。独立 Player 窗口模式备战专项 **54/54**，覆盖拖放、满仓、溢出、售出后腾位和恢复购买，零托管异常，退出 0。首次批处理运行因无法截图提前终止，采用窗口模式的检查结果，未手动拖售。 [构建日志](../artifacts/formation-sell-instance/build.log) · [Player 回归](../artifacts/formation-sell-instance/reserve-windowed/reserve-smoke.json)
+
 ## 2026-11-28 局外专项
 
 - Unity 6000.6.5f1 完整 EditMode **1334/1334**，0 失败、0 跳过。新增 6 项覆盖投入门槛、免费选择与重置、旧存档、新局快照、非终局精确归零和溢出扣血、名刀仅触发一次、终局不触发、第六胜实收额外 1 金和战败断连胜。结算用例在预设进度下走正式战役结算。仓库静态检查覆盖 18,663 个跟踪文件。 [EditMode XML](../artifacts/formation-specialties/editmode.xml)
