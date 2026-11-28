@@ -1,5 +1,13 @@
 # 验证证据与回归
 
+## 2026-11-29 位面大型首领随机池
+
+- Gameplay 提交 `c0967da3` 从现有巨型初雪、超新星与结城理形态按本局种子抽取，位面预算单独套用。正式大体型复用各自已经接入的动作、特效、身体比例、起手与命中。前两位面的固定旧阵沿用难度试玩入口。 [位面首领规则](design/FORMATION_DEFENSE_CURVE.md#正式位面首领池)
+- Unity 6000.6.5f1 完整 EditMode **1348/1348**、正式场景 D3D11 PlayMode **5/5**，退出 0。覆盖六种出场顺序、九种真实场景配对、分阶段生命和同种子重试、难度 20 三类首领逐段击破及实际进蓝门判定。常规 **21** 种阵型 **156** 套落位回归通过，3-5 双精英保持原规则。仓库验证通过，覆盖 **18,675** 个跟踪文件。 [EditMode](../artifacts/formation-plane-bosses/editmode-final.xml) · [PlayMode](../artifacts/formation-plane-bosses/playmode.xml)
+- 第一位面超新星初测 80 攻击时，一组配装预设在 113.275 秒清场但未及时进门。攻击调至 70 后，同阵容 103.675 秒清场、112.375 秒进门，另一组配装预设 65.350 秒进门。完整自然运营长局与九种配对全阶段的独立版战斗时长仍待试玩。 [固定阵容结果](../artifacts/formation-plane-bosses/editmode-final.xml)
+- Windows x64 Development D3D11 构建 `d528566f0711712ae1e4ca9e680e53cc5112e84f`，**1,413,212,906 字节，零错误，退出 0**。运行 DLL SHA-256 `903EA179417E42D1450AEEF588F9BC6D946C3CCBB132B1CC4CCEF08E7FC2735D`。最终版补入取证脚本的镜头和战备动画等待。 [构建日志](../artifacts/formation-plane-bosses/build-delivery.log)
+- 1280×720 独立 Player **385/385**，九种正式首领与地图组合均录到侦察和首次实际命中，退出 0。开战使用合法预设进攻阵容和前序节点的验证用结算，首领落点、血量、伤害、音乐、动作和暂停读取正式逻辑。回看三种巨型身体在街庭、回廊与雪谷的代表性画面。另跑正式前三战 **148/148**，退出 0。 [九组开场](../artifacts/formation-plane-bosses/player-delivery/plane-bosses-smoke.json) · [正式前三战](../artifacts/formation-plane-bosses/campaign/campaign-smoke.json) · [街庭初雪命中](../artifacts/formation-plane-bosses/player-delivery/1-9-D27-first-contact-paused.png) · [回廊超新星命中](../artifacts/formation-plane-bosses/player-delivery/2-7-D31-first-contact-paused.png) · [雪谷结城理侦察](../artifacts/formation-plane-bosses/player-delivery/3-7-D36-scout.png)
+
 ## 2026-11-28 正式挑战随机守军
 
 - 运行源码 `738ee1e65b7d6e4351d55082fe25ecbc77551ba9`。规则表为逐关定义权重、基础生命预算与可替换职责，格位生成器筛选四图候选，正式战役会话缓存抽取结果，侦察和战斗使用同一套守军快照。正式阵型补充射程前两场常规战仍限 4.25 格，其他关卡限 5.75 格。 [阵型与预算](design/FORMATION_DEFENSE_CURVE.md#正式挑战的随机守军)
