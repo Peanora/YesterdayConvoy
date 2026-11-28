@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-28 正式挑战随机守军
+
+- 运行源码 `738ee1e65b7d6e4351d55082fe25ecbc77551ba9`。规则表为逐关定义权重、基础生命预算与可替换职责，格位生成器筛选四图候选，正式战役会话缓存抽取结果，侦察和战斗使用同一套守军快照。正式阵型补充射程前两场常规战仍限 4.25 格，其他关卡限 5.75 格。 [阵型与预算](design/FORMATION_DEFENSE_CURVE.md#正式挑战的随机守军)
+- Unity 6000.6.5f1 EditMode **1342/1342**，退出 0。逐关枚举四张真场景上的 24 种阵型、173 套落位，覆盖重复格、前排地形、0.8 格近战接敌、望的完整十字、Mon3tr 重构格、3-5 两位精英分翼和固定面板。固定种子检查同一关换种子会变阵，买卡、调档和重试保留原名单及位置。D3D11 正式棋盘 PlayMode **5/5**，退出 0。仓库检查通过，覆盖 18,671 个跟踪文件。 [EditMode](../artifacts/formation-random-defense/editmode-final.xml) · [PlayMode](../artifacts/formation-random-defense/playmode.xml)
+- 同一固定测试阵容在 3-5 一档 38.125 秒完成进门，四档 90 秒时削减 37.92%，按规则领取两金一彩并结算失败。1-3 两组配装阵容 41.725／62.950 秒进门，1-4 为 50.850／64.900 秒。固定阵容结果可用于比对，完整自然运营和各阵型首轮集火的平衡仍待试玩。 [战斗结果](../artifacts/formation-random-defense/editmode-final.xml)
+- Windows x64 Development D3D11 构建 **1,413,198,908 字节，零错误，退出 0**。运行 DLL SHA-256 `69231E795F5CCD53BCB7D89E2871F690D82856CE8D3387FA00DD96F0610B328D`。1280×720 窗口 Player 正式前三战 **148/148**，独立切图 **76/76**，均退出 0。正式种子前三关抽到前后哨、前后哨、主翼副哨，逐关确认整备到开战的阵型、格位、身份和生命一致，并回看 1-3 战斗画面。切图回归使用既有试玩样本和正式 1-4 转图，载入既有特效包时仍有原脚本引用提示。 [构建日志](../artifacts/formation-random-defense/build.log) · [正式前三战](../artifacts/formation-random-defense/player-visible/campaign-smoke.json) · [切图](../artifacts/formation-random-defense/player-maps/map-variants-smoke.json) · [1-3 实机](../artifacts/formation-random-defense/player-visible/05-combat-2.png)
+
 ## 2026-11-28 装备拖放预览与入槽
 
 - 以已确认的「惯性飞轮」项目外拖放稿为动效依据，复用现役装备图标、棋盘和备战席。原作对照为 2026-03-14《卫戍协议：盟约》公告的「交互体验」，确认整备区直接配装。闪光与轨迹采用本作看稿时间，原作公告未给出对应帧时序。悬停说明显示首行摘要，完整被动和徽章继承属性可在装备详情查看。 [原作公告](https://ak.hypergryph.com/news/5114) · [现有图标来源](art/source-records/formation-supplies-ui.json)
