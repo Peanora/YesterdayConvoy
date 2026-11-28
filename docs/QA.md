@@ -1,5 +1,11 @@
 # 验证证据与回归
 
+## 2026-11-28 深蓝难度选择与属性加点
+
+- 对照用户截图及同版本正常 EXE，核对 16:9 深蓝界面、同源石谷棋盘贴图、档位亮条、三项数值读数、五项训练图标和所选训练详情。确认稿的难度 04 和余额 4 是示例，本次实机读取本机进度，从 01 与零点开始。棋盘贴图来自确认稿的静态裁片，按钮、标签、图标着色和状态均由 Unity 绘制。 [图像来源与对照时间](art/source-records/formation-opening-title.md#2026-11-28-深蓝难度选择与属性加点) · [正常入口实机](../artifacts/formation-start-console/02-normal-difficulty.jpg)
+- 在正常 EXE 用真实鼠标拖动 01→02，滚轮向上到 03，看到生命 ×1.06、攻击 ×1.03 和 1 条标签。点击锁定档的启动键停留原页。切到加点并选择复归，看到 0 秒→0.25 秒、2 点花费及余额不足。回难度页保留 03，点击 01 正常进入 1-1 战略预案，回标题后出现继续本局。通过标题菜单退出后进程关闭，日志完成清理。本次未捕获正常运行退出码，存档在验收前后均无进度值，未实机消费属性点。 [拖动](../artifacts/formation-start-console/03-normal-drag-locked.jpg) · [锁档](../artifacts/formation-start-console/05-normal-locked-blocked.jpg) · [加点](../artifacts/formation-start-console/07-normal-training-revival.jpg) · [1-1](../artifacts/formation-start-console/11-normal-one-one.jpg) · [输入记录](../artifacts/formation-start-console/normal-player-input.json)
+- Windows x64 Development D3D11 构建内容 `a025d841302436e91e2b4370ac5c1ba8680f8d42`，**1,413,220,362 字节，0 错误，退出 0**。Unity 6000.6.5f1 EditMode **1323/1323**，含新增滚动选择、拖动阈值、边界及滚轮对齐 4 项。独立 Player 自动前三战回归 **142/142**，完成 1-3，0 托管异常，退出 0。前三战以后台运行核对逻辑，画面验收使用上面的正常启动截图。 [构建日志](../artifacts/formation-start-console/build-final.log) · [EditMode](../artifacts/formation-start-console/editmode.xml) · [Player 回归](../artifacts/formation-start-console/campaign/campaign-smoke.json)
+
 ## 2026-11-28 游戏标题与局外加点
 
 - 运行纹理与确认稿 SHA-256 一致。同版本 Windows 实机核对金色字标、左侧延伸笔画、闸门暖光、轨道及菜单文字。标题按钮运行时绘制，主按钮底板覆盖预览中的静态提示。 [素材来源与字形参考](art/source-records/formation-opening-title.md) · [标题实机](../artifacts/formation-opening-title/01-normal-title.jpg)
