@@ -40,7 +40,7 @@ namespace YesterdayConvoy
             keepSnowBossCaptureRunning = Array.IndexOf(Environment.GetCommandLineArgs(), "-formationSnowBossCaptureInBackground") >= 0;
             result.scope = "Rendered standalone Player using the production Snow Boss trial, its supplied roster and ordinary unscaled game updates. No actor stats, locations, damage or timing are injected. " +
                 (useMouse ? "Menu and start use native mouse input. " : "Menu selection and start call their production controller commands. ") +
-                "The formal 3-7 defense is checked separately through the difficulty selector.";
+                "Fixed difficulty practice 3-7 is checked separately through the difficulty selector.";
             if (useMouse)
             {
                 yield return ClickStrategyUi(new Vector2(1239, 38));
@@ -224,7 +224,7 @@ namespace YesterdayConvoy
             var formalGuard = controller.Model.Defenders.Single();
             Assert(!controller.Campaign.IsPramanixBossTrial && controller.Campaign.CurrentNode.Id == "3-7" &&
                 formalGuard.IsSnowBoss && formalGuard.ArtId == resetGuard.ArtId && formalGuard.Position == resetGuard.Position &&
-                formalGuard.MaxHealth == resetGuard.MaxHealth, "Formal 3-7 uses the same giant two-phase defense");
+                formalGuard.MaxHealth == resetGuard.MaxHealth, "Fixed difficulty practice 3-7 uses the same giant two-phase defense");
             Assert(heldMusic, $"Pause holds the music playhead without replaying the first voice ({pausedMusicAt} to {heldMusicAt})");
         }
 

@@ -49,6 +49,11 @@ namespace YesterdayConvoy
     {
         internal string GuardFormationId { get; private set; }
         internal string GuardFormationName { get; private set; }
+        FormationCampaignRules.BossDefinition ActivePlaneBoss { get; set; }
+
+        internal string PlaneBossEffect(FormationDefender guard) => ActivePlaneBoss?.ArtId == guard.ArtId
+            ? guard.IsMakotoBoss ? FormationCampaignRules.MakotoBossEffect(MakotoRecoveryPerPulse(guard)) : ActivePlaneBoss.Effect
+            : null;
 
         bool PlaceRolledDefense(FormationCampaignRules.NodeDefinition node, int tier, FormationCampaignRules.BossDefinition boss)
         {

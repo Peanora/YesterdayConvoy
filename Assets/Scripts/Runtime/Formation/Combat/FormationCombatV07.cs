@@ -158,6 +158,7 @@ namespace YesterdayConvoy
             if(Phase!=FormationPhase.Preparation)throw new InvalidOperationException("Bind campaign in preparation only.");
             Campaign=run;
             GuardFormationId = GuardFormationName = null;
+            ActivePlaneBoss = null;
             if(run!=null) { ConfigureCampaignTeam(); BuildCampaignDefenders(); RefreshSeaPreview(); }
         }
 
@@ -295,6 +296,7 @@ namespace YesterdayConvoy
             foreach (var key in combat.Keys.Where(k => k >= 100).ToArray()) combat.Remove(key);
             Defenders.Clear();
             GuardFormationId = GuardFormationName = null;
+            ActivePlaneBoss = null;
             var node = Campaign.CurrentNode;
             ConfigureCombatDifficulty();
             LimitSeconds = node.TimeLimit;
@@ -317,18 +319,21 @@ namespace YesterdayConvoy
             }
             if (node.DefenderCount == 0) return;
 
-            var boss = Campaign.StandaloneBoss ?? FormationCampaignRules.Bosses.FirstOrDefault(entry => entry.NodeId == node.Id);
-            if (boss?.ArtId is "D27" or "D31" or FormationCampaignRules.MakotoBossArtId)
+            var (planeBoss, planeBossHealth) = Campaign.IsPractice ? default : FormationPlaneBossPlan.Resolve(Campaign.DefenseSeed, node);
+            var boss = planeBoss ?? Campaign.StandaloneBoss ?? FormationCampaignRules.Bosses.FirstOrDefault(entry => entry.NodeId == node.Id);
+            if (planeBoss != null || boss?.ArtId is "D27" or "D31" or FormationCampaignRules.MakotoBossArtId)
             {
                 var cell = new Vector2Int(Width - 5, 4);
                 if (Terrain != null && (!Terrain.CanPlaceDefender(cell) || !Terrain.IsWalkable(cell) || Terrain.HeightAt(cell) > 0))
                     throw new InvalidOperationException($"No legal boss cell for campaign node {node.Id} at {cell}.");
-                AddCampaignDefender(node, null, boss.ArtId, cell, 1, boss);
-                if (!Campaign.IsPractice)
+                ActivePlaneBoss = planeBoss;
+                AddCampaignDefender(node, null, boss.ArtId, cell, 1, boss,
+                    frontPost: planeBoss != null ? true : null,
+                    formalBossHealth: planeBoss != null ? planeBossHealth : null);
+                if (planeBoss != null)
                 {
-                    var defense = FormationRandomDefenseRules.Choices(node.Id)[0];
-                    GuardFormationId = defense.Id;
-                    GuardFormationName = defense.Name;
+                    GuardFormationId = planeBoss.ArtId;
+                    GuardFormationName = planeBoss.Name;
                 }
                 return;
             }
@@ -410,7 +415,8 @@ namespace YesterdayConvoy
 
         void AddCampaignDefender(FormationCampaignRules.NodeDefinition node, FormationCampaignRules.GuardFormation formation,
             string artId, Vector2Int cell, int tier, FormationCampaignRules.BossDefinition boss, bool watchesApproach = false,
-            int? rolledHealth = null, float formationAttackScale = 1, bool? frontPost = null, float? approachCoverage = null)
+            int? rolledHealth = null, float formationAttackScale = 1, bool? frontPost = null, float? approachCoverage = null,
+            int? formalBossHealth = null)
         {
             var guard = FormationCampaignRules.DefenderByArtId(artId);
             var role = FormationCampaignRules.Defenders[guard.Role];
@@ -459,7 +465,8 @@ namespace YesterdayConvoy
             };
             if (makoto)
             {
-                d.MakotoHealthScale = isBoss ? MakotoTrialHealthScale : encounterHealth / MakotoTotalHealth;
+                d.MakotoHealthScale = formalBossHealth is int total ? total / MakotoTotalHealth :
+                    isBoss ? MakotoTrialHealthScale : encounterHealth / MakotoTotalHealth;
                 d.MaxHealth = MakotoPhaseHealth(d, 1);
             }
             if (!d.IsSupernovaBoss && !d.IsMakotoBoss) ConfigureArchivedGuard(d);

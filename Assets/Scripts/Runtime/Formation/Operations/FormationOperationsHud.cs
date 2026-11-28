@@ -374,7 +374,7 @@ namespace YesterdayConvoy
             if (OperationsButton(new Rect(r.xMax - 31, r.y + 5, 23, 23), "×")) CloseFormationRouteDetails();
             Fill(new Rect(r.x + 12, r.y + 48, r.width - 24, 1), OperationsEdge);
             string time = float.IsPositiveInfinity(node.TimeLimit) ? "无时限" : $"{node.TimeLimit:0} 秒";
-            string facts = node.Kind == "补给" ? "补给五选一" : $"{node.DefenderCount} 名守军 · {time}";
+            string facts = node.Kind == "补给" ? "补给五选一" : $"{Campaign.DefenseCount(node)} 名守军 · {time}";
             OperationsLabel(new Rect(r.x + 12, r.y + 53, r.width - 24, 20), facts, 12, OperationsFocus, true);
             string description = node.Kind switch
             {

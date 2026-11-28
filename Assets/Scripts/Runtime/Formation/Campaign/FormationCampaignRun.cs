@@ -178,6 +178,8 @@ namespace YesterdayConvoy
         IReadOnlyList<ChoiceOption> talulahThreeCostChoices, talulahFourCostChoices;
         public int NodeIndex {get;private set;}
         internal int DefenseSeed { get; }
+        internal int DefenseCount(FormationCampaignRules.NodeDefinition node) =>
+            !IsPractice && node.Kind == "首领" ? 1 : node.DefenderCount;
         public FormationCampaignRules.NodeDefinition CurrentNode => bossTrial switch
         {
             FormationBossTrial.Supernova => SupernovaTrialNode,

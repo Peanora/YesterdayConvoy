@@ -13,6 +13,8 @@ namespace YesterdayConvoy.Tests
 
         static readonly MethodInfo Finish = typeof(FormationDifficultyProgress).GetMethod("Finish", InstanceMethod);
         static readonly MethodInfo FutureHealth = typeof(FormationBattleModel).GetMethod("GuardFutureHealth", InstanceMethod);
+        static readonly PropertyInfo BossPhase = typeof(FormationDefender).GetProperty("BossHealthPhase", InstanceMethod);
+        static readonly PropertyInfo BossPhases = typeof(FormationDefender).GetProperty("BossHealthPhaseCount", InstanceMethod);
         static readonly MethodInfo Damage = typeof(FormationBattleModel).GetMethod("CombatDamage", InstanceMethod, null,
             new[] { typeof(FormationActor), typeof(FormationActor), typeof(float), typeof(int), typeof(bool), typeof(bool), typeof(bool) }, null);
         static readonly MethodInfo Heal = typeof(FormationBattleModel).GetMethod("CombatHeal", InstanceMethod);
@@ -54,18 +56,51 @@ namespace YesterdayConvoy.Tests
             }
         }
 
-        [Test]
-        public void FinalSnowBossPreservesBothOfItsScaledHealthBars()
+        [TestCase("1-9", 32976)]
+        [TestCase("2-7", 245300)]
+        [TestCase("3-7", 1000000)]
+        public void FormalSoloBossPreservesAllScaledBarsUntilTheActualFinalDefeat(string node, int baseHealth)
         {
-            var model = Prepare("3-7", 20, 71, out _);
-            var guard = model.Defenders.Single(guard => guard.IsSnowBoss);
-            Assert.That(guard.MaxHealth, Is.EqualTo(875_000));
-            Assert.That(guard.Attack, Is.EqualTo(155 * 1.30f).Within(1));
-            Assert.That(model.StartBattle(), Is.True);
-            BreakBossStage(model, guard, () => guard.SnowBossPhase, 2);
-            Assert.That(guard.MaxHealth, Is.EqualTo(875_000));
-            Assert.That(guard.Health, Is.EqualTo(875_000));
-            Assert.That(model.Phase, Is.EqualTo(FormationPhase.Fighting));
+            const int seed = 71;
+            var terrain = FormationCampaignCombatTests.SavedTerrain(FormationBattleMaps.ForNode(node, node[0] - '0'));
+            var normal = Prepare(node, 1, seed, out _, terrain: terrain);
+            var ranked = Prepare(node, 20, seed, out _, terrain: terrain);
+            var original = normal.Defenders.Single();
+            var scaled = ranked.Defenders.Single();
+            Assert.That((scaled.ArtId, scaled.Position), Is.EqualTo((original.ArtId, original.Position)));
+            Assert.That(normal.BossAlive && ranked.BossAlive, Is.True);
+            Assert.That(scaled.Attack, Is.EqualTo(original.Attack * 1.30f).Within(1));
+            Assert.That(ranked.StartBattle() && normal.StartBattle(), Is.True);
+
+            int Phase(FormationDefender guard) => (int)BossPhase.GetValue(guard);
+            int phases = (int)BossPhases.GetValue(original);
+            Assert.That(phases, Is.InRange(2, 3));
+            Assert.That(BossPhases.GetValue(scaled), Is.EqualTo(phases));
+            float healthTotal = original.MaxHealth;
+            float scaledTotal = scaled.MaxHealth;
+            Assert.That(scaled.MaxHealth, Is.EqualTo(original.MaxHealth * 1.75f).Within(2));
+            for (int phase = 2; phase <= phases; phase++)
+            {
+                BreakBossStage(normal, original, () => Phase(original), phase);
+                BreakBossStage(ranked, scaled, () => Phase(scaled), phase);
+                Assert.That(ranked.Phase, Is.EqualTo(FormationPhase.Fighting));
+                Assert.That(ranked.BossAlive && ranked.RemainingDefenders == 1, Is.True);
+                Assert.That(scaled.Health, Is.EqualTo(scaled.MaxHealth));
+                Assert.That(scaled.MaxHealth, Is.EqualTo(original.MaxHealth * 1.75f).Within(2));
+                healthTotal += original.MaxHealth;
+                scaledTotal += scaled.MaxHealth;
+            }
+            Assert.That(healthTotal, Is.EqualTo(baseHealth));
+            Assert.That(scaledTotal, Is.EqualTo(baseHealth * 1.75f).Within(1));
+
+            Hit(ranked, ranked.Units.Single(), scaled);
+            Advance(ranked, Step);
+            Assert.That(ranked.BossAlive, Is.False);
+            Assert.That(ranked.RemainingDefenders, Is.Zero);
+            Assert.That(ranked.Phase, Is.EqualTo(FormationPhase.Exiting));
+            ranked.Units.Single().Position = new Vector2(FormationBattleModel.Width - 1, 4);
+            Advance(ranked, Step);
+            Assert.That(ranked.Phase, Is.EqualTo(FormationPhase.Won));
         }
 
         [Test]
@@ -162,7 +197,8 @@ namespace YesterdayConvoy.Tests
         static int FindSeed(FormationDifficultyTagId tag) =>
             Enumerable.Range(1, 1024).First(seed => FormationDifficulty.Roll(3, seed).Single().Id == tag);
 
-        static FormationBattleModel Prepare(string node, int difficulty, int seed, out FormationCampaignRun run, int encounterTier = 1)
+        static FormationBattleModel Prepare(string node, int difficulty, int seed, out FormationCampaignRun run, int encounterTier = 1,
+            FormationBattleTerrainLayout terrain = null)
         {
             var profile = new FormationDifficultyProgress();
             for (int level = 1; level < difficulty; level++)
@@ -185,7 +221,7 @@ namespace YesterdayConvoy.Tests
             const string fighterId = "M29";
             var spec = FormationCampaignRules.Find(fighterId);
             shop.Preset(new[] { new ShopTrialModel.Piece { Id = spec.CardId, Star = 1 } }, Array.Empty<string>(), 10, 0, 80);
-            var model = new FormationBattleModel(seed);
+            var model = new FormationBattleModel(seed, terrain);
             Assert.That(model.ApplyRoster(new[] { new FormationRosterEntry
             {
                 Instance = shop.Bench.Single().Instance, ArtId = spec.CardId, Spawn = Vector2.zero

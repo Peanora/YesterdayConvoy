@@ -142,11 +142,12 @@ namespace YesterdayConvoy.Tests
                 var terrain = maps[FormationBattleMaps.ForNode(node.Id, node.Plane)];
                 var model = new FormationBattleModel(seed, terrain);
                 model.BindCampaign(run);
-                Assert.That(model.Defenders.Count, Is.EqualTo(node.DefenderCount), node.Id);
+                bool soloBoss = node.Kind == "首领";
+                Assert.That(model.Defenders.Count, Is.EqualTo(soloBoss ? 1 : node.DefenderCount), node.Id);
                 Assert.That(model.LimitSeconds, Is.EqualTo(node.TimeLimit), node.Id);
                 if (node.DefenderCount == 0) continue;
 
-                FormationRandomDefenseTests.AssertBaseBudget(model, node);
+                if (!soloBoss) FormationRandomDefenseTests.AssertBaseBudget(model, node);
                 var actorCells = model.Defenders.Select(defender => Vector2Int.RoundToInt(defender.Position)).ToArray();
                 Assert.That(actorCells.Distinct().Count(), Is.EqualTo(actorCells.Length), node.Id);
                 Assert.That(model.Defenders.Select(defender => defender.ArtId).Distinct().Count(), Is.EqualTo(actorCells.Length), node.Id);
@@ -171,12 +172,11 @@ namespace YesterdayConvoy.Tests
                     Assert.That(defender.Name, Is.EqualTo(expectedNames[defender.ArtId]), node.Id);
                     seenNames.Add(defender.ArtId);
                 }
-                if (node.Id == "3-7")
+                if (soloBoss)
                 {
                     var boss = model.Defenders.Single();
-                    Assert.That(boss.ArtId, Is.EqualTo("D27"));
-                    Assert.That(boss.IsSnowBoss, Is.True);
-                    Assert.That(boss.SnowBossPhase, Is.EqualTo(1));
+                    Assert.That(boss.ArtId, Is.EqualTo("D27").Or.EqualTo("D31").Or.EqualTo("D36"));
+                    Assert.That(model.BossAlive, Is.True, node.Id);
                     Assert.That(terrain.IsWalkable(Vector2Int.RoundToInt(boss.Position)), Is.True);
                 }
                 else if (node.Id is "1-3" or "1-4")
@@ -196,7 +196,7 @@ namespace YesterdayConvoy.Tests
                 Assert.That(model.Clock, Is.Zero, node.Id);
             }
 
-            Assert.That(seenNames, Is.SupersetOf(new[] { "D22", "D23", "D24", "D25", "D27", "D29", "D31", "D36" }));
+            Assert.That(seenNames, Is.SupersetOf(new[] { "D22", "D23", "D24", "D27", "D31", "D36" }));
         }
 
         [TestCase("1-7")]
@@ -924,7 +924,8 @@ namespace YesterdayConvoy.Tests
         [TestCase("2-7",10,24,1)]
         public void BossesUseTheirOwnAuthoredInitialChargeAndActionInsteadOfAUniversalTwelve(string nodeId,float initial,float required,float seconds)
         {
-            var model=Fixture(out var run,"M11");ReachNode(run,nodeId,collectDrops:false);model.BindCampaign(run);
+            var model=Fixture(out _,"M11");
+            model.BindCampaign(FormationRandomDefenseTests.FixedPracticeRun(model.Seed, nodeId));
             var spec=FormationCampaignRules.Bosses.Single(b=>b.NodeId==nodeId);var boss=model.Defenders.Single(d=>d.Name==spec.Name);
             Assert.That(boss.SkillCharge,Is.EqualTo(initial));Assert.That(boss.SkillRequired,Is.EqualTo(required));
             model.Defenders.RemoveAll(d=>d!=boss);boss.Position=new Vector2(15,3);
@@ -938,9 +939,8 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void SnowBossFreezesAcrossTheBoardOnceAndNeedsASecondClearBeforeTheGate()
         {
-            var model = Fixture(out var run, "M03", "M11");
-            ReachNode(run, "3-7", collectDrops: false);
-            model.BindCampaign(run);
+            var model = Fixture(out _, "M03", "M11");
+            model.BindCampaign(FormationRandomDefenseTests.FixedPracticeRun(model.Seed, "3-7"));
             var guard = model.Defenders.Single();
             var fighter = model.Units[0];
             var distant = model.Units[1];
@@ -1018,8 +1018,8 @@ namespace YesterdayConvoy.Tests
             const float step = .025f;
             var fighters = new[] { ("WIS", 2), ("B22", 3), ("M11", 3), ("M18", 2), ("M29", 2) };
             var lineup = healerStar > 0 ? fighters.Append(("M25", healerStar)).ToArray() : fighters;
-            var model = Fixture(out var run, "M11");
-            ReachNode(run, "3-7", collectDrops: false);
+            var model = Fixture(out _, "M11");
+            var run = FormationRandomDefenseTests.FixedPracticeRun(model.Seed, "3-7");
             run.Shop.Preset(lineup.Select(card => new ShopTrialModel.Piece
             {
                 Id = FormationCampaignRules.Find(card.Item1).CardId, Star = card.Item2
@@ -1081,9 +1081,8 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void SnowBossKeepsSourceContactAtFasterCadenceAndSustainsPhaseTwo()
         {
-            var model = Fixture(out var run, "M03");
-            ReachNode(run, "3-7", collectDrops: false);
-            model.BindCampaign(run);
+            var model = Fixture(out _, "M03");
+            model.BindCampaign(FormationRandomDefenseTests.FixedPracticeRun(model.Seed, "3-7"));
             var boss = model.Defenders.Single();
             var fighter = model.Units.Single();
             Assert.That(model.StartBattle(), Is.True);
@@ -1373,9 +1372,8 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void HoshigumaNormalAndProtectedAttacksUseTheirSourceContactMarkers()
         {
-            var model = Fixture(out var run, "M11");
-            ReachNode(run, "1-9", collectDrops: false);
-            model.BindCampaign(run);
+            var model = Fixture(out _, "M11");
+            model.BindCampaign(FormationRandomDefenseTests.FixedPracticeRun(model.Seed, "1-9"));
             var guard = model.Defenders.Single(d => d.ArtId == "D25");
             model.Defenders.RemoveAll(d => d != guard);
             guard.MaxHealth = 100000;

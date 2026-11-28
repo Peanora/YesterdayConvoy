@@ -52,14 +52,6 @@ namespace YesterdayConvoy
             if (entries.Length == 0 || terrain != null && !entries.Any(cell => terrain.TryExit(cell, out _)))
                 return Array.Empty<FormationGuardLayout>();
 
-            if (formId == "W")
-            {
-                var cell = new Vector2Int(FormationBattleModel.Width - 5, 4);
-                if (front.Length != 1 || rear.Length != 0 || !CanOccupy(cell, true, terrain, entries))
-                    return Array.Empty<FormationGuardLayout>();
-                return new[] { new FormationGuardLayout(new[] { new FormationGuardSlot(front[0], cell, null, true, false) }) };
-            }
-
             var (frontPosts, rearPosts) = PostsFor(formId);
             if (front.Length > frontPosts.Length || rear.Length > rearPosts.Length)
                 return Array.Empty<FormationGuardLayout>();
@@ -109,8 +101,6 @@ namespace YesterdayConvoy
             "M" => Prefer(front, id => id is "D26" or "D32" or "D34"),
             "O" => Prefer(front, id => id == "D30"),
             "P" or "Q" => Prefer(front, id => id == FormationCampaignRules.MakotoBossArtId),
-            "U" => Prefer(front, id => id == "D25"),
-            "V" => Prefer(front, id => id == "D29"),
             _ => front
         };
 
@@ -185,10 +175,6 @@ namespace YesterdayConvoy
                 new[] { EliteRear(1), R(0), R(1, 1), R(0, 1), R(1, 2) }),
             "Q" => (new[] { Advance(0), DeepFront(1), F(0), F(1) },
                 new[] { EliteRear(1, 1), R(0), R(1), R(0, 1), R(1, 1) }),
-            "U" => (new[] { Advance(0), F(1), F(0, 1), F(1, 1) },
-                new[] { R(0), R(1), R(0, 2), R(1, 1), R(0, 1) }),
-            "V" => (new[] { F(0), F(1), F(0, 2), DeepFront(1) },
-                new[] { R(1), R(0), R(1, 2), R(0, 2), R(1, 3) }),
             _ => (Array.Empty<Slot>(), Array.Empty<Slot>())
         };
 

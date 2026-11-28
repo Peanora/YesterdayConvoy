@@ -134,7 +134,8 @@ namespace YesterdayConvoy.Editor
                     snapshots.TryGetValue(FormationBattleMaps.ForNode(node.Id, node.Plane), out var layout);
                     var model = new FormationBattleModel(seed, layout);
                     model.BindCampaign(run);
-                    if (model.Defenders.Count != node.DefenderCount)
+                    int expected = node.Kind == "首领" ? 1 : node.DefenderCount;
+                    if (model.Defenders.Count != expected)
                         throw new InvalidOperationException("Saved layout did not produce the intended defenders for " + node.Id);
                     if (node.DefenderCount != 0)
                     {

@@ -13,6 +13,13 @@ namespace YesterdayConvoy
         internal const float MakotoRecoveryHeal = 800;
         internal const int MakotoRecoveryPulses = 8;
         static float MakotoTotalHealth => FormationCampaignRules.MakotoBoss.Health + MakotoSecondHealth + MakotoThirdHealth;
+
+        float MakotoRecoveryPerPulse(FormationDefender guard)
+        {
+            if (!IsBossDefender(guard)) return MakotoRecoveryHeal * guard.MakotoHealthScale;
+            if (ActivePlaneBoss == null) return MakotoRecoveryHeal;
+            return Mathf.Round(MakotoRecoveryHeal * guard.MakotoHealthScale / MakotoTrialHealthScale);
+        }
         const double HumanAttackSourceSeconds = 1.2;
         const double HumanAttackSourceContact = 16d / 30;
         const double ThanatosAttackSourceSeconds = 1.8;
@@ -191,7 +198,7 @@ namespace YesterdayConvoy
                 Skill = true, Heal = true, Animation = "makoto_s3_heal"
             };
             presentationActions.Add(action);
-            float heal = MakotoRecoveryHeal * (IsBossDefender(guard) ? 1f : guard.MakotoHealthScale);
+            float heal = MakotoRecoveryPerPulse(guard);
             GuardContact(guard, action, () => HealGuard(guard, guard, heal, true), trackedTarget: guard);
         }
 

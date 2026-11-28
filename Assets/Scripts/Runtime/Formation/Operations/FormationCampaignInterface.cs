@@ -313,7 +313,7 @@ namespace YesterdayConvoy
                 var n = FormationCampaignRules.Nodes[i];
                 string state = i < Campaign.NodeIndex ? "✓" : i == Campaign.NodeIndex ? "▶" : "·";
                 string formation = i == Campaign.NodeIndex ? Model.GuardFormationName : null;
-                string details = n.Kind == "补给" ? "补给包五选一" : $"{n.DefenderCount} 名守军";
+                string details = n.Kind == "补给" ? "补给包五选一" : $"{Campaign.DefenseCount(n)} 名守军";
                 if (formation != null) details += " · " + formation;
                 CampaignLabel(new Rect(0, y, 850, 23), $"{state}  {n.Id}　{n.Kind}　{details}", 12, i == Campaign.NodeIndex);
                 y += 25;
@@ -382,8 +382,8 @@ namespace YesterdayConvoy
                     : $"生命 {d.MaxHealth:0}";
                 CampaignLabel(new Rect(0,row*110,850,24),line+d.Name+"　"+life+"　攻击 "+d.Attack.ToString("0")+"　护甲 "+d.Armor.ToString("0")+"　法抗 "+d.MagicResistance.ToString("0")+"　射程 "+d.Range.ToString("0.0"),14,true);
                 CampaignLabel(new Rect(0,row*110+28,850,25),"技力 "+d.SkillCharge.ToString("0")+" / "+d.SkillRequired.ToString("0")+"　攻击间隔 "+d.Interval.ToString("0.00")+"秒　部署格 "+d.Position,12);
-                string effect = Campaign.StandaloneBoss is { } boss && d.ArtId == boss.ArtId ? boss.Effect :
-                    FormationCampaignRules.DefenderSkillDescription(Campaign.CurrentNode.Id,d.ArtId);
+                string effect = Model.PlaneBossEffect(d) ?? (Campaign.StandaloneBoss is { } boss && d.ArtId == boss.ArtId
+                    ? boss.Effect : FormationCampaignRules.DefenderSkillDescription(Campaign.CurrentNode.Id, d.ArtId));
                 CampaignLabel(new Rect(0,row*110+57,850,42),effect,12);row++;
             }
             GUI.EndScrollView();
