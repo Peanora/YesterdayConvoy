@@ -69,8 +69,8 @@ namespace YesterdayConvoy
                     Assert(run.SettleBattle(true, 1, count, 0, false) != null,
                         $"Fixture win receipt for {node.Id}");
                 }
-                if (run.CurrentNode == node)
-                    Assert(controller.ContinueCampaign(), $"Advance past {node.Id} through the formal campaign controller");
+                yield return WaitForStrategyUi(() => run.CurrentNode != node || controller.ContinueCampaign(),
+                    $"Advance past {node.Id} through the formal campaign controller");
                 yield return ResolveChoices();
             }
         }
