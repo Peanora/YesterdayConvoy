@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-30 阵容攻略
+
+- EditMode **1354/1354**，退出 0。新增六项覆盖十五套目录、现役卡牌 ID、复制和编辑后的重读、跨阶段重合时的成型优先、取消选用、删除与无效存档。 [编辑模式结果](../artifacts/formation-lineup-guides/editmode.xml)
+- D3D11 批处理 PlayMode **6/6**，退出 0。正式场景攻略用例加载标题与自编草稿，再使用正式难度入口进入整备。用本场真实在售角色验证两种标记，打开攻略时模拟商品点击不会扣金币，关闭后原商店保持展开且能购买。另五项为正式场景回归。 [PlayMode 结果](../artifacts/formation-lineup-guides/playmode-batch.xml)
+- 最终图形取证 **1/1**，退出 0。用同一场景的测试驱动查看成型角色、装备、过渡、运营、自编编辑器与商店。初次图形取证完成后编辑器在退出清理阶段返回 `0xC0000005`，随后批处理与最终图形复跑均正常退出。独立 Player 窗口前台切换失败，未完成独立版鼠标逐项复核。 [标题攻略](../artifacts/formation-lineup-guides/captures/01-title-guide.png) · [局外编辑](../artifacts/formation-lineup-guides/captures/02-title-editor.png) · [整备攻略](../artifacts/formation-lineup-guides/captures/04-preparation-guide.png) · [在售标记](../artifacts/formation-lineup-guides/captures/05-shop-two-recommendation-colors.png) · [图形 PlayMode 结果](../artifacts/formation-lineup-guides/playmode-capture.xml)
+- Windows x64 Development D3D11 构建对应 `eb260c120ee3abc11a3def47cae7ef0919287f81`，**1,413,251,486 字节、零错误、退出 0**。运行 DLL SHA-256 `1BCB7228FE981B5BF2F79DBE06E0E56EBE2D76CFCC77775E3F9A57EFFA3044EE`。 [最终构建](../artifacts/formation-lineup-guides/delivery-build.log)
+
 ## 2026-11-29 位面大型首领随机池
 
 - Gameplay 提交 `c0967da3` 从现有巨型初雪、超新星与结城理形态按本局种子抽取，位面预算单独套用。正式大体型复用各自已经接入的动作、特效、身体比例、起手与命中。前两位面的固定旧阵沿用难度试玩入口。 [位面首领规则](design/FORMATION_DEFENSE_CURVE.md#正式位面首领池)

@@ -35,6 +35,13 @@ namespace YesterdayConvoy.Tests
             Assert.That(ReadProperty<bool>(board, "FormationStartOverlayVisible"), Is.True);
             Assert.That(ReadField<string>(board, "lineupGuideViewed"), Is.EqualTo("snow-control"));
             yield return Capture("01-title-guide");
+            var section = Controller.GetField("lineupGuideSection", PrivateInstance);
+            foreach (var (index, name) in new[] { (1, "01a-equipment"), (2, "01b-transition"), (3, "01c-operation") })
+            {
+                section.SetValue(board, index);
+                yield return Capture(name);
+            }
+            section.SetValue(board, 0);
 
             var guideDraft = CallLibrary(library, "CreateDraft", (object)null);
             var draftType = guideDraft.GetType();
@@ -59,7 +66,11 @@ namespace YesterdayConvoy.Tests
             yield return WaitUntil(() => !ReadProperty<bool>(board, "FormationBoardUnfoldActive") &&
                 !board.Campaign.OpeningRewardsPending && board.Campaign.Choices.Count > 0,
                 "The official opening never reached the preplan choice.");
-            Assert.That(board.ChooseCampaignOption(0).Success, Is.True);
+            for (int choice = 0; choice < 8 && board.Campaign.Choices.Count > 0; choice++)
+            {
+                Assert.That(board.ChooseCampaignOption(0).Success, Is.True);
+                yield return null;
+            }
             yield return WaitUntil(() => ReadProperty<bool>(board, "FormationGuideAvailable"),
                 "The official preparation guide did not become available.");
 

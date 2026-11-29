@@ -1,5 +1,10 @@
 # 当前工程状态
 
+## 2026-11-30 阵容攻略
+
+- 正式整备和标题页共用十五套内置攻略，涵盖成型角色、装备、过渡、运营和站位。标题页可新建、复制和编辑本地攻略，选用记录跨局保留。商店对当前在售角色标金色成型或青色过渡。 [入口与操作](FORMATION_BATTLE.md#阵容攻略)
+- Windows 构建对应 `eb260c12`，零错误。EditMode **1354/1354**，D3D11 批处理 PlayMode **6/6**。图形测试采集了标题攻略、自编编辑器、整备和两种商店标记。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [商店画面](../artifacts/formation-lineup-guides/captures/05-shop-two-recommendation-colors.png) · [验证记录](QA.md#2026-11-30-阵容攻略)
+
 ## 2026-11-29 位面大型首领随机池
 
 - 1-9、2-7、3-7 各由一名大型首领独守，从圣聆初雪、维什戴尔·超新星、结城理·见证荣光按挑战种子无放回抽取。保留原首领体型、阶段动作和技能，按位面使用正确的总生命、攻击与时限。整备公开当关首领。 [池与数值](design/FORMATION_DEFENSE_CURVE.md#正式位面首领池)
