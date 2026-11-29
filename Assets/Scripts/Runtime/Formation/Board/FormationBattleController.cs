@@ -151,6 +151,7 @@ namespace YesterdayConvoy
         void DismissFormationInteraction()
         {
             CancelFormationDrag();
+            if (formationLineupGuideOpen) { BackFromFormationLineupGuide(); return; }
             if (formationMenuOpen) { CloseFormationMenu(); return; }
             if (TryDismissFormationDecision()) return;
             if (formationExitOpen || campaignInventoryOpen || campaignFormationOpen || campaignRouteOpen ||

@@ -15,7 +15,7 @@ namespace YesterdayConvoy
         static readonly string[] StartStrengthNames = { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ" };
         static readonly Dictionary<(int, Color32, int, TextAnchor, bool), GUIStyle> StartLabelStyles = new();
 
-        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief }
+        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides }
 
         static readonly Color TitlePrimarySurface = new Color32(31, 27, 23, 255);
         static readonly Color TitleSecondarySurface = new Color32(28, 26, 24, 230);
@@ -60,6 +60,9 @@ namespace YesterdayConvoy
                 case FormationStartPage.Title:
                     if (confirm) formationStartPage = FormationStartPage.Difficulty;
                     else if (cancel && CanContinueFormation) formationStartPage = FormationStartPage.Closed;
+                    break;
+                case FormationStartPage.LineupGuides:
+                    if (cancel) BackFromFormationLineupGuide();
                     break;
                 case FormationStartPage.Training:
                     if (cancel) formationStartPage = FormationStartPage.Title;
@@ -131,6 +134,9 @@ namespace YesterdayConvoy
                 case FormationStartPage.Title:
                     DrawFormationTitle();
                     return;
+                case FormationStartPage.LineupGuides:
+                    DrawFormationLineupGuide(outsideRun: true);
+                    return;
                 case FormationStartPage.Brief:
                     DrawFormationDifficultyBrief();
                     return;
@@ -168,6 +174,12 @@ namespace YesterdayConvoy
 
             if (TitleButton(new Rect(60, 592, 270, 40), "退出游戏"))
                 Application.Quit();
+
+            if (TitleButton(FormationTitleGuideButtonRect, "阵容攻略"))
+            {
+                OpenFormationLineupGuide(outsideRun: true);
+                return;
+            }
 
             if (CanContinueFormation && TitleButton(new Rect(342, 484, 156, 52), "继续本局"))
                 formationStartPage = FormationStartPage.Closed;

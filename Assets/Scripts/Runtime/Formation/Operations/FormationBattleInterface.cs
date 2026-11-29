@@ -52,6 +52,11 @@ namespace YesterdayConvoy
                 if (FormationStartOverlayVisible) { DrawFormationStartOverlay(); return; }
                 if(!Ready){Fill(new Rect(0,0,1280,720),Dark);Label(new Rect(150,250,980,80),loading,23,Cyan,TextAnchor.MiddleCenter);return;}
                 if (FormationBoardUnfoldActive) return;
+                if (formationLineupGuideOpen)
+                {
+                    DrawFormationLineupGuide(outsideRun: false);
+                    return;
+                }
                 GUI.enabled=enabled&&!formationMenuOpen;
                 if (DrawStrategyChoice())
                 {
@@ -101,6 +106,7 @@ namespace YesterdayConvoy
                 if (preparing && Campaign?.HasBlockingChoice != true && !FormationDecisionClosing)
                     DrawFormationMarket();
                 if(!FormationStrategyHistoryOpen)DrawFormationStrategyHistoryToggle();
+                DrawFormationGuideButton();
                 if(pointerHeld&&shopDragInstance>0&&Vector2.Distance(formationShopPointer,pointerStart)>6)DrawFormationSaleTargets();
                 if(Model.Phase==FormationPhase.Won||Model.Phase==FormationPhase.Lost)
                 {

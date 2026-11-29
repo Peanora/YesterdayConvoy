@@ -378,6 +378,7 @@ namespace YesterdayConvoy
             string tags = definition == null ? "" : string.Join(" / ", definition.Factions.Concat(definition.Styles).Take(2));
             EconomyLabel(new Rect(card.x + 10, card.yMax - 24, card.width - 20, 19), tags,
                 tags.Length > 9 ? 9 : 10, EconomyMuted);
+            DrawFormationGuideShopMark(card, id);
         }
         void DrawFormationResources(bool preparing)=>DrawFormationEconomyHud(preparing);
         void DrawFormationOdds()=>approvedShop.DrawShopOdds(formationShopPointer);
