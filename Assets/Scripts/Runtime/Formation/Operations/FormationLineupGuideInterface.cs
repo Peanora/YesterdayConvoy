@@ -5,7 +5,8 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        internal static readonly Rect FormationGuideButtonRect = new Rect(763, 77, 221, 27);
+        // The same button occupies the free middle of the market header when the market is open.
+        internal static readonly Rect FormationGuideButtonRect = new Rect(763, 79, 221, 25);
         internal static readonly Rect FormationTitleGuideButtonRect = new Rect(342, 544, 156, 40);
         static readonly Rect LineupGuidePanel = new Rect(52, 49, 1176, 622);
         static readonly Color GuideTeal = new Color32(156, 218, 212, 255);
@@ -82,7 +83,7 @@ namespace YesterdayConvoy
             OperationsLabel(new Rect(rect.x + 9, rect.y, 58, rect.height), "阵容攻略", 12, OperationsInk, true);
             var selectedLabel = selected == null ? "查看推荐" : selected.Name;
             GUI.Label(new Rect(rect.x + 72, rect.y, rect.width - 82, rect.height),
-                new GUIContent(selectedLabel, selectedLabel),
+                new GUIContent(ShortGuideName(selectedLabel, 12), selectedLabel),
                 approvedShop.LoopText(11, TextAnchor.MiddleRight, selected == null ? OperationsMuted : OperationsGold));
             if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) OpenFormationLineupGuide(false);
         }
@@ -117,7 +118,7 @@ namespace YesterdayConvoy
             }
 
             StartLabel(new Rect(78, 62, 360, 48), "阵容攻略", 32, StartInk, 700);
-            if (outsideRun && StartButton(new Rect(982, 71, 114, 34), "新建阵容"))
+            if (outsideRun && StartButton(new Rect(982, 71, 114, 34), "新建阵容", !lineupGuideConfirmDelete))
                 lineupGuideDraft = LineupGuides.CreateDraft();
             if (StartButton(new Rect(1106, 71, 92, 34), outsideRun ? "返回" : "关闭"))
             {
@@ -167,7 +168,8 @@ namespace YesterdayConvoy
                     bool hover = row.Contains(Event.current.mousePosition);
                     Fill(row, viewed ? StartSurface : hover ? Color.Lerp(GuideRecess, StartSurface, .65f) : GuideRecess);
                     if (viewed || applied) Fill(new Rect(row.x, row.y + 4, 3, row.height - 8), viewed ? StartGold : GuideTeal);
-                    StartLabel(new Rect(row.x + 12, row.y + 3, row.width - 20, 23), guide.Name, 15, StartInk, 650);
+                    StartLabel(new Rect(row.x + 12, row.y + 3, row.width - 20, 23),
+                        ShortGuideName(guide.Name, 13), 15, StartInk, 650);
                     StartLabel(new Rect(row.x + 12, row.y + 25, row.width - 20, 17),
                         applied ? "已选用" : $"{guide.FinalCards.Length} 人成型", 11, applied ? GuideTeal : StartMuted);
                     if (GUI.Button(row, GUIContent.none, GUIStyle.none)) FocusLineupGuide(guide.Id);
@@ -190,11 +192,13 @@ namespace YesterdayConvoy
             var detail = new Rect(357, 124, 841, 516);
             Fill(detail, StartSurface);
             Fill(new Rect(detail.x, detail.y, 3, detail.height), StartLine);
-            StartLabel(new Rect(379, 135, 592, 36), guide.Name, 26, StartInk, 700);
+            bool longName = guide.Name.Length > 22;
+            StartLabel(new Rect(379, 130, 632, longName ? 57 : 42), guide.Name, longName ? 22 : 26,
+                StartInk, 700, wrap: longName);
             var carry = FormationCampaignRules.Find(guide.FinalCards[0]);
             string note = carry == null ? $"{guide.FinalCards.Length} 人成型" :
                 $"{guide.FinalCards.Length} 人成型   /   主C {carry.Name}";
-            StartLabel(new Rect(381, 175, 576, 25), note, 15, StartMuted);
+            StartLabel(new Rect(381, longName ? 185 : 175, 576, 25), note, 15, StartMuted);
             bool applied = guide.Id == LineupGuides.SelectedId;
             if (StartButton(new Rect(1039, 147, 140, 42), applied ? "取消选用" : "选用这套", accent: !applied))
                 LineupGuides.Select(applied ? null : guide.Id);
@@ -308,6 +312,9 @@ namespace YesterdayConvoy
             }
             finally { GUI.EndScrollView(); }
         }
+
+        static string ShortGuideName(string value, int limit) =>
+            value.Length <= limit ? value : value.Substring(0, limit - 1) + "…";
 
         void DrawLineupGuideDeleteConfirmation(FormationLineupGuide guide)
         {
