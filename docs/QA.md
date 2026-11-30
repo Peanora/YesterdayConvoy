@@ -1,5 +1,11 @@
 # 验证证据与回归
 
+## 2026-11-30 八九人口攻略与推荐星级
+
+- Unity 6000.6.5f1 EditMode **1369/1369**，退出 0。核对二十套名单和原十九个 ID、各十套交错、合法角色、两阶段星级、旧档默认二星、自编星级保存与重读。三星只标在六名低费主 C 上，四、五费成型成员均推荐二星。 [EditMode](../artifacts/formation-guide-stars/editmode.xml)
+- D3D11 批处理 PlayMode **6/6**，图形 PlayMode **1/1**，均退出 0。图形核对了前屏交错排列、无费用与底部点击提示、炉芯二星、裂兽三星、自编编辑、装备推荐与合成回归。图形用例由代码驱动。 [PlayMode](../artifacts/formation-guide-stars/playmode-batch.xml) · [推荐列表](../artifacts/formation-guide-stars/captures/01d-nine-population.png) · [角色详情](../artifacts/formation-guide-stars/captures/01e-nine-population-character.png) · [三星主 C](../artifacts/formation-guide-stars/captures/01f-three-star-carry.png)
+- Windows x64 Development D3D11 构建 `9db863b7162728cc72323adea71d2c19a7e459a5`，**1,413,285,554 字节、零错误、退出 0**。运行 DLL SHA-256 `E27707453DD4744ED693085F61E5785A8B08FDFBC7A81545B3EBDD4BCADD1A51`。独立 Windows Player 正式挑战前三战 **148/148**，完成 1-3，零托管异常，退出 0。 [构建日志](../artifacts/formation-guide-stars/build-delivery.log) · [独立 Player 正式前三战](../artifacts/formation-guide-stars/player/campaign-smoke.json)
+
 ## 2026-11-30 九五阵容与推荐合成
 
 - Unity 6000.6.5f1 EditMode **1367/1367**，退出 0。覆盖旧配装备忘与角色配装回读、成功合成、重复确认、目标售出、装备槽满、徽章限制、战斗与整备锁。四套新增攻略核对了九张现役成员与装备键，未做九五自然长局平衡验证。 [EditMode](../artifacts/formation-guide-loadouts/editmode-final.xml)
