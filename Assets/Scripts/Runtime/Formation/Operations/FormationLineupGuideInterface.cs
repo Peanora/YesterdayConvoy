@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace YesterdayConvoy
@@ -11,14 +12,14 @@ namespace YesterdayConvoy
         static readonly Rect LineupGuidePanel = new Rect(52, 49, 1176, 622);
         static readonly Color GuideTeal = new Color32(156, 218, 212, 255);
         static readonly Color GuideRecess = new Color32(18, 27, 31, 255);
-        static readonly string[] GuideSections = { "成型角色", "装备搭配", "过渡角色", "运营与站位" };
+        static readonly string[] GuideSections = { "成型角色", "过渡角色", "运营与站位" };
 
         FormationLineupGuideLibrary lineupGuideLibrary;
         FormationLineupGuide lineupGuideDraft;
         bool formationLineupGuideOpen, lineupGuideShowCustom, lineupGuideConfirmDelete;
         int lineupGuideSection;
-        string lineupGuideViewed;
-        Vector2 lineupGuideListScroll, lineupGuideDetailScroll;
+        string lineupGuideViewed, lineupGuideCharacter;
+        Vector2 lineupGuideListScroll, lineupGuideDetailScroll, lineupGuideCharacterScroll;
 
         FormationLineupGuideLibrary LineupGuides => lineupGuideLibrary ??= new FormationLineupGuideLibrary();
         bool FormationGuideAvailable => Campaign != null && Model.Phase == FormationPhase.Preparation &&
@@ -41,6 +42,7 @@ namespace YesterdayConvoy
         {
             formationLineupGuideOpen = false;
             lineupGuideDraft = null;
+            lineupGuideCharacter = null;
             lineupGuideConfirmDelete = false;
         }
 
@@ -48,6 +50,7 @@ namespace YesterdayConvoy
         {
             if (lineupGuideConfirmDelete) { lineupGuideConfirmDelete = false; return; }
             if (lineupGuideDraft != null) { CloseLineupGuideEditor(null); return; }
+            if (lineupGuideCharacter != null) { lineupGuideCharacter = null; return; }
             CloseFormationLineupGuide();
             if (formationStartPage == FormationStartPage.LineupGuides)
                 formationStartPage = FormationStartPage.Title;
@@ -56,6 +59,7 @@ namespace YesterdayConvoy
         void FocusLineupGuide(string id)
         {
             lineupGuideViewed = id;
+            lineupGuideCharacter = null;
             lineupGuideSection = 0;
             lineupGuideDetailScroll = Vector2.zero;
             lineupGuideConfirmDelete = false;
@@ -118,9 +122,11 @@ namespace YesterdayConvoy
             }
 
             StartLabel(new Rect(78, 62, 360, 48), "阵容攻略", 32, StartInk, 700);
-            if (outsideRun && StartButton(new Rect(982, 71, 114, 34), "新建阵容", !lineupGuideConfirmDelete))
+            if (outsideRun && lineupGuideCharacter == null &&
+                StartButton(new Rect(982, 71, 114, 34), "新建阵容", !lineupGuideConfirmDelete))
                 lineupGuideDraft = LineupGuides.CreateDraft();
-            if (StartButton(new Rect(1106, 71, 92, 34), outsideRun ? "返回" : "关闭"))
+            string back = lineupGuideCharacter != null ? "返回阵容" : outsideRun ? "返回" : "关闭";
+            if (StartButton(new Rect(1106, 71, 92, 34), back))
             {
                 BackFromFormationLineupGuide();
                 return;
@@ -192,6 +198,12 @@ namespace YesterdayConvoy
             var detail = new Rect(357, 124, 841, 516);
             Fill(detail, StartSurface);
             Fill(new Rect(detail.x, detail.y, 3, detail.height), StartLine);
+            var character = FormationCampaignRules.Find(lineupGuideCharacter);
+            if (character != null)
+            {
+                DrawGuideCharacterDetails(detail, guide, character, outsideRun);
+                return;
+            }
             bool longName = guide.Name.Length > 22;
             StartLabel(new Rect(379, 130, 632, longName ? 57 : 42), guide.Name, longName ? 22 : 26,
                 StartInk, 700, wrap: longName);
@@ -203,9 +215,11 @@ namespace YesterdayConvoy
             if (StartButton(new Rect(1039, 147, 140, 42), applied ? "取消选用" : "选用这套", accent: !applied))
                 LineupGuides.Select(applied ? null : guide.Id);
 
+            float tabWidth = (800f - (GuideSections.Length - 1) * 7) / GuideSections.Length;
             for (int i = 0; i < GuideSections.Length; i++)
             {
-                if (!StartButton(new Rect(380 + i * 201, 214, 195, 37), GuideSections[i], accent: i == lineupGuideSection)) continue;
+                if (!StartButton(new Rect(380 + i * (tabWidth + 7), 214, tabWidth, 37),
+                    GuideSections[i], accent: i == lineupGuideSection)) continue;
                 lineupGuideSection = i;
                 lineupGuideDetailScroll = Vector2.zero;
             }
@@ -214,23 +228,18 @@ namespace YesterdayConvoy
             switch (lineupGuideSection)
             {
                 case 0:
-                    DrawGuideRoster(content, guide.FinalCards, final: true);
+                    DrawGuideRoster(content, guide, final: true, outsideRun);
                     break;
                 case 1:
-                    DrawGuideWriting(content, ("配装优先级", guide.Equipment));
+                    DrawGuideRoster(content, guide, final: false, outsideRun);
                     break;
                 case 2:
-                    DrawGuideRoster(new Rect(content.x, content.y, content.width, 114), guide.TransitionCards, final: false);
-                    DrawGuideWriting(new Rect(content.x, content.y + 124, content.width, content.height - 124),
-                        ("谁先上场", guide.Transition));
-                    break;
-                case 3:
                     DrawGuideWriting(content, ("搜牌与升人口", guide.Operation), ("布阵与搭档", guide.Positioning),
                         ("来牌后怎么变", guide.NextSteps));
                     break;
             }
 
-            StartLabel(new Rect(382, 592, 465, 33), "商店标记   金色 · 成型   青色 · 过渡", 13, StartMuted);
+            StartLabel(new Rect(382, 592, 540, 33), "点击角色查看详情   ·   商店金色标记成型，青色标记过渡", 13, StartMuted);
             if (!outsideRun) return;
             bool custom = lineupGuideShowCustom;
             if (custom && StartButton(new Rect(948, 594, 91, 32), "删除"))
@@ -239,41 +248,193 @@ namespace YesterdayConvoy
                 lineupGuideDraft = LineupGuides.CreateDraft(guide);
         }
 
-        void DrawGuideRoster(Rect area, string[] ids, bool final)
+        void OpenLineupGuideCharacter(string id)
         {
-            if (ids.Length == 0)
-            {
-                StartLabel(new Rect(area.x, area.y, area.width, 36), "尚未填写过渡角色", 15, StartMuted);
-                return;
-            }
+            lineupGuideCharacter = FormationCampaignRules.Find(id)?.Id;
+            lineupGuideCharacterScroll = Vector2.zero;
+        }
 
-            int columns = final ? 7 : Mathf.Min(14, ids.Length);
-            float cardWidth = (area.width - (columns - 1) * 6) / columns;
-            float cardHeight = final ? 139 : 106;
-            if (!final) cardWidth = Mathf.Min(cardWidth, 108);
-            for (int i = 0; i < ids.Length; i++)
+        void DrawGuideRoster(Rect area, FormationLineupGuide guide, bool final, bool outsideRun)
+        {
+            const int columns = 5;
+            const float gap = 8, cardHeight = 150;
+            string[] ids = final ? guide.FinalCards : guide.TransitionCards;
+            float contentWidth = area.width - 20;
+            float cardWidth = (contentWidth - (columns - 1) * gap) / columns;
+            int rows = (ids.Length + columns - 1) / columns;
+            float rosterHeight = rows == 0 ? 34 : rows * (cardHeight + gap) - gap;
+
+            string note = final ? guide.Equipment : guide.Transition;
+            var noteStyle = new GUIStyle(Text(16, StartInk, TextAnchor.UpperLeft)) { wordWrap = true };
+            var noteContent = new GUIContent(note ?? string.Empty);
+            float noteHeight = string.IsNullOrWhiteSpace(note) ? 0 : noteStyle.CalcHeight(noteContent, contentWidth);
+            float contentHeight = rosterHeight + (noteHeight > 0 ? 48 + noteHeight : 0);
+            lineupGuideDetailScroll = ApprovedUi.BeginDragScrollView(area, lineupGuideDetailScroll,
+                new Rect(0, 0, contentWidth, contentHeight));
+            try
             {
-                var unit = FormationCampaignRules.Find(ids[i]);
-                if (unit == null) continue;
-                var card = new Rect(area.x + i % columns * (cardWidth + 6), area.y + i / columns * (cardHeight + 8),
-                    cardWidth, cardHeight);
-                Fill(card, GuideRecess);
-                Color accent = final && i == 0 ? StartGold : final ? StartLine : GuideTeal;
-                ApprovedUi.Border(card, accent);
-                if (cardWidth >= 69)
+                if (ids.Length == 0)
+                    StartLabel(new Rect(0, 0, contentWidth, 30), "尚未填写过渡角色", 15, StartMuted);
+                for (int i = 0; i < ids.Length; i++)
                 {
-                    DrawFormationPortrait(new Rect(card.x + 3, card.y + 11, card.width - 6, card.height - 41), unit.CardId);
-                    Fill(new Rect(card.x + 1, card.yMax - 32, card.width - 2, 30), GuideRecess);
-                    StartLabel(new Rect(card.x + 4, card.yMax - 33, card.width - 8, 30), unit.Name,
-                        unit.Name.Length > 8 ? 11 : 13, StartInk, 650, TextAnchor.MiddleCenter, wrap: true);
+                    var unit = FormationCampaignRules.Find(ids[i]);
+                    if (unit == null) continue;
+                    var card = new Rect(i % columns * (cardWidth + gap), i / columns * (cardHeight + gap),
+                        cardWidth, cardHeight);
+                    DrawGuideRosterCard(card, unit, guide.LoadoutFor(unit.Id), final, i == 0, outsideRun);
                 }
-                else
-                    StartLabel(new Rect(card.x + 4, card.y + 29, card.width - 8, 65), unit.Name,
-                        11, StartInk, 650, TextAnchor.MiddleCenter, wrap: true);
-                StartLabel(new Rect(card.x + 5, card.y + 4, 35, 19), $"{unit.Cost}费", 11, StartGold, 650);
-                if (final && i == 0)
-                    StartLabel(new Rect(card.xMax - 37, card.y + 4, 31, 19), "主C", 11, StartGold, 650, TextAnchor.MiddleRight);
+                if (noteHeight > 0)
+                {
+                    StartLabel(new Rect(0, rosterHeight + 14, contentWidth, 23), final ? "配装说明" : "过渡换人",
+                        16, StartGold, 650);
+                    GUI.Label(new Rect(0, rosterHeight + 41, contentWidth, noteHeight), noteContent, noteStyle);
+                }
             }
+            finally { GUI.EndScrollView(); }
+        }
+
+        void DrawGuideRosterCard(Rect card, FormationCampaignRules.UnitDefinition unit, FormationGuideLoadout loadout,
+            bool final, bool first, bool outsideRun)
+        {
+            bool hover = GUI.enabled && card.Contains(Event.current.mousePosition);
+            bool carry = final && first;
+            int cost = GuideUnitCost(unit, outsideRun);
+            Color edge = carry ? StartGold : final ? StartLine : GuideTeal;
+            Fill(card, GuideRecess);
+            var art = new Rect(card.x + 1, card.y + 1, card.width - 2, 69);
+            Fill(art, Color.Lerp(StartSurface, ApprovedUi.Tier(cost), hover ? .39f : .18f));
+            DrawFormationPortrait(new Rect(art.x + 5, art.y + 2, art.width - 10, art.height - 4), unit.CardId);
+            ApprovedUi.Border(card, hover ? StartGold : edge);
+            var fee = new Rect(card.x + 6, card.y + 6, 31, 18);
+            Fill(fee, GuideRecess);
+            StartLabel(fee, $"{cost}费", 11, StartGold, 650, TextAnchor.MiddleCenter);
+            if (carry)
+            {
+                var tag = new Rect(card.xMax - 37, card.y + 6, 31, 18);
+                Fill(tag, GuideRecess);
+                StartLabel(tag, "主C", 11, StartGold, 650, TextAnchor.MiddleCenter);
+            }
+            StartLabel(new Rect(card.x + 4, card.y + 70, card.width - 8, 24), unit.Name,
+                unit.Name.Length > 8 ? 12 : 14, StartInk, 650, TextAnchor.MiddleCenter);
+            Fill(new Rect(card.x + 7, card.y + 95, card.width - 14, 1), StartLine);
+
+            var items = loadout?.ItemKeys ?? Array.Empty<string>();
+            if (items.Length == 0)
+                StartLabel(new Rect(card.x + 5, card.y + 106, card.width - 10, 27),
+                    string.IsNullOrWhiteSpace(loadout?.Note) ? "—" : "查看配装说明", 12, StartMuted,
+                    alignment: TextAnchor.MiddleCenter);
+            for (int i = 0; i < Mathf.Min(3, items.Length); i++)
+            {
+                float y = card.y + 98 + i * 16;
+                DrawSupplyItem(new Rect(card.x + 10, y, 16, 16), items[i]);
+                StartLabel(new Rect(card.x + 32, y, card.width - 40, 16), FormationCampaignRun.ItemName(items[i]),
+                    12, StartInk);
+            }
+            if (GUI.Button(card, GUIContent.none, GUIStyle.none)) OpenLineupGuideCharacter(unit.Id);
+        }
+
+        int GuideUnitCost(FormationCampaignRules.UnitDefinition unit, bool outsideRun) =>
+            unit.Id == "TAL" && !outsideRun ? Campaign?.TalulahCost ?? unit.Cost : unit.Cost;
+
+        void DrawGuideCharacterDetails(Rect panel, FormationLineupGuide guide, FormationCampaignRules.UnitDefinition unit,
+            bool outsideRun)
+        {
+            float x = panel.x + 24;
+            int cost = GuideUnitCost(unit, outsideRun);
+            StartLabel(new Rect(x, panel.y + 12, panel.width - 48, 22), guide.Name, 14, StartMuted);
+            StartLabel(new Rect(x, panel.y + 37, panel.width - 48, 39), unit.Name, 28, StartInk, 700);
+
+            var portrait = new Rect(x, panel.y + 84, 188, 204);
+            Fill(portrait, Color.Lerp(GuideRecess, ApprovedUi.Tier(cost), .23f));
+            DrawFormationPortrait(new Rect(portrait.x + 7, portrait.y + 7, portrait.width - 14, portrait.height - 14), unit.CardId);
+            ApprovedUi.Border(portrait, StartLine);
+            StartLabel(new Rect(portrait.x, portrait.yMax + 7, portrait.width, 24), $"{cost}费  ·  {unit.Role}",
+                16, StartGold, 650);
+            string[] traits = unit.Factions.Concat(unit.Styles)
+                .Select(tag => FormationCampaignRules.FindRecord(tag)?.Name ?? tag).ToArray();
+            StartLabel(new Rect(portrait.x, portrait.yMax + 35, portrait.width, 57), string.Join(" / ", traits), 14,
+                GuideTeal, alignment: TextAnchor.UpperLeft, wrap: true);
+
+            float detailX = portrait.xMax + 24;
+            var stats = new Rect(detailX, portrait.y, panel.xMax - 24 - detailX, 105);
+            DrawGuideCharacterStats(stats, unit, cost);
+            var body = new Rect(stats.x, stats.yMax + 15, stats.width, panel.yMax - stats.yMax - 35);
+            DrawGuideCharacterBody(body, guide, unit, cost);
+        }
+
+        void DrawGuideCharacterStats(Rect stats, FormationCampaignRules.UnitDefinition unit, int cost)
+        {
+            Fill(stats, GuideRecess);
+            ApprovedUi.Border(stats, StartLine);
+            var (attack, armor, mr) = unit.Id == "TAL" && cost > 3 ? cost == 5 ? (560f, 26f, 40f) : (310f, 18f, 30f) :
+                (unit.Attack, unit.Armor, unit.MagicResistance);
+            float health = FormationCampaignRules.BaseHealthAtStar(unit, 1, cost);
+            StartLabel(new Rect(stats.x + 12, stats.y + 6, stats.width - 24, 24), "一星基础面板", 15, StartGold, 650);
+            float column = (stats.width - 24) / 4;
+            string[] values = { $"生命  {health:0}", $"攻击  {attack:0}", $"护甲  {armor:0}", $"法抗  {mr:0}" };
+            for (int i = 0; i < values.Length; i++)
+                StartLabel(new Rect(stats.x + 12 + i * column, stats.y + 32, column, 24), values[i], 16, StartInk, 650);
+            string attacks = unit.Interval > 0 ? $"{unit.DamageType}   攻距 {unit.Range:0.#}格   间隔 {unit.Interval:0.##}秒" : "无常规普攻";
+            StartLabel(new Rect(stats.x + 12, stats.y + 58, stats.width - 24, 21), attacks, 14, StartMuted);
+            StartLabel(new Rect(stats.x + 12, stats.y + 80, stats.width - 24, 21), GuideSkillCharge(unit, cost), 14, StartMuted);
+        }
+
+        static string GuideSkillCharge(FormationCampaignRules.UnitDefinition unit, int cost)
+        {
+            if (unit.Id == "TAL" && cost > 3) return cost == 5 ? "技力 16/28 · 自然回复" : "技力 12/24 · 自然回复";
+            if (unit.Id == "WIS") return "S1 技力 0/3（攻击）   S2 12/24   S3 16/28（自然）";
+            return unit.RequiredSP > 0 ? $"技力 {unit.InitialSP:0.#}/{unit.RequiredSP:0.#} · {unit.Recovery}回复" :
+                unit.Recovery;
+        }
+
+        void DrawGuideCharacterBody(Rect area, FormationLineupGuide guide, FormationCampaignRules.UnitDefinition unit, int cost)
+        {
+            var loadout = guide.LoadoutFor(unit.Id);
+            var items = loadout?.ItemKeys ?? Array.Empty<string>();
+            string skill = unit.Id != "TAL" ? unit.Effect : cost switch
+            {
+                5 => "火雨分六波落下，每波造成 200% 攻击力的法术伤害。灼烧持续 8 秒，每秒造成 40% 攻击力的法术伤害。每行仅命中最前方存活守军。三星每波改为 2500% 真伤，首次施法免伤。",
+                4 => "焚城对半径 2.5 格内至多 6 人造成三段各 280% 攻击力的法术伤害。灼烧持续 6 秒，每秒造成 35% 攻击力的法术伤害。锁费强化后增加一段，并获得 20% 最大生命护盾。",
+                _ => "点燃对半径 2 格内至多 5 人造成 500% 攻击力的法术伤害。灼烧持续 6 秒，每秒造成 20% 攻击力的法术伤害。升费可改变技能，锁费可强化当前形态。"
+            };
+            bool useGuideNote = items.Length == 0 && string.IsNullOrWhiteSpace(loadout?.Note) &&
+                !string.IsNullOrWhiteSpace(guide.Equipment);
+            string loadoutNote = useGuideNote ? guide.Equipment : loadout?.Note;
+            if (items.Length == 0 && string.IsNullOrWhiteSpace(loadoutNote)) loadoutNote = "这名角色没有固定推荐装备。";
+
+            float width = area.width - 20;
+            var style = new GUIStyle(Text(15, StartInk, TextAnchor.UpperLeft)) { wordWrap = true };
+            var skillContent = new GUIContent(skill ?? string.Empty);
+            var noteContent = new GUIContent(loadoutNote ?? string.Empty);
+            float skillHeight = style.CalcHeight(skillContent, width);
+            float noteHeight = string.IsNullOrWhiteSpace(loadoutNote) ? 0 : style.CalcHeight(noteContent, width);
+            var itemDescriptions = items.Select(key => new GUIContent(CampaignItemDescription(key))).ToArray();
+            float itemTextWidth = width - 47;
+            var itemHeights = itemDescriptions.Select(item => 34 + style.CalcHeight(item, itemTextWidth)).ToArray();
+            float total = skillHeight + 70 + itemHeights.Sum() + noteHeight;
+            lineupGuideCharacterScroll = ApprovedUi.BeginDragScrollView(area, lineupGuideCharacterScroll,
+                new Rect(0, 0, width, total));
+            try
+            {
+                StartLabel(new Rect(0, 0, width, 23), "技能", 16, StartGold, 650);
+                GUI.Label(new Rect(0, 25, width, skillHeight), skillContent, style);
+                float y = 38 + skillHeight;
+                StartLabel(new Rect(0, y, width, 23), useGuideNote ? "阵容配装说明" : "推荐配装", 16, StartGold, 650);
+                y += 26;
+                for (int i = 0; i < items.Length; i++)
+                {
+                    var tile = new Rect(0, y, width, itemHeights[i] - 3);
+                    Fill(tile, GuideRecess);
+                    DrawSupplyItem(new Rect(5, y + 6, 32, 32), items[i]);
+                    StartLabel(new Rect(43, y + 4, itemTextWidth, 25), FormationCampaignRun.ItemName(items[i]),
+                        15, StartInk, 650);
+                    GUI.Label(new Rect(43, y + 28, itemTextWidth, itemHeights[i] - 31), itemDescriptions[i], style);
+                    y += itemHeights[i];
+                }
+                if (noteHeight > 0)
+                    GUI.Label(new Rect(0, y + 4, width, noteHeight), noteContent, style);
+            }
+            finally { GUI.EndScrollView(); }
         }
 
         void DrawGuideWriting(Rect area, params (string title, string body)[] sections)

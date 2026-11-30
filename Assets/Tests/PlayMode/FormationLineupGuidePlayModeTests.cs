@@ -36,22 +36,33 @@ namespace YesterdayConvoy.Tests
             Assert.That(ReadField<string>(board, "lineupGuideViewed"), Is.EqualTo("snow-control"));
             yield return Capture("01-title-guide");
             var section = Controller.GetField("lineupGuideSection", PrivateInstance);
-            foreach (var (index, name) in new[] { (1, "01a-equipment"), (2, "01b-transition"), (3, "01c-operation") })
+            foreach (var (index, name) in new[] { (1, "01a-transition"), (2, "01b-operation") })
             {
                 section.SetValue(board, index);
                 yield return Capture(name);
             }
             section.SetValue(board, 0);
+            Invoke(board, "OpenLineupGuideCharacter", "M14");
+            Assert.That(ReadField<string>(board, "lineupGuideCharacter"), Is.EqualTo("M14"));
+            yield return Capture("01c-character-detail");
+            Invoke(board, "BackFromFormationLineupGuide");
+            Assert.That(ReadProperty<bool>(board, "FormationStartOverlayVisible"), Is.True);
+            Assert.That(ReadField<string>(board, "lineupGuideCharacter"), Is.Null.Or.Empty);
+            Invoke(board, "FocusLineupGuide", "endgame-amiya-prompts");
+            yield return Capture("01d-nine-population");
 
             var guideDraft = CallLibrary(library, "CreateDraft", (object)null);
             var draftType = guideDraft.GetType();
             draftType.GetField("Name").SetValue(guideDraft, "攻略回归演示");
             draftType.GetField("FinalCards").SetValue(guideDraft, new[] { "SLUG" });
             draftType.GetField("TransitionCards").SetValue(guideDraft, new[] { "M03" });
-            draftType.GetField("Equipment").SetValue(guideDraft, "成型主C使用远征行囊。");
+            draftType.GetField("Equipment").SetValue(guideDraft, "较早写下的配装备忘。");
+            SetGuideLoadout(guideDraft, "SLUG", "EE");
             draftType.GetField("Operation").SetValue(guideDraft, "等待足够的人口再切换。");
             Controller.GetField("lineupGuideDraft", PrivateInstance).SetValue(board, guideDraft);
             yield return Capture("02-title-editor");
+            Invoke(board, "SelectLineupEditorGearOwner", "SLUG");
+            yield return Capture("02b-role-loadout-editor");
 
             Assert.That(CallLibrary(library, "SaveCustom", guideDraft), Is.True);
             var guideId = (string)draftType.GetField("Id").GetValue(guideDraft);
@@ -102,6 +113,47 @@ namespace YesterdayConvoy.Tests
             Assert.That(board.MarketVisible, Is.True);
             yield return Capture("05-shop-two-recommendation-colors");
             Assert.That(board.BuyOffer(0).Success, Is.True, "The normal offer must remain purchasable after closing the guide.");
+
+            var owner = board.Shop.Bench.First(piece => piece.Id == offers[0]);
+            int slot = board.Session.Seats.FirstEmpty(true, board.Shop.PopulationCap);
+            if (!board.Session.Seats.InLineup(owner.Instance))
+                Assert.That(board.MovePiece(owner.Instance, true, slot).Success, Is.True);
+            SetGuideLoadout(guideDraft, FormationCampaignRules.Find(owner.Id).Id, "CF");
+            Assert.That(CallLibrary(library, "SaveCustom", guideDraft), Is.True);
+            board.Campaign.AddItem("C", false);
+            board.Campaign.AddItem("F", false);
+            int crystalCount = board.Campaign.Inventory.Count(item => item.Key == "C");
+            int terminalCount = board.Campaign.Inventory.Count(item => item.Key == "F");
+
+            Assert.That(Invoke(board, "FindFormationGuideCraft", 0, 0), Is.Not.Null, "The selected role has valid ingredients and a free slot.");
+            yield return null;
+            Assert.That(Invoke(board, "FormationGuideCraftHint"), Is.Not.Null);
+            yield return Capture("06-recommended-craft-hint");
+            Assert.That(Invoke(board, "OpenFormationGuideCraft"), Is.True);
+            Assert.That(ReadProperty<bool>(board, "EquipmentCombinationPending"), Is.True);
+            Assert.That(board.Campaign.Equipment(owner.Instance), Is.Empty);
+            yield return Capture("07-recommended-craft-confirm");
+            Assert.That(Invoke(board, "ConfirmFormationEquipmentCombination"), Is.True);
+            Assert.That(board.Campaign.Equipment(owner.Instance).Select(item => item.Key), Is.EqualTo(new[] { "CF" }));
+            Assert.That(board.Campaign.Inventory.Count(item => item.Key == "C"), Is.EqualTo(crystalCount - 1));
+            Assert.That(board.Campaign.Inventory.Count(item => item.Key == "F"), Is.EqualTo(terminalCount - 1));
+            Assert.That(Invoke(board, "ConfirmFormationEquipmentCombination"), Is.False);
+            board.Campaign.AddItem("C", false);
+            board.Campaign.AddItem("F", false);
+            Assert.That(Invoke(board, "FindFormationGuideCraft", 0, 0), Is.Null, "An already worn item must not be recommended a second time.");
+            yield return Capture("08-recommended-craft-equipped");
+        }
+
+        static void SetGuideLoadout(object guide, string id, string item)
+        {
+            var field = guide.GetType().GetField("Loadouts");
+            var elementType = field.FieldType.GetElementType();
+            var loadout = Activator.CreateInstance(elementType, nonPublic: true);
+            elementType.GetField("CardId").SetValue(loadout, id);
+            elementType.GetField("ItemKeys").SetValue(loadout, new[] { item });
+            var loadouts = Array.CreateInstance(elementType, 1);
+            loadouts.SetValue(loadout, 0);
+            field.SetValue(guide, loadouts);
         }
 
         static object Invoke(FormationBattleController board, string method, params object[] args) =>

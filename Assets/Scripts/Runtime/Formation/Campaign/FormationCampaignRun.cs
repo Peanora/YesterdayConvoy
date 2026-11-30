@@ -961,16 +961,19 @@ namespace YesterdayConvoy
         {Request("徽章匣 · 三选一",Shuffle(BadgeTraits).Where(t=>items.Count(x=>BadgeTrait(x.Key)==t)<2).Take(3).Select(t=>Option("徽章:"+t,t+"徽章","添加羁绊标签，占一格装备；无额外基础属性。",()=>AddItem("徽章:"+t))));}
         public static readonly string[] BadgeTraits={"整合","雪怪","泥岩","深池","萨卡兹","海嗣","连击","迅攻","复苏","爆破","提词","便车","剧场","接棒","同频","伊比利亚","蒸汽"};
         public ItemInstance AddItem(string key,bool countBudget=true)
+            => AddItemWithOwner(key, countBudget, 0);
+
+        ItemInstance AddItemWithOwner(string key, bool countBudget, int owner)
         {
             string badge=BadgeTrait(key);
             if(badge!=null)
             {
                 int count=badgeCounts.GetValueOrDefault(badge);
                 if(count>=2)
-                {var parts=key.Split(':');if(parts.Length>=3)return AddItem(parts[2],countBudget);RequestComponents("重复徽章拆解 · 基础装备自选",6);return null;}
+                {var parts=key.Split(':');if(parts.Length>=3)return AddItemWithOwner(parts[2],countBudget,owner);RequestComponents("重复徽章拆解 · 基础装备自选",6);return null;}
                 badgeCounts[badge]=count+1;
             }
-            var item=new ItemInstance{Instance=++sequence,Key=key};items.Add(item);if(countBudget){if(key.Length==1&&"ABCDEF".Contains(key))equipmentGranted++;else if(FormationCampaignRules.AllItems.Any(x=>x.Id==key))equipmentGranted+=2;}RefreshV08Economy();return item;
+            var item=new ItemInstance{Instance=++sequence,Key=key,Owner=owner};items.Add(item);if(countBudget){if(key.Length==1&&"ABCDEF".Contains(key))equipmentGranted++;else if(FormationCampaignRules.AllItems.Any(x=>x.Id==key))equipmentGranted+=2;}RefreshV08Economy();return item;
         }
         public static string BadgeTrait(string key)=>key!=null&&key.StartsWith("徽章:")?key.Split(':')[1]:null;
         public static string ItemName(string key)=>key.StartsWith("徽章:")?key.Split(':')[1]+"徽章":key=="复制器"?"完美复制器":FormationCampaignRules.FindRecord(key)?.Name??key;
@@ -995,11 +998,15 @@ namespace YesterdayConvoy
             item = items.Find(x => x.Instance == itemInstance);
             var piece = shop.Bench.FirstOrDefault(x => x.Instance == pieceInstance);
             if (item == null || piece == null) return Fail("角色或装备不存在");
-            if (item.Key.EndsWith("宝石") || item.Key == "复制器") return Fail("此道具不能装备");
-            if (item.Owner == pieceInstance) return Ok("装备保持原位");
-            var equipped = Equipment(pieceInstance);
+            return ValidateWear(piece, item.Key, item.Owner == pieceInstance);
+        }
+
+        ShopTrialModel.Result ValidateWear(ShopTrialModel.Piece piece, string key, bool alreadyWorn = false)
+        {
+            if (key.EndsWith("宝石") || key == "复制器") return Fail("此道具不能装备");
+            if (alreadyWorn) return Ok("装备保持原位");
+            var equipped = Equipment(piece.Instance);
             if (equipped.Count >= 3) return Fail("每名角色最多三件装备");
-            string key = item.Key;
             string badge = BadgeTrait(key);
             if (badge != null && (HasNativeTrait(piece.Id, badge) || equipped.Any(x => BadgeTrait(x.Key) != null)))
                 return Fail("已有该标签或已装备徽章");
@@ -1012,6 +1019,49 @@ namespace YesterdayConvoy
 
         internal ShopTrialModel.Result PreviewCombination(int a,int b,out string key)
             => ValidateCombination(items.Find(i=>i.Instance==a),items.Find(i=>i.Instance==b),out key);
+
+        internal ShopTrialModel.Result PreviewCombineAndEquip(int firstItemInstance, int secondItemInstance,
+            int pieceInstance, string expectedItemKey) =>
+            ValidateCombineAndEquip(firstItemInstance, secondItemInstance, pieceInstance, expectedItemKey,
+                out _, out _, out _);
+
+        internal ShopTrialModel.Result CombineAndEquip(int firstItemInstance, int secondItemInstance,
+            int pieceInstance, string expectedItemKey, out int equippedItemInstance)
+        {
+            equippedItemInstance = 0;
+            var validation = ValidateCombineAndEquip(firstItemInstance, secondItemInstance, pieceInstance,
+                expectedItemKey, out var first, out var second, out var key);
+            if (!validation.Success) return validation;
+
+            items.Remove(first);
+            items.Remove(second);
+            var equipped = AddItemWithOwner(key, countBudget: false, owner: pieceInstance);
+            equippedItemInstance = equipped.Instance;
+            return new ShopTrialModel.Result
+            {
+                Success = true, Message = $"已合成并装备：{equipped.Name}",
+                Id = equipped.Key, Instance = equipped.Instance
+            };
+        }
+
+        ShopTrialModel.Result ValidateCombineAndEquip(int firstItemInstance, int secondItemInstance,
+            int pieceInstance, string expectedItemKey, out ItemInstance first, out ItemInstance second, out string key)
+        {
+            first = second = null;
+            key = null;
+            if (V08BattleLocked || Finished || NodeSettled || OpeningRewardsPending)
+                return Fail("仅可在整备期间合成并装备");
+
+            first = items.Find(item => item.Instance == firstItemInstance);
+            second = items.Find(item => item.Instance == secondItemInstance);
+            var combination = ValidateCombination(first, second, out key);
+            if (!combination.Success) return combination;
+            if (first.Owner != 0 || second.Owner != 0) return Fail("请使用装备栏内未穿戴的材料");
+            if (key != expectedItemKey) return Fail("合成结果已变化，请重新选择");
+
+            var piece = shop.Bench.FirstOrDefault(item => item.Instance == pieceInstance);
+            return piece == null ? Fail("目标角色已离开队伍") : ValidateWear(piece, key);
+        }
 
         public ShopTrialModel.Result Combine(int a,int b)
         {

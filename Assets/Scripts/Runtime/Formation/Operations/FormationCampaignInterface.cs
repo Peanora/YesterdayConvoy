@@ -97,6 +97,7 @@ namespace YesterdayConvoy
         void CloseCampaignPanels()
         {
             CloseFormationLineupGuide();
+            campaignInventoryRecommendedCraft = null;
             campaignInventoryOpen=campaignRouteOpen=campaignScoutingOpen=campaignRewardChoiceOpen=campaignResultSummaryOpen=false;
             CloseFormationTacticalDecisions();
             FormationStrategyHistoryOpen=false;
@@ -235,7 +236,19 @@ namespace YesterdayConvoy
                 DrawSupplyItem(new Rect(6,row.y+3,36,36),item.Key);
                 CampaignLabel(new Rect(51,row.y+10,223,29),item.Name,13,true);
                 if(Button(new Rect(280,row.y+6,107,30),campaignSelectedItem==item.Instance?"已选第一件":"选择"))
-                {if(campaignSelectedItem==0||campaignSelectedItem==item.Instance){campaignSelectedItem=item.Instance;campaignCombineItem=0;}else campaignCombineItem=item.Instance;}
+                {
+                    if (campaignSelectedItem == 0 || campaignSelectedItem == item.Instance)
+                    {
+                        campaignSelectedItem = item.Instance;
+                        campaignCombineItem = 0;
+                        campaignInventoryRecommendedCraft = null;
+                    }
+                    else
+                    {
+                        campaignCombineItem = item.Instance;
+                        campaignInventoryRecommendedCraft = FindFormationGuideCraft(campaignSelectedItem, campaignCombineItem);
+                    }
+                }
             }
             GUI.EndScrollView();
             var units=Shop.Bench.OrderByDescending(p=>Session.Seats.InLineup(p.Instance)).ThenBy(p=>p.Instance).ToArray();
@@ -257,11 +270,21 @@ namespace YesterdayConvoy
                 }
             }
             GUI.EndScrollView();
-            var first=Campaign.AllEquipment.FirstOrDefault(x=>x.Instance==campaignSelectedItem);
-            var second=Campaign.AllEquipment.FirstOrDefault(x=>x.Instance==campaignCombineItem);
+            var first=inventory.FirstOrDefault(x=>x.Instance==campaignSelectedItem);
+            var second=inventory.FirstOrDefault(x=>x.Instance==campaignCombineItem);
             CampaignLabel(new Rect(r.x+22,r.yMax-84,670,62),first==null?"基础件：A 钢刃 / B 弹簧 / C 晶片 / D 护甲板 / E 生命核心 / F 战术终端":first.Name+"："+CampaignItemDescription(first.Key)+(second==null?"":"\n第二件："+second.Name),12);
-            if(Button(new Rect(r.xMax-218,r.yMax-78,190,34),"合成所选两件",first!=null&&second!=null))
-            {CampaignAction(Campaign.Combine(first.Instance,second.Instance));campaignSelectedItem=campaignCombineItem=0;}
+            var recommended = campaignInventoryRecommendedCraft is { } pending &&
+                pending.First == campaignSelectedItem && pending.Second == campaignCombineItem
+                ? campaignInventoryRecommendedCraft : null;
+            var label = recommended is { } craft ? "合成并装备 · " + craft.OwnerName : "合成所选两件";
+            if (Button(new Rect(r.xMax-226,r.yMax-78,198,34), label, first != null && second != null))
+            {
+                CampaignAction(recommended is { } chosen ? ApplyFormationGuideCraft(chosen, out _) :
+                    Campaign.Combine(first.Instance, second.Instance));
+                campaignSelectedItem = campaignCombineItem = 0;
+                campaignInventoryRecommendedCraft = null;
+                guideCraftFrame = -1;
+            }
             if(Button(new Rect(r.xMax-218,r.yMax-39,190,25),"清空选择"))campaignSelectedItem=campaignCombineItem=0;
         }
         string CampaignItemDescription(string key)

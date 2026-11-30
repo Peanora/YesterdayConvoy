@@ -92,6 +92,43 @@ namespace YesterdayConvoy.Tests
         }
 
         [Test]
+        public void LegacyNotesAndStructuredRoleLoadoutsRoundTripTogether()
+        {
+            var save = new MemorySave
+            {
+                Json = "{\"SelectedId\":\"legacy\",\"Custom\":[{\"Id\":\"legacy\",\"Name\":\"早期自编\"," +
+                    "\"FinalCards\":[\"CARD_M11\"],\"TransitionCards\":[\"B01\"],\"Equipment\":\"保留旧配装备忘\"}]}"
+            };
+            var library = save.Open();
+            var draft = Call(library, "CreateDraft", Call(library, "Find", "legacy"));
+            Assert.That(Read<string>(draft, "Equipment"), Is.EqualTo("保留旧配装备忘"));
+
+            var gearField = draft.GetType().GetField("Loadouts");
+            var elementType = gearField.FieldType.GetElementType();
+            var items = Array.CreateInstance(elementType, 2);
+            var active = Activator.CreateInstance(elementType, nonPublic: true);
+            Write(active, "CardId", "CARD_M11");
+            Write(active, "ItemKeys", new[] { "读秒手册", "CF", "徽章:同频:E", "徽章:连击", "AA" });
+            Write(active, "Note", "角色自己的装备说明");
+            items.SetValue(active, 0);
+            var removed = Activator.CreateInstance(elementType, nonPublic: true);
+            Write(removed, "CardId", "M14");
+            Write(removed, "ItemKeys", new[] { "AF" });
+            items.SetValue(removed, 1);
+            gearField.SetValue(draft, items);
+
+            Assert.That(Call(library, "SaveCustom", draft), Is.True);
+            library = save.Open();
+            var restored = Call(library, "Find", "legacy");
+            var loadout = Read<Array>(restored, "Loadouts").Cast<object>().Single();
+            Assert.That(Selected(library), Is.EqualTo("legacy"));
+            Assert.That(Read<string>(restored, "Equipment"), Is.EqualTo("保留旧配装备忘"));
+            Assert.That(Read<string>(loadout, "CardId"), Is.EqualTo("M11"));
+            Assert.That(Read<string[]>(loadout, "ItemKeys"), Is.EqualTo(new[] { "CF", "徽章:同频", "AA" }));
+            Assert.That(Read<string>(loadout, "Note"), Is.EqualTo("角色自己的装备说明"));
+        }
+
+        [Test]
         public void RecommendationsResolveAliasesPreferFinalAndStayDisabledAfterReload()
         {
             var save = new MemorySave();

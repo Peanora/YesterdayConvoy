@@ -14,7 +14,7 @@ namespace YesterdayConvoy
         };
         static readonly Rect RewardChoiceRect = new Rect(1104, 88, 94, 22);
         static readonly Rect RewardPageRect = new Rect(1104, 116, 94, 22);
-        static readonly Rect EquipmentCombinationRect = new Rect(854, 223, 330, 197);
+        static readonly Rect EquipmentCombinationRect = new Rect(854, 223, 330, 218);
         const float EquipmentTileWidth = 47, EquipmentTileHeight = 44, EquipmentTilePitch = 50;
         const float EquipmentRailRight = 1253;
         const int EquipmentRows = 6, EquipmentColumnsPerPage = 14, EquipmentPageCapacity = EquipmentRows * EquipmentColumnsPerPage;
@@ -141,7 +141,7 @@ namespace YesterdayConvoy
         bool FormationSupplyBlocksPoint(Vector2 point) => Campaign != null &&
             (Campaign.PendingRewardChoices>0 && RewardChoiceRect.Contains(point) ||
              GroundRewardPages>1 && RewardPageRect.Contains(point) ||
-             EquipmentTileAt(point)!=null || EquipmentPageCount > 1 && EquipmentPageRect.Contains(point) ||
+             FormationGuideCraftBlocksPoint(point) || EquipmentTileAt(point)!=null || EquipmentPageCount > 1 && EquipmentPageRect.Contains(point) ||
              FormationEquipmentDetailsRect.Contains(point) ||
              EquipmentCombinationPending && EquipmentCombinationRect.Contains(point) ||
              rewardHistoryOpen && RewardHistoryRect.Contains(point));
@@ -210,6 +210,7 @@ namespace YesterdayConvoy
         {
             bool handled = equipmentPressedItem > 0 || EquipmentCombinationPending;
             equipmentPressedItem = equipmentCombinationFirst = equipmentCombinationSecond = 0;
+            equipmentRecommendedCombination = null;
             equipmentDragging = false;
             equipmentTransfer = null;
             return handled;
@@ -271,6 +272,7 @@ namespace YesterdayConvoy
                 {
                     equipmentCombinationFirst = source;
                     equipmentCombinationSecond = target.Instance;
+                    equipmentRecommendedCombination = FindFormationGuideCraft(source, target.Instance);
                 }
                 else if (dragged)
                 {
@@ -316,9 +318,24 @@ namespace YesterdayConvoy
                 CancelFormationEquipmentInteraction();
                 return false;
             }
-            var result = Campaign.Combine(equipmentCombinationFirst,equipmentCombinationSecond);
+            var recommended = equipmentRecommendedCombination;
+            int equipped = 0;
+            var result = recommended is { } craft
+                ? ApplyFormationGuideCraft(craft, out equipped)
+                : Campaign.Combine(equipmentCombinationFirst, equipmentCombinationSecond);
             CancelFormationEquipmentInteraction();
             CampaignAction(result);
+            guideCraftFrame = -1;
+
+            if (result.Success && recommended is { } worn)
+            {
+                var item = Campaign.Equipment(worn.Owner).FirstOrDefault(entry => entry.Instance == equipped);
+                if (item != null)
+                {
+                    equipmentPointer = EquipmentCombinationRect.center - EquipmentCarryOffset;
+                    StartEquipmentTransfer(item, worn.Owner, true, null);
+                }
+            }
             return result.Success;
         }
 
@@ -502,6 +519,7 @@ namespace YesterdayConvoy
                 GUI.color = previous;
                 GUI.Label(slot,new GUIContent(string.Empty,item.Name),GUIStyle.none);
             }
+            DrawFormationGuideCraftHint();
         }
 
         void DrawFormationEquipmentOverlay()
@@ -510,7 +528,8 @@ namespace YesterdayConvoy
             if (EquipmentCombinationPending)
             {
                 if (PreviewEquipmentPair(equipmentCombinationFirst,equipmentCombinationSecond,out string key))
-                    DrawEquipmentCombination(key,equipmentCombinationFirst,equipmentCombinationSecond,true);
+                    DrawEquipmentCombination(key, equipmentCombinationFirst, equipmentCombinationSecond, true,
+                        equipmentRecommendedCombination);
                 else CancelFormationEquipmentInteraction();
                 return;
             }
@@ -526,7 +545,8 @@ namespace YesterdayConvoy
             if (source == null) return;
             var target = EquipmentTileAt(equipmentPointer);
             if (target != null && PreviewEquipmentPair(source.Instance, target.Instance, out string combined))
-                DrawEquipmentCombination(combined, source.Instance, target.Instance, false);
+                DrawEquipmentCombination(combined, source.Instance, target.Instance, false,
+                    FindFormationGuideCraft(source.Instance, target.Instance));
             else
             {
                 var hover = FormationEquipmentHover;
@@ -730,7 +750,7 @@ namespace YesterdayConvoy
             finally { EndFormationDetailReveal(previous); }
         }
 
-        void DrawEquipmentCombination(string key,int first,int second,bool confirm)
+        void DrawEquipmentCombination(string key, int first, int second, bool confirm, GuideCraft? recommended)
         {
             var r = EquipmentCombinationRect;
             var inventory = Campaign.Inventory;
@@ -744,11 +764,16 @@ namespace YesterdayConvoy
             Fill(new Rect(r.x+14,r.y+60,r.width-28,1),OperationsEdge);
             var text = TraitText(13,OperationsInk,false,TextAnchor.UpperLeft);
             text.wordWrap = true;
-            GUI.Label(new Rect(r.x+14,r.y+69,r.width-28,83),CampaignItemDescription(key),text);
+            GUI.Label(new Rect(r.x+14,r.y+69,r.width-28,recommended.HasValue ? 86 : 104),CampaignItemDescription(key),text);
+            if (recommended is { } craft)
+                TraitLabel(new Rect(r.x + 14, r.y + 158, r.width - 28, 19),
+                    "推荐穿戴  " + craft.OwnerName, 13, EquipmentReady, true);
             if (!confirm) return;
             if (OperationsButton(new Rect(r.x+95,r.yMax-36,94,26),"取消"))
                 CancelFormationEquipmentInteraction();
-            if (EconomyButton(new Rect(r.x+198,r.yMax-36,117,26),"确认合成","消耗这两件装备",
+            if (EconomyButton(new Rect(r.x+198,r.yMax-36,117,26),
+                recommended.HasValue ? "合成并装备" : "确认合成",
+                recommended.HasValue ? "消耗散件并装备给推荐角色" : "消耗这两件装备",
                 OperationsGold,OperationsSurface,13))
                 ConfirmFormationEquipmentCombination();
         }

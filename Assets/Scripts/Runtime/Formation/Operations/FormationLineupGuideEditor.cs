@@ -10,13 +10,10 @@ namespace YesterdayConvoy
         static readonly Color LineupEditorRow = new Color32(31, 46, 57, 255);
         static readonly FormationCampaignRules.UnitDefinition[] LineupEditorUnits = FormationCampaignRules.AllUnits
             .OrderBy(unit => unit.Cost).ThenBy(unit => unit.Name, StringComparer.Ordinal).ToArray();
-        static readonly (string Name, string Detail)[] LineupEditorEquipment = FormationCampaignRules.AllItems
-            .Select(item => (item.Name, string.Join(" + ", item.Recipe.Select(code =>
-                FormationCampaignRules.AllComponents.FirstOrDefault(component => component.Id == code.ToString())?.Name
-                    ?? code.ToString()))))
-            .Concat(FormationCampaignRules.AllComponents.Select(item => (item.Name, item.Effect)))
-            .Concat(FormationCampaignRules.AllPopulationItems.Select(item => (item.Name, item.Recipe)))
-            .Concat(FormationCampaignRun.BadgeTraits.Select(trait => (trait + "徽章", "转职装备")))
+        static readonly string[] LineupEditorEquipment = FormationCampaignRules.AllItems.Select(item => item.Id)
+            .Concat(FormationCampaignRules.AllComponents.Select(item => item.Id))
+            .Concat(FormationCampaignRules.AllPopulationItems.Select(item => item.Id))
+            .Concat(FormationCampaignRun.BadgeTraits.Select(trait => "徽章:" + trait))
             .ToArray();
 
         FormationLineupGuide lineupEditorActiveDraft;
@@ -30,6 +27,7 @@ namespace YesterdayConvoy
         string lineupEditorError = string.Empty;
         bool lineupEditorTransition;
         bool lineupEditorPickingGear;
+        string lineupEditorGearOwner;
 
         void DrawLineupGuideEditor(Rect area)
         {
@@ -46,6 +44,7 @@ namespace YesterdayConvoy
                 lineupEditorError = string.Empty;
                 lineupEditorTransition = false;
                 lineupEditorPickingGear = false;
+                lineupEditorGearOwner = null;
             }
 
             Fill(area, StartBackground);
@@ -150,7 +149,11 @@ namespace YesterdayConvoy
                 Fill(new Rect(row.x, row.y + 3, 3, 24), carry ? StartGold : StartLine);
                 StartLabel(new Rect(13, y, 54, 30), carry ? "主C" : $"{unit?.Cost ?? 0}费", 14,
                     carry ? StartGold : StartMuted, 650);
-                StartLabel(new Rect(65, y, width - 181, 30), unit?.Name ?? cards[index], 15, StartInk);
+                var character = new Rect(65, y, width - 181, 30);
+                bool hover = character.Contains(Event.current.mousePosition);
+                StartLabel(character, unit?.Name ?? cards[index], 15, hover ? StartGold : StartInk);
+                if (GUI.Button(character, new GUIContent(string.Empty, "为该角色配置推荐装备"), GUIStyle.none))
+                    SelectLineupEditorGearOwner(cards[index]);
                 int target = index;
                 if (StartButton(new Rect(width - 106, y + 1, 30, 28), "↑", index > 0)) target--;
                 if (StartButton(new Rect(width - 72, y + 1, 30, 28), "↓", index < cards.Length - 1)) target++;
@@ -215,61 +218,114 @@ namespace YesterdayConvoy
 
             float x = panel.x + 12;
             float width = panel.width - 24;
-            StartLabel(new Rect(x, panel.y + 10, width - 150, 32), "攻略内容", 18, StartGold, 650);
-            if (StartButton(new Rect(x + width - 132, panel.y + 10, 132, 32), "插入装备名称"))
+            StartLabel(new Rect(x, panel.y + 10, width - 162, 32), "攻略内容", 18, StartGold, 650);
+            string firstCard = draft.FinalCards.Concat(draft.TransitionCards).FirstOrDefault();
+            if (StartButton(new Rect(x + width - 149, panel.y + 10, 149, 32), "编辑角色装备", firstCard != null))
             {
-                lineupEditorGearScroll = Vector2.zero;
-                lineupEditorPickingGear = true;
+                SelectLineupEditorGearOwner(firstCard);
                 return;
             }
 
             var notes = new Rect(x, panel.y + 53, width, panel.height - 65);
             float contentWidth = notes.width - 18;
-            float gearHeight = LineupEditorTextHeight(draft.Equipment, contentWidth);
+            bool hasLegacyNote = !string.IsNullOrWhiteSpace(draft.Equipment);
+            float legacyHeight = hasLegacyNote ? LineupEditorTextHeight(draft.Equipment, contentWidth) + 35 : 0;
             float transitionHeight = LineupEditorTextHeight(draft.Transition, contentWidth);
             float operationHeight = LineupEditorTextHeight(draft.Operation, contentWidth);
             float positionHeight = LineupEditorTextHeight(draft.Positioning, contentWidth);
             float stepHeight = LineupEditorTextHeight(draft.NextSteps, contentWidth);
-            float height = gearHeight + transitionHeight + operationHeight + positionHeight + stepHeight + 5 * 35;
+            float height = transitionHeight + operationHeight + positionHeight + stepHeight + 4 * 35 + legacyHeight;
             lineupEditorNotesScroll = GUI.BeginScrollView(notes, lineupEditorNotesScroll,
                 new Rect(0, 0, contentWidth, height), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
             float y = 0;
-            draft.Equipment = LineupEditorNote(ref y, contentWidth, gearHeight, "装备搭配", draft.Equipment);
             draft.Transition = LineupEditorNote(ref y, contentWidth, transitionHeight, "过渡换人", draft.Transition);
             draft.Operation = LineupEditorNote(ref y, contentWidth, operationHeight, "运营思路", draft.Operation);
             draft.Positioning = LineupEditorNote(ref y, contentWidth, positionHeight, "站位与搭档", draft.Positioning);
             draft.NextSteps = LineupEditorNote(ref y, contentWidth, stepHeight, "适用局势与转阵", draft.NextSteps);
+            if (hasLegacyNote)
+                draft.Equipment = LineupEditorNote(ref y, contentWidth, legacyHeight - 35, "通用配装备忘", draft.Equipment);
             GUI.EndScrollView();
+        }
+
+        void SelectLineupEditorGearOwner(string cardId)
+        {
+            lineupEditorGearOwner = cardId;
+            lineupEditorGearScroll = Vector2.zero;
+            lineupEditorPickingGear = true;
         }
 
         void DrawLineupEditorGear(Rect panel, FormationLineupGuide draft)
         {
+            var roster = draft.FinalCards.Concat(draft.TransitionCards).Distinct().ToArray();
+            if (roster.Length == 0)
+            {
+                lineupEditorPickingGear = false;
+                return;
+            }
+            int index = Mathf.Max(0, Array.IndexOf(roster, lineupEditorGearOwner));
             float x = panel.x + 12;
             float width = panel.width - 24;
-            StartLabel(new Rect(x, panel.y + 10, width - 120, 32), "点选装备，插入到搭配说明", 17, StartGold, 650);
-            if (StartButton(new Rect(x + width - 92, panel.y + 10, 92, 32), "完成"))
+            float y = panel.y + 10;
+            if (StartButton(new Rect(x, y, 28, 32), "‹", index > 0))
+                SelectLineupEditorGearOwner(roster[--index]);
+            if (StartButton(new Rect(x + 33, y, 28, 32), "›", index + 1 < roster.Length))
+                SelectLineupEditorGearOwner(roster[++index]);
+            var unit = FormationCampaignRules.Find(roster[index]);
+            StartLabel(new Rect(x + 73, y, width - 172, 32), unit.Name + " · 推荐装备", 17, StartGold, 650);
+            if (StartButton(new Rect(x + width - 92, y, 92, 32), "完成"))
             {
                 lineupEditorPickingGear = false;
                 return;
             }
 
-            draft.Equipment = LineupEditorInput(new Rect(x, panel.y + 50, width, 86), draft.Equipment,
-                FormationLineupGuideLibrary.MaxTextLength, "可直接填写装备的使用者与取舍", multiline: true);
-            var picker = new Rect(x, panel.y + 144, width, panel.height - 156);
+            var loadout = draft.LoadoutFor(unit.Id);
+            if (loadout == null)
+            {
+                loadout = new FormationGuideLoadout { CardId = unit.Id };
+                draft.Loadouts = draft.Loadouts.Append(loadout).ToArray();
+            }
+            float slotWidth = (width - 12) / 3;
+            for (int slot = 0; slot < 3; slot++)
+            {
+                var rect = new Rect(x + slot * (slotWidth + 6), y + 42, slotWidth, 39);
+                if (slot >= loadout.ItemKeys.Length)
+                {
+                    Fill(rect, LineupEditorField);
+                    StartLabel(rect, "空槽", 13, StartMuted, alignment: TextAnchor.MiddleCenter);
+                    continue;
+                }
+                string key = loadout.ItemKeys[slot];
+                Fill(rect, LineupEditorRow);
+                DrawSupplyItem(new Rect(rect.x + 5, rect.y + 4, 31, 31), key);
+                StartLabel(new Rect(rect.x + 41, rect.y, rect.width - 75, rect.height),
+                    FormationCampaignRun.ItemName(key), 13, StartInk);
+                if (StartButton(new Rect(rect.xMax - 28, rect.y + 5, 23, 29), "×"))
+                    loadout.ItemKeys = loadout.ItemKeys.Where((_, at) => at != slot).ToArray();
+            }
+            loadout.Note = LineupEditorInput(new Rect(x, y + 91, width, 54), loadout.Note,
+                FormationLineupGuideLibrary.MaxTextLength, "填写本角色的配装取舍", multiline: true);
+
+            var picker = new Rect(x, y + 155, width, panel.yMax - y - 166);
             float contentWidth = picker.width - 18;
-            const int rowHeight = 35;
+            const int rowHeight = 33;
             lineupEditorGearScroll = GUI.BeginScrollView(picker, lineupEditorGearScroll,
                 new Rect(0, 0, contentWidth, rowHeight * LineupEditorEquipment.Length), false, false,
                 GUIStyle.none, GUI.skin.verticalScrollbar);
             for (int i = 0; i < LineupEditorEquipment.Length; i++)
             {
-                var item = LineupEditorEquipment[i];
-                float y = i * rowHeight;
-                StartLabel(new Rect(147, y, contentWidth - 151, 32), item.Detail, 14, StartMuted);
-                string separator = draft.Equipment.Length == 0 ? string.Empty : "、";
-                bool room = draft.Equipment.Length + separator.Length + item.Name.Length <= FormationLineupGuideLibrary.MaxTextLength;
-                if (StartButton(new Rect(0, y, 136, 31), item.Name, room))
-                    draft.Equipment += separator + item.Name;
+                string key = LineupEditorEquipment[i];
+                float row = i * rowHeight;
+                string badge = FormationCampaignRun.BadgeTrait(key);
+                bool allowed = loadout.ItemKeys.Length < 3 && !loadout.ItemKeys.Contains(key) &&
+                    (badge == null || !unit.Factions.Contains(badge) && !unit.Styles.Contains(badge) &&
+                        !loadout.ItemKeys.Any(item => FormationCampaignRun.BadgeTrait(item) != null));
+                DrawSupplyItem(new Rect(2, row + 2, 27, 27), key);
+                if (StartButton(new Rect(34, row, 123, 30), FormationCampaignRun.ItemName(key), allowed))
+                    loadout.ItemKeys = loadout.ItemKeys.Append(key).ToArray();
+                string description = CampaignItemDescription(key) ?? string.Empty;
+                int newline = description.IndexOf('\n');
+                if (newline >= 0) description = description.Substring(0, newline);
+                StartLabel(new Rect(169, row, contentWidth - 173, 31), description, 12, StartMuted);
             }
             GUI.EndScrollView();
         }

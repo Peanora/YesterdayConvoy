@@ -343,6 +343,121 @@ namespace YesterdayConvoy.Tests
             var gem=run.AddItem("蓝宝石");var armor=run.AddItem("D");Assert.That(run.Combine(gem.Instance,armor.Instance).Success,Is.True);
             Assert.That(run.AllEquipment.Any(i=>i.Key=="徽章:接棒:D"),Is.True);Assert.That(run.AllEquipment.Any(i=>i.Instance==gem.Instance||i.Instance==armor.Instance),Is.False);
         }
+
+        [Test]
+        public void GuidedCraftPreviewIsReadOnlyAndConfirmationDirectlyFillsEquipmentSlot()
+        {
+            var run = GuidedCraftFixture(out int target);
+            var blade = run.AddItem("A");
+            var spring = run.AddItem("B");
+            int beforeCount = run.AllEquipment.Count;
+
+            Assert.That(InvokeGuidedCraft(run, "PreviewCombineAndEquip", blade.Instance, spring.Instance, target, "AB").Success,
+                Is.True);
+            Assert.That(run.AllEquipment.Count, Is.EqualTo(beforeCount));
+            Assert.That(run.Equipment(target), Is.Empty);
+
+            object[] request = { blade.Instance, spring.Instance, target, "AB", 0 };
+            var crafted = InvokeGuidedCraft(run, "CombineAndEquip", request);
+            Assert.That(crafted.Success, Is.True);
+            Assert.That(crafted.Id, Is.EqualTo("AB"));
+            Assert.That(request[4], Is.EqualTo(crafted.Instance));
+            Assert.That(run.AllEquipment.Count, Is.EqualTo(beforeCount - 1));
+            Assert.That(run.Equipment(target).Single().Instance, Is.EqualTo(crafted.Instance));
+            Assert.That(run.AllEquipment.Any(item => item.Instance == blade.Instance || item.Instance == spring.Instance),
+                Is.False);
+
+            Assert.That(InvokeGuidedCraft(run, "CombineAndEquip", request).Success, Is.False);
+            Assert.That(request[4], Is.Zero);
+            Assert.That(run.Equipment(target).Single().Instance, Is.EqualTo(crafted.Instance));
+        }
+
+        [TestCase("sold")]
+        [TestCase("full")]
+        [TestCase("duplicate")]
+        [TestCase("worn material")]
+        [TestCase("wrong recipe")]
+        [TestCase("same ingredient")]
+        [TestCase("native badge")]
+        [TestCase("already wearing a badge")]
+        [TestCase("pending choice")]
+        [TestCase("battle locked")]
+        public void GuidedCraftRejectionLeavesInventoryAndEquipmentUnchanged(string condition)
+        {
+            var run = GuidedCraftFixture(out int target, resolveChoices: condition != "pending choice");
+            var first = run.AddItem("A");
+            var second = run.AddItem("B");
+            string expected = "AB";
+            void Equip(string key) => Assert.That(run.Equip(run.AddItem(key).Instance, target).Success, Is.True);
+
+            switch (condition)
+            {
+                case "sold": Assert.That(run.Shop.Sell(target).Success, Is.True); break;
+                case "full": Equip("AA"); Equip("BD"); Equip("FF"); break;
+                case "duplicate": Equip("AB"); break;
+                case "worn material": Assert.That(run.Equip(first.Instance, target).Success, Is.True); break;
+                case "wrong recipe": expected = "CF"; break;
+                case "same ingredient": second = first; expected = "AA"; break;
+                case "native badge":
+                    second = run.AddItem("赤宝石");
+                    expected = "徽章:整合:A";
+                    break;
+                case "already wearing a badge":
+                    Equip("徽章:迅攻");
+                    second = run.AddItem("蓝宝石");
+                    expected = "徽章:连击:A";
+                    break;
+                case "battle locked": run.LockBattleLineup(); break;
+            }
+
+            var before = run.AllEquipment.Select(item => (item.Instance, item.Key, item.Owner)).ToArray();
+            int gold = run.Shop.Gold, population = run.Shop.PopulationCap;
+            Assert.That(InvokeGuidedCraft(run, "PreviewCombineAndEquip",
+                first.Instance, second.Instance, target, expected).Success, Is.False);
+            object[] request = { first.Instance, second.Instance, target, expected, 0 };
+            Assert.That(InvokeGuidedCraft(run, "CombineAndEquip", request).Success, Is.False);
+            Assert.That(request[4], Is.Zero);
+            Assert.That(run.AllEquipment.Select(item => (item.Instance, item.Key, item.Owner)), Is.EqualTo(before));
+            Assert.That(run.Shop.Gold, Is.EqualTo(gold));
+            Assert.That(run.Shop.PopulationCap, Is.EqualTo(population));
+        }
+
+        [Test]
+        public void GuidedCraftCompletesCrownBonusOnceWithoutAnIntermediateInventoryItem()
+        {
+            var run = GuidedCraftFixture(out int target);
+            Assert.That(run.Equip(run.AddItem("CROWN").Instance, target).Success, Is.True);
+            Assert.That(run.Equip(run.AddItem("AEGIS").Instance, target).Success, Is.True);
+            int oldGold = run.Shop.Gold, oldPopulation = run.Shop.PopulationCap;
+            var red = run.AddItem("赤宝石");
+            var blue = run.AddItem("蓝宝石");
+
+            object[] request = { red.Instance, blue.Instance, target, "CLOAK", 0 };
+            var result = InvokeGuidedCraft(run, "CombineAndEquip", request);
+            Assert.That(result.Success, Is.True);
+            Assert.That(run.Equipment(target).Count, Is.EqualTo(3));
+            Assert.That(run.Inventory.Any(item => item.Instance == result.Instance), Is.False);
+            Assert.That(run.Shop.PopulationCap, Is.EqualTo(oldPopulation + 1));
+            Assert.That(run.Shop.Gold, Is.EqualTo(oldGold + 300));
+            Assert.That(InvokeGuidedCraft(run, "CombineAndEquip", request).Success, Is.False);
+            Assert.That(run.Shop.Gold, Is.EqualTo(oldGold + 300));
+        }
+
+        static FormationCampaignRun GuidedCraftFixture(out int target, bool resolveChoices = true)
+        {
+            var shop = Shop(29);
+            var run = new FormationCampaignRun(shop, 29);
+            if (resolveChoices) ResolveChoices(run);
+            shop.Preset(new[] { new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("M17").CardId, Star = 1 } },
+                Array.Empty<string>(), 3, 0, 8);
+            target = shop.Bench.Single().Instance;
+            return run;
+        }
+
+        static ShopTrialModel.Result InvokeGuidedCraft(FormationCampaignRun run, string name, params object[] arguments) =>
+            (ShopTrialModel.Result)typeof(FormationCampaignRun).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(run, arguments);
+
         [Test]
         public void TwentyBattleSettlementsAndThreeSuppliesCompleteOneChallengeWithoutReplayRewards()
         {

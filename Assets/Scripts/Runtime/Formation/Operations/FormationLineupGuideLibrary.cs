@@ -12,11 +12,36 @@ namespace YesterdayConvoy
         public string Name;
         public string[] FinalCards = Array.Empty<string>();
         public string[] TransitionCards = Array.Empty<string>();
+        public FormationGuideLoadout[] Loadouts = Array.Empty<FormationGuideLoadout>();
         public string Equipment;
         public string Transition;
         public string Operation;
         public string NextSteps;
         public string Positioning;
+
+        internal FormationGuideLoadout LoadoutFor(string cardId) =>
+            Loadouts?.FirstOrDefault(loadout => loadout?.CardId == cardId);
+    }
+
+    [Serializable]
+    internal sealed class FormationGuideLoadout
+    {
+        public string CardId;
+        public string[] ItemKeys = Array.Empty<string>();
+        public string Note;
+
+        internal static string NormalizeItemKey(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key)) return null;
+            key = key.Trim();
+            string trait = FormationCampaignRun.BadgeTrait(key);
+            if (trait != null)
+                return FormationCampaignRun.BadgeTraits.Contains(trait) ? "徽章:" + trait : null;
+
+            return FormationCampaignRules.AllItems.Concat(FormationCampaignRules.AllComponents)
+                .Concat(FormationCampaignRules.AllPopulationItems)
+                .FirstOrDefault(item => item.Id == key || item.Name == key)?.Id;
+        }
     }
 
     internal sealed class FormationLineupGuideLibrary
@@ -76,6 +101,12 @@ namespace YesterdayConvoy
                 Name = source?.Name ?? string.Empty,
                 FinalCards = source?.FinalCards?.ToArray() ?? Array.Empty<string>(),
                 TransitionCards = source?.TransitionCards?.ToArray() ?? Array.Empty<string>(),
+                Loadouts = source?.Loadouts?.Where(loadout => loadout != null).Select(loadout => new FormationGuideLoadout
+                {
+                    CardId = loadout.CardId,
+                    ItemKeys = loadout.ItemKeys?.ToArray() ?? Array.Empty<string>(),
+                    Note = loadout.Note
+                }).ToArray() ?? Array.Empty<FormationGuideLoadout>(),
                 Equipment = source?.Equipment ?? string.Empty,
                 Transition = source?.Transition ?? string.Empty,
                 Operation = source?.Operation ?? string.Empty,
@@ -163,12 +194,41 @@ namespace YesterdayConvoy
                 Name = name,
                 FinalCards = final,
                 TransitionCards = transition,
+                Loadouts = NormalizeLoadouts(guide.Loadouts, final.Concat(transition)),
                 Equipment = CleanText(guide.Equipment, MaxTextLength),
                 Transition = CleanText(guide.Transition, MaxTextLength),
                 Operation = CleanText(guide.Operation, MaxTextLength),
                 NextSteps = CleanText(guide.NextSteps, MaxTextLength),
                 Positioning = CleanText(guide.Positioning, MaxTextLength)
             };
+        }
+
+        static FormationGuideLoadout[] NormalizeLoadouts(FormationGuideLoadout[] loadouts, IEnumerable<string> roster)
+        {
+            var result = new List<FormationGuideLoadout>();
+            var eligible = new HashSet<string>(roster, StringComparer.Ordinal);
+            foreach (var loadout in loadouts ?? Array.Empty<FormationGuideLoadout>())
+            {
+                if (loadout == null || string.IsNullOrWhiteSpace(loadout.CardId)) continue;
+                var card = FormationCampaignRules.Find(loadout.CardId.Trim());
+                if (card == null || !eligible.Contains(card.Id) || result.Any(entry => entry.CardId == card.Id)) continue;
+
+                var keys = new List<string>(3);
+                foreach (var value in loadout.ItemKeys ?? Array.Empty<string>())
+                {
+                    string key = FormationGuideLoadout.NormalizeItemKey(value);
+                    if (key == null || keys.Contains(key)) continue;
+                    string badge = FormationCampaignRun.BadgeTrait(key);
+                    if (badge != null && (card.Factions.Contains(badge) || card.Styles.Contains(badge) ||
+                        keys.Any(item => FormationCampaignRun.BadgeTrait(item) != null))) continue;
+                    keys.Add(key);
+                    if (keys.Count == 3) break;
+                }
+                string note = CleanText(loadout.Note, MaxTextLength);
+                if (keys.Count > 0 || note.Length > 0)
+                    result.Add(new FormationGuideLoadout { CardId = card.Id, ItemKeys = keys.ToArray(), Note = note });
+            }
+            return result.ToArray();
         }
 
         static string[] NormalizeCards(string[] cards)
