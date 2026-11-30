@@ -34,30 +34,72 @@ namespace YesterdayConvoy.Tests
         static object Call(object library, string method, params object[] args) => Library.GetMethod(method).Invoke(library, args);
         static string Selected(object library) => (string)Library.GetProperty("SelectedId").GetValue(library);
         static int CustomCount(object library) => ((IEnumerable)Library.GetProperty("Custom").GetValue(library)).Cast<object>().Count();
+        static int Stars(object guide, string card, bool final) =>
+            (int)guide.GetType().GetMethod("RecommendedStars", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                .Invoke(guide, new object[] { card, final });
+        static void SetStars(object guide, string card, bool final, int stars) =>
+            guide.GetType().GetMethod("SetRecommendedStars", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                .Invoke(guide, new object[] { card, final, stars });
 
         [Test]
-        public void CatalogHasFifteenOrMoreDistinctGuidesWithActiveCardIds()
+        public void CatalogPreservesNineteenGuidesAndAlternatesTenEightAndNinePopulationLineups()
         {
             var guides = BuiltInGuides();
-            Assert.That(guides.Length, Is.GreaterThanOrEqualTo(15));
-            Assert.That(guides.Select(guide => Read<string>(guide, "Id")), Is.Unique);
+            var ids = guides.Select(guide => Read<string>(guide, "Id")).ToArray();
+            Assert.That(guides.Length, Is.EqualTo(20));
+            Assert.That(ids, Is.Unique);
+            foreach (string existing in new[]
+            {
+                "snow-control", "mudrock-colossus", "deep-pool", "riftbeast-resonance", "degenbrecher-rapid-strike",
+                "cadejo-hitchhike", "seaborn-reaper", "crownslayer-theater", "iberia-penance", "black-snake-trenches",
+                "steam-drivers", "wisadel-sarkaz", "all-fires-renewal", "amiya-true-damage", "sui-painted-world",
+                "endgame-amiya-prompts", "endgame-wisadel-combo", "endgame-all-fires-relay", "endgame-talulah-hope"
+            })
+                Assert.That(ids, Does.Contain(existing));
 
+            var populations = guides.Select(guide => Read<string[]>(guide, "FinalCards").Length).ToArray();
+            Assert.That(populations.Count(count => count == 8), Is.EqualTo(10));
+            Assert.That(populations.Count(count => count == 9), Is.EqualTo(10));
+            for (int index = 1; index < populations.Length; index++)
+                Assert.That(populations[index], Is.Not.EqualTo(populations[index - 1]), ids[index]);
+        }
+
+        [Test]
+        public void CatalogUsesActiveCardsAndPracticalStarsForBothStages()
+        {
+            var guides = BuiltInGuides();
+            int threeStarCarries = 0;
             foreach (var guide in guides)
             {
                 string id = Read<string>(guide, "Id");
                 Assert.That(id, Is.Not.Empty);
                 foreach (string field in new[] { "Name", "Equipment", "Transition", "Operation", "Positioning" })
                     Assert.That(Read<string>(guide, field), Is.Not.Null.And.Not.Empty, $"{id} · {field}");
+                Assert.That(Read<string>(guide, "Name"), Does.Not.Match(@"^\s*(?:95|[1-5一二三四五]\s*费)"), id);
 
                 var final = Read<string[]>(guide, "FinalCards");
                 var transition = Read<string[]>(guide, "TransitionCards");
-                Assert.That(final.Length, Is.InRange(1, 14), id);
                 Assert.That(transition.Length, Is.InRange(1, 14), id);
                 Assert.That(final, Is.Unique, id);
                 Assert.That(transition, Is.Unique, id);
                 foreach (string card in final.Concat(transition))
                     Assert.That(FormationCampaignRules.Find(card)?.Id, Is.EqualTo(card), id);
+                foreach (string card in final)
+                {
+                    int stars = Stars(guide, card, final: true);
+                    Assert.That(stars, Is.InRange(1, 3), $"{id} · {card}");
+                    if (FormationCampaignRules.Find(card).Cost >= 4)
+                        Assert.That(stars, Is.EqualTo(2), $"{id} · {card}");
+                    if (stars == 3)
+                    {
+                        Assert.That(card, Is.EqualTo(final[0]), id);
+                        threeStarCarries++;
+                    }
+                }
+                foreach (string card in transition)
+                    Assert.That(Stars(guide, card, final: false), Is.InRange(1, 2), $"{id} · {card}");
             }
+            Assert.That(threeStarCarries, Is.GreaterThan(0));
         }
 
         [Test]
@@ -126,6 +168,45 @@ namespace YesterdayConvoy.Tests
             Assert.That(Read<string>(loadout, "CardId"), Is.EqualTo("M11"));
             Assert.That(Read<string[]>(loadout, "ItemKeys"), Is.EqualTo(new[] { "CF", "徽章:同频", "AA" }));
             Assert.That(Read<string>(loadout, "Note"), Is.EqualTo("角色自己的装备说明"));
+        }
+
+        [Test]
+        public void LegacyGuideDefaultsToTwoStarsAndSavedStageTargetsStayIndependent()
+        {
+            var save = new MemorySave
+            {
+                Json = "{\"SelectedId\":\"legacy\",\"Custom\":[{\"Id\":\"legacy\",\"Name\":\"星级说明\"," +
+                    "\"FinalCards\":[\"CARD_M11\",\"M17\",\"M14\"],\"TransitionCards\":[\"M11\",\"CARD_B01\"]}]}"
+            };
+            var library = save.Open();
+            var guide = Call(library, "Find", "legacy");
+            Assert.That(Stars(guide, "M11", final: true), Is.EqualTo(2));
+            Assert.That(Stars(guide, "M11", final: false), Is.EqualTo(2));
+
+            var draft = Call(library, "CreateDraft", guide);
+            Write(draft, "ThreeStarCards", new[] { "CARD_M11" });
+            Write(draft, "OneStarCards", new[] { "CARD_M17" });
+            Write(draft, "TransitionOneStarCards", new[] { "CARD_M11" });
+            SetStars(draft, "B01", final: false, stars: 1);
+            SetStars(draft, "B01", final: false, stars: 3);
+            Assert.That(Read<string[]>(draft, "TransitionOneStarCards"), Does.Not.Contain("B01"));
+            Assert.That(Call(library, "SaveCustom", draft), Is.True);
+
+            library = save.Open();
+            guide = Call(library, "Find", "legacy");
+            Assert.That(Selected(library), Is.EqualTo("legacy"));
+            Assert.That(Stars(guide, "M11", final: true), Is.EqualTo(3));
+            Assert.That(Stars(guide, "M11", final: false), Is.EqualTo(1));
+            Assert.That(Stars(guide, "M17", final: true), Is.EqualTo(1));
+            Assert.That(Stars(guide, "M14", final: true), Is.EqualTo(2));
+            Assert.That(Stars(guide, "B01", final: false), Is.EqualTo(3));
+
+            var independentDraft = Call(library, "CreateDraft", guide);
+            Read<string[]>(independentDraft, "ThreeStarCards")[0] = "M17";
+            SetStars(independentDraft, "M11", final: false, stars: 2);
+            Assert.That(Stars(independentDraft, "M11", final: false), Is.EqualTo(2));
+            Assert.That(Stars(guide, "M11", final: false), Is.EqualTo(1));
+            Assert.That(Stars(guide, "M11", final: true), Is.EqualTo(3));
         }
 
         [Test]

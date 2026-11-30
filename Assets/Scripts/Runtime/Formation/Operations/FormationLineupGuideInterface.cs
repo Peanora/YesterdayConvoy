@@ -12,6 +12,7 @@ namespace YesterdayConvoy
         static readonly Rect LineupGuidePanel = new Rect(52, 49, 1176, 622);
         static readonly Color GuideTeal = new Color32(156, 218, 212, 255);
         static readonly Color GuideRecess = new Color32(18, 27, 31, 255);
+        static readonly Color GuidePaleStar = new Color32(233, 225, 194, 255);
         static readonly string[] GuideSections = { "成型角色", "过渡角色", "运营与站位" };
 
         FormationLineupGuideLibrary lineupGuideLibrary;
@@ -228,10 +229,10 @@ namespace YesterdayConvoy
             switch (lineupGuideSection)
             {
                 case 0:
-                    DrawGuideRoster(content, guide, final: true, outsideRun);
+                    DrawGuideRoster(content, guide, final: true);
                     break;
                 case 1:
-                    DrawGuideRoster(content, guide, final: false, outsideRun);
+                    DrawGuideRoster(content, guide, final: false);
                     break;
                 case 2:
                     DrawGuideWriting(content, ("搜牌与升人口", guide.Operation), ("布阵与搭档", guide.Positioning),
@@ -239,7 +240,7 @@ namespace YesterdayConvoy
                     break;
             }
 
-            StartLabel(new Rect(382, 592, 540, 33), "点击角色查看详情   ·   商店金色标记成型，青色标记过渡", 13, StartMuted);
+            StartLabel(new Rect(382, 592, 465, 33), "商店标记   金色 · 成型   青色 · 过渡", 13, StartMuted);
             if (!outsideRun) return;
             bool custom = lineupGuideShowCustom;
             if (custom && StartButton(new Rect(948, 594, 91, 32), "删除"))
@@ -254,7 +255,7 @@ namespace YesterdayConvoy
             lineupGuideCharacterScroll = Vector2.zero;
         }
 
-        void DrawGuideRoster(Rect area, FormationLineupGuide guide, bool final, bool outsideRun)
+        void DrawGuideRoster(Rect area, FormationLineupGuide guide, bool final)
         {
             const int columns = 5;
             const float gap = 8, cardHeight = 150;
@@ -281,7 +282,8 @@ namespace YesterdayConvoy
                     if (unit == null) continue;
                     var card = new Rect(i % columns * (cardWidth + gap), i / columns * (cardHeight + gap),
                         cardWidth, cardHeight);
-                    DrawGuideRosterCard(card, unit, guide.LoadoutFor(unit.Id), final, i == 0, outsideRun);
+                    DrawGuideRosterCard(card, unit, guide.LoadoutFor(unit.Id), guide.RecommendedStars(unit.Id, final),
+                        final, i == 0);
                 }
                 if (noteHeight > 0)
                 {
@@ -294,20 +296,20 @@ namespace YesterdayConvoy
         }
 
         void DrawGuideRosterCard(Rect card, FormationCampaignRules.UnitDefinition unit, FormationGuideLoadout loadout,
-            bool final, bool first, bool outsideRun)
+            int stars, bool final, bool first)
         {
             bool hover = GUI.enabled && card.Contains(Event.current.mousePosition);
             bool carry = final && first;
-            int cost = GuideUnitCost(unit, outsideRun);
             Color edge = carry ? StartGold : final ? StartLine : GuideTeal;
+            Color starInk = carry || stars >= 3 ? StartGold : GuidePaleStar;
             Fill(card, GuideRecess);
             var art = new Rect(card.x + 1, card.y + 1, card.width - 2, 69);
-            Fill(art, Color.Lerp(StartSurface, ApprovedUi.Tier(cost), hover ? .39f : .18f));
+            Fill(art, Color.Lerp(StartSurface, carry || stars >= 3 ? StartGold : GuideTeal, hover ? .24f : .08f));
             DrawFormationPortrait(new Rect(art.x + 5, art.y + 2, art.width - 10, art.height - 4), unit.CardId);
             ApprovedUi.Border(card, hover ? StartGold : edge);
-            var fee = new Rect(card.x + 6, card.y + 6, 31, 18);
-            Fill(fee, GuideRecess);
-            StartLabel(fee, $"{cost}费", 11, StartGold, 650, TextAnchor.MiddleCenter);
+            var starsBadge = new Rect(card.x + 6, card.y + 6, stars * 12 + 9, 18);
+            Fill(starsBadge, GuideRecess);
+            StartLabel(starsBadge, new string('★', stars), 12, starInk, 650, TextAnchor.MiddleCenter);
             if (carry)
             {
                 var tag = new Rect(card.xMax - 37, card.y + 6, 31, 18);
@@ -341,18 +343,22 @@ namespace YesterdayConvoy
         {
             float x = panel.x + 24;
             int cost = GuideUnitCost(unit, outsideRun);
+            bool final = lineupGuideSection == 0;
+            int stars = guide.RecommendedStars(unit.Id, final);
             StartLabel(new Rect(x, panel.y + 12, panel.width - 48, 22), guide.Name, 14, StartMuted);
             StartLabel(new Rect(x, panel.y + 37, panel.width - 48, 39), unit.Name, 28, StartInk, 700);
 
             var portrait = new Rect(x, panel.y + 84, 188, 204);
-            Fill(portrait, Color.Lerp(GuideRecess, ApprovedUi.Tier(cost), .23f));
+            Fill(portrait, Color.Lerp(GuideRecess, stars >= 3 ? StartGold : GuideTeal, .16f));
             DrawFormationPortrait(new Rect(portrait.x + 7, portrait.y + 7, portrait.width - 14, portrait.height - 14), unit.CardId);
             ApprovedUi.Border(portrait, StartLine);
-            StartLabel(new Rect(portrait.x, portrait.yMax + 7, portrait.width, 24), $"{cost}费  ·  {unit.Role}",
-                16, StartGold, 650);
+            string starLabel = final ? "成型推荐" : "过渡推荐";
+            StartLabel(new Rect(portrait.x, portrait.yMax + 7, portrait.width, 24),
+                $"{starLabel}  {new string('★', stars)}", 16, stars >= 3 ? StartGold : GuidePaleStar, 650);
+            StartLabel(new Rect(portrait.x, portrait.yMax + 33, portrait.width, 24), unit.Role, 14, StartInk, 650);
             string[] traits = unit.Factions.Concat(unit.Styles)
                 .Select(tag => FormationCampaignRules.FindRecord(tag)?.Name ?? tag).ToArray();
-            StartLabel(new Rect(portrait.x, portrait.yMax + 35, portrait.width, 57), string.Join(" / ", traits), 14,
+            StartLabel(new Rect(portrait.x, portrait.yMax + 60, portrait.width, 57), string.Join(" / ", traits), 14,
                 GuideTeal, alignment: TextAnchor.UpperLeft, wrap: true);
 
             float detailX = portrait.xMax + 24;
@@ -394,8 +400,8 @@ namespace YesterdayConvoy
             string skill = unit.Id != "TAL" ? unit.Effect : cost switch
             {
                 5 => "火雨分六波落下，每波造成 200% 攻击力的法术伤害。灼烧持续 8 秒，每秒造成 40% 攻击力的法术伤害。每行仅命中最前方存活守军。三星每波改为 2500% 真伤，首次施法免伤。",
-                4 => "焚城对半径 2.5 格内至多 6 人造成三段各 280% 攻击力的法术伤害。灼烧持续 6 秒，每秒造成 35% 攻击力的法术伤害。锁费强化后增加一段，并获得 20% 最大生命护盾。",
-                _ => "点燃对半径 2 格内至多 5 人造成 500% 攻击力的法术伤害。灼烧持续 6 秒，每秒造成 20% 攻击力的法术伤害。升费可改变技能，锁费可强化当前形态。"
+                4 => "焚城对半径 2.5 格内至多 6 人造成三段各 280% 攻击力的法术伤害。灼烧持续 6 秒，每秒造成 35% 攻击力的法术伤害。选择强化后增加一段，并获得 20% 最大生命护盾。",
+                _ => "点燃对半径 2 格内至多 5 人造成 500% 攻击力的法术伤害。灼烧持续 6 秒，每秒造成 20% 攻击力的法术伤害。可以进阶换技能，或强化当前形态。"
             };
             bool useGuideNote = items.Length == 0 && string.IsNullOrWhiteSpace(loadout?.Note) &&
                 !string.IsNullOrWhiteSpace(guide.Equipment);

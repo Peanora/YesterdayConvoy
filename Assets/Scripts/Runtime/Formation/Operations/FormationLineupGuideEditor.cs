@@ -97,7 +97,7 @@ namespace YesterdayConvoy
 
             string[] cards = lineupEditorTransition ? draft.TransitionCards : draft.FinalCards;
             var list = new Rect(x, finalTab.yMax + 8, w, (panel.height - 128) * .53f);
-            cards = DrawLineupEditorSelectedCards(list, cards);
+            cards = DrawLineupEditorSelectedCards(list, cards, draft);
 
             var search = new Rect(x, list.yMax + 8, w, 32);
             string query = LineupEditorInput(search, lineupEditorSearch, 32, "搜索角色名称");
@@ -125,7 +125,7 @@ namespace YesterdayConvoy
             lineupEditorPoolScroll = Vector2.zero;
         }
 
-        string[] DrawLineupEditorSelectedCards(Rect viewport, string[] cards)
+        string[] DrawLineupEditorSelectedCards(Rect viewport, string[] cards, FormationLineupGuide draft)
         {
             Fill(viewport, LineupEditorField);
             if (cards.Length == 0)
@@ -147,9 +147,13 @@ namespace YesterdayConvoy
                 bool carry = index == 0 && !lineupEditorTransition;
                 Fill(row, LineupEditorRow);
                 Fill(new Rect(row.x, row.y + 3, 3, 24), carry ? StartGold : StartLine);
-                StartLabel(new Rect(13, y, 54, 30), carry ? "主C" : $"{unit?.Cost ?? 0}费", 14,
-                    carry ? StartGold : StartMuted, 650);
-                var character = new Rect(65, y, width - 181, 30);
+                string cardId = cards[index];
+                int stars = draft.RecommendedStars(cardId, final: !lineupEditorTransition);
+                if (StartButton(new Rect(10, y + 1, 60, 28), new string('★', stars)))
+                    draft.SetRecommendedStars(cardId, final: !lineupEditorTransition, stars: stars % 3 + 1);
+                if (carry) StartLabel(new Rect(77, y, 39, 30), "主C", 13, StartGold, 650);
+                float nameLeft = carry ? 116 : 77;
+                var character = new Rect(nameLeft, y, width - 115 - nameLeft, 30);
                 bool hover = character.Contains(Event.current.mousePosition);
                 StartLabel(character, unit?.Name ?? cards[index], 15, hover ? StartGold : StartInk);
                 if (GUI.Button(character, new GUIContent(string.Empty, "为该角色配置推荐装备"), GUIStyle.none))
@@ -191,9 +195,8 @@ namespace YesterdayConvoy
                 bool available = !included && cards.Length < FormationLineupGuideLibrary.MaxCards;
                 bool hover = available && cell.Contains(Event.current.mousePosition);
                 Fill(cell, hover ? Color.Lerp(LineupEditorRow, StartGold, .15f) : LineupEditorRow);
-                Fill(new Rect(cell.x, cell.y, 3, cell.height), ApprovedUi.Tier(unit.Cost));
-                StartLabel(new Rect(cell.x + 8, cell.y, 28, cell.height), $"{unit.Cost}费", 13, StartMuted);
-                StartLabel(new Rect(cell.x + 38, cell.y, cell.width - 78, cell.height), unit.Name, 14,
+                Fill(new Rect(cell.x, cell.y, 3, cell.height), included ? StartGold : StartLine);
+                StartLabel(new Rect(cell.x + 10, cell.y, cell.width - 48, cell.height), unit.Name, 14,
                     included ? StartMuted : StartInk);
                 string action = included ? "已选" : "+";
                 StartLabel(new Rect(cell.xMax - 36, cell.y, 30, cell.height), action, 13,

@@ -49,7 +49,23 @@ namespace YesterdayConvoy.Tests
             Assert.That(ReadProperty<bool>(board, "FormationStartOverlayVisible"), Is.True);
             Assert.That(ReadField<string>(board, "lineupGuideCharacter"), Is.Null.Or.Empty);
             Invoke(board, "FocusLineupGuide", "endgame-amiya-prompts");
+            var late = CallLibrary(library, "Find", "endgame-amiya-prompts");
+            var lateRoster = (string[])late.GetType().GetField("FinalCards").GetValue(late);
+            Assert.That(lateRoster.Length, Is.EqualTo(9));
+            Assert.That(lateRoster[0], Is.EqualTo("B12"));
+            var stars = late.GetType().GetMethod("RecommendedStars", PrivateInstance | BindingFlags.Public);
+            Assert.That(stars.Invoke(late, new object[] { "B12", true }), Is.EqualTo(2));
             yield return Capture("01d-nine-population");
+            Invoke(board, "OpenLineupGuideCharacter", "B12");
+            Assert.That(ReadField<string>(board, "lineupGuideCharacter"), Is.EqualTo("B12"));
+            yield return Capture("01e-nine-population-character");
+            Invoke(board, "BackFromFormationLineupGuide");
+            Assert.That(ReadField<string>(board, "lineupGuideCharacter"), Is.Null.Or.Empty);
+            Invoke(board, "FocusLineupGuide", "riftbeast-resonance");
+            var lowCost = CallLibrary(library, "Find", "riftbeast-resonance");
+            Assert.That(((string[])lowCost.GetType().GetField("FinalCards").GetValue(lowCost))[0], Is.EqualTo("B22"));
+            Assert.That(stars.Invoke(lowCost, new object[] { "B22", true }), Is.EqualTo(3));
+            yield return Capture("01f-three-star-carry");
 
             var guideDraft = CallLibrary(library, "CreateDraft", (object)null);
             var draftType = guideDraft.GetType();

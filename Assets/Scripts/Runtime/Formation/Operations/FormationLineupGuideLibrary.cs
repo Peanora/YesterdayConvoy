@@ -12,12 +12,44 @@ namespace YesterdayConvoy
         public string Name;
         public string[] FinalCards = Array.Empty<string>();
         public string[] TransitionCards = Array.Empty<string>();
+        public string[] OneStarCards = Array.Empty<string>();
+        public string[] ThreeStarCards = Array.Empty<string>();
+        public string[] TransitionOneStarCards = Array.Empty<string>();
+        public string[] TransitionThreeStarCards = Array.Empty<string>();
         public FormationGuideLoadout[] Loadouts = Array.Empty<FormationGuideLoadout>();
         public string Equipment;
         public string Transition;
         public string Operation;
         public string NextSteps;
         public string Positioning;
+
+        internal int RecommendedStars(string cardId, bool final)
+        {
+            var oneStar = final ? OneStarCards : TransitionOneStarCards;
+            var threeStar = final ? ThreeStarCards : TransitionThreeStarCards;
+            if (threeStar?.Contains(cardId) == true) return 3;
+            return oneStar?.Contains(cardId) == true ? 1 : 2;
+        }
+
+        internal void SetRecommendedStars(string cardId, bool final, int stars)
+        {
+            if (final)
+            {
+                OneStarCards = UpdateStarGroup(OneStarCards, cardId, stars == 1);
+                ThreeStarCards = UpdateStarGroup(ThreeStarCards, cardId, stars == 3);
+            }
+            else
+            {
+                TransitionOneStarCards = UpdateStarGroup(TransitionOneStarCards, cardId, stars == 1);
+                TransitionThreeStarCards = UpdateStarGroup(TransitionThreeStarCards, cardId, stars == 3);
+            }
+        }
+
+        static string[] UpdateStarGroup(string[] cards, string cardId, bool include)
+        {
+            var others = (cards ?? Array.Empty<string>()).Where(id => id != cardId);
+            return (include ? others.Append(cardId) : others).ToArray();
+        }
 
         internal FormationGuideLoadout LoadoutFor(string cardId) =>
             Loadouts?.FirstOrDefault(loadout => loadout?.CardId == cardId);
@@ -101,6 +133,10 @@ namespace YesterdayConvoy
                 Name = source?.Name ?? string.Empty,
                 FinalCards = source?.FinalCards?.ToArray() ?? Array.Empty<string>(),
                 TransitionCards = source?.TransitionCards?.ToArray() ?? Array.Empty<string>(),
+                OneStarCards = source?.OneStarCards?.ToArray() ?? Array.Empty<string>(),
+                ThreeStarCards = source?.ThreeStarCards?.ToArray() ?? Array.Empty<string>(),
+                TransitionOneStarCards = source?.TransitionOneStarCards?.ToArray() ?? Array.Empty<string>(),
+                TransitionThreeStarCards = source?.TransitionThreeStarCards?.ToArray() ?? Array.Empty<string>(),
                 Loadouts = source?.Loadouts?.Where(loadout => loadout != null).Select(loadout => new FormationGuideLoadout
                 {
                     CardId = loadout.CardId,
@@ -188,12 +224,19 @@ namespace YesterdayConvoy
             if (name.Length == 0 || final.Length == 0 || final.Length > MaxCards || transition.Length > MaxCards)
                 return null;
 
+            var threeStar = NormalizeCards(guide.ThreeStarCards).Intersect(final).ToArray();
+            var transitionThreeStar = NormalizeCards(guide.TransitionThreeStarCards).Intersect(transition).ToArray();
             return new FormationLineupGuide
             {
                 Id = id,
                 Name = name,
                 FinalCards = final,
                 TransitionCards = transition,
+                OneStarCards = NormalizeCards(guide.OneStarCards).Intersect(final).Except(threeStar).ToArray(),
+                ThreeStarCards = threeStar,
+                TransitionOneStarCards = NormalizeCards(guide.TransitionOneStarCards).Intersect(transition)
+                    .Except(transitionThreeStar).ToArray(),
+                TransitionThreeStarCards = transitionThreeStar,
                 Loadouts = NormalizeLoadouts(guide.Loadouts, final.Concat(transition)),
                 Equipment = CleanText(guide.Equipment, MaxTextLength),
                 Transition = CleanText(guide.Transition, MaxTextLength),
