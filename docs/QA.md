@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-11-30 九五阵容与推荐合成
+
+- Unity 6000.6.5f1 EditMode **1367/1367**，退出 0。覆盖旧配装备忘与角色配装回读、成功合成、重复确认、目标售出、装备槽满、徽章限制、战斗与整备锁。四套新增攻略核对了九张现役成员与装备键，未做九五自然长局平衡验证。 [EditMode](../artifacts/formation-guide-loadouts/editmode-final.xml)
+- D3D11 正式场景批处理 PlayMode **6/6**，图形 PlayMode **1/1**，两轮退出 0。图形测试通过真实正式场景展示九人口配装、角色详情、自编编辑和推荐合成，验证成品直接进角色装备槽、散件各减一、确认无法重复执行。初轮取证的夹具在发散件同帧读取了上一次提示缓存，最终夹具先检查生产候选，再等待下一帧核对提示。图形测试由代码驱动。 [PlayMode](../artifacts/formation-guide-loadouts/playmode-batch.xml) · [九人口](../artifacts/formation-guide-loadouts/captures/01d-nine-population.png) · [角色详情](../artifacts/formation-guide-loadouts/captures/01c-character-detail.png) · [合成确认](../artifacts/formation-guide-loadouts/captures/07-recommended-craft-confirm.png) · [穿戴结果](../artifacts/formation-guide-loadouts/captures/08-recommended-craft-equipped.png)
+- Windows x64 Development D3D11 构建 `8e2e68a4940385d4f1c679de37314a9e31da5189`，**1,413,280,542 字节、零错误、退出 0**。运行 DLL SHA-256 `B5F41659AA725148255E650E875EBC07DF084E5D133F591C6B25452E8591FF64`。 [构建日志](../artifacts/formation-guide-loadouts/build-delivery.log)
+- 独立 Windows Player 从正式挑战开局进行前三战，**148/148**，完成 1-3，零托管异常，退出 0。攻略界面和合成新流程由上面的图形 PlayMode 用例取证。 [独立 Player 报告](../artifacts/formation-guide-loadouts/player/campaign-smoke.json)
+
 ## 2026-11-30 阵容攻略
 
 - EditMode **1354/1354**，退出 0。新增六项覆盖十五套目录、现役卡牌 ID、复制和编辑后的重读、跨阶段重合时的成型优先、取消选用、删除与无效存档。 [编辑模式结果](../artifacts/formation-lineup-guides/editmode.xml)
