@@ -6,8 +6,8 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        // The same button occupies the free middle of the market header when the market is open.
-        internal static readonly Rect FormationGuideButtonRect = new Rect(763, 79, 221, 25);
+        internal static readonly Rect FormationGuideButtonRect = new Rect(1155, 20, 59, 36);
+        static readonly Rect TrialLineupGuideButtonRect = new Rect(763, 79, 221, 25);
         internal static readonly Rect FormationTitleGuideButtonRect = new Rect(342, 544, 156, 40);
         static readonly Rect LineupGuidePanel = new Rect(52, 49, 1176, 622);
         static readonly Color GuideTeal = new Color32(156, 218, 212, 255);
@@ -23,17 +23,21 @@ namespace YesterdayConvoy
         Vector2 lineupGuideListScroll, lineupGuideDetailScroll, lineupGuideCharacterScroll;
 
         FormationLineupGuideLibrary LineupGuides => lineupGuideLibrary ??= new FormationLineupGuideLibrary();
+        bool FormationTrialHasGuideButton => Campaign?.SynergyTrial != null || Campaign?.IsStandaloneBossTrial == true;
+        Rect LineupGuideEntryRect => FormationTrialHasGuideButton ? TrialLineupGuideButtonRect : FormationGuideButtonRect;
         bool FormationGuideAvailable => Campaign != null && Model.Phase == FormationPhase.Preparation &&
+            !FormationStartOverlayVisible &&
             !CampaignInteractionBlocked && !formationMenuOpen && !shopOddsVisible && !rewardHistoryOpen &&
             !FormationBoardUnfoldActive && !Campaign.Finished;
 
         void OpenFormationLineupGuide(bool outsideRun)
         {
+            if (!outsideRun && !FormationGuideAvailable) return;
             CloseCampaignPanels();
             CloseFormationTraitDetails();
             if (outsideRun) formationStartPage = FormationStartPage.LineupGuides;
             else formationLineupGuideOpen = true;
-            var selected = LineupGuides.Find(LineupGuides.SelectedId) ?? FormationLineupGuideCatalog.All[0];
+            var selected = (outsideRun ? null : LineupGuides.Find(LineupGuides.SelectedId)) ?? FormationLineupGuideCatalog.All[0];
             lineupGuideShowCustom = Array.FindIndex(FormationLineupGuideCatalog.All, guide => guide.Id == selected.Id) < 0;
             FocusLineupGuide(selected.Id);
             lineupGuideListScroll = Vector2.zero;
@@ -75,10 +79,16 @@ namespace YesterdayConvoy
             FocusLineupGuide(selectedId);
         }
 
-        void DrawFormationGuideButton()
+        bool ApplyFormationLineupGuide(string id)
         {
-            if (!FormationGuideAvailable) return;
-            var rect = FormationGuideButtonRect;
+            return formationLineupGuideOpen && !FormationStartOverlayVisible &&
+                Model.Phase == FormationPhase.Preparation && LineupGuides.Select(id);
+        }
+
+        void DrawTrialLineupGuideButton()
+        {
+            if (!FormationTrialHasGuideButton || !FormationGuideAvailable) return;
+            var rect = TrialLineupGuideButtonRect;
             var selected = LineupGuides.Find(LineupGuides.SelectedId);
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
             var edge = selected == null ? OperationsEdge : OperationsGold;
@@ -135,7 +145,7 @@ namespace YesterdayConvoy
 
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !lineupGuideConfirmDelete;
-            DrawLineupGuideList();
+            DrawLineupGuideList(outsideRun);
             var guide = LineupGuides.Find(lineupGuideViewed);
             if (guide == null)
             {
@@ -152,7 +162,7 @@ namespace YesterdayConvoy
             if (lineupGuideConfirmDelete) DrawLineupGuideDeleteConfirmation(guide);
         }
 
-        void DrawLineupGuideList()
+        void DrawLineupGuideList(bool outsideRun)
         {
             if (StartButton(new Rect(78, 126, 125, 34), "推荐阵容", accent: !lineupGuideShowCustom))
                 SwitchLineupGuideList(false);
@@ -171,7 +181,7 @@ namespace YesterdayConvoy
                     var guide = guides[i];
                     var row = new Rect(5, i * 51 + 5, 232, 46);
                     bool viewed = guide.Id == lineupGuideViewed;
-                    bool applied = guide.Id == LineupGuides.SelectedId;
+                    bool applied = !outsideRun && guide.Id == LineupGuides.SelectedId;
                     bool hover = row.Contains(Event.current.mousePosition);
                     Fill(row, viewed ? StartSurface : hover ? Color.Lerp(GuideRecess, StartSurface, .65f) : GuideRecess);
                     if (viewed || applied) Fill(new Rect(row.x, row.y + 4, 3, row.height - 8), viewed ? StartGold : GuideTeal);
@@ -212,9 +222,12 @@ namespace YesterdayConvoy
             string note = carry == null ? $"{guide.FinalCards.Length} 人成型" :
                 $"{guide.FinalCards.Length} 人成型   /   主C {carry.Name}";
             StartLabel(new Rect(381, longName ? 185 : 175, 576, 25), note, 15, StartMuted);
-            bool applied = guide.Id == LineupGuides.SelectedId;
-            if (StartButton(new Rect(1039, 147, 140, 42), applied ? "取消选用" : "选用这套", accent: !applied))
-                LineupGuides.Select(applied ? null : guide.Id);
+            if (!outsideRun)
+            {
+                bool applied = guide.Id == LineupGuides.SelectedId;
+                if (StartButton(new Rect(1039, 147, 140, 42), applied ? "取消选用" : "选用这套", accent: !applied))
+                    ApplyFormationLineupGuide(applied ? null : guide.Id);
+            }
 
             float tabWidth = (800f - (GuideSections.Length - 1) * 7) / GuideSections.Length;
             for (int i = 0; i < GuideSections.Length; i++)
@@ -240,8 +253,11 @@ namespace YesterdayConvoy
                     break;
             }
 
-            StartLabel(new Rect(382, 592, 465, 33), "商店标记   金色 · 成型   青色 · 过渡", 13, StartMuted);
-            if (!outsideRun) return;
+            if (!outsideRun)
+            {
+                StartLabel(new Rect(382, 592, 465, 33), "商店标记   金色 · 成型   青色 · 过渡", 13, StartMuted);
+                return;
+            }
             bool custom = lineupGuideShowCustom;
             if (custom && StartButton(new Rect(948, 594, 91, 32), "删除"))
                 lineupGuideConfirmDelete = true;

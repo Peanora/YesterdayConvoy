@@ -106,7 +106,7 @@ namespace YesterdayConvoy
                 if (preparing && Campaign?.HasBlockingChoice != true && !FormationDecisionClosing)
                     DrawFormationMarket();
                 if(!FormationStrategyHistoryOpen)DrawFormationStrategyHistoryToggle();
-                DrawFormationGuideButton();
+                DrawTrialLineupGuideButton();
                 if(pointerHeld&&shopDragInstance>0&&Vector2.Distance(formationShopPointer,pointerStart)>6)DrawFormationSaleTargets();
                 if(Model.Phase==FormationPhase.Won||Model.Phase==FormationPhase.Lost)
                 {

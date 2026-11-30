@@ -29,11 +29,17 @@ namespace YesterdayConvoy.Tests
             var library = Activator.CreateInstance(libraryField.FieldType,
                 new Func<string>(() => stored), new Action<string>(json => stored = json));
             libraryField.SetValue(board, library);
+            string SelectedGuide() => (string)library.GetType().GetProperty("SelectedId").GetValue(library);
 
             Invoke(board, "OpenFormationStart", new object[] { null });
             Invoke(board, "OpenFormationLineupGuide", true);
             Assert.That(ReadProperty<bool>(board, "FormationStartOverlayVisible"), Is.True);
+            Assert.That(ReadProperty<bool>(board, "FormationGuideAvailable"), Is.False);
             Assert.That(ReadField<string>(board, "lineupGuideViewed"), Is.EqualTo("snow-control"));
+            Invoke(board, "OpenFormationLineupGuide", false);
+            Assert.That(ReadField<bool>(board, "formationLineupGuideOpen"), Is.False);
+            Assert.That(Invoke(board, "ApplyFormationLineupGuide", "snow-control"), Is.False);
+            Assert.That(SelectedGuide(), Is.Empty);
             yield return Capture("01-title-guide");
             var section = Controller.GetField("lineupGuideSection", PrivateInstance);
             foreach (var (index, name) in new[] { (1, "01a-transition"), (2, "01b-operation") })
@@ -85,7 +91,10 @@ namespace YesterdayConvoy.Tests
             Invoke(board, "CloseLineupGuideEditor", guideId);
             Assert.That(ReadField<bool>(board, "lineupGuideShowCustom"), Is.True);
             Assert.That(ReadField<string>(board, "lineupGuideViewed"), Is.EqualTo(guideId));
-            Assert.That(CallLibrary(library, "Select", guideId), Is.True);
+            string savedCustom = stored;
+            Assert.That(Invoke(board, "ApplyFormationLineupGuide", guideId), Is.False);
+            Assert.That(SelectedGuide(), Is.Empty);
+            Assert.That(stored, Is.EqualTo(savedCustom), "Title browsing and editing cannot write an active guide.");
             yield return Capture("03-saved-custom-guide");
 
             Invoke(board, "BackFromFormationLineupGuide");
@@ -100,22 +109,40 @@ namespace YesterdayConvoy.Tests
             }
             yield return WaitUntil(() => ReadProperty<bool>(board, "FormationGuideAvailable"),
                 "The official preparation guide did not become available.");
+            Assert.That(Invoke(board, "ApplyFormationLineupGuide", guideId), Is.False,
+                "A guide must be opened from preparation before it can be applied.");
+            var guideButton = (Rect)Controller.GetField("FormationGuideButtonRect", BindingFlags.Static | BindingFlags.NonPublic)
+                .GetValue(null);
+            Assert.That(guideButton, Is.EqualTo(new Rect(1155, 20, 59, 36)));
+            Assert.That(Invoke(board, "OperationsBlocksPoint", guideButton.center), Is.True);
+            Assert.That(Invoke(board, "OperationsBlocksPoint", new Vector2(873.5f, 91.5f)), Is.False,
+                "The former middle-of-header guide area must release pointer input.");
+            yield return Capture("03b-preparation-guide-entry");
 
             var offers = board.Shop.Offers.Where(id => id != null).Distinct().ToArray();
             Assert.That(offers.Length, Is.GreaterThanOrEqualTo(2));
             draftType.GetField("FinalCards").SetValue(guideDraft, new[] { offers[0] });
             draftType.GetField("TransitionCards").SetValue(guideDraft, new[] { offers[1] });
             Assert.That(CallLibrary(library, "SaveCustom", guideDraft), Is.True);
-            Assert.That(CallLibrary(library, "Recommendation", offers[0]), Is.EqualTo(2));
-            Assert.That(CallLibrary(library, "Recommendation", offers[1]), Is.EqualTo(1));
+            Assert.That(CallLibrary(library, "Recommendation", offers[0]), Is.EqualTo(0));
 
             board.SetMarketVisible(true);
             yield return WaitUntil(() => !board.ShopPanelTransitioning,
                 "The shop drawer did not finish opening.");
             Invoke(board, "OpenFormationLineupGuide", false);
             Assert.That(ReadField<bool>(board, "formationLineupGuideOpen"), Is.True);
+            Invoke(board, "SwitchLineupGuideList", true);
             Assert.That(ReadField<string>(board, "lineupGuideViewed"), Is.EqualTo(guideId));
             Assert.That(ReadProperty<bool>(board, "CampaignInteractionBlocked"), Is.True);
+            Assert.That(Invoke(board, "ApplyFormationLineupGuide", guideId), Is.True);
+            Assert.That(SelectedGuide(), Is.EqualTo(guideId));
+            Assert.That(CallLibrary(library, "Recommendation", offers[0]), Is.EqualTo(2));
+            Assert.That(CallLibrary(library, "Recommendation", offers[1]), Is.EqualTo(1));
+            Assert.That(Invoke(board, "ApplyFormationLineupGuide", string.Empty), Is.True);
+            Assert.That(SelectedGuide(), Is.Empty);
+            Assert.That(CallLibrary(library, "Recommendation", offers[0]), Is.EqualTo(0));
+            Assert.That(CallLibrary(library, "Recommendation", offers[1]), Is.EqualTo(0));
+            Assert.That(Invoke(board, "ApplyFormationLineupGuide", guideId), Is.True);
             var firstOffer = FormationBattleController.FormationOfferRect(0).center;
             int gold = board.Shop.Gold;
             board.ProcessPointer(EventType.MouseDown, firstOffer);
@@ -126,6 +153,8 @@ namespace YesterdayConvoy.Tests
             Invoke(board, "BackFromFormationLineupGuide");
             Assert.That(ReadField<bool>(board, "formationLineupGuideOpen"), Is.False);
             Assert.That(ReadProperty<bool>(board, "CampaignInteractionBlocked"), Is.False);
+            Assert.That(Invoke(board, "ApplyFormationLineupGuide", string.Empty), Is.False);
+            Assert.That(SelectedGuide(), Is.EqualTo(guideId));
             Assert.That(board.MarketVisible, Is.True);
             yield return Capture("05-shop-two-recommendation-colors");
             Assert.That(board.BuyOffer(0).Success, Is.True, "The normal offer must remain purchasable after closing the guide.");
@@ -158,6 +187,13 @@ namespace YesterdayConvoy.Tests
             board.Campaign.AddItem("F", false);
             Assert.That(Invoke(board, "FindFormationGuideCraft", 0, 0), Is.Null, "An already worn item must not be recommended a second time.");
             yield return Capture("08-recommended-craft-equipped");
+
+            Invoke(board, "OpenFormationStart", new object[] { null });
+            Invoke(board, "OpenFormationLineupGuide", true);
+            Assert.That(ReadField<string>(board, "lineupGuideViewed"), Is.EqualTo("snow-control"));
+            Assert.That(Invoke(board, "ApplyFormationLineupGuide", string.Empty), Is.False);
+            Assert.That(SelectedGuide(), Is.EqualTo(guideId), "Returning to title cannot change the active guide.");
+            yield return Capture("09-title-browse-after-preparation-selection");
         }
 
         static void SetGuideLoadout(object guide, string id, string item)

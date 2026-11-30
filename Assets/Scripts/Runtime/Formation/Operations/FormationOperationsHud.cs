@@ -66,7 +66,7 @@ namespace YesterdayConvoy
             (formationInspectedNode >= 0 && FormationRouteDetailsRect.Contains(point)) ||
             (FormationStrategyHistoryAvailable && FormationStrategyHistoryAnchor.Contains(point)) ||
             (FormationScoutAvailable && FormationScoutRect.Contains(point)) ||
-            (FormationGuideAvailable && FormationGuideButtonRect.Contains(point));
+            (FormationGuideAvailable && LineupGuideEntryRect.Contains(point));
 
         void OperationsLabel(Rect rect, string value, int size, Color color, bool bold = false,
             TextAnchor align = TextAnchor.MiddleLeft) =>
@@ -150,11 +150,19 @@ namespace YesterdayConvoy
             if (OperationsButton(new Rect(1096, 20, 58, 36), "搭档"))
                 OpenFormationTacticalDecisions();
             GUI.enabled = enabled;
-            if (OperationsButton(new Rect(1155, 20, 59, 36), trial != null ? "换羁绊" : Campaign.IsStandaloneBossTrial ? "规则" : "记录"))
+            if (FormationTrialHasGuideButton)
             {
-                OpenFormationOperationsPanel();
-                if (trial != null) OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);
-                else campaignRouteOpen = true;
+                if (OperationsButton(FormationGuideButtonRect, trial != null ? "换羁绊" : "规则"))
+                {
+                    OpenFormationOperationsPanel();
+                    if (trial != null) OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);
+                    else campaignRouteOpen = true;
+                }
+            }
+            else if (FormationGuideAvailable &&
+                OperationsButton(FormationGuideButtonRect, "推荐阵容", !string.IsNullOrEmpty(LineupGuides.SelectedId)))
+            {
+                OpenFormationLineupGuide(outsideRun: false);
             }
             Fill(new Rect(1154, 27, 1, 22), OperationsEdge);
             Fill(new Rect(1214, 27, 1, 22), OperationsEdge);
