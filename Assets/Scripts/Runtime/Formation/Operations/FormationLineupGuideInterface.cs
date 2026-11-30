@@ -13,6 +13,8 @@ namespace YesterdayConvoy
         static readonly Color GuideTeal = new Color32(156, 218, 212, 255);
         static readonly Color GuideRecess = new Color32(18, 27, 31, 255);
         static readonly Color GuidePaleStar = new Color32(233, 225, 194, 255);
+        static readonly Color GuideFinalOfferStar = new Color32(255, 161, 85, 255);
+        static readonly Color GuideTransitionOfferStar = new Color32(88, 187, 255, 255);
         static readonly string[] GuideSections = { "成型角色", "过渡角色", "运营与站位" };
 
         FormationLineupGuideLibrary lineupGuideLibrary;
@@ -108,13 +110,12 @@ namespace YesterdayConvoy
             if (Campaign == null) return;
             int recommendation = LineupGuides.Recommendation(id);
             if (recommendation == 0) return;
-            bool final = recommendation == 2;
-            Color color = final ? StartGold : GuideTeal;
-            ApprovedUi.Border(card, color, 2);
-            var tag = new Rect(card.x + 7, card.y + 42, 64, 21);
-            Fill(tag, GuideRecess);
-            ApprovedUi.Border(tag, color);
-            EconomyLabel(tag, final ? "成型推荐" : "过渡推荐", 11, color, true, TextAnchor.MiddleCenter);
+            Color previous = GUI.color;
+            GUI.color = new Color32(45, 55, 64, 255);
+            GUI.DrawTexture(new Rect(card.x + 7.5f, card.y + 40, 25, 25), formationStar);
+            GUI.color = recommendation == 2 ? GuideFinalOfferStar : GuideTransitionOfferStar;
+            GUI.DrawTexture(new Rect(card.x + 8.5f, card.y + 41, 23, 23), formationStar);
+            GUI.color = previous;
         }
 
         void DrawFormationLineupGuide(bool outsideRun)

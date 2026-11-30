@@ -196,6 +196,114 @@ namespace YesterdayConvoy.Tests
             yield return Capture("09-title-browse-after-preparation-selection");
         }
 
+        [UnityTest]
+        public IEnumerator ShopShowsHeldAndGroupedUpgradeCues()
+        {
+            const string w = "CARD_B01";
+            const string hunter = "CARD_M03";
+            const string soldier = "CARD_M21";
+            const string slug = "CARD_ORIGINIUM_SLUG";
+            var session = FormationShopSession.StartNew(20261117, fullCampaign: true);
+            yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+            var board = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
+            Assert.That(board, Is.Not.Null);
+            yield return WaitUntil(() => board.Ready, "The official formation scene did not load.");
+            yield return FormationFullGameSceneTests.WaitForOpeningDelivery(board);
+            for (int i = 0; i < 8 && board.Campaign.HasBlockingChoice; i++)
+            {
+                Assert.That(board.ChooseCampaignOption(0).Success, Is.True);
+                yield return null;
+            }
+            yield return WaitUntil(() => ReadProperty<bool>(board, "FormationGuideAvailable"),
+                "The shop did not reach tradeable preparation.");
+
+            // Prepare finite stock deterministically, then use normal card-click transactions.
+            board.Shop.Preset(new[]
+            {
+                new ShopTrialModel.Piece { Id = w, Star = 1 },
+                new ShopTrialModel.Piece { Id = slug, Star = 1 },
+            }, new[] { hunter, w, soldier, w, slug }, level: 3, xp: 0, gold: 8);
+            Invoke(board, "RefreshCampaignPreparation");
+            Assert.That(board.Shop.UnlimitedGold, Is.False);
+            int originalW = board.Shop.Bench.Single(piece => piece.Id == w).Instance;
+            Assert.That(session.Seats.InLineup(originalW), Is.False);
+
+            var libraryField = Controller.GetField("lineupGuideLibrary", PrivateInstance);
+            var library = Activator.CreateInstance(libraryField.FieldType,
+                new Func<string>(() => null), new Action<string>(_ => { }));
+            libraryField.SetValue(board, library);
+            var guide = CallLibrary(library, "CreateDraft", (object)null);
+            var guideType = guide.GetType();
+            guideType.GetField("Name").SetValue(guide, "升星视觉验证");
+            guideType.GetField("FinalCards").SetValue(guide, new[] { hunter });
+            guideType.GetField("TransitionCards").SetValue(guide, new[] { w });
+            Assert.That(CallLibrary(library, "SaveCustom", guide), Is.True);
+            Invoke(board, "OpenFormationLineupGuide", false);
+            Assert.That(Invoke(board, "ApplyFormationLineupGuide", guideType.GetField("Id").GetValue(guide)), Is.True);
+            Invoke(board, "BackFromFormationLineupGuide");
+
+            board.SetMarketVisible(true);
+            yield return WaitUntil(() => board.MarketVisible && !board.ShopPanelTransitioning && board.RosterArtReady,
+                "The formal shop did not finish opening and warming its art.");
+            Assert.That(CallLibrary(library, "Recommendation", hunter), Is.EqualTo(2));
+            Assert.That(CallLibrary(library, "Recommendation", w), Is.EqualTo(1));
+            Assert.That(CallLibrary(library, "Recommendation", soldier), Is.Zero);
+            Assert.That(board.Shop.PreviewPurchase(1).FinalStar, Is.EqualTo(1));
+            Assert.That(board.Shop.PreviewPurchase(3).FinalStar, Is.EqualTo(1));
+            Assert.That(board.Shop.PreviewOfferUpgrade(w), Is.EqualTo(2));
+            Assert.That(board.Shop.PreviewOfferUpgrade(slug), Is.Zero);
+            yield return Capture("10-shop-grouped-upgrade");
+            yield return CaptureUpgradeCycle();
+
+            ClickOffer(board, 1);
+            Assert.That(board.Shop.Offers[1], Is.Null);
+            Assert.That(board.Shop.Offers[3], Is.EqualTo(w));
+            Assert.That(board.Shop.Gold, Is.EqualTo(7));
+            Assert.That(board.Shop.Bench.Where(piece => piece.Id == w).Select(piece => piece.Star),
+                Is.EqualTo(new[] { 1, 1 }));
+            Assert.That(board.Shop.PreviewPurchase(3).FinalStar, Is.EqualTo(2));
+            Assert.That(board.Shop.PreviewOfferUpgrade(w), Is.EqualTo(2));
+            yield return WaitUntil(() => board.ShopArrivalCount == 0, "The first purchase animation did not finish.");
+            yield return Capture("12-shop-one-copy-remaining");
+
+            ClickOffer(board, 3);
+            Assert.That(board.Shop.Offers[3], Is.Null);
+            Assert.That(board.Shop.Gold, Is.EqualTo(6));
+            var promoted = board.Shop.Bench.Single(piece => piece.Id == w);
+            Assert.That(promoted.Instance, Is.EqualTo(originalW));
+            Assert.That(promoted.Star, Is.EqualTo(2));
+            Assert.That(board.Shop.PreviewOfferUpgrade(w), Is.Zero);
+            board.Shop.Validate();
+            yield return WaitUntil(() => board.ShopArrivalCount == 0, "The shop promotion animation did not finish.");
+            yield return Capture("13-shop-promoted-two-stars");
+        }
+
+        static void ClickOffer(FormationBattleController board, int slot)
+        {
+            var point = FormationBattleController.FormationOfferRect(slot).center;
+            board.ProcessPointer(EventType.MouseDown, point);
+            board.ProcessPointer(EventType.MouseUp, point);
+        }
+
+        static IEnumerator CaptureUpgradeCycle()
+        {
+            string folder = Environment.GetEnvironmentVariable("YESTERDAY_CONVOY_GUIDE_CAPTURE");
+            if (string.IsNullOrEmpty(folder)) yield break;
+            const string sequence = "11-shop-upgrade-cycle";
+            Directory.CreateDirectory(Path.Combine(folder, sequence));
+            const int frames = 28;
+            const double interval = 1d / 12;
+            double start = Time.realtimeSinceStartupAsDouble;
+            var times = new string[frames];
+            for (int frame = 0; frame < frames; frame++)
+            {
+                while (Time.realtimeSinceStartupAsDouble < start + frame * interval) yield return null;
+                yield return Capture(Path.Combine(sequence, $"{frame:D2}"));
+                times[frame] = (Time.unscaledTimeAsDouble - start).ToString("F6", System.Globalization.CultureInfo.InvariantCulture);
+            }
+            File.WriteAllLines(Path.Combine(folder, sequence, "seconds.txt"), times);
+        }
+
         static void SetGuideLoadout(object guide, string id, string item)
         {
             var field = guide.GetType().GetField("Loadouts");

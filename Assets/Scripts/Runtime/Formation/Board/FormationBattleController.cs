@@ -422,6 +422,9 @@ namespace YesterdayConvoy
             DisposeGroundRewards();
             DisposeFormationNativeEffects();
             approvedShop?.Dispose();if(formationCoin!=null)Destroy(formationCoin);if(formationStar!=null)Destroy(formationStar);
+            if (formationOwnedFinish != null) Destroy(formationOwnedFinish);
+            if (formationUpgradeGlow != null) Destroy(formationUpgradeGlow);
+            if (formationUpgradeSweep != null) Destroy(formationUpgradeSweep);
             ArtMemoryCache.Pin(Array.Empty<string>());
             if(actorMaterial!=null)Destroy(actorMaterial);if(lineMaterial!=null)Destroy(lineMaterial);
         }

@@ -12,6 +12,7 @@ namespace YesterdayConvoy
         int overflowPage;
         Vector2 formationShopPointer;
         Texture2D formationCoin,formationStar;
+        Texture2D formationOwnedFinish, formationUpgradeGlow, formationUpgradeSweep;
         ApprovedShopPresentation approvedShop;
         public ApprovedShopPresentation ShopPresentation=>approvedShop;
         public bool MarketVisible=>marketVisible;
@@ -112,6 +113,7 @@ namespace YesterdayConvoy
             formationCoin=new Texture2D(2,2,TextureFormat.RGBA32,false);
             formationCoin.LoadImage(File.ReadAllBytes(ArtSourcePaths.Resolve("ShopTrial/originium.png")));
             formationStar=ApprovedShopPresentation.CreateShopStar();
+            CreateFormationShopCardTextures();
             approvedShop=new ApprovedShopPresentation(new ApprovedShopPresentation.Host
             {
                 Parent=transform,Shop=()=>Shop,Font=()=>ApprovedUi.Font(null),Preparing=()=>CanTrade,
@@ -280,12 +282,15 @@ namespace YesterdayConvoy
                     "收起  Esc", "关闭招募商店", ApprovedUi.Paper, ApprovedUi.Ink, 11))
                     SetMarketVisible(false);
 
-                for (int slot = 0; slot < 5; slot++)
+                if (Event.current.type == EventType.Repaint)
                 {
-                    var card = FormationOfferRect(slot);
-                    card.position -= panel.position;
-                    card.y += offset;
-                    DrawFormationOffer(slot, card);
+                    for (int slot = 0; slot < 5; slot++)
+                    {
+                        var card = FormationOfferRect(slot);
+                        card.position -= panel.position;
+                        card.y += offset;
+                        DrawFormationOffer(slot, card);
+                    }
                 }
 
                 var control = FormationRefreshRect;
@@ -346,29 +351,30 @@ namespace YesterdayConvoy
             var role = Shop.Definition(id);
             var preview = Shop.PreviewPurchase(slot);
             bool affordable = Shop.CanAfford(role.Cost);
-            bool hovered = GUI.enabled && CanTrade && affordable && preview.Success && card.Contains(Event.current.mousePosition);
+            bool canBuy = CanTrade && affordable && preview.Success;
+            bool hovered = GUI.enabled && canBuy && card.Contains(Event.current.mousePosition);
+            int upgrade = canBuy ? Shop.PreviewOfferUpgrade(id) : 0;
             approvedShop.DrawLoopCostBackground(card, role.Cost);
+            if (Shop.Bench.Any(piece => piece.Id == id))
+            {
+                var finish = new Rect(card.x + 1, card.y + 1, card.width - 2, 72);
+                GUI.DrawTextureWithTexCoords(finish, formationOwnedFinish,
+                    new Rect(0, 0, finish.width / 14, finish.height * 1.2f / 14));
+            }
             DrawFormationPortrait(new Rect(card.x + card.width * .34f, card.y + 5, card.width * .64f, 108), id);
             Fill(new Rect(card.x, card.y + 73, card.width, card.height - 73), new Color(.09f, .15f, .20f, .91f));
             if (!affordable || !preview.Success)
                 Fill(card, new Color(.16f, .16f, .16f, .60f));
-            if (hovered) ApprovedUi.Border(card, EconomyIce, pressedFormationOffer == slot ? 2 : 1);
+            bool pressed = hovered && pressedFormationOffer == slot;
+            if (hovered && upgrade == 0) ApprovedUi.Border(card, EconomyIce, pressed ? 2 : 1);
             DrawFormationCoin(new Rect(card.x + 11, card.y + 12, 13, 13));
             EconomyLabel(new Rect(card.x + 29, card.y + 5, 36, 26), role.Cost.ToString(), 23, EconomyInk, true);
 
-            int held = Shop.Bench.Where(p => p.Id == id).Sum(p => ShopTrialModel.Copies(p.Star));
             var status = new Rect(card.xMax - 65, card.y + 6, 59, 17);
             if (!affordable || !preview.Success)
             {
                 Fill(status, EconomyPanel);
                 EconomyLabel(status, !preview.Success ? "备战已满" : "金币不足", 10, EconomyMuted, true, TextAnchor.MiddleCenter);
-            }
-            else if (preview.FinalStar > 1)
-                approvedShop.DrawApprovedUpgradeCue(status, preview.FinalStar);
-            else if (held > 0)
-            {
-                Fill(status, ApprovedUi.Paper);
-                EconomyLabel(status, "持有 " + held, 10, ApprovedUi.Ink, true, TextAnchor.MiddleCenter);
             }
 
             EconomyLabel(new Rect(card.x + 10, card.y + 74, card.width - 20, 22), role.Name,
@@ -379,7 +385,99 @@ namespace YesterdayConvoy
             EconomyLabel(new Rect(card.x + 10, card.yMax - 24, card.width - 20, 19), tags,
                 tags.Length > 9 ? 9 : 10, EconomyMuted);
             DrawFormationGuideShopMark(card, id);
+            if (upgrade > 0) DrawFormationOfferUpgrade(card, upgrade, pressed);
         }
+
+        const int ShopCardTextureSize = 64;
+
+        void CreateFormationShopCardTextures()
+        {
+            formationOwnedFinish = CreateFormationShopCardTexture("Recruitment card pressed metal", TextureWrapMode.Repeat, (x, y) =>
+            {
+                int groove = (x - y + ShopCardTextureSize) % ShopCardTextureSize;
+                // Neutral highlights and shadows keep the underlying fee hue.
+                if (groove < 6) return new Color32(0, 0, 0, 27);
+                if (groove < 15) return new Color32(255, 255, 255, 29);
+                if (groove < 35) return new Color32(255, 255, 255, 10);
+                return new Color32(0, 0, 0, 6);
+            });
+            formationUpgradeGlow = CreateFormationShopCardTexture("Recruitment star glow", TextureWrapMode.Clamp, (x, y) =>
+            {
+                float dx = (x + .5f) / ShopCardTextureSize * 2 - 1;
+                float dy = (y + .5f) / ShopCardTextureSize * 2 - 1;
+                float fade = Mathf.Clamp01(1 - dx * dx - dy * dy);
+                return new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255 * fade * fade * fade));
+            });
+            formationUpgradeSweep = CreateFormationShopCardTexture("Recruitment border sweep", TextureWrapMode.Repeat, (x, y) =>
+            {
+                float distance = Mathf.Abs(Mathf.Repeat((x + y + 1f) / ShopCardTextureSize + .5f, 1) - .5f);
+                float light = Mathf.Clamp01(1 - distance * 8);
+                return new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255 * light * light));
+            });
+        }
+
+        static Texture2D CreateFormationShopCardTexture(string name, TextureWrapMode wrap, Func<int, int, Color32> color)
+        {
+            var texture = new Texture2D(ShopCardTextureSize, ShopCardTextureSize, TextureFormat.RGBA32, false)
+            {
+                name = name, wrapMode = wrap, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave
+            };
+            var pixels = new Color32[ShopCardTextureSize * ShopCardTextureSize];
+            for (int y = 0; y < ShopCardTextureSize; y++)
+                for (int x = 0; x < ShopCardTextureSize; x++)
+                    pixels[y * ShopCardTextureSize + x] = color(x, y);
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        void DrawFormationOfferUpgrade(Rect card, int stars, bool pressed)
+        {
+            float time = Time.unscaledTime;
+            float perimeter = 2 * (card.width + card.height);
+            float horizontal = card.width / perimeter;
+            float vertical = card.height / perimeter;
+            float sweep = Mathf.Repeat(time / 1.5f, 1);
+            float pulse = .5f + .5f * Mathf.Cos(sweep * 2 * Mathf.PI);
+            float stroke = pressed ? 3 : 2;
+            ApprovedUi.Border(card, Color.Lerp(new Color32(154, 109, 47, 255),
+                new Color32(241, 200, 115, 255), .38f + .32f * pulse), stroke);
+
+            Color previous = GUI.color;
+            GUI.color = new Color(1, .93f, .69f, .92f);
+            GUI.DrawTextureWithTexCoords(new Rect(card.x, card.y, card.width, stroke),
+                formationUpgradeSweep, new Rect(-sweep, 0, horizontal, 0));
+            GUI.DrawTextureWithTexCoords(new Rect(card.xMax - stroke, card.y, stroke, card.height),
+                formationUpgradeSweep, new Rect(0, sweep - horizontal - vertical, 0, vertical));
+            GUI.DrawTextureWithTexCoords(new Rect(card.x, card.yMax - stroke, card.width, stroke),
+                formationUpgradeSweep, new Rect(sweep - 2 * horizontal - vertical, 0, horizontal, 0));
+            GUI.DrawTextureWithTexCoords(new Rect(card.x, card.y, stroke, card.height),
+                formationUpgradeSweep, new Rect(0, 2 * horizontal + vertical - sweep, 0, vertical));
+
+            const float spacing = 22;
+            float floatPhase = time * 2 * Mathf.PI / 2.16f;
+            float centerY = card.y + 14.5f - 5.5f * Mathf.Cos(floatPhase);
+            float glow = .5f + .5f * Mathf.Cos(floatPhase - .35f);
+            float startX = card.center.x - (stars - 1) * spacing / 2;
+            for (int i = 0; i < stars; i++)
+            {
+                float x = startX + i * spacing;
+                GUI.color = new Color(1, .62f, .19f, .48f + .36f * glow);
+                GUI.DrawTexture(new Rect(x - 22, centerY - 22, 44, 44), formationUpgradeGlow);
+            }
+            for (int i = 0; i < stars; i++)
+            {
+                float x = startX + i * spacing;
+                GUI.color = new Color32(133, 96, 49, 255);
+                GUI.DrawTexture(new Rect(x - 12, centerY - 11, 24, 24), formationStar);
+                GUI.color = new Color32(255, 211, 119, 255);
+                GUI.DrawTexture(new Rect(x - 11, centerY - 11, 22, 22), formationStar);
+                GUI.color = Color.Lerp(new Color32(255, 231, 166, 255), new Color32(255, 248, 210, 255), glow);
+                GUI.DrawTexture(new Rect(x - 8.5f, centerY - 9, 17, 17), formationStar);
+            }
+            GUI.color = previous;
+        }
+
         void DrawFormationResources(bool preparing)=>DrawFormationEconomyHud(preparing);
         void DrawFormationOdds()=>approvedShop.DrawShopOdds(formationShopPointer);
         void DrawFormationOverflow()

@@ -32,6 +32,7 @@ namespace YesterdayConvoy
             new[]{15,20,25,30,10},new[]{5,10,20,40,25} };
         public static readonly int[] Experience = {0,2,4,6,10,20,32,48,70,90,0};
         static readonly int[] FormationExperience={0,2,4,6,10,20,36,56,80,100,0};
+        const int CopiesToMerge = 3;
         readonly Dictionary<string,Role> roles;
         readonly Dictionary<string,int> pool;
         readonly List<Piece> bench=new List<Piece>();
@@ -123,29 +124,65 @@ namespace YesterdayConvoy
             Level=level;XP=level==10?0:xp;Gold=gold;Locked=false;GuaranteedRefreshOffer=null;rewards.Clear();WinStreak=0;lineup.Clear();lineupInstances.Clear();CommissionUsed=false;Validate();
         }
         public Result PreviewPurchase(int index)=>PlanPurchase(index,out _);
+
+        /// <summary>Highest new star reached by sequentially buying the available offers of this role.</summary>
+        public int PreviewOfferUpgrade(string id)
+        {
+            if (id == null || TransactionBlocked) return 0;
+
+            int remaining = offers.Count(offer => offer == id);
+            if (remaining == 0) return 0;
+            if (!UnlimitedGold) remaining = Math.Min(remaining, Gold / roles[id].Cost);
+            if (remaining == 0 || remaining + bench.Count(piece => piece.Id == id) < CopiesToMerge) return 0;
+
+            IReadOnlyList<Piece> pieces = bench;
+            int targetStar = 0;
+            for (int purchase = 1; purchase <= remaining; purchase++)
+            {
+                var result = PlanPurchase(id, pieces, sequence + purchase, out var planned);
+                if (!result.Success) break;
+
+                pieces = planned;
+                if (result.FinalStar > 1) targetStar = Math.Max(targetStar, result.FinalStar);
+                if (FormationEconomy && (pieces.Any(p => p.Id == id && p.Star >= MaxStar(id)) ||
+                    TalulahChoiceFee(pieces) != 0)) break;
+            }
+            return targetStar;
+        }
+
         Result PlanPurchase(int index,out List<Piece> planned)
         {
             planned=null;
             if(index<0||index>=5||offers[index]==null)return Fail("该位置没有可购买棋子");
-            var result = PlanIncoming(offers[index], out planned);
-            if (FormationEconomy && ReserveFull && ReserveCount(planned) >= ReserveCount(bench))
+            return PlanPurchase(offers[index], bench, sequence + 1, out planned);
+        }
+
+        Result PlanPurchase(string id, IReadOnlyList<Piece> pieces, int incomingInstance, out List<Piece> planned)
+        {
+            var result = PlanIncoming(id, pieces, incomingInstance, out planned);
+            int reserve = ReserveCount(pieces);
+            if (FormationEconomy && reserve >= ShopSeatLayout.ReserveCapacity && ReserveCount(planned) >= reserve)
                 return Fail("备战席已满，本次招募不能通过升星腾出位置");
             return result;
         }
-        Result PlanIncoming(string id,out List<Piece> planned,int incomingStar=1)
+
+        Result PlanIncoming(string id, out List<Piece> planned, int incomingStar = 1) =>
+            PlanIncoming(id, bench, sequence + 1, out planned, incomingStar);
+
+        Result PlanIncoming(string id, IReadOnlyList<Piece> pieces, int incomingInstance, out List<Piece> planned, int incomingStar = 1)
         {
-            var role=roles[id];
-            planned=bench.Select(p=>p.Copy()).ToList();var incoming=new Piece{Instance=sequence+1,Id=id,Star=incomingStar};planned.Add(incoming);
+            planned=pieces.Select(p=>p.Copy()).ToList();var incoming=new Piece{Instance=incomingInstance,Id=id,Star=incomingStar};planned.Add(incoming);
             int target=incoming.Instance,star=incomingStar;
             for(int tier=1;tier<MaxStar(id);tier++)
             {
-                var group=planned.Where(p=>p.Id==id&&p.Star==tier).OrderByDescending(p=>IsLineupInstance(p.Instance)).ThenBy(p=>p.Instance).Take(3).ToArray();
-                if(group.Length!=3)continue;
+                var group=planned.Where(p=>p.Id==id&&p.Star==tier).OrderByDescending(p=>IsLineupInstance(p.Instance)).ThenBy(p=>p.Instance).Take(CopiesToMerge).ToArray();
+                if(group.Length!=CopiesToMerge)continue;
                 group[0].Star++;planned.Remove(group[1]);planned.Remove(group[2]);target=group[0].Instance;star=group[0].Star;
-                if(FormationEconomy&&id==TalulahId&&!TalulahLocked&&role.Cost<5&&star==2)break;
+                if (star == 2 && CanTriggerTalulahChoice(id)) break;
             }
             if(!FormationEconomy&&ReserveCount(planned)>ShopSeatLayout.ReserveCapacity)
                 return Fail("备战席已满；本次不能合成，不扣金币");
+            var role = roles[id];
             return new Result{Success=true,Id=id,Instance=target,FinalStar=star,Value=role.Cost,Message=star>1?$"{role.Name} 晋升 {star}星":"招募成功"};
         }
         public Result Purchase(int index)
@@ -290,10 +327,17 @@ namespace YesterdayConvoy
         }
         void RemoveMaxStarOffers()
         {if(!FormationEconomy)return;for(int i=0;i<offers.Length;i++)if(offers[i]!=null&&bench.Any(p=>p.Id==offers[i]&&p.Star>=MaxStar(p.Id))){pool[offers[i]]++;offers[i]=null;}}
+
+        bool CanTriggerTalulahChoice(string id) =>
+            FormationEconomy && id != null && id == TalulahId && !TalulahLocked && roles[id].Cost < 5;
+
+        int TalulahChoiceFee(IReadOnlyList<Piece> pieces) =>
+            CanTriggerTalulahChoice(TalulahId) && pieces.Any(p => p.Id == TalulahId && p.Star == 2)
+                ? roles[TalulahId].Cost : 0;
+
         void DetectTalulahChoice()
         {
-            if(!FormationEconomy||TalulahId==null||TalulahLocked||roles[TalulahId].Cost>=5)return;
-            PendingTalulahChoice=bench.Any(p=>p.Id==TalulahId&&p.Star==2)?roles[TalulahId].Cost:0;
+            if (CanTriggerTalulahChoice(TalulahId)) PendingTalulahChoice = TalulahChoiceFee(bench);
         }
         public Result ResolveTalulah(bool upgradeCost)
         {
