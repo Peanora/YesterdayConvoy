@@ -3,7 +3,7 @@
 ## 2026-11-30 招募商店持有与升星提示
 
 - 正式商店以同费用色斜纹标记已持有角色。橙色、亮蓝色五角星分别标记成型推荐和过渡推荐。能凑齐升星时，参与合成的在售卡同步闪金边，上沿中央用浮动发光的金星显示目标星级。 [卡面规则](FORMATION_BATTLE.md#招募商店卡面)
-- Windows 已构建 \`e4484b84\`，零错误。EditMode **1379/1379**、D3D11 PlayMode **7/7**、正式场景图形用例 **1/1**、独立 Player 前三战 **148/148**。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-11-30-招募商店持有与升星提示)
+- Windows 已构建 `e4484b84`，零错误。EditMode **1379/1379**、D3D11 PlayMode **7/7**、正式场景图形用例 **1/1**、独立 Player 前三战 **148/148**。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-11-30-招募商店持有与升星提示)
 
 ## 2026-11-30 阵容攻略入口与选用
 
