@@ -1,5 +1,10 @@
 # 当前工程状态
 
+## 2026-11-30 阵容攻略入口与选用
+
+- 标题页「阵容攻略」用于查看和编辑。正式整备右上角「推荐阵容」取代「记录」和原攻略入口，可选用或取消推荐及自编阵容。商店推荐标记和推荐合成读取已选阵容，选用记录会沿用到后续挑战。 [入口与操作](FORMATION_BATTLE.md#阵容攻略) · [整备画面](../artifacts/formation-guide-entry/captures/03b-preparation-guide-entry.png)
+- Windows 已构建 `1c7a0f22`，零错误。独立 Player 实际点按通过，正式前三战 **148/148**。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-11-30-阵容攻略入口与选用)
+
 ## 2026-11-30 八九人口攻略与推荐星级
 
 - 推荐攻略为二十套，八人口与九人口各十套交错排列。保留原攻略 ID，新增圣徒赐福连段队。成型与过渡卡用推荐星级替代费用标记，自编攻略可分别调整两阶段星级。 [入口与操作](FORMATION_BATTLE.md#阵容攻略) · [列表与卡面](../artifacts/formation-guide-stars/captures/01d-nine-population.png)

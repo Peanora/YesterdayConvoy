@@ -1,5 +1,10 @@
 # 验证证据与回归
 
+## 2026-11-30 阵容攻略入口与选用
+
+- Unity 6000.6.5f1 EditMode **1369/1369**、D3D11 正式场景 PlayMode **6/6**、图形 PlayMode **1/1**，均退出 0。覆盖标题页浏览及保存自编、返回标题后无法选用或取消、正式整备右上入口的点位及旧点位释放、整备选用／取消、商店推荐标记和推荐装备合成。图形用例由代码驱动。 [EditMode](../artifacts/formation-guide-entry/editmode.xml) · [PlayMode](../artifacts/formation-guide-entry/playmode-batch.xml) · [图形结果](../artifacts/formation-guide-entry/playmode-capture.xml) · [标题页](../artifacts/formation-guide-entry/captures/09-title-browse-after-preparation-selection.png) · [整备右上入口](../artifacts/formation-guide-entry/captures/03b-preparation-guide-entry.png)
+- Windows x64 Development D3D11 构建 `1c7a0f22de91500ddc2cf725f9eb401e0ed09b98`，**1,413,285,697 字节、零错误、退出 0**。运行 DLL SHA-256 `6A517E18F4BEE40DED89965DD50B4CC92730F027E1C3FA573FD4038838C0FA10`。独立 Player 正式挑战前三场 **148/148**，完成 1-3，零托管异常，退出 0。另从独立 Player 标题页逐项点击，确认攻略可浏览且无选用键，进入 1-1 整备后通过右上「推荐阵容」打开，可选用和取消，验证后恢复初始选用状态。 [构建日志](../artifacts/formation-guide-entry/build-delivery.log) · [独立 Player 正式前三场](../artifacts/formation-guide-entry/player/campaign-smoke.json)
+
 ## 2026-11-30 八九人口攻略与推荐星级
 
 - Unity 6000.6.5f1 EditMode **1369/1369**，退出 0。核对二十套名单和原十九个 ID、各十套交错、合法角色、两阶段星级、旧档默认二星、自编星级保存与重读。三星只标在六名低费主 C 上，四、五费成型成员均推荐二星。 [EditMode](../artifacts/formation-guide-stars/editmode.xml)
