@@ -12,11 +12,16 @@ namespace YesterdayConvoy
     [DisallowMultipleComponent]
     public sealed class FormationBattleMaps : MonoBehaviour
     {
-        public enum Board { Canyon, Street, Hall, Ice }
+        public enum Board
+        {
+            Canyon, Street, Hall, Ice,
+            ElevatedInterchange, Saltworks, BasaltHeatExchange, StormSubstation, SubterraneanArchive, NightFreight
+        }
 
         public Light sunlight;
 
-        static readonly Board[] Boards = { Board.Canyon, Board.Street, Board.Hall, Board.Ice };
+        const int MapSeedSalt = 0x4d617073;
+        static readonly Board[] Boards = (Board[])Enum.GetValues(typeof(Board));
         readonly FormationMapScene[] maps = new FormationMapScene[Boards.Length];
         readonly FormationBattleTerrainLayout[] layouts = new FormationBattleTerrainLayout[Boards.Length];
         Color canyonLight;
@@ -39,9 +44,31 @@ namespace YesterdayConvoy
             Board.Street => "Assets/Scenes/Maps/SyracuseStreet.unity",
             Board.Hall => "Assets/Scenes/Maps/GildedHall.unity",
             Board.Ice => "Assets/Scenes/Maps/BlueIceValley.unity",
+            Board.ElevatedInterchange => "Assets/Scenes/Maps/ElevatedInterchange.unity",
+            Board.Saltworks => "Assets/Scenes/Maps/Saltworks.unity",
+            Board.BasaltHeatExchange => "Assets/Scenes/Maps/BasaltHeatExchange.unity",
+            Board.StormSubstation => "Assets/Scenes/Maps/StormSubstation.unity",
+            Board.SubterraneanArchive => "Assets/Scenes/Maps/SubterraneanArchive.unity",
+            Board.NightFreight => "Assets/Scenes/Maps/NightFreight.unity",
             _ => throw new ArgumentOutOfRangeException(nameof(board), board, null)
         };
 
+        internal static Board[] RollCampaignBoards(int seed)
+        {
+            var random = new System.Random(seed ^ MapSeedSalt);
+            var pool = (Board[])Boards.Clone();
+            // Only sample the first three entries of a Fisher–Yates shuffle.
+            var planes = new Board[3];
+            for (int plane = 0; plane < planes.Length; plane++)
+            {
+                int picked = random.Next(plane, pool.Length);
+                (pool[plane], pool[picked]) = (pool[picked], pool[plane]);
+                planes[plane] = pool[plane];
+            }
+            return planes;
+        }
+
+        // The node picker keeps its fixed terrain for repeatable difficulty practice.
         public static Board ForNode(string nodeId, int plane)
         {
             return plane switch
@@ -55,10 +82,17 @@ namespace YesterdayConvoy
 
         public static string DisplayName(Board board) => board switch
         {
+            Board.Canyon => "同源石谷",
             Board.Street => "叙拉古街庭",
             Board.Hall => "金饰回廊",
             Board.Ice => "蓝冰雪谷",
-            _ => "同源石谷"
+            Board.ElevatedInterchange => "高架换乘站",
+            Board.Saltworks => "盐蚀采掘场",
+            Board.BasaltHeatExchange => "玄岩换热站",
+            Board.StormSubstation => "雨幕变电站",
+            Board.SubterraneanArchive => "地下档案库",
+            Board.NightFreight => "夜间货运台",
+            _ => throw new ArgumentOutOfRangeException(nameof(board), board, null)
         };
 
         public IEnumerator LoadScenes()
@@ -110,9 +144,18 @@ namespace YesterdayConvoy
                 Board.Street => new Color(1f, .95f, .86f),
                 Board.Hall => new Color(1f, .91f, .77f),
                 Board.Ice => new Color(.83f, .92f, 1f),
+                Board.ElevatedInterchange or Board.Saltworks => new Color(1f, .96f, .89f),
+                Board.BasaltHeatExchange or Board.SubterraneanArchive => new Color(1f, .93f, .85f),
+                Board.StormSubstation or Board.NightFreight => new Color(.87f, .93f, 1f),
                 _ => canyonLight
             };
-            sunlight.intensity = board switch { Board.Street => .95f, Board.Hall => .88f, Board.Ice => 1.03f, _ => canyonIntensity };
+            sunlight.intensity = board switch
+            {
+                Board.Canyon => canyonIntensity,
+                Board.Hall => .88f,
+                Board.Ice => 1.03f,
+                _ => .95f
+            };
             sunlight.transform.rotation = board == Board.Canyon ? canyonDirection :
                 Quaternion.LookRotation(new Vector3(.35f, -1f, .40f));
             return layout;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -106,25 +107,21 @@ namespace YesterdayConvoy.Tests
         [UnityTest]
         public IEnumerator FreshChallengeUnfoldsSavedBoardBeforeOpeningGrants()
         {
-            FormationShopSession.StartNew(20261117, fullCampaign: true);
-            Transform outerTile = null;
-            Renderer basinTile = null;
-            Renderer[] blueGate = null;
-            Vector3 authoredPosition = default;
-            Quaternion authoredRotation = default;
-            Vector3 authoredScale = default;
+            // This seed retains the Canyon-specific river and hidden basin checks.
+            FormationShopSession.StartNew(5, fullCampaign: true);
+            var authored = new Dictionary<string, (Transform Outer, Renderer Basin, Renderer[] Gate,
+                Vector3 Position, Quaternion Rotation, Vector3 Scale)>();
 
             void CaptureAuthoredBoard(Scene scene, LoadSceneMode mode)
             {
-                if (scene.path != FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon)) return;
-                var canyon = scene.GetRootGameObjects().Single().GetComponent<FormationMapScene>();
-                var tiles = canyon.canyonScenery[0].transform;
-                outerTile = tiles.Find("Tile 00,03");
-                basinTile = tiles.Find("Tile 12,01").GetComponent<Renderer>();
-                blueGate = canyon.gates.Find("Blue gate row 3").GetComponentsInChildren<Renderer>(true);
-                authoredPosition = outerTile.localPosition;
-                authoredRotation = outerTile.localRotation;
-                authoredScale = outerTile.localScale;
+                if (!scene.path.StartsWith("Assets/Scenes/Maps/", StringComparison.Ordinal)) return;
+                var map = scene.GetRootGameObjects().Single().GetComponent<FormationMapScene>();
+                bool canyon = scene.path == FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon);
+                var tiles = canyon ? map.canyonScenery[0].transform : map.terrain.transform.Find("Board cells");
+                var outer = tiles.Find("Tile 00,03");
+                var basin = canyon ? tiles.Find("Tile 12,01").GetComponent<Renderer>() : null;
+                var gate = map.gates.Find("Blue gate row 3").GetComponentsInChildren<Renderer>(true);
+                authored.Add(scene.path, (outer, basin, gate, outer.localPosition, outer.localRotation, outer.localScale));
             }
 
             SceneManager.sceneLoaded += CaptureAuthoredBoard;
@@ -134,19 +131,14 @@ namespace YesterdayConvoy.Tests
                 controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
                 Assert.That(controller, Is.Not.Null);
                 double boardDeadline = Time.realtimeSinceStartupAsDouble + 600;
-                while (outerTile == null && Time.realtimeSinceStartupAsDouble < boardDeadline) yield return null;
+                while (!controller.Ready && Time.realtimeSinceStartupAsDouble < boardDeadline) yield return null;
             }
             finally
             {
                 SceneManager.sceneLoaded -= CaptureAuthoredBoard;
             }
-            Assert.That(outerTile, Is.Not.Null, "The additive map must provide the authored board before its opening animation.");
-            Assert.That(blueGate, Is.Not.Empty);
-            Assert.That(basinTile.enabled, Is.False);
-
-            double readyDeadline = Time.realtimeSinceStartupAsDouble + 600;
-            while (!controller.Ready && Time.realtimeSinceStartupAsDouble < readyDeadline) yield return null;
             Assert.That(controller.Ready, Is.True);
+            Assert.That(controller.maps.ActiveBoard, Is.EqualTo(FormationBattleMaps.Board.Canyon));
 
             const BindingFlags nonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
             var type = typeof(FormationBattleController);
@@ -155,14 +147,17 @@ namespace YesterdayConvoy.Tests
             Assert.That(activeProperty, Is.Not.Null);
             Assert.That(elapsedProperty, Is.Not.Null);
             bool Active() => (bool)activeProperty.GetValue(controller);
-            bool AtAuthoredPose() => outerTile.localPosition.Equals(authoredPosition) &&
-                outerTile.localRotation.Equals(authoredRotation) && outerTile.localScale.Equals(authoredScale);
-            bool BlueGateCanRender() => blueGate.Any(part => part.gameObject.activeInHierarchy &&
-                part.enabled && !part.forceRenderingOff);
 
             IEnumerator VerifyOpening()
             {
                 var run = controller.Campaign;
+                var (outer, basin, gate, position, rotation, scale) = authored[controller.maps.ActiveScene.path];
+                Assert.That(gate, Is.Not.Empty);
+                if (basin != null) Assert.That(basin.enabled, Is.False);
+                bool AtAuthoredPose() => outer.localPosition.Equals(position) &&
+                    outer.localRotation.Equals(rotation) && outer.localScale.Equals(scale);
+                bool BlueGateCanRender() => gate.Any(part => part.gameObject.activeInHierarchy &&
+                    part.enabled && !part.forceRenderingOff);
                 double deadline = Time.realtimeSinceStartupAsDouble + 8;
                 while (!Active() && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 Assert.That(Active(), Is.True, "A fresh official challenge must unfold the board.");
@@ -184,7 +179,7 @@ namespace YesterdayConvoy.Tests
                 Assert.That(moved, Is.True, "The saved outer tile must physically move during the unfold.");
                 Assert.That(grantsHeld, Is.True, "Shopping, grants and preplans must wait until the board is open.");
                 Assert.That(AtAuthoredPose(), Is.True, "The real tile must return to its exact authored pose.");
-                Assert.That(basinTile.enabled, Is.False, "The unfold must not restore the covered basin tile.");
+                if (basin != null) Assert.That(basin.enabled, Is.False, "The unfold must not restore the covered basin tile.");
                 Assert.That(gateWasHidden, Is.True, "The blue gate must wait for its part of the board to unfold.");
                 Assert.That(BlueGateCanRender(), Is.True, "The authored gate must render again after the unfold.");
                 yield return WaitForOpeningDelivery(controller);
@@ -192,8 +187,11 @@ namespace YesterdayConvoy.Tests
 
             yield return VerifyOpening();
             var previousRun = controller.Campaign;
-            controller.ResetDemo();
+            var restart = type.GetMethod("SetNewFormationSession", nonPublic);
+            var variant = FormationShopSession.StartNew(20261117, fullCampaign: true);
+            restart.Invoke(controller, new object[] { variant, true });
             Assert.That(controller.Campaign, Is.Not.SameAs(previousRun));
+            Assert.That(controller.maps.ActiveBoard, Is.EqualTo(FormationBattleMaps.Board.SubterraneanArchive));
             yield return VerifyOpening();
         }
 
@@ -315,7 +313,8 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Model.Units.Count,Is.EqualTo(3));
             Assert.That(controller.Model.Defenders.Count,Is.EqualTo(3));
             Assert.That(double.IsPositiveInfinity(controller.Model.LimitSeconds),Is.True,"Opening reward battles must have no deadline.");
-            Assert.That(controller.terrain.regions.Length,Is.EqualTo(4));
+            Assert.That(controller.maps.ActiveBoard, Is.EqualTo(controller.Campaign.CurrentBoard));
+            Assert.That(controller.Model.Terrain.Regions, Is.EqualTo(controller.maps.ActiveMap.terrain.regions));
             Assert.That(FormationBattleModel.Width,Is.EqualTo(22));
             Assert.That(FormationBattleModel.Height,Is.EqualTo(8));
             Assert.That(FormationBattleModel.DeploymentColumns,Is.EqualTo(10));

@@ -21,7 +21,7 @@ namespace YesterdayConvoy
         Vector2 formationSynergyScroll,formationRankingScroll;
         GUIStyle formationRankingScrollbar, formationDamageNumberStyle;
         string formationInspectedTag;
-        enum FormationMenuPage { Actions, DifficultyTrials, SynergyTrials, GuardTrials }
+        enum FormationMenuPage { Actions, DifficultyTrials, SynergyTrials, GuardTrials, MapTrials }
         FormationMenuPage formationMenuPage;
         GUIStyle Text(int size,Color color,TextAnchor align=TextAnchor.MiddleLeft)=>ApprovedUi.Text(null,size,align,color,size>=22?650:400);
         static void Fill(Rect rect,Color color)=>ApprovedUi.Fill(rect,color);
@@ -268,11 +268,12 @@ namespace YesterdayConvoy
             if(formationMenuPage==FormationMenuPage.DifficultyTrials){DrawPracticePicker();return;}
             if(formationMenuPage==FormationMenuPage.SynergyTrials){DrawSynergyTrialPicker();return;}
             if(formationMenuPage==FormationMenuPage.GuardTrials){DrawGuardTrialPicker();return;}
+            if(formationMenuPage==FormationMenuPage.MapTrials){DrawMapTrialPicker();return;}
             bool practice=Campaign?.IsPractice==true;
             var r=ApprovedUi.Menu;r.y=operations?83:r.y;
             bool preparation = operations && Model.Phase == FormationPhase.Preparation && !CampaignInteractionBlocked;
             bool history = operations && Campaign.BallRewards.Count > 0;
-            r.height=383+(preparation?37:0)+(history?37:0);
+            r.height=420+(preparation?37:0)+(history?37:0);
             Fill(r,ApprovedUi.Paper);ApprovedUi.Border(r,ApprovedUi.Rule);
             GUI.Label(new Rect(r.x+12,r.y+9,r.width-60,27),"系统菜单",approvedShop.LoopText(19,TextAnchor.MiddleLeft,null,700));
             if(Button(new Rect(r.xMax-36,r.y+9,24,24),"×"))CloseFormationMenu();
@@ -286,7 +287,9 @@ namespace YesterdayConvoy
             if(Button(new Rect(r.x+12,r.y+303,r.width-24,30),"首领试玩 · 结城理")){SelectMakotoBossTrial();return;}
             if (Button(new Rect(r.x + 12, r.y + 340, r.width - 24, 30), "返回开始页"))
             { OpenFormationStart(); return; }
-            float next = r.y + 377;
+            if (Button(new Rect(r.x + 12, r.y + 377, r.width - 24, 30), "地图试玩"))
+                OpenFormationTrialPicker(FormationMenuPage.MapTrials);
+            float next = r.y + 414;
             if (preparation)
             {
                 if (Button(new Rect(r.x + 12, next, r.width - 24, 30), "装备与合成"))
@@ -295,6 +298,21 @@ namespace YesterdayConvoy
             }
             if (history && Button(new Rect(r.x + 12, next, r.width - 24, 30), "战利品记录"))
             { CloseFormationMenu(); OpenFormationRewardHistory(); }
+        }
+
+        void DrawMapTrialPicker()
+        {
+            var r = CampaignWindow("地图试玩", "使用 1-4 的守军与无限金币。换图或重试时保留当前试玩阵容、装备和站位。", false);
+            if (Button(new Rect(r.xMax - 57, r.y + 15, 38, 30), "×")) { CloseFormationMenu(); return; }
+            var boards = (FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board));
+            for (int i = 0; i < boards.Length; i++)
+            {
+                var board = boards[i];
+                var button = new Rect(r.x + 24 + i % 2 * 444, r.y + 94 + i / 2 * 56, 416, 42);
+                bool current = Campaign?.IsMapTrial == true && Campaign.CurrentBoard == board;
+                if (Button(button, FormationBattleMaps.DisplayName(board), true, current))
+                { SelectMapPractice(board); return; }
+            }
         }
 
         void DrawPracticePicker()

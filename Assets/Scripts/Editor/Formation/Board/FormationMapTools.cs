@@ -119,6 +119,19 @@ namespace YesterdayConvoy.Editor
                 }
             }
 
+            foreach (FormationBattleMaps.Board board in Enum.GetValues(typeof(FormationBattleMaps.Board)))
+            {
+                if (snapshots.ContainsKey(board)) continue;
+                string path = FormationBattleMaps.ScenePath(board);
+                bool alreadyOpen = SceneManager.GetSceneByPath(path).isLoaded;
+                var map = FormationBattleTools.OpenMapForEditing(board);
+                try { snapshots.Add(board, ValidatePreviewMap(map, path)); }
+                finally
+                {
+                    if (!alreadyOpen) EditorSceneManager.CloseScene(map.gameObject.scene, true);
+                }
+            }
+
             foreach (int seed in new[] { 17, 20261117 })
             {
                 var shop = new ShopTrialModel(FormationCampaignRules.AllUnits.Select(role =>
@@ -131,8 +144,7 @@ namespace YesterdayConvoy.Editor
                     var node = run.CurrentNode;
                     while (run.HasBlockingChoice)
                         if (!run.Choose(0).Success) throw new InvalidOperationException("Fixture choice failed for " + node.Id);
-                    snapshots.TryGetValue(FormationBattleMaps.ForNode(node.Id, node.Plane), out var layout);
-                    var model = new FormationBattleModel(seed, layout);
+                    var model = new FormationBattleModel(seed, snapshots[run.CurrentBoard]);
                     model.BindCampaign(run);
                     int expected = node.Kind == "首领" ? 1 : node.DefenderCount;
                     if (model.Defenders.Count != expected)
@@ -152,7 +164,34 @@ namespace YesterdayConvoy.Editor
                         throw new InvalidOperationException("Fixture failed to advance from " + node.Id);
                 }
             }
-            Debug.Log("FORMATION_VARIANT_MAPS_PASS: 3 saved boards, 528 cells, guard formations and blue-gate routes");
+            Debug.Log($"FORMATION_VARIANT_MAPS_PASS: {snapshots.Count} saved boards, formal map draws and blue-gate routes");
+        }
+
+        static FormationBattleTerrainLayout ValidatePreviewMap(FormationMapScene map, string path)
+        {
+            var board = map.terrain;
+            var scene = map.gameObject.scene;
+            var cells = board?.transform.Find("Board cells");
+            if (board == null || !board.gameObject.activeInHierarchy || board.gameObject.scene != scene ||
+                cells == null || cells.childCount != FormationBattleModel.Width * FormationBattleModel.Height ||
+                board.guardPositions.Length != 2 ||
+                map.gates == null || map.gates.gameObject.scene != scene || !map.gates.gameObject.activeInHierarchy ||
+                map.gates.childCount != 2 * FormationBattleModel.Height ||
+                !PrefabUtility.IsPartOfPrefabInstance(map.gates.gameObject))
+                throw new InvalidOperationException("Missing authored tiles, guard positions or shared gates in " + path);
+
+            var layout = board.BuildLayout();
+            for (int row = 0; row < FormationBattleModel.Height; row++)
+                for (int col = 0; col < FormationBattleModel.Width; col++)
+                {
+                    var cell = new Vector2(col, row);
+                    bool requiredFloor = col <= FormationBattleModel.DeploymentColumns + 1 ||
+                        col == FormationBattleModel.Width - 1;
+                    if (requiredFloor && (!layout.IsWalkable(cell) || layout.HeightAt(cell) != 0) ||
+                        layout.IsWalkable(cell) && !layout.TryExit(cell, out _))
+                        throw new InvalidOperationException($"Illegal floor or no route to a blue gate on {path} at {cell}.");
+                }
+            return layout;
         }
 
         static FormationBattleTerrainLayout ValidateVariant(FormationMapScene map, string folder)

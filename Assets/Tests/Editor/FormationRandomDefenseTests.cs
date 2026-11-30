@@ -23,7 +23,7 @@ namespace YesterdayConvoy.Tests
         };
 
         [Test]
-        public void EveryAdvertisedFormationHasLegalPlacementsOnItsCampaignBoard()
+        public void EveryAdvertisedFormationHasLegalPlacementsOnEveryCampaignBoard()
         {
             var terrains = Enum.GetValues(typeof(FormationBattleMaps.Board)).Cast<FormationBattleMaps.Board>()
                 .ToDictionary(board => board, FormationCampaignCombatTests.SavedTerrain);
@@ -41,8 +41,7 @@ namespace YesterdayConvoy.Tests
 
                 Assert.That(choices.Sum(choice => Read<int>(choice, "Weight")), Is.EqualTo(100), node.Id);
                 Assert.That(choices.Select(choice => Read<string>(choice, "Id")).Distinct().Count(), Is.EqualTo(choices.Length), node.Id);
-                var board = FormationBattleMaps.ForNode(node.Id, node.Plane);
-                var terrain = terrains[board];
+                foreach (var (board, terrain) in terrains)
                 foreach (var choice in choices)
                 {
                     string id = Read<string>(choice, "Id");

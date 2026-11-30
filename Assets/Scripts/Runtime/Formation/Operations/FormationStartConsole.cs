@@ -128,8 +128,8 @@ namespace YesterdayConvoy
             if (formationConsoleBoard != null)
                 GUI.DrawTexture(new Rect(map.x + 1, map.y + 1, map.width - 2, map.height - 2), formationConsoleBoard);
             Fill(new Rect(map.x, map.yMax, map.width, 1), ConsoleLine);
-            StartLabel(new Rect(63, 460, 53, 30), "首战棋盘", 12, ConsoleCyan, 500);
-            StartLabel(new Rect(123, 460, 124, 30), "同源石谷", 17, ConsoleInk, 700);
+            StartLabel(new Rect(63, 460, 53, 30), "棋盘示意", 12, ConsoleCyan, 500);
+            StartLabel(new Rect(123, 460, 124, 30), "位面随机抽图", 17, ConsoleInk, 700);
             Fill(new Rect(map.xMax - 106, 472, 7, 7), new Color32(229, 143, 128, 255));
             StartLabel(new Rect(map.xMax - 93, 460, 42, 30), "红门", 12, ConsoleMuted);
             Fill(new Rect(map.xMax - 51, 472, 7, 7), new Color32(123, 196, 228, 255));

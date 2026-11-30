@@ -92,10 +92,7 @@ namespace YesterdayConvoy
         FormationBattleTerrainLayout SelectFormationTerrain(FormationCampaignRun run)
         {
             if (maps == null) return terrain?.BuildLayout();
-            var board = run == null || run.GuardTrialArt != null || run.IsStandaloneBossTrial || run.SynergyTrial != null
-                ? FormationBattleMaps.Board.Canyon
-                : FormationBattleMaps.ForNode(run.CurrentNode.Id, run.CurrentNode.Plane);
-            return maps.Select(board);
+            return maps.Select(run?.CurrentBoard ?? FormationBattleMaps.Board.Canyon);
         }
         void Update()
         {
@@ -285,6 +282,11 @@ namespace YesterdayConvoy
         }
         public void ResetDemo()
         {
+            if (Campaign?.IsMapTrial == true)
+            {
+                SelectMapPractice(Campaign.CurrentBoard);
+                return;
+            }
             if (Campaign?.GuardTrialArt != null || Campaign?.IsBossTrial == true || Campaign?.SynergyTrial != null)
             {
                 if (openingGroundBall != null) return;
@@ -331,6 +333,23 @@ namespace YesterdayConvoy
                 Session.ApplyTo(Model);
             }
             ResetFormationPreparation("难度试玩 · 招募、刷新和经验免费");
+        }
+
+        internal void SelectMapPractice(FormationBattleMaps.Board board)
+        {
+            if (!Ready || maps == null) return;
+            if (Campaign?.IsMapTrial == true)
+            {
+                Campaign.SetMapPracticeBoard(board);
+                Model = Session.PreparePracticeBattleOnMap(Campaign.NodeIndex, SelectFormationTerrain);
+            }
+            else
+            {
+                Session = FormationShopSession.StartMapPractice(seed, board);
+                Model = new FormationBattleModel(seed, SelectFormationTerrain(Session.Run));
+                Session.ApplyTo(Model);
+            }
+            ResetFormationPreparation("地图试玩 · " + FormationBattleMaps.DisplayName(board));
         }
 
         internal void SelectSynergyTrial(string traitId)

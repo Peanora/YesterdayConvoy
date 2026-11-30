@@ -11,27 +11,32 @@ namespace YesterdayConvoy
 
         IEnumerator VerifyMapVariants()
         {
-            result.scope = "Windows Player. Fixture settlements reach 1-4 through the production campaign transition. The difficulty selector command then switches maps for scouting and real auto-battle with repeatable legal armies. Initial clips run at 1x; finish is accelerated.";
-            Assert(controller.maps.ActiveBoard == FormationBattleMaps.Board.Canyon &&
-                controller.maps.ActiveScene.path == FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon),
-                "Default campaign opens on the authored Canyon scene");
+            result.scope = "Windows Player. The formal controller advances fixture settlements through all three planes. " +
+                "Each new map is visited through map practice, scouted, fought at 1x through first contact and then cleared with a legal preset army.";
+            AssertFormalBoard("1-1");
             yield return WaitForOpeningDelivery("00-opening");
             yield return ResolveChoices();
             DeployOpeningRecruits();
             var productionModel = controller.Model;
             var productionArmy = productionModel.Units.ToDictionary(unit => unit.Instance, unit => unit.Spawn);
-            while (controller.Campaign.CurrentNode.Id != "1-4")
-            {
-                var run = controller.Campaign;
-                Assert(run.SettleBattle(true, 1, run.CurrentNode.DefenderCount, 0, false) != null,
-                    run.CurrentNode.Id + " settles the campaign progression fixture");
-                Assert(controller.ContinueCampaign(), "Formal campaign advances to " + run.CurrentNode.Id);
-                yield return ResolveChoices();
-            }
-            Assert(controller.maps.ActiveBoard == FormationBattleMaps.Board.Street &&
-                controller.Model == productionModel && productionModel.Units.Count == productionArmy.Count &&
-                productionModel.Units.All(unit => productionArmy.TryGetValue(unit.Instance, out var start) && unit.Spawn == start),
-                "Formal 1-4 swaps scenery and combat terrain while retaining the challenge lineup");
+            var firstBoard = controller.maps.ActiveBoard;
+            yield return AdvanceFormalFinaleFixture("1-4");
+            AssertFormalBoard("1-4");
+            Assert(controller.maps.ActiveBoard == firstBoard && ArmyKept(),
+                "Formal 1-4 retains the plane map, model and deployment");
+            yield return AdvanceFormalFinaleFixture("2-1");
+            AssertFormalBoard("2-1");
+            var secondBoard = controller.maps.ActiveBoard;
+            Assert(firstBoard != secondBoard && ArmyKept(), "Plane two draws a different map and retains deployment");
+            yield return AdvanceFormalFinaleFixture("3-1");
+            AssertFormalBoard("3-1");
+            Assert(controller.maps.ActiveBoard != firstBoard && controller.maps.ActiveBoard != secondBoard && ArmyKept(),
+                "Plane three draws its own map and retains deployment");
+
+            bool ArmyKept() => controller.Model == productionModel &&
+                productionModel.Units.Count == productionArmy.Count &&
+                productionModel.Units.All(unit => productionArmy.TryGetValue(unit.Instance, out var start) && unit.Spawn == start);
+
             var samples = new[]
             {
                 (node: "1-4", board: FormationBattleMaps.Board.Street, feature: new Vector2(15, 3)),
@@ -114,11 +119,85 @@ namespace YesterdayConvoy
                 Assert(controller.Model.Phase == FormationPhase.Preparation && controller.maps.ActiveBoard == sample.board,
                     sample.node + " retries on the same terrain");
             }
+            foreach (var board in new[]
+            {
+                FormationBattleMaps.Board.ElevatedInterchange, FormationBattleMaps.Board.Saltworks,
+                FormationBattleMaps.Board.BasaltHeatExchange, FormationBattleMaps.Board.StormSubstation,
+                FormationBattleMaps.Board.SubterraneanArchive, FormationBattleMaps.Board.NightFreight
+            })
+                yield return VerifyNewMapPractice(board);
+
             controller.SelectPracticeBattle(0);
             Assert(controller.maps.ActiveBoard == FormationBattleMaps.Board.Canyon &&
                 controller.maps.ActiveScene.path == FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon) &&
                 controller.terrain.gameObject.activeInHierarchy &&
                 controller.maps.canyonScenery.All(root => root.activeInHierarchy), "Returning to 1-1 restores the Canyon scenery");
+        }
+
+        void AssertFormalBoard(string node)
+        {
+            var run = controller.Campaign;
+            var expected = run.CurrentBoard;
+            Assert(!run.IsPractice && run.CurrentNode.Id == node && controller.maps.ActiveBoard == expected &&
+                controller.maps.ActiveScene.path == FormationBattleMaps.ScenePath(expected),
+                $"{node} loads the formal draw {expected}");
+        }
+
+        IEnumerator VerifyNewMapPractice(FormationBattleMaps.Board board)
+        {
+            controller.SelectMapPractice(board);
+            string name = board.ToString();
+            result.node = name;
+            var map = controller.maps.ActiveMap;
+            var model = controller.Model;
+            Assert(controller.Campaign.IsMapTrial && controller.maps.ActiveBoard == board &&
+                controller.maps.ActiveScene.path == FormationBattleMaps.ScenePath(board) &&
+                map.terrain.gameObject.activeInHierarchy && map.gates.gameObject.activeInHierarchy,
+                $"{name} enables the selected saved scene and its gates");
+            Assert(model.Defenders.Count > 0 && model.Defenders.All(guard => model.Terrain.CanPlaceDefender(guard.Position) &&
+                (!guard.SkillCell.HasValue || model.Terrain.IsWalkable(guard.SkillCell.Value))),
+                $"{name} scouts the authored guard layout");
+            yield return ResolveChoices();
+            StageDefenseEvidenceRoster(1, false);
+            yield return ReadyArt();
+            controller.SyncActors();
+            controller.SetFormationView(false);
+            yield return WaitForScoutingView(false);
+            yield return Frame(name + "-deploy");
+            controller.SetFormationView(true);
+            yield return WaitForScoutingView(true);
+            yield return Frame(name + "-scout");
+            controller.SetFormationView(false);
+            yield return WaitForScoutingView(false);
+
+            controller.StartBattle();
+            Assert(model.Phase == FormationPhase.Fighting && model.Speed == 1,
+                $"{name} starts combat at 1x");
+            yield return CaptureInterfaceClip(name + "-approach-1x", 48, "-formationMapClips");
+            yield return WaitForStrategyUi(() => model.Hits.Any(hit => hit.Amount > 0),
+                $"{name} reaches real first contact", timeoutSeconds: 35);
+            yield return Frame(name + "-contact");
+            yield return CaptureInterfaceClip(name + "-combat-1x", 48, "-formationMapClips");
+            model.Paused = true;
+            double pausedAt = model.Clock;
+            yield return Frame(name + "-paused");
+            Assert(model.Clock == pausedAt && controller.maps.ActiveBoard == board,
+                $"{name} preserves the map and simulation clock while paused");
+
+            model.Paused = false;
+            while (model.Phase == FormationPhase.Fighting || model.Phase == FormationPhase.Exiting)
+            {
+                for (int step = 0; step < 20 && controller.CombatViewActive; step++) model.Advance(.025f);
+                yield return null;
+            }
+            Assert(model.Phase == FormationPhase.Won && model.Units.Any(unit => unit.Enabled && unit.Alive &&
+                unit.Position.x >= FormationBattleModel.Width - 1 - .001f),
+                $"{name} completes after a surviving fighter enters the actual blue gate");
+            yield return Frame(name + "-result");
+            result.battles++;
+            controller.ResetDemo();
+            Assert(controller.Model.Phase == FormationPhase.Preparation && controller.maps.ActiveBoard == board,
+                $"{name} retries on the selected scene");
         }
 
         static bool UsesAuthoredCorridor(FormationBattleTerrainLayout layout, RectInt[] ground, Vector2 position, Vector2 goal)

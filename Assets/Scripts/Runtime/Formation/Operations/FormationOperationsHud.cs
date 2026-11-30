@@ -36,7 +36,8 @@ namespace YesterdayConvoy
 
         public Rect FormationRouteNodeRect(int nodeIndex)
         {
-            if (Campaign == null || Campaign.SynergyTrial != null || Campaign.IsStandaloneBossTrial) return Rect.zero;
+            if (Campaign == null || Campaign.SynergyTrial != null || Campaign.IsStandaloneBossTrial || Campaign.IsMapTrial)
+                return Rect.zero;
             var nodes = OperationsPlaneNodes;
             int slot = Array.IndexOf(nodes, nodeIndex);
             if (slot < 0) return Rect.zero;
@@ -129,7 +130,15 @@ namespace YesterdayConvoy
             var trial = Campaign.SynergyTrial;
             var life = new Rect(1006, 20, 86, 36);
             Fill(new Rect(life.x, life.y + 2, 1, 32), OperationsEdge);
-            if (trial != null || Campaign.IsBossTrial)
+            if (Campaign.IsMapTrial)
+            {
+                var panel = OperationsRouteRect;
+                OperationsLabel(new Rect(panel.x + 12, panel.y + 7, panel.width - 24, 26),
+                    FormationBattleMaps.DisplayName(Campaign.CurrentBoard) + " · 地图试玩", 18, OperationsGold, true);
+                OperationsLabel(new Rect(panel.x + 12, panel.y + 35, panel.width - 24, 18), "1-4 守军", 12, OperationsInk);
+                OperationsLabel(life, "无限金币", 12, OperationsMuted, false, TextAnchor.MiddleCenter);
+            }
+            else if (trial != null || Campaign.IsBossTrial)
             {
                 var panel = OperationsRouteRect;
                 OperationsLabel(new Rect(panel.x + 12, panel.y + 7, panel.width - 24, 26),
@@ -291,8 +300,10 @@ namespace YesterdayConvoy
             var panel = OperationsRouteRect;
             Fill(panel, OperationsSurface);
             Fill(new Rect(panel.x, panel.yMax - 1, panel.width, 1), OperationsEdge);
-            OperationsLabel(new Rect(panel.x + 12, panel.y + 11, 66, 19), $"位面 {Campaign.CurrentNode.Plane}", 13, OperationsInk, true);
-            var context = new Rect(panel.x + 9, panel.y + 29, 63, 21);
+            OperationsLabel(new Rect(panel.x + 12, panel.y + 3, 61, 17), $"位面 {Campaign.CurrentNode.Plane}", 13, OperationsInk, true);
+            OperationsLabel(new Rect(panel.x + 12, panel.y + 21, 61, 15),
+                FormationBattleMaps.DisplayName(Campaign.CurrentBoard), 11, OperationsInk);
+            var context = new Rect(panel.x + 9, panel.y + 36, 63, 21);
             if (Campaign.RankedDifficulty)
             {
                 if (OperationsButton(context, $"难度 {Campaign.Difficulty:00}"))

@@ -13,7 +13,7 @@ namespace YesterdayConvoy.Tests
     public sealed class AuthoredSceneTests
     {
         [Test]
-        public void HostAndFourMapScenesHaveIndependentSavedGeometry()
+        public void HostAndMapScenesHaveIndependentSavedGeometry()
         {
             string entry = FormationBattleTools.ScenePath;
             var boards = (FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board));
@@ -74,10 +74,12 @@ namespace YesterdayConvoy.Tests
                     }
                     else
                     {
-                        Assert.That(PrefabUtility.IsPartOfPrefabInstance(map.terrain.gameObject), Is.True, scene.path);
+                        if (board is FormationBattleMaps.Board.Street or FormationBattleMaps.Board.Hall or FormationBattleMaps.Board.Ice)
+                            Assert.That(PrefabUtility.IsPartOfPrefabInstance(map.terrain.gameObject), Is.True, scene.path);
                         cellCount = map.terrain.transform.Find("Board cells").childCount;
                     }
                     Assert.That(cellCount, Is.EqualTo(FormationBattleModel.Width * FormationBattleModel.Height), scene.path);
+                    AssertCampaignFootprint(map.terrain.BuildLayout(), scene.path);
                     AssertReferencesArePersistent(scene);
                 }
                 finally
@@ -85,6 +87,28 @@ namespace YesterdayConvoy.Tests
                     EditorSceneManager.ClosePreviewScene(scene);
                 }
             }
+        }
+
+        static void AssertCampaignFootprint(FormationBattleTerrainLayout layout, string scene)
+        {
+            const int red = FormationBattleModel.DeploymentColumns;
+            const int blue = FormationBattleModel.Width - 1;
+            var rows = Enumerable.Range(0, FormationBattleModel.Height).ToArray();
+            foreach (int row in rows)
+            {
+                for (int col = 0; col <= red; col++)
+                {
+                    var cell = new Vector2Int(col, row);
+                    Assert.That(layout.IsWalkable(cell) && layout.HeightAt(cell) == 0, Is.True, $"{scene} / staging {cell}");
+                }
+                var gate = new Vector2Int(blue, row);
+                Assert.That(layout.IsWalkable(gate) && layout.HeightAt(gate) == 0, Is.True, $"{scene} / gate {gate}");
+                Assert.That(rows.Any(exit => layout.TryApproach(new Vector2(red, row), new Vector2(blue, exit),
+                    0.01f, out _, out _)), Is.True, $"{scene} / route from red gate row {row}");
+            }
+            var boss = new Vector2Int(FormationBattleModel.Width - 5, 4);
+            Assert.That(layout.IsWalkable(boss) && layout.CanPlaceDefender(boss) && layout.HeightAt(boss) == 0,
+                Is.True, $"{scene} / solo boss {boss}");
         }
 
         static void AssertReferencesArePersistent(Scene scene)

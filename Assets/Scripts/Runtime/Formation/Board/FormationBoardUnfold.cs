@@ -32,41 +32,27 @@ namespace YesterdayConvoy
         void BeginFormationBoardUnfold()
         {
             EndFormationBoardUnfold();
-            if (Campaign?.OpeningRewardsPending != true || Campaign.IsPractice || maps == null ||
-                maps.ActiveBoard != FormationBattleMaps.Board.Canyon || terrain == null ||
-                maps.canyonScenery == null || maps.canyonScenery.Length < 4 ||
-                maps.canyonScenery[0] == null || maps.canyonScenery[3] == null || battleCamera == null)
+            var map = maps?.ActiveMap;
+            if (Campaign?.OpeningRewardsPending != true || Campaign.IsPractice || map == null || battleCamera == null)
                 return;
 
-            var tiles = maps.canyonScenery[0].transform;
-            if (tiles.childCount != FormationBattleModel.Width * FormationBattleModel.Height) return;
+            bool canyon = maps.ActiveBoard == FormationBattleMaps.Board.Canyon;
+            if (canyon && (map.canyonScenery == null || map.canyonScenery.Length < 4 ||
+                map.canyonScenery[0] == null || map.canyonScenery[3] == null)) return;
+            var tiles = canyon ? map.canyonScenery[0].transform : map.terrain.transform.Find("Board cells");
+            if (tiles == null || tiles.childCount != FormationBattleModel.Width * FormationBattleModel.Height) return;
             foreach (Transform piece in tiles) boardUnfoldParts.Add(new BoardUnfoldPart(piece));
-            foreach (Transform piece in terrain.transform) boardUnfoldParts.Add(new BoardUnfoldPart(piece));
+            if (canyon) CaptureCanyonUnfoldScenery(map);
+            else if (map.transform.Find("Deck perimeter/Front reward shelf") is Transform shelf)
+                HideBoardUnfoldRenderers(shelf, BoardUnfoldReturnStart);
 
-            var perimeter = maps.canyonScenery[3].transform;
-            foreach (Transform piece in perimeter) boardUnfoldParts.Add(new BoardUnfoldPart(piece));
-
-            var scenery = maps.canyonScenery[1]?.transform;
-            if (scenery != null)
-            {
-                boardUnfoldRiver = scenery.Find("Native canyon river");
-                if (boardUnfoldRiver != null) boardUnfoldRiverPosition = boardUnfoldRiver.localPosition;
-                foreach (Transform piece in scenery)
-                    if (piece.name.StartsWith("S_Outworld_grass", StringComparison.OrdinalIgnoreCase) ||
-                        piece.name == "S_Outworld_out_2778")
-                        boardUnfoldParts.Add(new BoardUnfoldPart(piece));
-            }
-
-            foreach (Transform piece in maps.Canyon.gates)
+            foreach (Transform piece in map.gates)
             {
                 bool red = piece.name.StartsWith("Red gate row ", StringComparison.Ordinal);
                 if (!red && !piece.name.StartsWith("Blue gate row ", StringComparison.Ordinal)) continue;
                 int row = Mathf.RoundToInt(piece.position.z + (FormationBattleModel.Height - 1) * .5f);
                 HideBoardUnfoldRenderers(piece, (red ? 3.95f : 4.13f) + row * .045f);
             }
-            var shelf = scenery?.Find("Front reward shelf");
-            if (shelf != null) HideBoardUnfoldRenderers(shelf, BoardUnfoldReturnStart);
-
             boardUnfoldRun = Campaign;
             FormationBoardUnfoldElapsed = 0;
             boardUnfoldPartsSettled = false;
@@ -90,6 +76,24 @@ namespace YesterdayConvoy
                 boardUnfoldAudio.mute = !soundEnabled;
                 boardUnfoldAudio.Play();
             }
+        }
+
+        void CaptureCanyonUnfoldScenery(FormationMapScene map)
+        {
+            foreach (Transform piece in map.terrain.transform) boardUnfoldParts.Add(new BoardUnfoldPart(piece));
+            foreach (Transform piece in map.canyonScenery[3].transform) boardUnfoldParts.Add(new BoardUnfoldPart(piece));
+
+            var scenery = map.canyonScenery[1]?.transform;
+            if (scenery == null) return;
+            boardUnfoldRiver = scenery.Find("Native canyon river");
+            if (boardUnfoldRiver != null) boardUnfoldRiverPosition = boardUnfoldRiver.localPosition;
+            foreach (Transform piece in scenery)
+                if (piece.name.StartsWith("S_Outworld_grass", StringComparison.OrdinalIgnoreCase) ||
+                    piece.name == "S_Outworld_out_2778")
+                    boardUnfoldParts.Add(new BoardUnfoldPart(piece));
+
+            var shelf = scenery.Find("Front reward shelf");
+            if (shelf != null) HideBoardUnfoldRenderers(shelf, BoardUnfoldReturnStart);
         }
 
         void HideBoardUnfoldRenderers(Transform root, float visibleAt)

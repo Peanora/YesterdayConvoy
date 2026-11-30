@@ -211,6 +211,7 @@ namespace YesterdayConvoy
             var r=new Rect(350,198,580,showProgress?270:234);Fill(r,ApprovedUi.Paper);ApprovedUi.Border(r,ApprovedUi.Rule,2);
             string outcome=riftbeastTrial?"测伤完成":Model.Phase==FormationPhase.Won?"蓝门突破":"本关失利";
             string title=Campaign.GuardTrialArt is { } guardArt ? FormationCampaignRules.DefenderByArtId(guardArt).Name :
+                Campaign.IsMapTrial ? FormationBattleMaps.DisplayName(Campaign.CurrentBoard) :
                 Campaign.BossTrialName ?? trial?.Title ?? Campaign.CurrentNode.Id;
             CampaignLabel(new Rect(r.x+25,r.y+20,r.width-50,40),$"{title}  ·  {outcome}",25,true);
             string summary=riftbeastTrial ? $"用时 {Model.Clock:0.0} 秒  ·  本局成长 {Campaign.RiftbeastGrowthLayers}/12 层" :
@@ -219,9 +220,11 @@ namespace YesterdayConvoy
             if(showProgress)CampaignLabel(new Rect(r.x+25,r.y+122,r.width-50,67),progress,14,true);
             if(Button(new Rect(r.x+25,r.yMax-72,254,46),"重试本关",true,true)){ResetDemo();return;}
             bool guardTrial = Campaign.GuardTrialArt != null;
-            string back = guardTrial ? "选择其他守军" : Campaign.IsBossTrial ? "返回系统菜单" : trial == null ? "选择其他关卡" : "选择其他羁绊";
+            string back = Campaign.IsMapTrial ? "选择其他地图" : guardTrial ? "选择其他守军" :
+                Campaign.IsBossTrial ? "返回系统菜单" : trial == null ? "选择其他关卡" : "选择其他羁绊";
             if (Button(new Rect(r.x+296,r.yMax-72,259,46), back))
-                OpenFormationTrialPicker(guardTrial ? FormationMenuPage.GuardTrials : Campaign.IsBossTrial ? FormationMenuPage.Actions :
+                OpenFormationTrialPicker(Campaign.IsMapTrial ? FormationMenuPage.MapTrials : guardTrial ? FormationMenuPage.GuardTrials :
+                    Campaign.IsBossTrial ? FormationMenuPage.Actions :
                     trial == null ? FormationMenuPage.DifficultyTrials : FormationMenuPage.SynergyTrials);
         }
         void DrawCampaignInventory()

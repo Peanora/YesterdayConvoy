@@ -187,6 +187,13 @@ namespace YesterdayConvoy
             _ => FormationCampaignRules.Nodes[NodeIndex]
         };
         public bool IsPractice {get;}
+        readonly FormationBattleMaps.Board[] campaignBoards;
+        FormationBattleMaps.Board? practiceBoard;
+        internal bool IsMapTrial => practiceBoard.HasValue;
+        public FormationBattleMaps.Board CurrentBoard => !IsPractice ? campaignBoards[CurrentNode.Plane - 1]
+            : practiceBoard ?? (GuardTrialArt != null || IsStandaloneBossTrial || SynergyTrial != null
+                ? FormationBattleMaps.Board.Canyon
+                : FormationBattleMaps.ForNode(CurrentNode.Id, CurrentNode.Plane));
         readonly FormationBossTrial bossTrial;
         public bool IsPramanixBossTrial => bossTrial == FormationBossTrial.Pramanix;
         public bool IsSupernovaBossTrial => bossTrial == FormationBossTrial.Supernova;
@@ -205,7 +212,7 @@ namespace YesterdayConvoy
             _ => null
         };
         internal bool IsBossTrial => bossTrial != FormationBossTrial.None;
-        internal bool IsDifficultyTrial => IsPractice && !IsBossTrial && GuardTrialArt == null && SynergyTrial == null;
+        internal bool IsDifficultyTrial => IsPractice && !IsMapTrial && !IsBossTrial && GuardTrialArt == null && SynergyTrial == null;
         internal string GuardTrialArt { get; set; }
         public FormationSynergyTrial SynergyTrial { get; }
         public string LastTrialProgress { get; private set; }
@@ -316,6 +323,7 @@ namespace YesterdayConvoy
             SynergyTrial=trial;
             this.bossTrial = bossTrial;
             IsPractice=practiceNode.HasValue;
+            if (!IsPractice) campaignBoards = FormationBattleMaps.RollCampaignBoards(seed);
             if (!IsPractice && !IsBossTrial && trial == null)
             {
                 if (difficultyProgress == null ? difficulty != 1 : !difficultyProgress.CanPlay(difficulty))
@@ -372,6 +380,7 @@ namespace YesterdayConvoy
         {
             if (IsStandaloneBossTrial) return node == 0;
             if(!IsPractice||node<0||node>=FormationCampaignRules.Nodes.Length||FormationCampaignRules.Nodes[node].DefenderCount==0)return false;
+            if (IsMapTrial && node != NodeIndex) return false;
             if (SynergyTrial != null && node != SynergyTrial.NodeIndex) return false;
             if (IsPramanixBossTrial && FormationCampaignRules.Nodes[node].Id != "3-7") return false;
             if(NodeIndex!=node)CurrentEncounterTier=1;
@@ -380,6 +389,9 @@ namespace YesterdayConvoy
             LastTrialProgress=null;
             return true;
         }
+
+        internal void SetMapPracticeBoard(FormationBattleMaps.Board board) => practiceBoard = board;
+
         public ShopTrialModel.Result Choose(int index)
         {
             if(index<0||index>=Choices.Count)return Fail("无效选项");
@@ -622,7 +634,7 @@ namespace YesterdayConvoy
 
         public bool AdvanceNode()
         {
-            if(Finished||!NodeSettled||HasBlockingChoice||OpeningRewardsPending||openingBalls.Count!=0||NodeIndex+1>=FormationCampaignRules.Nodes.Length)return false;
+            if(IsPractice||Finished||!NodeSettled||HasBlockingChoice||OpeningRewardsPending||openingBalls.Count!=0||NodeIndex+1>=FormationCampaignRules.Nodes.Length)return false;
             int oldPlane=CurrentNode.Plane;NodeIndex++;CurrentEncounterTier=1;openedBalls.Clear();
             LastRiftbeastGrowthAward = 0;
             if(growthFund>0){shop.AddGold(3);growthFund--;}

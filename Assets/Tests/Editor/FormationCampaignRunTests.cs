@@ -459,11 +459,31 @@ namespace YesterdayConvoy.Tests
                 .Invoke(run, arguments);
 
         [Test]
+        public void CampaignMapRollIsRepeatableAndEveryPlaneCanUseEveryBoard()
+        {
+            var roll = (Func<int, FormationBattleMaps.Board[]>)typeof(FormationBattleMaps)
+                .GetMethod("RollCampaignBoards", BindingFlags.Static | BindingFlags.NonPublic)
+                .CreateDelegate(typeof(Func<int, FormationBattleMaps.Board[]>));
+            var all = (FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board));
+            Assert.That(all, Has.Length.EqualTo(10));
+            var samples = Enumerable.Range(-128, 256).Select(roll).ToArray();
+            Assert.That(samples.All(plan => plan.Length == 3 && plan.Distinct().Count() == 3), Is.True);
+            for (int plane = 0; plane < 3; plane++)
+                Assert.That(samples.Select(plan => plan[plane]).Distinct(), Is.EquivalentTo(all));
+            Assert.That(roll(20261117), Is.EqualTo(roll(20261117)));
+            Assert.That(new FormationCampaignRun(Shop(20261117), 20261117).CurrentBoard, Is.EqualTo(roll(20261117)[0]));
+        }
+
+        [Test]
         public void TwentyBattleSettlementsAndThreeSuppliesCompleteOneChallengeWithoutReplayRewards()
         {
             var shop=Shop();var run=new FormationCampaignRun(shop,64);ResolveChoices(run);int battles=0,supplies=0;
+            var visited = new FormationBattleMaps.Board?[3];
             while(!run.Finished)
             {
+                int plane = run.CurrentNode.Plane - 1;
+                visited[plane] ??= run.CurrentBoard;
+                Assert.That(run.CurrentBoard, Is.EqualTo(visited[plane]));
                 ResolveChoices(run);
                 if(run.CurrentNode.Kind=="补给"){supplies++;Assert.That(run.NodeSettled,Is.True);}
                 else
@@ -474,6 +494,7 @@ namespace YesterdayConvoy.Tests
                 shop.Validate();if(!run.Finished)Assert.That(run.AdvanceNode(),Is.True);
             }
             Assert.That(battles,Is.EqualTo(20));Assert.That(supplies,Is.EqualTo(3));Assert.That(run.Won,Is.True);Assert.That(run.AdvanceNode(),Is.False);
+            Assert.That(visited.All(board => board.HasValue) && visited.Distinct().Count() == 3, Is.True);
         }
 
         [TestCase(0, null)]

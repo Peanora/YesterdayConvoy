@@ -79,7 +79,7 @@ namespace YesterdayConvoy
             FormationCampaignRules.BossDefinition expected, int totalHealth, int seed)
         {
             var model = controller.Model;
-            var board = FormationBattleMaps.ForNode(node.Id, node.Plane);
+            var board = controller.Campaign.CurrentBoard;
             var prefix = node.Id + "-" + expected.ArtId;
             result.node = node.Id;
             Assert(controller.maps.ActiveBoard == board && controller.maps.ActiveScene.path == FormationBattleMaps.ScenePath(board),
