@@ -16,7 +16,7 @@ namespace YesterdayConvoy.Tests
         FormationBattleTerrainLayout terrain;
 
         static IEnumerable<string> TrialIds => FormationCampaignRules.AllFactions.Concat(FormationCampaignRules.AllStyles)
-            .Select(rule => rule.Id);
+            .Where(rule=>!FormationEconomyV09.IsTrait(rule.Id)).Select(rule => rule.Id); // Economic traits are verified with finite stock, not unlimited combat trials.
 
         [OneTimeSetUp]
         public void ReadBoard()
@@ -94,7 +94,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(firstProgress.LastTrialProgress, Is.Not.Empty);
             int hope = 30 + (won ? 2 : 0);
             Assert.That(firstProgress.Hope, Is.EqualTo(id == "整合" ? hope : 0));
-            Assert.That(firstProgress.MudrockXP, Is.EqualTo(id == "泥岩" ? 80 : 0));
+            Assert.That(firstProgress.MudrockXP, Is.EqualTo(id == "泥岩" ? 81 : 0));
 
             session.SettleBattle(won, model.EncounterProgress, model.InitialDefenderCount, model.RemainingDefenders, model.BossAlive);
             Assert.That((run.Hope, run.MudrockXP, run.LastTrialProgress), Is.EqualTo(firstProgress));

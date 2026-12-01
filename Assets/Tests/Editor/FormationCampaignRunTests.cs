@@ -267,7 +267,7 @@ namespace YesterdayConvoy.Tests
                 int Value(string key)=>key.Length==1&&"ABCDEF".Contains(key)?1:FormationCampaignRules.AllItems.Any(item=>item.Id==key)?2:0;
                 int initialCount=run.AllEquipment.Count, initial=run.AllEquipment.Sum(item=>Value(item.Key));
                 run.SettleBattle(true,1,3,0,false);
-                foundSeparateDrop|=run.PendingBalls.Any(drop=>drop.Component!=null);
+                foundSeparateDrop|=run.PendingBalls.Any(drop=>drop.Component!=null&&Value(drop.Component)>0);
                 var original=run.PendingBalls.Select(drop=>drop.Id).ToArray();
                 Assert.That(run.AdvanceNode(),Is.True);
                 run.SettleBattle(true,1,3,0,false);
@@ -287,8 +287,8 @@ namespace YesterdayConvoy.Tests
                 int firstFloor=preplanDrop+Math.Max(0,2-initial-firstLoot-preplanDrop);
                 string trace = "seed "+seed+" plan "+run.PreplanId+" initial "+initial+" firstLoot "+firstLoot+
                     " first: "+string.Join(" | ",run.BallRewards.Where(reward=>reward.Node=="1-1").Select(reward=>reward.Color+"/"+string.Join(",",reward.Items)+"/"+reward.Choice));
-                Assert.That(drops.Count(drop=>drop.Component!=null&&drop.Node=="1-1"),Is.EqualTo(firstFloor),trace);
-                Assert.That(drops.Count(drop=>drop.Component!=null&&drop.Node=="1-2"),
+                Assert.That(drops.Count(drop=>drop.Component!=null&&Value(drop.Component)>0&&drop.Node=="1-1"),Is.EqualTo(firstFloor),trace);
+                Assert.That(drops.Count(drop=>drop.Component!=null&&Value(drop.Component)>0&&drop.Node=="1-2"),
                     Is.EqualTo(Math.Max(0,3-initial-originalLoot-firstFloor)));
             }
             Assert.That(foundSeparateDrop,Is.True);
@@ -413,7 +413,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(run.Choose(0).Success,Is.True);Assert.That(shop.Offers.Count(x=>x!=null),Is.EqualTo(5));shop.Validate();
         }
         [Test]
-        public void FourMudrockMembersCannotFarmCultivationAboveNinetyNineExperience()
+        public void FourMudrockMembersCannotFarmCultivationAboveSeventyNineExperience()
         {
             var shop=Shop(33);var run=new FormationCampaignRun(shop,33);ResolveChoices(run);
             shop.Preset(new[]{"M27","M42","M28","B01"}.Select(id=>new ShopTrialModel.Piece{Id=FormationCampaignRules.Find(id).CardId,Star=id=="B01"?1:3}),Array.Empty<string>(),4,0,80);
@@ -421,7 +421,7 @@ namespace YesterdayConvoy.Tests
             var badge=run.AddItem("徽章:泥岩");var fourth=shop.Bench.Single(p=>FormationCampaignRules.Find(p.Id).Id=="B01");Assert.That(run.Equip(badge.Instance,fourth.Instance).Success,Is.True);
             while(!run.Finished)
             {ResolveChoices(run);if(run.CurrentNode.Kind!="补给")run.SettleBattle(true,1,5,0,false);CollectDrops(run);if(!run.Finished)Assert.That(run.AdvanceNode(),Is.True);}
-            Assert.That(run.MudrockXP,Is.EqualTo(99));
+            Assert.That(run.MudrockXP,Is.EqualTo(79));
         }
         static void FixtureNode(FormationCampaignRun run,int index)=>typeof(FormationCampaignRun).GetProperty("NodeIndex").GetSetMethod(true).Invoke(run,new object[]{index});
         static void FixtureAugment(FormationCampaignRun run,string id)=>typeof(FormationCampaignRun).GetMethod("ApplyAugment",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(run,new object[]{id});

@@ -9,7 +9,7 @@ namespace YesterdayConvoy
     /// Real finite-stock preparation for the existing recruitable catalog. The battle never owns money,
     /// card copies or XP. Unlimited test gold bypasses payment, while stock, XP and population remain real.
     /// </summary>
-    public sealed class FormationShopSession
+    public sealed partial class FormationShopSession
     {
         static readonly int[] OpeningCostWeights = { 75, 20, 5 };
         public static FormationShopSession Current { get; private set; }
@@ -91,7 +91,7 @@ namespace YesterdayConvoy
                     ? BossTrialPieces()
                     : starting.Select(id => new ShopTrialModel.Piece { Id = id,
                         Star = trial?.Trait.Id == "泥岩" && FormationCampaignRun.HasNativeTrait(id, "泥岩") ? 3 : 1 }).ToArray();
-                Shop.Preset(pieces, Array.Empty<string>(), level: Math.Max(3, pieces.Length), xp: 0, gold: 8);
+                Shop.Preset(pieces, Array.Empty<string>(), level: trial?.Trait.Id=="泥岩"?9:Math.Max(3, pieces.Length), xp: 0, gold: 8);
                 Run=new FormationCampaignRun(Shop,seed,practiceNode,trial,
                     practiceNode.HasValue ? null : DrawOpeningRoster(Shop, random), bossTrial);
                 if (Run.IsBossTrial) EquipBossTrialRoster();
@@ -448,8 +448,8 @@ namespace YesterdayConvoy
                 return null;
             }
             bool already=Run.NodeSettled;
-            LastReward=Run.SettleBattle(won,progress,initialCount,remainingCount,bossAlive);
-            if(!already&&model!=null)Shop.AddGold(model.BattleGold);
+            LastReward=Run.SettleBattle(won,progress,initialCount,remainingCount,bossAlive,model?.SkillCasts);
+            if(LastReward!=null&&!already&&model!=null)Shop.AddGold(model.BattleGold);
             Synchronize();return LastReward;
         }
 
