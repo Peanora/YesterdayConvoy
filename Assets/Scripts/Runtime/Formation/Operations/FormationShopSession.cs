@@ -481,7 +481,7 @@ namespace YesterdayConvoy
             }
             bool already=Run.NodeSettled;
             int growthGrade = already || model == null || Run.CurrentNode.Kind == "奖励" ? 0 : model.RiftbeastGrowthGrade();
-            LastReward=Run.SettleBattle(won,progress,initialCount,remainingCount,bossAlive,growthGrade,model?.SkillCasts);
+            LastReward=Run.SettleBattleWithEconomy(won,progress,initialCount,remainingCount,bossAlive,growthGrade,model?.SkillCasts);
             if(LastReward!=null&&!already&&model!=null)Shop.AddGold(model.BattleGold);
             Synchronize();return LastReward;
         }

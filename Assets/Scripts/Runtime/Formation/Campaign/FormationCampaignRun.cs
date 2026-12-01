@@ -535,10 +535,14 @@ namespace YesterdayConvoy
 
         public ShopTrialModel.RoundReward SettleBattle(bool won,float progress,int initialCount,int remainingCount,bool bossAlive,
             IEnumerable<FormationBattleModel.CastEvent> economyCasts) =>
-            SettleBattle(won, progress, initialCount, remainingCount, bossAlive, 0, economyCasts);
+            SettleBattleWithEconomy(won, progress, initialCount, remainingCount, bossAlive, 0, economyCasts);
 
         internal ShopTrialModel.RoundReward SettleBattle(bool won,float progress,int initialCount,int remainingCount,bool bossAlive,
-            int riftbeastGrowthGrade, IEnumerable<FormationBattleModel.CastEvent> economyCasts = null)
+            int riftbeastGrowthGrade) =>
+            SettleBattleWithEconomy(won, progress, initialCount, remainingCount, bossAlive, riftbeastGrowthGrade, null);
+
+        internal ShopTrialModel.RoundReward SettleBattleWithEconomy(bool won,float progress,int initialCount,int remainingCount,
+            bool bossAlive,int riftbeastGrowthGrade,IEnumerable<FormationBattleModel.CastEvent> economyCasts)
         {
             string key=CurrentNode.Id;if(IsPractice||Finished||OpeningRewardsPending||CurrentNode.Kind=="补给")return null;
             if(!settled.Add(key))return null;
