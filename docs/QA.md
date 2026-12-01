@@ -1,5 +1,111 @@
 # 验证证据与回归
 
+## 2026-12-01 六图原作材质与立体门
+
+- Unity 6000.6.5f1 保存六张可编辑场景。按 YAML 逐图对比地形高低、守军落点、路线代价和门列。编辑器生成器检查周边新增场景物体不侵入棋盘上方，并检查每座门的四层渲染组件完整开启。材质使用现役原作 Mesh 和对应图集，LS-5 保留法线、金属度、环境图 UV2 和反射，人口地漆沿用现有计算。 [原作来源及适配](art/source-records/formation-preview-map-pool.md#2026-12-01-实机美术返工)
+- EditMode **1380/1380**、D3D11 PlayMode **6/6**，退出 0。新增图形用例在正常地图试玩入口逐图读取实际门层、地面网格和材质支持。仓库静态检查覆盖 **19,091** 个跟踪文件。
+- Windows x64 Development D3D11 构建 `922e6793`，**1,442,106,518 字节，零错误，退出 0**。运行 DLL SHA-256 为 `364A5FE8DD2009818145A97D44358F7AD88DB9891F58DB259F29FBD389B9122F`。
+- 1280×720 独立 Player 总计 **204/204**，九场战斗、零异常。以六张新图的侦察近景、1× 起步和首击片段、暂停与结算检查门带、站位轮廓、地面接触和进门。物体压入红门、档案库侧廊遮挡蓝门、盐矿坑面过白均在最终捕获前修正。盐矿高台实机偏银白，档案库原作石板较确认稿偏灰绿，城市远景及矿壁仍为简化重建。
+- 同机位的六图前后对照和 24 秒首击视频位于 D:/Codex/2026-12-01/昨日圆车-地图实机修订。验证子目录「地图专项-原作最终」保存本次截图、逐帧和 Player 报告。视频每张 4 秒，依次为高架换乘站、盐蚀采掘场、玄岩换热站、雨幕变电站、地下档案库、夜间货运台。
+
+## 2026-11-30 六张新地图与位面抽图
+
+- Unity 6000.6.5f1 EditMode **1380/1380**、D3D11 PlayMode **5/5**，退出 0。十张场景逐项核对持久引用、完整门带、布阵区、蓝门路线和首领低地格。实际阵型规则在十图共枚举 **21** 种阵型、**1560** 套合法落位，含近战接敌、望的十字、Mon3tr 重构格与 3-5 双精英分翼。种子测试覆盖十图都可在任一位面出现、同局三图不重复及重现顺序。仓库静态检查覆盖 **18,929** 个跟踪文件。
+- Windows x64 Development D3D11 构建 `bd8e0bdf`，**1,414,871,530 字节，零错误，退出 0**。运行 DLL 的 SHA-256 为 `85DD53D374C88549BDBB487D076095B607E9B154415A4E50B3F5A30834076D95`。
+- 1280×720 窗口 Player 地图专项 **204/204**、九场真实战斗、零异常。正式流程用固定结算推进到 1-4、2-1、3-1，确认本局分别为地下档案库、叙拉古街庭、高架换乘站，且两次换面继承站位。六张新图和三张旧图以合法预设阵容出战。记录整备、侦察、1× 起步和首击、暂停与结算，清场后确认有存活本体实际进入蓝门，重试恢复原图。另跑独立 Player 正式前三战 **148/148**，零异常。
+- 六图实机回放按高架、盐矿、换热站、变电站、档案库、夜间货运台各 4 秒顺序拼接。逐图核对错位高台、两侧采坑、铜管和后排沉沟、中央变压器两侧绕行、沿库柜中路接敌、绕装卸台前后分流。外围景物按 22×8 棋面和正常机位简化为低多边形。此次验证覆盖跨面选图、地形接敌与过门，整局自然运营平衡仍待长局试玩。 [确认稿与原作参考](art/source-records/formation-preview-map-pool.md)
+- 实机总览、六图正常速度首击、关键帧、XML 和 Player 报告位于 D:/Codex/2026-11-30/昨日圆车-位面地图实机。最终日志位于其中的「验证」目录，Player 报告为「地图专项-最终」与「正式前三战-最终」。
+
+## 2026-11-30 招募商店持有与升星提示
+
+- 参考《货币战争》P9 03:53–03:57。场上一张一星艾丝妲，商店两张同名卡同时出现金边和两颗居中浮动的金星。本作沿用已有角色肖像与五角星轮廓，斜纹和光晕由程序绘制。浮动采用已确认预览的 2.16 秒周期、上下各 5.5 个界面单位。 [实录](https://www.bilibili.com/video/BV1NYS3BPEZ7/?p=9&t=233)
+- Unity 6000.6.5f1 EditMode **1379/1379**，D3D11 正式场景 PlayMode **7/7**，另跑图形用例 **1/1**，均退出 0。模型用例覆盖同名替代牌、金币、备战席、三星与四星、塔露拉抉择，以及查询期间库存和收藏的稳定性。
+- 图形用例在正式 1-1 整备设定可复现的库存，走商店点击入口。两张 W 开始时均有闪金边和两颗金星。买下第一张后金币 8→7，余牌继续提示。买下第二张后金币 7→6，W 保留原实例并升到二星。逐帧核对 28 张截图中两组金星的浮动、发光与同步，W 蓝星取样为 RGB 88/187/255，游击队猎犬橙星为 RGB 255/161/85。源石虫单独展示持有斜纹，未持有的同费宿主士兵为光面。三阶段截图、2.33 秒实机片段和原始帧位于本机 `D:/Codex/2026-11-30/昨日圆车-商店卡面实机`。
+- Windows x64 Development D3D11 构建对应 `e4484b84f80257c1e4db2e6b7620dc7ad58b5ed4`，**1,413,291,017 字节、零错误、退出 0**。运行 DLL SHA-256 `79252DC7C4D7F5DEF6E5F1088BDA08A10EE204692CCEFA02460C8E10E1A7F8DF`。独立 Player 正式挑战前三场 **148/148**，完成 1-3，零托管异常，退出 0。独立 Player 检查与固定库存的双卡图形用例分别执行。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe)
+
+## 2026-11-30 阵容攻略入口与选用
+
+- Unity 6000.6.5f1 EditMode **1369/1369**、D3D11 正式场景 PlayMode **6/6**、图形 PlayMode **1/1**，均退出 0。覆盖标题页浏览及保存自编、返回标题后无法选用或取消、正式整备右上入口的点位及旧点位释放、整备选用／取消、商店推荐标记和推荐装备合成。图形用例由代码驱动。 [EditMode](../artifacts/formation-guide-entry/editmode.xml) · [PlayMode](../artifacts/formation-guide-entry/playmode-batch.xml) · [图形结果](../artifacts/formation-guide-entry/playmode-capture.xml) · [标题页](../artifacts/formation-guide-entry/captures/09-title-browse-after-preparation-selection.png) · [整备右上入口](../artifacts/formation-guide-entry/captures/03b-preparation-guide-entry.png)
+- Windows x64 Development D3D11 构建 `1c7a0f22de91500ddc2cf725f9eb401e0ed09b98`，**1,413,285,697 字节、零错误、退出 0**。运行 DLL SHA-256 `6A517E18F4BEE40DED89965DD50B4CC92730F027E1C3FA573FD4038838C0FA10`。独立 Player 正式挑战前三场 **148/148**，完成 1-3，零托管异常，退出 0。另从独立 Player 标题页逐项点击，确认攻略可浏览且无选用键，进入 1-1 整备后通过右上「推荐阵容」打开，可选用和取消，验证后恢复初始选用状态。 [构建日志](../artifacts/formation-guide-entry/build-delivery.log) · [独立 Player 正式前三场](../artifacts/formation-guide-entry/player/campaign-smoke.json)
+
+## 2026-11-30 八九人口攻略与推荐星级
+
+- Unity 6000.6.5f1 EditMode **1369/1369**，退出 0。核对二十套名单和原十九个 ID、各十套交错、合法角色、两阶段星级、旧档默认二星、自编星级保存与重读。三星只标在六名低费主 C 上，四、五费成型成员均推荐二星。 [EditMode](../artifacts/formation-guide-stars/editmode.xml)
+- D3D11 批处理 PlayMode **6/6**，图形 PlayMode **1/1**，均退出 0。图形核对了前屏交错排列、无费用与底部点击提示、炉芯二星、裂兽三星、自编编辑、装备推荐与合成回归。图形用例由代码驱动。 [PlayMode](../artifacts/formation-guide-stars/playmode-batch.xml) · [推荐列表](../artifacts/formation-guide-stars/captures/01d-nine-population.png) · [角色详情](../artifacts/formation-guide-stars/captures/01e-nine-population-character.png) · [三星主 C](../artifacts/formation-guide-stars/captures/01f-three-star-carry.png)
+- Windows x64 Development D3D11 构建 `9db863b7162728cc72323adea71d2c19a7e459a5`，**1,413,285,554 字节、零错误、退出 0**。运行 DLL SHA-256 `E27707453DD4744ED693085F61E5785A8B08FDFBC7A81545B3EBDD4BCADD1A51`。独立 Windows Player 正式挑战前三战 **148/148**，完成 1-3，零托管异常，退出 0。 [构建日志](../artifacts/formation-guide-stars/build-delivery.log) · [独立 Player 正式前三战](../artifacts/formation-guide-stars/player/campaign-smoke.json)
+
+## 2026-11-30 九五阵容与推荐合成
+
+- Unity 6000.6.5f1 EditMode **1367/1367**，退出 0。覆盖旧配装备忘与角色配装回读、成功合成、重复确认、目标售出、装备槽满、徽章限制、战斗与整备锁。四套新增攻略核对了九张现役成员与装备键，未做九五自然长局平衡验证。 [EditMode](../artifacts/formation-guide-loadouts/editmode-final.xml)
+- D3D11 正式场景批处理 PlayMode **6/6**，图形 PlayMode **1/1**，两轮退出 0。图形测试通过真实正式场景展示九人口配装、角色详情、自编编辑和推荐合成，验证成品直接进角色装备槽、散件各减一、确认无法重复执行。初轮取证的夹具在发散件同帧读取了上一次提示缓存，最终夹具先检查生产候选，再等待下一帧核对提示。图形测试由代码驱动。 [PlayMode](../artifacts/formation-guide-loadouts/playmode-batch.xml) · [九人口](../artifacts/formation-guide-loadouts/captures/01d-nine-population.png) · [角色详情](../artifacts/formation-guide-loadouts/captures/01c-character-detail.png) · [合成确认](../artifacts/formation-guide-loadouts/captures/07-recommended-craft-confirm.png) · [穿戴结果](../artifacts/formation-guide-loadouts/captures/08-recommended-craft-equipped.png)
+- Windows x64 Development D3D11 构建 `8e2e68a4940385d4f1c679de37314a9e31da5189`，**1,413,280,542 字节、零错误、退出 0**。运行 DLL SHA-256 `B5F41659AA725148255E650E875EBC07DF084E5D133F591C6B25452E8591FF64`。 [构建日志](../artifacts/formation-guide-loadouts/build-delivery.log)
+- 独立 Windows Player 从正式挑战开局进行前三战，**148/148**，完成 1-3，零托管异常，退出 0。攻略界面和合成新流程由上面的图形 PlayMode 用例取证。 [独立 Player 报告](../artifacts/formation-guide-loadouts/player/campaign-smoke.json)
+
+## 2026-11-30 阵容攻略
+
+- EditMode **1354/1354**，退出 0。新增六项覆盖十五套目录、现役卡牌 ID、复制和编辑后的重读、跨阶段重合时的成型优先、取消选用、删除与无效存档。 [编辑模式结果](../artifacts/formation-lineup-guides/editmode.xml)
+- D3D11 批处理 PlayMode **6/6**，退出 0。正式场景攻略用例加载标题与自编草稿，再使用正式难度入口进入整备。用本场真实在售角色验证两种标记，打开攻略时模拟商品点击不会扣金币，关闭后原商店保持展开且能购买。另五项为正式场景回归。 [PlayMode 结果](../artifacts/formation-lineup-guides/playmode-batch.xml)
+- 最终图形取证 **1/1**，退出 0。用同一场景的测试驱动查看成型角色、装备、过渡、运营、自编编辑器与商店。初次图形取证完成后编辑器在退出清理阶段返回 `0xC0000005`，随后批处理与最终图形复跑均正常退出。独立 Player 窗口前台切换失败，未完成独立版鼠标逐项复核。 [标题攻略](../artifacts/formation-lineup-guides/captures/01-title-guide.png) · [局外编辑](../artifacts/formation-lineup-guides/captures/02-title-editor.png) · [整备攻略](../artifacts/formation-lineup-guides/captures/04-preparation-guide.png) · [在售标记](../artifacts/formation-lineup-guides/captures/05-shop-two-recommendation-colors.png) · [图形 PlayMode 结果](../artifacts/formation-lineup-guides/playmode-capture.xml)
+- Windows x64 Development D3D11 构建对应 `eb260c120ee3abc11a3def47cae7ef0919287f81`，**1,413,251,486 字节、零错误、退出 0**。运行 DLL SHA-256 `1BCB7228FE981B5BF2F79DBE06E0E56EBE2D76CFCC77775E3F9A57EFFA3044EE`。 [最终构建](../artifacts/formation-lineup-guides/delivery-build.log)
+
+## 2026-11-29 位面大型首领随机池
+
+- Gameplay 提交 `c0967da3` 从现有巨型初雪、超新星与结城理形态按本局种子抽取，位面预算单独套用。正式大体型复用各自已经接入的动作、特效、身体比例、起手与命中。前两位面的固定旧阵沿用难度试玩入口。 [位面首领规则](design/FORMATION_DEFENSE_CURVE.md#正式位面首领池)
+- Unity 6000.6.5f1 完整 EditMode **1348/1348**、正式场景 D3D11 PlayMode **5/5**，退出 0。覆盖六种出场顺序、九种真实场景配对、分阶段生命和同种子重试、难度 20 三类首领逐段击破及实际进蓝门判定。常规 **21** 种阵型 **156** 套落位回归通过，3-5 双精英保持原规则。仓库验证通过，覆盖 **18,675** 个跟踪文件。 [EditMode](../artifacts/formation-plane-bosses/editmode-final.xml) · [PlayMode](../artifacts/formation-plane-bosses/playmode.xml)
+- 第一位面超新星初测 80 攻击时，一组配装预设在 113.275 秒清场但未及时进门。攻击调至 70 后，同阵容 103.675 秒清场、112.375 秒进门，另一组配装预设 65.350 秒进门。完整自然运营长局与九种配对全阶段的独立版战斗时长仍待试玩。 [固定阵容结果](../artifacts/formation-plane-bosses/editmode-final.xml)
+- Windows x64 Development D3D11 构建 `d528566f0711712ae1e4ca9e680e53cc5112e84f`，**1,413,212,906 字节，零错误，退出 0**。运行 DLL SHA-256 `903EA179417E42D1450AEEF588F9BC6D946C3CCBB132B1CC4CCEF08E7FC2735D`。最终版补入取证脚本的镜头和战备动画等待。 [构建日志](../artifacts/formation-plane-bosses/build-delivery.log)
+- 1280×720 独立 Player **385/385**，九种正式首领与地图组合均录到侦察和首次实际命中，退出 0。开战使用合法预设进攻阵容和前序节点的验证用结算，首领落点、血量、伤害、音乐、动作和暂停读取正式逻辑。回看三种巨型身体在街庭、回廊与雪谷的代表性画面。另跑正式前三战 **148/148**，退出 0。 [九组开场](../artifacts/formation-plane-bosses/player-delivery/plane-bosses-smoke.json) · [正式前三战](../artifacts/formation-plane-bosses/campaign/campaign-smoke.json) · [街庭初雪命中](../artifacts/formation-plane-bosses/player-delivery/1-9-D27-first-contact-paused.png) · [回廊超新星命中](../artifacts/formation-plane-bosses/player-delivery/2-7-D31-first-contact-paused.png) · [雪谷结城理侦察](../artifacts/formation-plane-bosses/player-delivery/3-7-D36-scout.png)
+
+## 2026-11-28 正式挑战随机守军
+
+- 运行源码 `738ee1e65b7d6e4351d55082fe25ecbc77551ba9`。规则表为逐关定义权重、基础生命预算与可替换职责，格位生成器筛选四图候选，正式战役会话缓存抽取结果，侦察和战斗使用同一套守军快照。正式阵型补充射程前两场常规战仍限 4.25 格，其他关卡限 5.75 格。 [阵型与预算](design/FORMATION_DEFENSE_CURVE.md#正式挑战的随机守军)
+- Unity 6000.6.5f1 EditMode **1342/1342**，退出 0。逐关枚举四张真场景上的 24 种阵型、173 套落位，覆盖重复格、前排地形、0.8 格近战接敌、望的完整十字、Mon3tr 重构格、3-5 两位精英分翼和固定面板。固定种子检查同一关换种子会变阵，买卡、调档和重试保留原名单及位置。D3D11 正式棋盘 PlayMode **5/5**，退出 0。仓库检查通过，覆盖 18,671 个跟踪文件。 [EditMode](../artifacts/formation-random-defense/editmode-final.xml) · [PlayMode](../artifacts/formation-random-defense/playmode.xml)
+- 同一固定测试阵容在 3-5 一档 38.125 秒完成进门，四档 90 秒时削减 37.92%，按规则领取两金一彩并结算失败。1-3 两组配装阵容 41.725／62.950 秒进门，1-4 为 50.850／64.900 秒。固定阵容结果可用于比对，完整自然运营和各阵型首轮集火的平衡仍待试玩。 [战斗结果](../artifacts/formation-random-defense/editmode-final.xml)
+- Windows x64 Development D3D11 构建 **1,413,198,908 字节，零错误，退出 0**。运行 DLL SHA-256 `69231E795F5CCD53BCB7D89E2871F690D82856CE8D3387FA00DD96F0610B328D`。1280×720 窗口 Player 正式前三战 **148/148**，独立切图 **76/76**，均退出 0。正式种子前三关抽到前后哨、前后哨、主翼副哨，逐关确认整备到开战的阵型、格位、身份和生命一致，并回看 1-3 战斗画面。切图回归使用既有试玩样本和正式 1-4 转图，载入既有特效包时仍有原脚本引用提示。 [构建日志](../artifacts/formation-random-defense/build.log) · [正式前三战](../artifacts/formation-random-defense/player-visible/campaign-smoke.json) · [切图](../artifacts/formation-random-defense/player-maps/map-variants-smoke.json) · [1-3 实机](../artifacts/formation-random-defense/player-visible/05-combat-2.png)
+
+## 2026-11-28 装备拖放预览与入槽
+
+- 以已确认的「惯性飞轮」项目外拖放稿为动效依据，复用现役装备图标、棋盘和备战席。原作对照为 2026-03-14《卫戍协议：盟约》公告的「交互体验」，确认整备区直接配装。闪光与轨迹采用本作看稿时间，原作公告未给出对应帧时序。悬停说明显示首行摘要，完整被动和徽章继承属性可在装备详情查看。 [原作公告](https://ak.hypergryph.com/news/5114) · [现有图标来源](art/source-records/formation-supplies-ui.json)
+- Windows x64 Development D3D11 构建对应 **6c648741f1d6f229d568148e4d0db2d782d77d72**，1,413,159,698 字节、零错误、退出 0。Unity 6000.6.5f1 完整 EditMode **1334/1334**，D3D11 正式棋盘拖装 PlayMode **1/1**。覆盖棋盘、备战席、空席、满槽、宝石禁装、Esc 和战斗交易锁。 [构建日志](../artifacts/formation-equipment-wear/build-delivery.log) · [EditMode](../artifacts/formation-equipment-wear/editmode-slot-order.xml) · [PlayMode](../artifacts/formation-equipment-wear/playmode-slot-order.xml)
+- 同版独立 Player 窗口模式通过 **64/64**，退出 0。实机核对青色目标、半透明槽位、落槽短闪、红色满槽提示和回退。截帧按 24 帧/秒记录入槽与退回各 7 帧。先获得的徽章在飞轮之后穿戴时，悬停和落定都按本局实际槽位顺序显示。验证用固定装备和生产指针处理器驱动，未另做手动鼠标试玩。 [Player 报告](../artifacts/formation-equipment-wear/player-delivery/campaign-smoke.json) · [悬停与顺序](../artifacts/formation-equipment-wear/player-delivery/05-older-badge-hover.png) · [入槽帧](../artifacts/formation-equipment-wear/player-delivery/board-equipment-attachment/004.png) · [备战席实机](../artifacts/formation-equipment-wear/player-delivery/07-reserve-equipment-hover.png) · [退回帧](../artifacts/formation-equipment-wear/player-delivery/full-equipment-return/002.png)
+
+## 2026-11-28 上阵与备战角色出售
+
+- 修复前，定向 EditMode 复现了出售上阵实例后同名备战卡改变席位。修复后，Unity 6000.6.5f1 完整 EditMode **1334/1334**，覆盖同名卡保持原备战席、正确返还二星卡的三份库存、手动上阵后的站位继承，以及战斗交易锁。 [修复前结果](../artifacts/formation-sell-instance/editmode-before.xml) · [EditMode](../artifacts/formation-sell-instance/editmode.xml)
+- D3D11 PlayMode **1/1**。在正式棋盘有限金币整备阶段，向左侧拖售二星备战卡，确认同名上阵卡保留。再持有同名二星备战卡并向右侧拖售一星上阵卡，确认原站位空出、备战席不变，两次金币与库存均按所拖实例结算。仓库静态检查通过，覆盖 18,663 个跟踪文件。 [拖放测试结果](../artifacts/formation-sell-instance/playmode-final.xml)
+- Windows x64 Development D3D11 构建对应 `a2f31fb3`，1,413,146,322 字节，0 错误，退出 0。独立 Player 窗口模式备战专项 **54/54**，覆盖拖放、满仓、溢出、售出后腾位和恢复购买，零托管异常，退出 0。首次批处理运行因无法截图提前终止，采用窗口模式的检查结果，未手动拖售。 [构建日志](../artifacts/formation-sell-instance/build.log) · [Player 回归](../artifacts/formation-sell-instance/reserve-windowed/reserve-smoke.json)
+
+## 2026-11-28 局外专项
+
+- Unity 6000.6.5f1 完整 EditMode **1334/1334**，0 失败、0 跳过。新增 6 项覆盖投入门槛、免费选择与重置、旧存档、新局快照、非终局精确归零和溢出扣血、名刀仅触发一次、终局不触发、第六胜实收额外 1 金和战败断连胜。结算用例在预设进度下走正式战役结算。仓库静态检查覆盖 18,663 个跟踪文件。 [EditMode XML](../artifacts/formation-specialties/editmode.xml)
+- Windows x64 Development D3D11 源码 `112df04d9e04e267dd1736468611ce28bdc550fa`，构建 **1,413,146,282 字节、0 错误、退出 0**。同版独立 Player 后台前三战 **142/142**，完成 1-3，零托管异常、退出 0。正常 EXE 打开到标题后桌面切到另一应用，专项页布局和鼠标操作尚未实机复核。 [构建日志](../artifacts/formation-specialties/build.log) · [Player 回归](../artifacts/formation-specialties/campaign/campaign-smoke.json)
+
+## 2026-11-28 难度轮盘机械卡点音效
+
+- Windows x64 D3D11 Development 运行源码 930ba970，构建 1,413,141,794 字节、0 错误、退出 0。Unity 6000.6.5f1 EditMode 1328/1328，仓库静态检查覆盖 18,663 个跟踪文件。独立 Player 后台前三战 142/142，完成 1-3，零托管异常、退出 0。 [构建日志](../artifacts/formation-difficulty-wheel-audio/build.log) · [EditMode](../artifacts/formation-difficulty-wheel-audio/editmode.xml) · [战役报告](../artifacts/formation-difficulty-wheel-audio/campaign/campaign-smoke.json)
+- 从正常标题页用鼠标操作。单档短拨录到一声，01→03 快甩录到两声，间隔 85.3 毫秒。进入难度页、01 下限拖动、同档小幅拖动保持静音。进入 1-1 后通过系统菜单关闭音效，返回难度页拖动 01→02 也保持静音。WASAPI 回录中九声与确认稿 A 版波形的相关系数均为 0.9695。 [01→03 实机](../artifacts/formation-difficulty-wheel-audio/player/03-one-step.jpg) · [对应实机录音](../artifacts/formation-difficulty-wheel-audio/player/01-to-03-audio.wav) · [静音实机](../artifacts/formation-difficulty-wheel-audio/player/15-muted-detent.jpg)
+- 快速大跨度输入可合并反馈。实测 01→04 为两声，04→01 为一声，因此回录原始报告中这两项严格逐档计数未通过。未单独回录受控慢拖、滚轮和方向键。窗口由标题页「退出游戏」正常关闭并留下清理日志，未捕获该窗口的退出码。 [逐段匹配](../artifacts/formation-difficulty-wheel-audio/player/wheel-audio-wasapi.json) · [正常 Player 日志](../artifacts/formation-difficulty-wheel-audio/player/normal-player.log)
+
+## 2026-11-28 加宽难度轮盘
+
+- 对照确认稿和同版本正常 EXE，检查 16:9、棋盘比例、两端渐隐和中央大字。参照素材及裁片来源已记录。 [确认稿裁片](art/source-records/formation-opening-title.md#2026-11-28-加宽难度轮盘) · [Windows 实机](../artifacts/formation-start-wheel/02-normal-wide-wheel.jpg)
+- 从正常标题页点击进入。实机鼠标下拖约一档距离，松手后从 01 继续到 03，多滑约一档，显示锁档详情且开始键禁用。窗口随后最小化，停止前台输入。慢拖、惯性中途打断与停稳上限通过 EditMode 验证，未在这一轮正常 EXE 中重做这些场景。 [快拖后实机帧](../artifacts/formation-start-wheel/03-normal-short-drag.jpg) · [鼠标记录](../artifacts/formation-start-wheel/normal-player-input.json)
+- Unity 6000.6.5f1 EditMode **1328/1328**，其中轮盘 **9/9**。覆盖两档上限、两个方向、188 毫秒缓停、慢拖就近对齐和四种输入取消。Windows x64 Development D3D11 内容 `405662a3f9aec53e5dcd59a12944a7219c437193`，构建 **1,413,137,690 字节，0 错误，退出 0**。 [测试 XML](../artifacts/formation-start-wheel/editmode.xml) · [构建日志](../artifacts/formation-start-wheel/build.log)
+- 同版本独立 Player 后台回归前三战 **142/142**，完成 1-3，0 托管异常，退出 0。此轮核对战役逻辑，视觉证据使用正常入口截图。 [Player 回归](../artifacts/formation-start-wheel/campaign/campaign-smoke.json)
+
+## 2026-11-28 深蓝难度选择与属性加点
+
+- 对照用户截图及同版本正常 EXE，核对 16:9 深蓝界面、同源石谷棋盘贴图、档位亮条、三项数值读数、五项训练图标和所选训练详情。确认稿的难度 04 和余额 4 是示例，本次实机读取本机进度，从 01 与零点开始。棋盘贴图来自确认稿的静态裁片，按钮、标签、图标着色和状态均由 Unity 绘制。 [图像来源与对照时间](art/source-records/formation-opening-title.md#2026-11-28-深蓝难度选择与属性加点) · [正常入口实机](../artifacts/formation-start-console/02-normal-difficulty.jpg)
+- 在正常 EXE 用真实鼠标拖动 01→02，滚轮向上到 03，看到生命 ×1.06、攻击 ×1.03 和 1 条标签。点击锁定档的启动键停留原页。切到加点并选择复归，看到 0 秒→0.25 秒、2 点花费及余额不足。回难度页保留 03，点击 01 正常进入 1-1 战略预案，回标题后出现继续本局。通过标题菜单退出后进程关闭，日志完成清理。本次未捕获正常运行退出码，存档在验收前后均无进度值，未实机消费属性点。 [拖动](../artifacts/formation-start-console/03-normal-drag-locked.jpg) · [锁档](../artifacts/formation-start-console/05-normal-locked-blocked.jpg) · [加点](../artifacts/formation-start-console/07-normal-training-revival.jpg) · [1-1](../artifacts/formation-start-console/11-normal-one-one.jpg) · [输入记录](../artifacts/formation-start-console/normal-player-input.json)
+- Windows x64 Development D3D11 构建内容 `a025d841302436e91e2b4370ac5c1ba8680f8d42`，**1,413,220,362 字节，0 错误，退出 0**。Unity 6000.6.5f1 EditMode **1323/1323**，含新增滚动选择、拖动阈值、边界及滚轮对齐 4 项。独立 Player 自动前三战回归 **142/142**，完成 1-3，0 托管异常，退出 0。前三战以后台运行核对逻辑，画面验收使用上面的正常启动截图。 [构建日志](../artifacts/formation-start-console/build-final.log) · [EditMode](../artifacts/formation-start-console/editmode.xml) · [Player 回归](../artifacts/formation-start-console/campaign/campaign-smoke.json)
+
+## 2026-11-28 游戏标题与局外加点
+
+- 运行纹理与确认稿 SHA-256 一致。同版本 Windows 实机核对金色字标、左侧延伸笔画、闸门暖光、轨道及菜单文字。标题按钮运行时绘制，主按钮底板覆盖预览中的静态提示。 [素材来源与字形参考](art/source-records/formation-opening-title.md) · [标题实机](../artifacts/formation-opening-title/01-normal-title.jpg)
+- 真实鼠标走通「属性加点 → 返回标题」「开始游戏 → 选择难度 → 返回标题」「退出游戏」。加点实机使用零余额查看五项训练。EditMode 覆盖扣点、重置和新局快照，本次实机未修改本机进度。另一次正常启动从难度 1 进入 1-1 的战略预案，经系统菜单回到标题并继续同一局，三张预案保持一致。冷启动和已加载 1-1 后的标题退出按钮均返回退出码 0。 [加点实机](../artifacts/formation-opening-title/02-normal-training.jpg) · [难度实机](../artifacts/formation-opening-title/03-normal-difficulty.jpg) · [1-1 实机](../artifacts/formation-opening-title/05-normal-1-1.jpg) · [继续本局](../artifacts/formation-opening-title/07-normal-continued.jpg)
+- Windows x64 Development D3D11 运行源码 `558fc83e294715b67277d0a71cabc26e1d39d813`，构建 **1,412,456,922 字节，0 错误，退出 0**。Unity 6000.6.5f1 EditMode **1319/1319**，独立 Player 前三场 **142/142**，完成 1-3、0 托管异常、退出 0。仓库检查覆盖 18,651 个跟踪文件。 [构建日志](../artifacts/formation-opening-title/build.log) · [EditMode XML](../artifacts/formation-opening-title/editmode.xml) · [Player 回归](../artifacts/formation-opening-title/campaign/campaign-smoke.json)
+- 在 1-1 返回标题并继续本局后，使用 Windows 窗口右上角关闭键，两次复现原生退出异常 `0xc0000005`。Windows 事件与转储无法定位模块。标题内「退出游戏」在冷启动及已进入 1-1 的验证中分别正常退出。 [系统关闭复测日志](../artifacts/formation-opening-title/normal-active-window-close-retry.log)
+
 ## 2026-11-28 经济R5：成员分布与新叠层
 
 - 两条经济羁绊均1～5费各一名。远见：游击队传令兵、游击队狙击手、酒神、易、阿米娅炉芯终曲；奇迹：W、萨卡兹术师、安纳斯塔西奥赎罪者、圣徒瓦列里奥、圣徒。角色原费用、战斗能力及其他标签保留；汉科移出远见，裂兽／弑君者移出奇迹。主技按费用叠层，每种每关前4次，三星本体每次再+2，首技另+3／6；首次三星按费用32／36／40／44／48层、每种本局一次。首购1／2层、刷新0层、325封顶与成熟条件保留。 [设计表](design/V09_ECONOMIC_PACTS.md)。本轮仅本地；保留此前B版数值、战斗压力R3和消耗品。
@@ -100,7 +206,6 @@
 - 同一最终EXE正常有限经济前三战 `campaign/campaign-smoke.json` **142/142**、3战、脚本异常0、退出0。未完成20场完整自然运营成型／通关率、全部阵容与设备验证。真实版本与Runtime DLL哈希见本地Builds/Windows/SOURCE.txt。
 - 静态仓库检查18586文件通过；构建自动生成的图形API设置仅恢复本轮明确差异；既存 `.vscode/`、`ProjectSettings/PackageManagerSettings.asset` 保留。旧R1预览已标历史，R2使用独立预览与证据目录。
 
-
 ## 2026-11-28 远见／奇迹经济适配
 
 本节为历史R1，已由上方R2规则替代，保留原始实测，不代表当前版本。
@@ -116,6 +221,32 @@
 - 游戏自身截图：`player/01-start.png`、`02-global-discount.png`、`03-miracle-chain.png`、`04-five-cost-three-star.png`、`05-real-combat.png`。截图不来自被遮挡的桌面抓取。验收驱动仅在显式 `-formationEconomySmoke` 启动时启用；普通双击EXE仍是正式有限开局。
 - 仓库静态检查：18586跟踪文件通过。构建自动生成的GraphicsAPI项目设置仅恢复本轮变化；既存 `.vscode/` 和 `ProjectSettings/PackageManagerSettings.asset` 未动。完整源版本与Runtime DLL SHA256见本地Builds/Windows/SOURCE.txt。
 
+## 2026-11-27 正式挑战难度与开始页
+
+- Unity 6000.6.5f1 EditMode **1319/1319**，涵盖评级边界、同档补点、锁档、失败、训练快照、难度 20 遭遇与首领生命阶段、奖励关豁免、治疗、复活和两条增伤合计上限。按合法组合枚举，高档为 1,146 组。D3D11 非批处理 PlayMode **9/9**，含难度选择、简报出现、开局、装备、布阵及蒸汽骑士既有实机回归。另有一轮批处理图形验证因截图用例等待帧尾而停止，使用非批处理结果作为图形验证。 [EditMode XML](../artifacts/formation-difficulty/editmode.xml) · [PlayMode XML](../artifacts/formation-difficulty/playmode.xml)
+- 本地运行源码 `e9fd43cb5d093842b9d4731c139293f3dcaf7f17`。Windows x64 D3D11 Development 构建 **1,406,161,409 字节，0 错误，退出 0**。仓库校验覆盖 18,644 个跟踪文件。独立 Player 的战役前三战 **142/142**，退出 0，零异常。 [构建日志](../artifacts/formation-difficulty/build.log) · [Player 报告](../artifacts/formation-difficulty/player-campaign/campaign-smoke.json)
+- 同一 EXE 无验证参数启动。用真实鼠标查看难度 20 的锁定状态和倍率，再打开五项加点。回选难度 1 后用回车进 1-1，看到正常战略预案。高档使用受控阵容校验，20 档自然长局胜率待试玩。 [开始页](../artifacts/formation-difficulty/start-menu.jpg) · [加点页](../artifacts/formation-difficulty/start-training.jpg) · [1-1 开局](../artifacts/formation-difficulty/start-1-1.jpg)
+
+## 2026-11-27 整备人口升级反馈
+
+- 对照《货币战争》官方演示 04:16.2–04:18.6，前两次买经验只反馈左下角，实际升阶后地面上限由 `5 / 5` 变为 `5 / 6` 并短暂转青。带原声的实录在 08:35.85 买经验、约 08:35.97 给出短确认音。箭头和柔和升阶音来自用户确认稿，音效为原创合成。两个运行 WAV 与确认稿 PCM 对应区间逐样本一致，确认稿 SHA-256 为 `7BC6B3703D7F24DB7C264532B1F5BC1D6E0FECC27DB8676EC01CE4F78244481F`。 [官方演示](https://www.bilibili.com/video/BV1kc1uBkE4s/?t=256) · [带原声实录](https://www.bilibili.com/video/BV18Kk9BTEcJ/?p=2&t=515) · [原创音效源](../tools/art/synthesize_formation_experience_audio.py)
+- 地面旧数、新数、扫光和箭头在现役地砖着色器内切换，沿用原有光照、砖缝遮罩和角色遮挡。正式交易即时更新阵容容量，显示按约 0.31 秒升阶、0.36 秒开始扫光、0.68 秒揭示箭头。人口装备等非买经验来源继续按实际人数更新。 [同源石谷](art/source-records/formation-canyon.md) · [其余三图](art/source-records/formation-map-variants.md)
+- Unity 6000.6.5f1 D3D11 图形 PlayMode **3/3**，覆盖购买经验与真实升阶的反馈分流、保留实际扣费与结转经验、余额不足、侦察收起和回到左侧时的显示，以及整备拖放与羁绊面板回归。仓库静态检查通过，覆盖 18,634 个跟踪文件。 [测试结果](../artifacts/formation-population-upgrade/playmode.xml)
+- 运行源码 `25bf7abe4bbdaf0ddc778267f4f8ea8989bcec46`。本机 Windows x64 D3D11 Development 构建 **1,406,126,706 字节、0 错误**，正式入口前三战 **142/142**，四图切换 **76/76**。已查看四图的常态地漆。各 Player 均退出 0，报告无托管异常。 [构建日志](../artifacts/formation-population-upgrade/build.log) · [战役报告](../artifacts/formation-population-upgrade/campaign/campaign-smoke.json) · [切图报告](../artifacts/formation-population-upgrade/maps/map-variants-smoke.json)
+- 同源石谷正常整备 **29/29**。第一次买经验保留 `3 / 3`，第二次升到 `3 / 4` 并结转 `2/10` 经验，第三次因金币不足无反馈。录制检出的扫光与箭头起点在第二次购买后约 0.40 秒与 0.69 秒，约 1.47 秒回到常态。已逐帧核对按钮、青光、箭头和消退，监听器 WAV 与两次购买及一次升级的运行音频波形相符。实机使用生产购买命令，系统鼠标路径因游戏窗口未获得前台而未验。切图回归覆盖四图常态，动态验收在同源石谷。 [有声实机](../artifacts/formation-population-upgrade/population-upgrade-windows.mp4) · [升级报告](../artifacts/formation-population-upgrade/player/population-upgrade-smoke.json) · [箭头关键帧](../artifacts/formation-population-upgrade/player/population-upgrade-normal-speed/045.png)
+
+## 2026-11-27 整备棋盘人口地漆
+
+- 对照用户确认稿 `exec-37a6d41b-f3fb-448c-9370-2182eea19825.png`，SHA-256 `14AC559B825063159BE24EF462EE8C0F75F6D731D57FA1432A197F311A286706`。头像按确认稿描成独立轮廓，数字取现有 OFL 粗体。泥岩徽章用于参考轮廓的视觉风格。地砖对照《明日方舟》四张现役图的原包与静态缩略图。 [头像与数字蒙版源稿](../tools/art/generate_formation_population_paint.py) · [字体许可](../Assets/Fonts/Resources/UI/OFL.txt) · [同源石谷](art/source-records/formation-canyon.md) · [其余三图](art/source-records/formation-map-variants.md)
+- 在地面着色器的底色阶段混入图案，由原有场景光照处理。世界坐标锁定在左侧布阵区中央偏上的第 6 排，按砖缝与表面法线收边。对照确认稿和石谷 PlayMode 画面，候选漆面像素局部亮度中位约从 186 降到 179，截图的分辨率和上阵人数不同。冰图单独使用更深的灰白漆色。
+- Unity 6000.6.5f1 图形 PlayMode **1/1**。覆盖拖上阵与退回备战席、升人口、冠冕加人口、回到整备和侦察／战斗暂停时的地砖状态。 [测试结果](../artifacts/formation-population-paint/final/playmode.xml) · [图形整备](../artifacts/formation-population-paint/final/playmode-4-of-4.png)
+- 运行源码 `a56b6dcff8af6375af211c1d450b0a352da313a1`。本机 Windows x64 D3D11 构建 **1,405,953,102 字节、0 错误**，正式入口前三战 **142/142**，切图 **76/76**，进程全部退出 0。逐张查看四图整备的头像、笔画、砖缝与漆色，并查看冰图侦察及暂停时的收起效果。切图使用预设阵容与阶段推进夹具。 [构建日志](../artifacts/formation-population-paint/final/build.log) · [石谷](../artifacts/formation-population-paint/final/campaign/03-left-preparation.png) · [街庭](../artifacts/formation-population-paint/final/maps/1-4-deploy.png) · [回廊](../artifacts/formation-population-paint/final/maps/2-1-deploy.png) · [冰谷](../artifacts/formation-population-paint/final/maps/3-1-deploy.png) · [战役报告](../artifacts/formation-population-paint/final/campaign/campaign-smoke.json) · [切图报告](../artifacts/formation-population-paint/final/maps/map-variants-smoke.json)
+
+## 2026-11-27 整备棋盘人口标记
+
+- 运行源码 `cedca565`。贴地数字采用本作现有粗体及整备配色，位置在左棋盘近端中央，留出同源石谷奖励台前缘。人数读取 `Model.EnabledCount`，上限读取 `Shop.PopulationCap`，与部署校验使用同一上限。人口信息参考《金铲铲之战》指南的上阵人数静态图。地表沿用现役四图的已核对来源。 [上阵人数参考](https://bbs.4399.cn/thread-view-tid-41755859) · [同源石谷](art/source-records/formation-canyon.md) · [其余三图](art/source-records/formation-map-variants.md)
+- Unity 6000.6.5f1 图形 PlayMode **1/1**。用生产拖放验证下阵、补回和升四人口，加入冠冕后确认 `4 / 4` 更新为 `4 / 5`。验证侦察和暂停隐藏，下一关整备重新出现。已查看同源石谷整备与暂停画面。 [测试结果](../artifacts/formation-population/playmode-final.xml) · [整备画面](../artifacts/formation-population/playmode-4-of-4.png) · [暂停画面](../artifacts/formation-population/playmode-paused.png)
+- 本机 Windows x64 Development 构建使用默认 D3D11，**1,404,897,810 字节、0 错误、退出 0**。独立 Player 正式入口前三战 **142/142**，地图切换试玩 **76/76**，两者均退出 0、零托管异常。已查看四张地图的左侧整备画面，以及同源石谷侦察和暂停画面。切图使用预设阵容与阶段推进夹具。 [构建日志](../artifacts/formation-population/build.log) · [正式入口实机](../artifacts/formation-population/campaign/03-left-preparation.png) · [战役报告](../artifacts/formation-population/campaign/campaign-smoke.json) · [切图报告](../artifacts/formation-population/maps/map-variants-smoke.json)
 
 ## 2026-11-27 本地低费专属与PVE数值试验
 
@@ -133,6 +264,15 @@
 - 首次中断诊断时由窗口X关闭触发退出码0xc0000005；原生窗口回调改为下帧主循环退出并先卸钩后，两次关闭测试均0。独立完整比较和正式流程正常退出。原有素材的shader/缺失原作脚本警告仍存在，不把“脚本异常0”说成日志完全无警告。[关闭记录](../artifacts/v09/window-exit/results.json)
 - 最终EXE补充等待真实战斗35秒截图生成后再发送原生关闭消息，退出0；实机短片来自最终一费裂兽终关，约9.5秒、40fps取帧，整场136秒通过，退出0。取帧区间按原游戏钟推进，不用来证明性能帧率。[战斗中关闭](../artifacts/v09/window-close-in-combat/result.json) · [录像整场结果](../artifacts/v09/player-video/comparison.json)
 - 可复核入口：`YesterdayConvoy.exe -formationBalanceCompare -formationBalanceProfiles B -formationBalanceGear specialized -formationEvidenceDir <本地证据目录>`；关卡、阵容、种子可分别用 `-formationBalanceStages`、`-formationBalanceTeams`、`-formationBalanceSeeds`指定。未新增cmd/bat启动器。未测第二台电脑、全部装备/站位、全自然运营路线及所有遭遇层数；无全局最优或长期胜率结论。
+
+## 2026-11-26 v0.8 本地集成与深池档位
+
+- 本地运行源码 94defb04d29c4b2d97d079b3c490068a7ebaa82e，包含霍利屹 PR #116 的 630ebd2b 和本地地图拆分分支 75cdb559 的历史。仓库静态检查通过，覆盖 18,618 个跟踪文件。核对 811 个新增美术和数据路径的 Git 对象和元数据一致，四张保存地图内容一致，主场景只增蒸汽卡牌引用。
+- Unity 6000.6.5f1 完整 EditMode **1302/1302**，深池 4／5／6／7 人边界用例同时检查燎烧伤害、余烬增幅、回技力和永恒灼烧，另有 7 人入场生命锁定和增援用例。D3D11 图形 PlayMode **12/12**，包括准备、侦察、战斗切图、拖放布阵、蒸汽重拳、肩炮、死亡和标准 8 秒返场。两轮零失败、零跳过。 [EditMode XML](../artifacts/formation-v08-local-integration/editmode.xml) · [PlayMode XML](../artifacts/formation-v08-local-integration/playmode.xml)
+- Windows x64 Development 构建 **1,404,895,889 字节、0 错误、退出 0**。144 份清单、5,753 张已处理纹理，默认 D3D11。构建后还原 Unity 本次自动序列化的等价图形设置。运行 DLL SHA-256 为 6C19C59E6571CBA325CB159B9BE6E74397AC180CA18A120BAE2B5C5DE439D958。 [构建日志](../artifacts/formation-v08-local-integration/build.log)
+- 独立 Player 正式前三战 **142/142**、切图 **76/76**、22 羁绊样板 **152/152**、裂兽测伤 **50/50**。全部进程退出 0，零托管异常。30 秒完整裂兽自身伤害 48,430.60、13 次有效切割、12 次重斩，裸卡对照自身伤害 3,984.32。 [正式前三战](../artifacts/formation-v08-local-integration/campaign/campaign-smoke.json) · [切图](../artifacts/formation-v08-local-integration/map-variants/map-variants-smoke.json) · [羁绊](../artifacts/formation-v08-local-integration/synergies/synergy-smoke.json) · [裂兽](../artifacts/formation-v08-local-integration/riftbeast/riftbeast-trial-smoke.json)
+- 战前抉择同一构建复跑 **180/180**、退出 0。隐藏启动时未捕捉到抽屉绘制，普通窗口首轮通过两次升费后漏掉了一次锁费卡点击。无边框窗口复跑调用生产抽屉和指针处理器，通过升费、锁费、伊比利亚双选、军需、画境及主驾驶各项检查。系统鼠标和键盘只完成部分覆盖。 [复跑报告](../artifacts/formation-v08-local-integration/decisions-windowed-retry/decision-drawer-smoke.json)
+- 同一 EXE 实录三档蒸汽、标准返场和五费塔露拉，1280×720／60fps，时长 16／21.47／22 秒，退出 0。核对起降后肩炮命中、死亡期间的原动作与实际返场、塔露拉横向火浪和前排命中。用高生命展示靶及预置演示条件。全路线长局平衡、缩短返场的战备组合及第二台电脑尚未验收。 [录像清单](../artifacts/formation-v08-local-integration/showcase/manifest.json)
 
 ## 2026-11-25 蒸汽骑士 V2 与火雨阻挡
 
@@ -166,10 +306,70 @@
 - 守军运行包含 D22 火墙、D27 技能、D35 技能、3-5 D31／D36 技能与首领阶段。测试使用现有自动驱动和加速模拟，不能等同人类长局试玩或所有角色技能逐一验收。运行 DLL SHA-256：`F008FB2ECF9FC0C5B0281629D3C55362182068005CEC649920CD2D1F6099DFF3`。 [3-5 第三阶段实机帧](../artifacts/crash-investigation/default-defenses/3-5-D36-phase-3.png)
 - 仓库检查通过 **17,723** 个跟踪文件；未重跑完整 EditMode／PlayMode。本次验证为本机 Windows 构建及上述战斗样本，其他电脑、全流程长局和 D3D12 仍未通过验收。原素材全部保留，本修复通过默认 D3D11 绕开已捕获的 D3D12 故障。
 
+## 2026-11-24 四张现役地图拆为独立场景
+
+- 用 Unity 移出四份已保存地图，每份含 176 个棋盘格和同一个 8 红门、8 蓝门预制件的实例。核对主场景原有 368 个网格和 368 个材质引用、三份变体 Board Prefab 的 GUID、主场景 RenderSettings。正式入口仍为 Build Profiles 的唯一选中场景，项目构建器把四份地图作为 Player 场景依赖。仓库静态检查覆盖 17,774 个跟踪文件。 [Unity 拆分日志](../artifacts/formation-map-scenes-split/author.log) · [场景校验](../artifacts/formation-map-scenes-split/validate.log)
+- 完整 EditMode **1248/1248**。D3D11 非批处理 PlayMode **11/11**，覆盖地图单独保存并重开、共用门体检查、23 个节点选图、一次启用一张地图、开局展开、镜头、暂停与重试。 [EditMode](../artifacts/formation-map-scenes-split/editmode.xml) · [PlayMode](../artifacts/formation-map-scenes-split/playmode.xml)
+- Windows x64 Development 源码 `e88180ecbf1ada2bd7a20a2c02674eaa88fb4cb8`。Unity 6000.6.5f1 构建 **1,399,587,993 字节、0 错误、退出 0**。Runtime DLL SHA256 为 `D055A6193A7BF934C59214D03BDE893A9CD51E2A3FD4ACE1021509F0AB7744D0`。D3D11 Player 切图专项 **76/76**，核对石谷进入街庭时保留布阵，街庭、回廊、雪谷逐张战斗并实际进蓝门、重试，再切回石谷。独立 Player 正式前三战 **142/142**。两个报告均零托管异常，进程退出 0。 [构建日志](../artifacts/formation-map-scenes-split/build.log) · [切图报告](../artifacts/formation-map-scenes-split/player-maps/map-variants-smoke.json) · [正式前三战](../artifacts/formation-map-scenes-split/player-campaign/campaign-smoke.json)
+- Windows 两个隐藏窗口批次的截图为黑帧，验收使用运行报告。PlayMode 的棋盘和招募截图有有效画面。切图专项日志仍出现 11 月 21 日同类报告已有的原包粒子 Shader 和脚本引用提示。
+
+## 2026-11-24 脚本与美术目录整理
+
+- 使用 Unity AssetDatabase 移动 406 个脚本和 22 个美术目录。迁移前后核对了 2,838 个原 `.meta`、1,748 个美术文件和 937 个 `Resources` 资源入口。脚本保持原程序集边界。仓库静态检查通过，覆盖 17,761 个跟踪文件。
+- Unity 6000.6.5f1 素材源校验通过，含 142 份运行清单和 5,297 张源 PNG。完整 EditMode **1248/1248**。D3D11 非批处理正式棋盘 PlayMode **6/6**，覆盖地形和透明门引用、角色显示、招募、部署及暂停。首轮批处理 **4/6**，两项截图用例因批处理不执行 `WaitForEndOfFrame` 中断。 [素材校验](../artifacts/project-organization/art-source.log) · [EditMode](../artifacts/project-organization/editmode.xml) · [PlayMode](../artifacts/project-organization/formation-playmode-graphics.xml)
+- Windows x64 Development 运行源码 `c4e9022eda684e486cb2dbe1369a572eb4efd01a`。构建 **1,399,465,128 字节、0 错误、退出 0**，包含 5,516 个运行美术文件。Runtime DLL SHA256 为 `038A312C677A8EFE97E3C5D59DAE44FE4ACD9C442AB6DD2282FC623B79989828`。D3D11 独立 Player 正式前三战 **142/142、0 异常、退出 0**。 [构建日志](../artifacts/project-organization/build.log) · [Windows Player 记录](../artifacts/project-organization/player/campaign-smoke.json)
+- 本轮 Windows 取证参数误写，默认输出覆盖了 11 月 18 日本地 `artifacts/formation-combat-view/player` 中的 14 个文件，未找到该批原件的备份。本轮证据已归入 `artifacts/project-organization/player`。11 月 18 日 QA 引用的 `player-1280` 与 `player-1600` 两份 **71/71** 报告仍可核对。
+
+## 2026-11-24 裂兽连击补击回技力
+
+- Windows 运行源码 `71283c8e4eec561e4f330ccc6ac0ba219a1daf2e`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,460,582 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `A5D7C9372948E5CE2AA746D60AC4D142B0159F495C050977F2905687C7FB4B45`。EditMode 1248/1248，含四档逐段检查补击发放、裂兽额外回复和普通成员原有回复。 [构建日志](../artifacts/formation-riftbeast-combo-sp/build.log) · [EditMode](../artifacts/formation-riftbeast-combo-sp/edit.xml)
+- D3D11 Windows Player 裂兽测伤 50/50，原 18 个羁绊试玩 128/128，均零异常、退出 0。30 秒完整组 14 次起手、13 次完整切割、12 次重斩、17 次补击、22 次异响。最后一刀在 29.725 秒起手。熊大自身 48,430.60（+6,009.80，+14.17%），裸卡自身 3,984.32。后台通过正式控制器运行并核对报告，本轮更新的界面说明未重新目视验收。 [测伤报告](../artifacts/formation-riftbeast-combo-sp/player/riftbeast-trial-smoke.json) · [原羁绊试玩](../artifacts/formation-riftbeast-combo-sp/synergies/synergy-smoke.json)
+
+## 2026-11-24 裂兽取消固定起手间隔
+
+- Windows 运行源码 `b8efd2e0198e50390f4114a06d415c5feb897d78`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,460,534 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `42B98A3777FC63B2437E3859015411A6F634DDB3236F0F06391D7A6FC8B12806`。EditMode 1244/1244。裸卡夹具提前充满技力后，第二刀按 1 秒逻辑动作锁起手，延迟到达的两个原作接触各自结算四段并保留施法倍率。3-7 固定阵容模型在 105.850 秒进门。 [构建日志](../artifacts/formation-riftbeast-no-fixed-delay/build.log) · [EditMode](../artifacts/formation-riftbeast-no-fixed-delay/edit.xml)
+- D3D11 Windows Player 裂兽 30 秒测伤 50/50、原 18 个羁绊试玩 128/128，均零异常、退出 0。完整组 11 次有效切割、10 次重斩、15 次补击、19 次异响，最短起手间隔 1.25 秒。裂兽自身伤害 42,420.80，比上一版多 10,322.09，圣徒赐福 2,160 单列。裸卡 3 次有效切割、3,984.32 自身伤害。后台通过正式控制器运行并核对报告，本轮角色说明未重新目视验收。 [测伤报告](../artifacts/formation-riftbeast-no-fixed-delay/player/riftbeast-trial-smoke.json) · [原羁绊试玩](../artifacts/formation-riftbeast-no-fixed-delay/synergies/synergy-smoke.json)
+
+## 2026-11-24 裂兽满配异响切割节奏
+
+- Windows 运行源码 `d40044f43e1e36357c10cbc44ebd43a980ce4934`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,461,110 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `A7348300381AFC865EA54621E3A2595355E116EABF1BDF288E371860EE0A9C68`。EditMode 1244/1244，含裸卡正常出手、未培养的八连击五同频仍以 3.5 秒起手、完整预设可低于 3.5 秒的回归。3-7 固定阵容模型通过，136.925 秒进门。 [构建日志](../artifacts/formation-riftbeast-trained-cut/build.log) · [EditMode](../artifacts/formation-riftbeast-trained-cut/edit.xml)
+- D3D11 Windows Player 裂兽测伤 50/50，原 18 个羁绊试玩 128/128，均零异常、退出 0。30 秒完整组切割起手为 8.20、11.20、14.20、16.95、19.70、22.45、25.20、27.95 秒，全部有效完成。16 次异响、7 次重斩、12 次补击。裂兽自身 32,098.71（较 5 技力旧版多 4,252.88，+15.27%），圣徒赐福 1,584 单列。裸卡为 3 次切割、3,984.32 自身伤害。后台通过正式控制器运行并核对报告，本轮角色说明未重新目视验收。 [测伤报告](../artifacts/formation-riftbeast-trained-cut/player/riftbeast-trial-smoke.json) · [原羁绊试玩](../artifacts/formation-riftbeast-trained-cut/synergies/synergy-smoke.json)
+
+## 2026-11-24 裂兽同频徽章回技力
+
+- Windows 运行源码 `145b1a27ace4634d940500bade6acbca8d6d1a35`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,460,514 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `43F96571E9E8713E148CA6C5307483D99BC284A628B54A7F060159BCFE5CCDE8`。EditMode 1244/1244，含两种同频徽章、未佩戴、换伴奏与其他领奏的 5 个返技力用例。 [构建日志](../artifacts/formation-riftbeast-resonance-5sp/build.log) · [EditMode](../artifacts/formation-riftbeast-resonance-5sp/edit.xml)
+- D3D11 Windows Player 裂兽 30 秒测伤专项 50/50，原 18 个羁绊试玩 128/128，均零异常、退出 0。完整组起手为 8.20、11.70、15.20、18.70、22.20、25.70、29.20 秒。旧版平均间隔 4.06 秒，本版为 3.50 秒。最后一次起手来不及在测伤窗口内完成，两版均完整打完 6 次切割和 5 次重斩。完整组自身 27,845.83（较旧版少 130.67），圣徒赐福 1,440 单列，裸卡 3,984.32。后台通过正式控制器运行并读取报告，搭档说明未重新目视验收。 [测伤报告](../artifacts/formation-riftbeast-resonance-5sp/player/riftbeast-trial-smoke.json) · [原羁绊试玩](../artifacts/formation-riftbeast-resonance-5sp/synergies/synergy-smoke.json)
+
+## 2026-11-24 裂兽 30 秒测伤
+
+- Windows 运行源码 `55effcf37dd7de9d0ed183feebcefdc08a8b42aa`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,459,930 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `7DC0D1F861C976C44B36AA5FB0AFD828EE24398AAF9492EA21146A33385E1FCA`。完整 EditMode 1239/1239，含两组 29.5 秒仍在作战、30.0 秒进入测伤结算的检查。仓库静态检查通过 17,725 个跟踪文件。 [构建日志](../artifacts/formation-riftbeast-30s/build.log) · [EditMode](../artifacts/formation-riftbeast-30s/edit.xml)
+- Windows Player D3D11 使用正式控制器命令选择两组并开战，测伤专项 50/50，正式前三战 142/142，均零异常、退出 0。前段动作以正常速度推进，随后推进原模拟时钟。两组均在 30 秒结算且守军存活。完整组 27,976.49 自身伤害、932.55 DPS、6 次实际命中的切割、10 次补击、14 次异响和 5 次重斩，圣徒赐福另列 1,152。裸卡组 3,984.32 自身伤害、132.81 DPS 和 3 次切割。结算排名与守军生命扣减误差小于 0.1。后台采集画面为空，本次核验证据为运行报告与日志。 [测伤报告](../artifacts/formation-riftbeast-30s/player/riftbeast-trial-smoke.json) · [前三战](../artifacts/formation-riftbeast-30s/campaign/campaign-smoke.json)
+
+## 2026-11-24 战斗顶栏与裂兽伤害排行
+
+- Windows 运行源码 `d8b6846f374eb595c02e9959f3334f20899cedce`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,459,929 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `4FD01624388313226C6AE5C711F7C66AE84123CC734F3A7559EE544474940161`。完整 EditMode 1239/1239。 [构建日志](../artifacts/formation-combat-hud-refresh/build.log) · [EditMode](../artifacts/formation-combat-hud-refresh/edit.xml)
+- D3D11 Windows Player 裂兽测伤专项 50/50、正式前三战 142/142，均零异常、退出 0。暂停和结算的排行使用同一批角色数据。完整组结算七行，裂兽 63,781.54 排第一，「圣徒 · 赐福」独立记录 3,312。裸卡组只有裂兽一行，共 8,931.15。行合计与全队扣血账一致。 [测伤报告](../artifacts/formation-combat-hud-refresh/player/riftbeast-trial-smoke.json) · [前三战](../artifacts/formation-combat-hud-refresh/campaign/campaign-smoke.json)
+- 同构建正常窗口通过菜单进入完整构筑并实际开战、暂停。目视核对左上关卡信息和右上计时的浅灰面板，守军与计时左缘同下面排行对齐。暂停按钮切为「继续」，计时和排行同时留在画面右侧。
+
+## 2026-11-24 裂兽本局成长与单靶测伤
+
+- Windows 运行源码 `15e056f158780caa4bcf00168760a0caad662d12`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,455,666 字节、BuildReport 0 错误、退出 0。Runtime DLL SHA-256 `2E79B1CBD5BCFE4D6D6ECA83AC930E59F7AEB459709A87A8CE15F097E4AAFB68`。原 Windows Player 正在运行，本轮在 `Builds/Windows-RiftbeastGrowth` 构建。 [构建日志](../artifacts/formation-riftbeast-growth/build-delivery.log)
+- 同源码完整 EditMode 1239/1239。重点覆盖两组同星同格、有效连击和同频事件、3.5 秒最短起手间隔、成长结算的 4/10/12 层上限、奖励关与补给排除、重复结算和跨关继承。3-7 旧预设跳过了前置成长，三星空层时削减 95.38%，三星满层清场后超时。更新为四星满培养预算后，原守军下 137.250 秒实际进门。跳过的前置关按结算档位预置，未覆盖自然追星与成型率。 [EditMode](../artifacts/formation-riftbeast-growth/edit-delivery.xml)
+- 1280×720 D3D11 独立 Player 通过正式选关和开战处理，专项 38/38、零异常、退出 0。两组均跑满 60 秒，前几次触发以正常速度执行，随后推进相同战斗时钟至结算。完整组 63,781.54 自身伤害、1,063.03 DPS、13 次切割、23 次补击和 12 次重斩，圣徒附伤 3,312 单独扣除。裸卡组 8,931.15 自身伤害、148.85 DPS 和 6 次切割。伤害登记与守军掉血差小于 1 点，完整组自身伤害为裸卡的 7.14 倍。暂停与重试也通过专项。 [测伤报告](../artifacts/formation-riftbeast-growth/player-delivery/riftbeast-trial-smoke.json)
+- 同构建正式挑战前三战 142/142、零异常、退出 0。本轮独立 Player 后台执行，截图为空白，以上数值由报告和战斗日志核验。 [正式前三战](../artifacts/formation-riftbeast-growth/campaign/campaign-smoke.json)
+
+## 2026-11-24 裂兽羁绊联动试玩
+
+- 运行源码 `5097dcfc1c03c196a0f9beb4c9cef854eccfeac4`。Unity 6000.6.5f1 Windows x64 Development 构建 1,399,446,473 字节、BuildReport 0 错误、退出 0。构建日志有编辑器 Burst 编译服务启动失败的消息，Player 构建仍完成。Runtime DLL SHA-256 `06600535717FE68DEAE187B0BEECAA213BE52A1D9B0525BC7661D5AC3F10DCE6`。 [构建日志](../artifacts/formation-riftbeast-trial/build.log)
+- 完整 EditMode 1238/1238。两项专项分别验证两组站位、卡牌星级、守军面板与唯一佩戴差异，以及实际战斗中技能段计拍、补击半拍、异响事件和动作倍率。在共同的前 21 秒，联动组施法 3 次，对照组 2 次。仓库检查通过 17,725 个跟踪文件。 [EditMode](../artifacts/formation-riftbeast-trial/edit-final.xml)
+- 同版 1280×720 D3D11 Player 裂兽两组专项 33/33，正式挑战前三战 142/142，均零异常、退出 0。专项通过正式控制器入口选关、开战，前几次触发按正常速度运行，随后推进战斗时钟到自然结算。两组均触发 5 次裂兽补击且完成进门。联动组技能计 12 拍、补击计 2.5 拍、异响 7 次，第二、三次施法分别在 13.75、18.25 秒，实测动作倍率 ×0.85。对照组两类拍点和异响均为 0，相同两次施法分别在 15.25、21.25 秒，倍率 ×1.00。重试保留当前对照预设并清空本场计数。 [专项报告](../artifacts/formation-riftbeast-trial/player/riftbeast-trial-smoke.json) · [联动实机](../artifacts/formation-riftbeast-trial/player/01-linked-cast.png) · [对照实机](../artifacts/formation-riftbeast-trial/player/02-combo-only-cast.png) · [正式挑战](../artifacts/formation-riftbeast-trial/campaign/campaign-smoke.json)
+- 同版常规启动的游戏窗口另外走过「菜单 → 羁绊试玩 → 裂兽 · 连击 × 同频 → 开始进攻」。联动组以正常速度完成蓝门胜利并显示 7 次异响。随后从结算打开对照入口，确认同频徽章在装备栏，并通过开战按钮进入对照战斗。
+
 ## 2026-11-24 守军资源库补齐
 
 - 以 #115 合入后的 c4e39490 为基线。现役的原生目录、43 个特效包及其 .meta 与 #114 原提交逐字节一致。本轮补回 423 个守军库文件，含备用资源、来源、Shader 和 .meta。历史资料记载的玩法入口、测试与画面验收对应各自的旧版本。
 - 合并结果通过仓库静态检查，覆盖路径、Unity .meta 和 GUID、项目设置与冲突标记。另核对了唯一构建入口仍为 FormationBattle。本轮验证范围为仓库静态检查。
+
 
 ## 2026-11-23 顶部抉择抽屉
 

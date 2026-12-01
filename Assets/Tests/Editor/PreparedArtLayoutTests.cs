@@ -18,11 +18,13 @@ namespace YesterdayConvoy.Tests
             int loads=ArtMemoryCache.TextureLoads;
             string[] files=PreparedArtTools.RuntimeOutputFiles();
             string catalogs=Path.Combine(Application.dataPath,"Data/ArtCatalogs");
+            const string nativeDefenderRoot="NativeDefenders";
             // Derive the expected package inventory from the authored catalogs, independently
             // of the exporter's private root list. New runtime roots must not silently disappear.
+            // The native defender archive describes AssetBundles loaded through Resources.
             string[] runtimeRoots=Directory.GetDirectories(catalogs)
                 .Where(folder=>Directory.GetFiles(folder,"manifest.json",SearchOption.AllDirectories).Length>0)
-                .Select(Path.GetFileName).ToArray();
+                .Select(Path.GetFileName).Where(root=>root!=nativeDefenderRoot).ToArray();
             foreach(string root in runtimeRoots)
                 Assert.That(Directory.Exists(ArtSourcePaths.ImageDirectory(root)),Is.True,"Unsupported classified image root: "+root);
             string[] expected=runtimeRoots.SelectMany(root=>Directory.GetFiles(Path.Combine(catalogs,root),"manifest.json",SearchOption.AllDirectories))
@@ -31,6 +33,16 @@ namespace YesterdayConvoy.Tests
             Assert.That(files.Distinct(StringComparer.Ordinal).Count(),Is.EqualTo(files.Length));
             Assert.That(files.Where(path=>path.EndsWith(".png",StringComparison.Ordinal)).ToArray(),Is.EqualTo(new[]{"ShopTrial/originium.png"}));
             Assert.That(files.All(path=>path.EndsWith("/manifest.json",StringComparison.Ordinal)||path.EndsWith(".ycart",StringComparison.Ordinal)||path=="ShopTrial/originium.png"));
+
+            string nativeManifest=Path.Combine(catalogs,nativeDefenderRoot,"manifest.json");
+            var nativeCatalog=Resources.Load<TextAsset>(nativeDefenderRoot+"/Catalog");
+            Assert.That(nativeCatalog,Is.Not.Null,"Native defender Resources catalog");
+            try
+            {
+                Assert.That(nativeCatalog.bytes.SequenceEqual(File.ReadAllBytes(nativeManifest)),Is.True,
+                    "The native defender Resources catalog differs from the restored source manifest.");
+            }
+            finally { Resources.UnloadAsset(nativeCatalog); }
             Assert.That(ArtMemoryCache.TextureLoads,Is.EqualTo(loads));
         }
 

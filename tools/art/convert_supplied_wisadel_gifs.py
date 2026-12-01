@@ -41,9 +41,9 @@ def main():
         record['clips'].append(dict(name=name,original=file,sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
             sourceFrames=image.n_frames,usedFrames=count,size=list(image.size),secondsPerFrame=.05,
             pivot=[x/image.width,(image.height-ground)/image.height],ppu=286/1.65,files=outputs))
-    image=Image.open(args.source_dir/clips[1][1]); portrait=root/'Assets/Art/Cards/Portraits/wisadel-comic-idle.png'
+    image=Image.open(args.source_dir/clips[1][1]); portrait=root/'Assets/Art/UI/Cards/Portraits/wisadel-comic-idle.png'
     save_png(image.convert('RGBA'),portrait); record['portrait']=portrait.relative_to(root).as_posix()
-    image=Image.open(args.source_dir/clips[3][1]); faces=root/'Assets/Art/VFX/Attacks/WisadelComic'
+    image=Image.open(args.source_dir/clips[3][1]); faces=root/'Assets/Art/VFX/Shared/Attacks/WisadelComic'
     faces.mkdir(parents=True,exist_ok=True); record['faceCrops']=[]
     for index,frame in enumerate([0,6,28,35,42,57]):
         image.seek(frame); path=faces/f'face-{index:02}.png'

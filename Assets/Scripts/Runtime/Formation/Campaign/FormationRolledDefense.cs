@@ -1,0 +1,190 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace YesterdayConvoy
+{
+    internal sealed class FormationRolledDefense
+    {
+        internal readonly FormationDefenseChoice Choice;
+        internal readonly FormationGuardLayout Layout;
+        internal readonly string[] ArtIds;
+        internal readonly int[] Health;
+
+        internal FormationRolledDefense(FormationDefenseChoice choice, FormationGuardLayout layout, string[] artIds, int[] health)
+        {
+            Choice = choice;
+            Layout = layout;
+            ArtIds = artIds;
+            Health = health;
+        }
+    }
+
+    public sealed partial class FormationCampaignRun
+    {
+        readonly Dictionary<int, (FormationBattleTerrainLayout Terrain, FormationRolledDefense Plan)> rolledDefenses = new();
+
+        internal FormationRolledDefense DefenseFor(FormationBattleTerrainLayout terrain, Func<string, FormationRolledDefense> roll)
+        {
+            if (rolledDefenses.TryGetValue(NodeIndex, out var saved) && ReferenceEquals(saved.Terrain, terrain))
+                return saved.Plan;
+
+            string previous = null;
+            for (int index = NodeIndex - 1; index >= 0; index--)
+            {
+                if (FormationCampaignRules.Nodes[index].Kind is "奖励" or "补给") continue;
+                if (rolledDefenses.TryGetValue(index, out var earlier) && earlier.Plan != null)
+                    previous = earlier.Plan.Choice.Id;
+                break;
+            }
+
+            var plan = roll(previous);
+            rolledDefenses[NodeIndex] = (terrain, plan);
+            return plan;
+        }
+    }
+
+    public sealed partial class FormationBattleModel
+    {
+        internal string GuardFormationId { get; private set; }
+        internal string GuardFormationName { get; private set; }
+        FormationCampaignRules.BossDefinition ActivePlaneBoss { get; set; }
+
+        internal string PlaneBossEffect(FormationDefender guard) => ActivePlaneBoss?.ArtId == guard.ArtId
+            ? guard.IsMakotoBoss ? FormationCampaignRules.MakotoBossEffect(MakotoRecoveryPerPulse(guard)) : ActivePlaneBoss.Effect
+            : null;
+
+        bool PlaceRolledDefense(FormationCampaignRules.NodeDefinition node, int tier, FormationCampaignRules.BossDefinition boss)
+        {
+            var plan = Campaign.DefenseFor(Terrain, previous => RollDefense(node, boss, previous));
+            if (plan == null) return false;
+
+            GuardFormationId = plan.Choice.Id;
+            GuardFormationName = plan.Choice.Name;
+            var slots = plan.Layout.Guards;
+            for (int index = 0; index < slots.Count; index++)
+            {
+                var slot = slots[index];
+                float? coverage = null;
+                if (slot.WatchesApproach)
+                {
+                    var front = slots.Where(other => other.Front && other.Wing == slot.Wing)
+                        .OrderBy(other => other.Cell.x).Select(other => (Vector2?)other.Cell).FirstOrDefault();
+                    if (front is Vector2 point)
+                    {
+                        float distance = Vector2.Distance(slot.Cell, point - Vector2.right * 3.5f);
+                        float limit = node.Id is "1-3" or "1-4" ? 4.25f : 5.75f;
+                        coverage = Mathf.Min(distance, limit);
+                    }
+                }
+
+                AddCampaignDefender(node, slot.Wing, plan.ArtIds[index], slot.Cell, tier, boss,
+                    rolledHealth: plan.Health[index], formationAttackScale: plan.Choice.AttackScale,
+                    frontPost: slot.Front, approachCoverage: coverage);
+            }
+            return true;
+        }
+
+        FormationRolledDefense RollDefense(FormationCampaignRules.NodeDefinition node,
+            FormationCampaignRules.BossDefinition boss, string previous)
+        {
+            var random = new FormationRandom(unchecked((uint)Campaign.DefenseSeed ^
+                ((uint)(Campaign.NodeIndex + 1) * 0x9e3779b9u) ^ 0x75b81e29u));
+            bool flex = random.Next(100) < FormationRandomDefenseRules.FlexChance;
+            var candidates = new List<(FormationDefenseChoice Choice, IReadOnlyList<FormationGuardLayout> Layouts, int Weight)>();
+            int totalWeight = 0;
+            foreach (var choice in FormationRandomDefenseRules.Choices(node.Id))
+            {
+                var roster = FormationRandomDefenseRules.Compose(node, choice.Id, flex);
+                var layouts = FormationGuardPlacement.Build(choice.Id, roster.Front, roster.Rear, Terrain);
+                if (layouts.Count == 0 && flex)
+                {
+                    roster = FormationRandomDefenseRules.Compose(node, choice.Id, false);
+                    layouts = FormationGuardPlacement.Build(choice.Id, roster.Front, roster.Rear, Terrain);
+                }
+                if (layouts.Count == 0) continue;
+
+                int weight = choice.Weight * (choice.Id == previous ? 1 : 2);
+                candidates.Add((choice, layouts, weight));
+                totalWeight += weight;
+            }
+            if (totalWeight == 0)
+            {
+                if (Terrain != null) Debug.LogWarning($"{node.Id} has no legal random defense. Using its fixed lineup.");
+                return null;
+            }
+
+            int roll = random.Next(totalWeight);
+            foreach (var candidate in candidates)
+            {
+                roll -= candidate.Weight;
+                if (roll >= 0) continue;
+                var layout = candidate.Layouts[random.Next(candidate.Layouts.Count)];
+                string[] artIds = DrawGuardIdentities(layout, ref random);
+                return new FormationRolledDefense(candidate.Choice, layout, artIds,
+                    AllocateGuardHealth(node, boss, candidate.Choice, artIds));
+            }
+            throw new InvalidOperationException($"Could not draw a defense for {node.Id}.");
+        }
+
+        static string[] DrawGuardIdentities(FormationGuardLayout layout, ref FormationRandom random)
+        {
+            var available = FormationCampaignRules.OrdinaryGuards.GroupBy(guard => guard.Role)
+                .ToDictionary(group => group.Key, group => group.Select(guard => guard.ArtId).ToList());
+            var artIds = new string[layout.Guards.Count];
+            for (int index = 0; index < artIds.Length; index++)
+            {
+                string artId = layout.Guards[index].ArtId;
+                var guard = FormationCampaignRules.DefenderByArtId(artId);
+                if (guard.Rarity == 3)
+                {
+                    var pool = available[guard.Role];
+                    int chosen = random.Next(pool.Count);
+                    artId = pool[chosen];
+                    pool.RemoveAt(chosen);
+                }
+                artIds[index] = artId;
+            }
+            return artIds;
+        }
+
+        static int GuardBaseHealth(FormationCampaignRules.NodeDefinition node, FormationCampaignRules.GuardDefinition guard) =>
+            (int)FormationCampaignRules.RoundedGuardStat(FormationCampaignRules.Defenders[guard.Role].Health,
+                node.HealthScale, guard.Rarity == 6 ? 1.35m : 1m);
+
+        static int[] AllocateGuardHealth(FormationCampaignRules.NodeDefinition node,
+            FormationCampaignRules.BossDefinition boss, FormationDefenseChoice choice, string[] artIds)
+        {
+            if (node.Kind == "奖励") return Enumerable.Repeat(1, artIds.Length).ToArray();
+            var health = new int[artIds.Length];
+            var ordinary = new List<int>();
+            int budget = (int)FormationCampaignRules.RoundedGuardStat(FormationRandomDefenseRules.HealthBudget(node.Id), choice.HealthScale, 1m);
+            int weight = 0;
+            for (int index = 0; index < artIds.Length; index++)
+            {
+                var guard = FormationCampaignRules.DefenderByArtId(artIds[index]);
+                health[index] = boss?.ArtId == guard.ArtId ? (int)boss.Health : GuardBaseHealth(node, guard);
+                if (guard.Rarity == 6) budget -= health[index];
+                else
+                {
+                    ordinary.Add(index);
+                    weight += health[index];
+                }
+            }
+
+            int remaining = budget;
+            var remainders = new List<(int Index, long Remainder)>();
+            foreach (int index in ordinary)
+            {
+                long numerator = (long)budget * health[index];
+                health[index] = (int)(numerator / weight);
+                remaining -= health[index];
+                remainders.Add((index, numerator % weight));
+            }
+            foreach (var entry in remainders.OrderByDescending(entry => entry.Remainder).Take(remaining))
+                health[entry.Index]++;
+            return health;
+        }
+    }
+}

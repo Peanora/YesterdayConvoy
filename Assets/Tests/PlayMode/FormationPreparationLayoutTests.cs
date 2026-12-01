@@ -53,6 +53,28 @@ namespace YesterdayConvoy.Tests
 
         Vector2 Project(Vector3 point) => TacticalViewport.Current.FromScreen(controller.battleCamera.WorldToScreenPoint(point));
 
+        void AssertPopulationPaint(params float[] glyphs)
+        {
+            var tile = controller.maps.ActiveMap.GetComponentsInChildren<MeshRenderer>()
+                .Single(renderer => renderer.name == "Tile 04,05");
+            var properties = new MaterialPropertyBlock();
+            tile.GetPropertyBlock(properties);
+            var rect = properties.GetVector("_PopulationPaintRect");
+            if (glyphs.Length == 0)
+            {
+                Assert.That(rect, Is.EqualTo(Vector4.zero));
+                return;
+            }
+
+            Assert.That(tile.sharedMaterial.shader.name, Is.EqualTo("YesterdayConvoy/Formation Canyon Surface"));
+            Assert.That(properties.GetTexture("_PopulationPaintAtlas"), Is.Not.Null);
+            Assert.That(properties.GetFloat("_PopulationPaintCount"), Is.EqualTo(glyphs.Length));
+            Assert.That(properties.GetFloatArray("_PopulationPaintGlyphs").Take(glyphs.Length), Is.EqualTo(glyphs));
+            var center = new Vector3(rect.x + rect.z * .5f, .12f, rect.y + rect.w * .5f);
+            Assert.That(center.x, Is.EqualTo(FormationBattleController.WorldPoint(new Vector2(4.5f, 5)).x).Within(.001f));
+            Assert.That(Project(center).y, Is.InRange(240f, 270f));
+        }
+
         IEnumerator Market(bool visible)
         {
             controller.SetMarketVisible(visible);
@@ -98,6 +120,56 @@ namespace YesterdayConvoy.Tests
         }
 
         [UnityTest]
+        public IEnumerator DraggingDeployedAndReserveCopiesToSaleSellsOnlyTheGrabbedInstance()
+        {
+            yield return OpenFinitePreparation();
+            yield return Market(false);
+
+            var shop = controller.Shop;
+            var model = controller.Model;
+            var field = model.Units.First();
+            foreach (var other in model.Units.Skip(1).ToArray())
+                Assert.That(controller.MovePiece(other.Instance, false,
+                    controller.Session.Seats.FirstEmpty(false, ShopSeatLayout.ReserveCapacity)).Success, Is.True);
+            var deployed = shop.Bench.Single(piece => piece.Instance == field.Instance);
+            var grant = shop.Grant(deployed.Id, 2);
+            Assert.That(grant.Success, Is.True);
+            controller.Session.ApplyTo(model);
+            yield return RosterReady();
+
+            int gold = shop.Gold, stock = shop.Available(deployed.Id);
+            int cost = shop.Definition(deployed.Id).Cost;
+            DragToSale(grant.Instance, new Vector2(50, 386));
+            Assert.That(shop.Bench.Any(piece => piece.Instance == grant.Instance), Is.False);
+            Assert.That(model.Units.Single().Instance, Is.EqualTo(deployed.Instance));
+            Assert.That(shop.Gold, Is.EqualTo(gold + 3 * cost - 1));
+            Assert.That(shop.Available(deployed.Id), Is.EqualTo(stock + 3));
+
+            var replacement = shop.Grant(deployed.Id, 2);
+            Assert.That(replacement.Success, Is.True);
+            controller.Session.ApplyTo(model);
+            var reserveSeat = controller.Session.Seats.For(replacement.Instance);
+            Assert.That(reserveSeat.HasValue && !reserveSeat.Value.Lineup, Is.True);
+
+            DragToSale(deployed.Instance, new Vector2(1230, 386));
+            Assert.That(shop.Bench.Any(piece => piece.Instance == deployed.Instance), Is.False);
+            Assert.That(controller.Session.Seats.For(replacement.Instance), Is.EqualTo(reserveSeat),
+                "The same-name reserve instance must stay in its original seat after the deployed instance is sold.");
+            Assert.That(model.Units, Is.Empty);
+            Assert.That(shop.Gold, Is.EqualTo(gold + 4 * cost - 1));
+            Assert.That(shop.Available(deployed.Id), Is.EqualTo(stock + 1));
+            shop.Validate();
+
+            void DragToSale(int instance, Vector2 salePoint)
+            {
+                var origin = controller.FormationPieceRect(instance).center;
+                controller.ProcessPointer(EventType.MouseDown, origin);
+                controller.ProcessPointer(EventType.MouseDrag, salePoint);
+                controller.ProcessPointer(EventType.MouseUp, salePoint);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CoinDrawerAndReserveOnlyLayoutSupportRealPurchaseUpgradeAndDirectDeployment()
         {
             yield return OpenFinitePreparation();
@@ -109,6 +181,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.MarketVisible, Is.False, "Ordinary preparation starts with the coin drawer collapsed.");
             yield return Market(false);
             AssertNormalBoardUncovered(false);
+            AssertPopulationPaint(11, 3, 10, 3);
             Assert.That(Enumerable.Range(0, 11).All(i => FormationBattleController.FormationLineupRect(i) == Rect.zero), Is.True);
             Assert.That(controller.Model.Units.All(u => controller.ShopBenchModel(u.Instance) == null || !controller.ShopBenchModel(u.Instance).enabled), Is.True, "Deployed actors must not have a duplicate lineup model in the bottom reserve stage.");
             var dock = FormationBattleController.FormationBenchRect;
@@ -125,7 +198,9 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.FormationDisplayedInterest, Is.EqualTo(Math.Min(controller.Shop.InterestCap, controller.Shop.Gold / controller.Shop.InterestDivisor)));
             controller.SetFormationView(true, immediate: true); yield return null;
             AssertNormalBoardUncovered(true);
+            AssertPopulationPaint();
             controller.SetFormationView(false, immediate: true); yield return null;
+            AssertPopulationPaint(11, 3, 10, 3);
             var cameraPose = controller.battleCamera.transform.position;
             controller.ToggleFormationMarket();
             yield return Market(true);
@@ -210,11 +285,14 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.FormationInspectedCardId, Is.Null, "Dragging a body to the bench must not open its detail.");
             Assert.That(controller.Session.Seats.InLineup(bought.Instance), Is.False, "The actual board body can return directly to a reserve slot.");
             Assert.That(controller.Model.EnabledCount, Is.EqualTo(2));
+            yield return null;
+            AssertPopulationPaint(11, 2, 10, 3);
             controller.ProcessPointer(EventType.MouseDown, controller.FormationPieceRect(bought.Instance).center);
             controller.ProcessPointer(EventType.MouseDrag, target);
             controller.ProcessPointer(EventType.MouseUp, target);
             Assert.That(controller.Model.EnabledCount, Is.EqualTo(3));
             yield return RosterReady();
+            AssertPopulationPaint(11, 3, 10, 3);
             yield return Capture("playmode-currency-reserve-only-preparation");
 
             string inspected = controller.FormationTraitRows.First().Id;
@@ -228,6 +306,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.BuyOffer(0).Success, Is.False);
             yield return new WaitForSecondsRealtime(.3f);
             Assert.That(controller.CombatViewActive, Is.True, "Pause must retain the battle-only layout.");
+            AssertPopulationPaint();
             Assert.That(controller.FormationPreparationUiVisible, Is.False, "Traits, reserve slots, gold, XP and operating controls share the hidden preparation layer.");
             Assert.That(controller.InspectFormationTrait(inspected), Is.False);
             controller.ToggleFormationMarket(); controller.SetMarketVisible(true);
@@ -271,6 +350,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Shop.Level, Is.EqualTo(4), "The paid four XP and ordinary battle's two XP unlock the fourth population through production settlement.");
             Assert.That(controller.ContinueCampaign(), Is.True);
             yield return null; yield return Market(false);
+            AssertPopulationPaint(11, 3, 10, 4);
             Assert.That(controller.FormationPreparationUiVisible, Is.True);
             Assert.That(controller.CombatViewActive, Is.False);
             Assert.That(controller.ShopBenchModel(replaced.Instance), Is.Not.Null);
@@ -284,7 +364,82 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Session.Seats.InLineup(replaced.Instance), Is.True);
             Assert.That(controller.Model.EnabledCount, Is.EqualTo(4), "New population is filled directly from reserve onto the board, without a screen lineup slot.");
             yield return RosterReady();
+            AssertPopulationPaint(11, 4, 10, 4);
             yield return Capture("playmode-currency-four-population");
+            controller.Campaign.AddItem("CROWN");
+            Assert.That(controller.Shop.PopulationCap, Is.EqualTo(5));
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            AssertPopulationPaint(11, 4, 10, 5);
+        }
+
+        [UnityTest]
+        public IEnumerator ExperiencePurchaseAndPopulationIncreaseUseSeparateFeedback()
+        {
+            yield return OpenFinitePreparation();
+            Assert.That(controller.Shop.Level, Is.EqualTo(3));
+            Assert.That(controller.Shop.XP, Is.Zero);
+            controller.Shop.AddGold(8 - controller.Shop.Gold);
+            var tile = controller.maps.ActiveMap.GetComponentsInChildren<MeshRenderer>()
+                .Single(renderer => renderer.name == "Tile 04,05");
+            var paint = new MaterialPropertyBlock();
+
+            var normalPurchase = controller.BuyExperience();
+            Assert.That(normalPurchase.Success, Is.True);
+            Assert.That((controller.Shop.Level, controller.Shop.XP, controller.Shop.Gold), Is.EqualTo((3, 4, 4)));
+            yield return new WaitForEndOfFrame();
+            AssertPopulationPaint(11, 3, 10, 3);
+            tile.GetPropertyBlock(paint);
+            Assert.That(paint.GetVector("_PopulationPaintOldRect"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintSweep"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintArrow"), Is.EqualTo(Vector4.zero));
+            Assert.That(controller.GetComponents<AudioSource>().Any(source => source.clip?.name == "formation-experience-purchase"), Is.True);
+            Assert.That(controller.GetComponents<AudioSource>().Any(source => source.clip?.name == "formation-experience-level"), Is.False);
+
+            var upgrade = controller.BuyExperience();
+            Assert.That(upgrade.Success, Is.True);
+            Assert.That((controller.Shop.Level, controller.Shop.XP, controller.Shop.Gold), Is.EqualTo((4, 2, 0)));
+            Assert.That(controller.Model.Capacity, Is.EqualTo(4));
+            Assert.That(controller.BuyExperience().Success, Is.False);
+            Assert.That((controller.Shop.Level, controller.Shop.XP, controller.Shop.Gold), Is.EqualTo((4, 2, 0)));
+
+            bool retainedOld = false, sawSweep = false, sawArrow = false;
+            double end = Time.realtimeSinceStartupAsDouble + 1.65;
+            while (Time.realtimeSinceStartupAsDouble < end)
+            {
+                yield return new WaitForEndOfFrame();
+                tile.GetPropertyBlock(paint);
+                if (paint.GetVector("_PopulationPaintOldRect").z > 0)
+                {
+                    Assert.That(paint.GetFloatArray("_PopulationPaintOldGlyphs").Take(4), Is.EqualTo(new float[] { 11, 3, 10, 3 }));
+                    retainedOld = true;
+                }
+                sawSweep |= paint.GetVector("_PopulationPaintSweep").y > .1f;
+                var arrow = paint.GetVector("_PopulationPaintArrow");
+                sawArrow |= arrow.z > .3f && arrow.w > .3f;
+            }
+
+            Assert.That((retainedOld, sawSweep, sawArrow), Is.EqualTo((true, true, true)));
+            AssertPopulationPaint(11, 3, 10, 4);
+            Assert.That(paint.GetVector("_PopulationPaintOldRect"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintSweep"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintArrow"), Is.EqualTo(Vector4.zero));
+            Assert.That(controller.GetComponents<AudioSource>().Any(source => source.clip?.name == "formation-experience-level"), Is.True);
+
+            controller.Shop.AddExperience(6);
+            controller.Shop.AddGold(4);
+            Assert.That(controller.BuyExperience().Success, Is.True);
+            Assert.That(controller.Shop.Level, Is.EqualTo(5));
+            controller.SetFormationView(true, immediate: true);
+            yield return new WaitForEndOfFrame();
+            AssertPopulationPaint();
+            controller.SetFormationView(false, immediate: true);
+            yield return new WaitForEndOfFrame();
+            AssertPopulationPaint(11, 3, 10, 5);
+            tile.GetPropertyBlock(paint);
+            Assert.That(paint.GetVector("_PopulationPaintOldRect"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintSweep"), Is.EqualTo(Vector4.zero));
+            Assert.That(paint.GetVector("_PopulationPaintArrow"), Is.EqualTo(Vector4.zero));
         }
 
         [UnityTest]

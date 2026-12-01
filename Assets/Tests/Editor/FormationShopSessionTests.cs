@@ -224,26 +224,34 @@ namespace YesterdayConvoy.Tests
         }
 
         [Test]
-        public void SellReturnsCopiesAndReplacementOfSameKindKeepsItsPriorGridCell()
+        public void SellingDeployedPieceLeavesItsDuplicateInReserveUntilExplicitlyDeployed()
         {
             var session = new FormationShopSession(83);
             session.Shop.Preset(new[]
             {
-                new ShopTrialModel.Piece { Id = "CARD_M21", Star = 1 },
+                new ShopTrialModel.Piece { Id = "CARD_M21", Star = 2 },
                 new ShopTrialModel.Piece { Id = "CARD_M21", Star = 1 },
                 new ShopTrialModel.Piece { Id = "CARD_M18", Star = 1 }
             }, Array.Empty<string>(), level: 3, xp: 0, gold: 12);
             var model = Bind(session); var soldier = model.Units.Single(unit => unit.ArtId == "M21");
             model.TryPlace(soldier.Slot, 0, 6); session.SavePositions(model);
             int oldInstance = soldier.Instance, available = session.Shop.Available("CARD_M21");
-            Assert.That(session.Sell(oldInstance).Success, Is.True);
+            var reserve = session.Shop.Bench.Single(piece => piece.Id == "CARD_M21" && piece.Instance != oldInstance);
+            var reserveSeat = session.Seats.For(reserve.Instance);
+            var sale = session.Sell(oldInstance);
+            Assert.That(sale.Success, Is.True);
+            Assert.That(sale.Instance, Is.EqualTo(oldInstance));
             session.ApplyTo(model);
-            var replacement = model.Units.Single(unit => unit.ArtId == "M21");
-            Assert.That(replacement.Instance, Is.Not.EqualTo(oldInstance));
-            Assert.That(replacement.Spawn, Is.EqualTo(new Vector2(0, 6)));
-            Assert.That(session.Shop.Available("CARD_M21"), Is.EqualTo(available + 1));
+            Assert.That(session.Shop.Bench.Any(piece => piece.Instance == oldInstance), Is.False);
+            Assert.That(session.Seats.For(reserve.Instance), Is.EqualTo(reserveSeat));
+            Assert.That(model.Units.Select(unit => unit.ArtId), Is.EqualTo(new[] { "M18" }));
+            Assert.That(session.Shop.Available("CARD_M21"), Is.EqualTo(available + 3));
             Assert.That(session.Shop.Gold, Is.EqualTo(12));
             AssertStock(session.Shop);
+
+            int emptySeat = session.Seats.FirstEmpty(true, session.Shop.PopulationCap);
+            Assert.That(session.Move(reserve.Instance, true, emptySeat).Success, Is.True);
+            Assert.That(model.Units.Single(unit => unit.Instance == reserve.Instance).Spawn, Is.EqualTo(new Vector2(0, 6)));
         }
 
         [Test]

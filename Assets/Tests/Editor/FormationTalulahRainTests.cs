@@ -15,14 +15,17 @@ namespace YesterdayConvoy.Tests
             { Id = unit.CardId, Name = unit.Name, Cost = unit.Cost }), seed);
             shop.EnableFormationEconomy();
             shop.Preset(System.Array.Empty<ShopTrialModel.Piece>(), System.Array.Empty<string>(), 10, 0, 80);
-            var run = new FormationCampaignRun(shop, seed);
+            var run = snowBoss ? FormationRandomDefenseTests.FixedPracticeRun(seed, "3-7") : new FormationCampaignRun(shop, seed);
+            if (snowBoss)
+            {
+                shop = run.Shop;
+                shop.Preset(System.Array.Empty<ShopTrialModel.Piece>(), System.Array.Empty<string>(), 10, 0, 80);
+            }
             for (int choice = 0; run.HasBlockingChoice; choice++)
             {
                 Assert.That(choice, Is.LessThan(32));
                 Assert.That(run.Choose(0).Success, Is.True);
             }
-
-            if (snowBoss) FormationCampaignCombatTests.ReachNode(run, "3-7", collectDrops: false);
 
             string card = FormationCampaignRules.Find("TAL").CardId;
             for (int cost = 3; cost < 5; cost++)

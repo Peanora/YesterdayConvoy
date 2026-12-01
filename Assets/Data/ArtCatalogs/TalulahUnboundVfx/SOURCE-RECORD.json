@@ -9,7 +9,7 @@
   "license": "Original proprietary game media; open redistribution permission not obtained",
   "userApproval": "Approved import and source delivery; not a rights-holder license",
   "processing": ["Original native Shader and particle sampling in external Unity Vulkan tool", "Common bounds crop", "Single horizontal mirror with pivot conversion", "Zero padding to four-pixel-aligned atlas cells", "Per-clip HDR encoding preserved"],
-  "boundRuntimePath": "Assets/Art/VFX/Skills/Talulah/Resources/TalulahNative",
+  "boundRuntimePath": "Assets/Art/VFX/Attackers/Skills/Talulah/Resources/TalulahNative",
   "unboundRuntimePath": "Assets/StreamingAssets/TalulahUnboundVfx",
   "bindingStatus": "See each manifest clip; unbound effects do not create gameplay events",
   "limits": "Original Torappu orchestration and global effect shrink coefficient are not fully reproduced; original audio not added"

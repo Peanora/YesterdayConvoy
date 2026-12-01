@@ -1,6 +1,45 @@
 # 工程目录与场景规范
 
-当前正式版本的唯一地图和构建入口是 `Assets/Scenes/FormationBattle.unity`。三个位面共用这张实体棋盘。旧场景从当前工程和菜单退役，旧地图与已淘汰的进攻方模型由 Git 历史留存。现役角色与完整守军资源库位于 `Assets/Art/Characters`，动态加载清单位于 `Assets/Data/ArtCatalogs`，棋盘复用的门、地面材质与角色特效继续保留。使用 Unity 的 `Yesterday Convoy → Baseline → Validate` 或 `Build Windows` 校验和构建。
+正式游戏入口是 `Assets/Scenes/FormationBattle.unity`，负责相机、灯光、战役与交互。十张地图保存在 `Assets/Scenes/Maps`，可以在 Unity 项目窗口独立打开。现役角色与完整守军资源库位于 `Assets/Art/Characters`，动态加载清单位于 `Assets/Data/ArtCatalogs`。
+
+## 编辑现役地图
+
+| 场景 | 地图 |
+| --- | --- |
+| [Canyon.unity](../Assets/Scenes/Maps/Canyon.unity) | 同源石谷 |
+| [SyracuseStreet.unity](../Assets/Scenes/Maps/SyracuseStreet.unity) | 叙拉古街庭 |
+| [GildedHall.unity](../Assets/Scenes/Maps/GildedHall.unity) | 金饰回廊 |
+| [BlueIceValley.unity](../Assets/Scenes/Maps/BlueIceValley.unity) | 蓝冰雪谷 |
+| [ElevatedInterchange.unity](../Assets/Scenes/Maps/ElevatedInterchange.unity) | 高架换乘站 |
+| [Saltworks.unity](../Assets/Scenes/Maps/Saltworks.unity) | 盐蚀采掘场 |
+| [BasaltHeatExchange.unity](../Assets/Scenes/Maps/BasaltHeatExchange.unity) | 玄岩换热站 |
+| [StormSubstation.unity](../Assets/Scenes/Maps/StormSubstation.unity) | 雨幕变电站 |
+| [SubterraneanArchive.unity](../Assets/Scenes/Maps/SubterraneanArchive.unity) | 地下档案库 |
+| [NightFreight.unity](../Assets/Scenes/Maps/NightFreight.unity) | 夜间货运台 |
+
+每个场景保存可编辑的地块、地形配置和共享门预制体实例。原地图变体的 Board Prefab 和材质位于 `Assets/Art/Environment/Formation/Variants`，新增六图使用 `Assets/Art/Environment/Formation/PreviewMaps` 的素材。打开 `FormationBattle.unity` 按 Play，可从「地图试玩」逐图查看正式机位的整备与战斗。
+
+「Yesterday Convoy → Baseline → Validate」校验项目，「Build Windows」把十张地图作为正式入口的附加场景打包。战役根据本局抽签按位面启用保存的场景与布局。 [位面地图规则](FORMATION_BATTLE.md#三个位面的棋盘)
+
+## 当前目录
+
+| 位置 | 内容 |
+| --- | --- |
+| `Assets/Scripts/Runtime/Formation/Board` | 棋盘控制器、布局、地形与部署 |
+| `Assets/Scripts/Runtime/Formation/Combat` | 对局模型、攻击、伤害、角色技能、守军与羁绊结算 |
+| `Assets/Scripts/Runtime/Formation/Campaign` | 三个位面流程、遭遇、战备规则与守军编制 |
+| `Assets/Scripts/Runtime/Formation/Operations` | 商店、备战、运营界面与奖励选择 |
+| `Assets/Scripts/Runtime/Formation/Presentation` | 镜头、动作、血条、特效与战斗表现 |
+| `Assets/Scripts/Runtime/Formation/Evidence` | 棋盘专项验证和实机取证入口 |
+| `Assets/Scripts/Runtime` 的其他子目录 | 共用资源加载、角色、战斗、配置、商店和羁绊，另有独立试玩与验证代码 |
+| `Assets/Scripts/Editor/Formation`、`Editor/Art`、`Editor/Project` | 棋盘编辑与校验、素材导入和构建、项目验证。旧专项工具放在 `Editor/Trials` 等对应目录 |
+| `Assets/Art/Environment/Formation` | 棋盘板面、变体、峡谷、原作部件、角色与线路材质 |
+| `Assets/Art/Environment/Shared` | 共用门、贴图和工业材质 |
+| `Assets/Art/Characters/Monsters`、`Characters/Defenders` | 进攻方角色与完整守军身体、动作及立绘库 |
+| `Assets/Art/VFX/Attackers`、`VFX/Defenders`、`VFX/Shared` | 双方技能特效及共用弹道、天气、混合原作特效包 |
+| `Assets/Art/UI` | 卡面、装备、羁绊、商店等界面美术 |
+
+阅读正式玩法可从 [棋盘控制器](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs) 和 [战役流程](../Assets/Scripts/Runtime/Formation/Campaign/FormationCampaignRun.cs) 开始。资源加载从 [ArtSourcePaths](../Assets/Scripts/Runtime/Art/ArtSourcePaths.cs) 定位到物理目录，角色和特效清单仍按逻辑包名放在 `Assets/Data/ArtCatalogs`。脚本仍归属原有 Runtime、Editor 与测试程序集。移动后首选用 Unity 项目窗口按文件名搜索，或从上表进入所在目录。
 
 下方按时间保留原目录迁移和旧场景实现的历史记录。
 

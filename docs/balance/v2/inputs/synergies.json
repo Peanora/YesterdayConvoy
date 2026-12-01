@@ -69,9 +69,9 @@
         "CARD_TALULAH_TRIAL"
       ],
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/ReunionRules.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/BattleSynergies.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/ReunionEntryShield.cs"
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/ReunionRules.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/BattleSynergies.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/ReunionEntryShield.cs"
       ],
       "scope": "整合编队成员最大生命与攻击按最高达成档强化，含五费；援军和派生体不独立再加。整合成员部署计调集，免费援军在触发者当前路线生成；援军本身不再次调集。",
       "tiers": [
@@ -441,9 +441,9 @@
         "CARD_M14"
       ],
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/BattleSynergies.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/SnowstormSynergy.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/MonsterEffects.cs"
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/BattleSynergies.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/SnowstormSynergy.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Combat/Effects/MonsterEffects.cs"
       ],
       "scope": "冻住守军后由全队不同普通卡种协同碎冰；天气全场守军。",
       "tiers": [
@@ -632,7 +632,7 @@
         "CARD_M06"
       ],
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/AdvancedSynergies.cs"
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/AdvancedSynergies.cs"
       ],
       "scope": "仅普通感染成员部署生效；2/4档选主形态，6档再选不同二档副形态。",
       "tiers": [
@@ -833,10 +833,10 @@
         "CARD_M20"
       ],
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/GuerrillaRules.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/AdvancedSynergies.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/GuerrillaOrderVolley.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/GuerrillaTransfers.cs"
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Combat/Guerrilla/GuerrillaRules.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/AdvancedSynergies.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Combat/Guerrilla/GuerrillaOrderVolley.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Combat/Guerrilla/GuerrillaTransfers.cs"
       ],
       "scope": "军令获取与出手覆盖全队普通实体，不限游击成员；追击对全场每名存活守军分别结算。",
       "tiers": [
@@ -1131,9 +1131,9 @@
         "CARD_M28"
       ],
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/GolemGrowth.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/AdvancedSynergies.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/MudrockTransfers.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/GolemGrowth.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/AdvancedSynergies.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/MudrockTransfers.cs",
         "E:/珍贵资料/昨日圆车/docs/GDD.md"
       ],
       "scope": "巨像作为一场一次的付DP支援；历史培养跨关，开战人数/总星决定可用上限。",
@@ -1294,8 +1294,8 @@
         "CARD_M25"
       ],
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/RemainingSynergies.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/HerdSpiritState.cs"
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/RemainingSynergies.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/HerdSpiritState.cs"
       ],
       "scope": "全队非五费普通实体最终死亡转冰蓝灵体，并非仅牧群成员。",
       "tiers": [
@@ -1462,8 +1462,8 @@
         "CARD_M32"
       ],
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/RemainingSynergies.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/SynergyStarScaling.cs"
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/RemainingSynergies.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/SynergyStarScaling.cs"
       ],
       "scope": "深池普通成员原生普攻/技能有效命中施加独立燎烧；火种传播与四档手动引爆。",
       "tiers": [
@@ -1623,8 +1623,8 @@
         "CARD_WISADEL_APRIL"
       ],
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/SarkazContract.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/RemainingSynergies.cs"
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/SarkazContract.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/RemainingSynergies.cs"
       ],
       "scope": "全萨卡兹生命加成；整备指定一名当前萨卡兹承契者，普通部署时自动入场盾+全场攻击加成。",
       "tiers": [
@@ -1830,8 +1830,8 @@
         "CARD_M36"
       ],
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/MarineTide.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/NeuralEffects.cs"
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/MarineTide.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Combat/Effects/NeuralEffects.cs"
       ],
       "scope": "普通海嗣真实接敌落种，四邻地面扩散；海嗣站在溟痕上时原生神经积累强化；地面守军受地面侵蚀。",
       "tiers": [
@@ -1936,8 +1936,8 @@
       "id": "mudrock-golem",
       "name": "泥岩巨像",
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/GolemGrowth.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/AdvancedSynergies.cs"
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/GolemGrowth.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Synergies/AdvancedSynergies.cs"
       ],
       "scope": "已实现I–V；下列为项目外重设值，保留原动作、5.2秒间隔、唯一部署与高档机制。",
       "common": {
@@ -2068,8 +2068,8 @@
       "name": "银狼LV.999：已接入战斗",
       "cardId": "CARD_M41",
       "source": [
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/SilverWolfCombat.cs",
-        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/EngagementCombat.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Combat/SilverWolfCombat.cs",
+        "E:/珍贵资料/昨日圆车/Assets/Scripts/Runtime/Combat/EngagementCombat.cs",
         "E:/珍贵资料/昨日圆车/Assets/Data/Battles/M41.asset"
       ],
       "status": "战斗已实现，以下为项目外新数值；准备阶段接入/补丁/管理员接管仍暂缓。",

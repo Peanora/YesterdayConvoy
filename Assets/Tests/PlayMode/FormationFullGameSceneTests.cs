@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -56,45 +57,88 @@ namespace YesterdayConvoy.Tests
         }
 
         [UnityTest]
-        public IEnumerator FreshChallengeUnfoldsSavedBoardBeforeOpeningGrants()
+        public IEnumerator RankedStartRoutesSelectionsIntoTheOfficialCampaign()
         {
             FormationShopSession.StartNew(20261117, fullCampaign: true);
-            Transform outerTile = null;
-            Renderer basinTile = null;
-            Renderer[] blueGate = null;
-            Vector3 authoredPosition = default;
-            Quaternion authoredRotation = default;
-            Vector3 authoredScale = default;
+            yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+            controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
+            Assert.That(controller, Is.Not.Null);
+            double deadline = Time.realtimeSinceStartupAsDouble + 90;
+            while (!controller.Ready && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(controller.Ready, Is.True);
+
+            const BindingFlags nonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(FormationBattleController);
+            var progress = new FormationDifficultyProgress();
+            type.GetField("formationProgress", nonPublic).SetValue(controller, progress);
+            var open = type.GetMethod("OpenFormationStart", nonPublic);
+            var launch = type.GetMethod("LaunchFormationDifficulty", nonPublic);
+            var overlay = type.GetProperty("FormationStartOverlayVisible", nonPublic);
+            var finish = typeof(FormationDifficultyProgress).GetMethod("Finish", nonPublic);
+            var original = controller.Session;
+            open.Invoke(controller, new object[] { null });
+            Assert.That(overlay.GetValue(controller), Is.True);
+            Assert.That(controller.FormationPreparationUiVisible, Is.False);
+            Assert.That(launch.Invoke(controller, new object[] { 2 }), Is.False);
+            Assert.That(controller.Session, Is.SameAs(original));
+
+            Assert.That(launch.Invoke(controller, new object[] { 1 }), Is.True);
+            Assert.That(controller.Campaign.RankedDifficulty, Is.True);
+            Assert.That(controller.Campaign.CurrentNode.Id, Is.EqualTo("1-1"));
+            Assert.That(controller.Campaign.DifficultyTags, Is.Empty);
+            Assert.That(overlay.GetValue(controller), Is.False);
+            var withoutTags = controller.Campaign;
+            finish.Invoke(progress, new object[] { 1, true, 100, FormationDifficulty.Roll(1, 1234) });
+            finish.Invoke(progress, new object[] { 2, true, 85, FormationDifficulty.Roll(2, 1234) });
+            Assert.That(progress.TryUpgrade(FormationTrainingStat.Attack), Is.True);
+
+            open.Invoke(controller, new object[] { null });
+            Assert.That(launch.Invoke(controller, new object[] { 3 }), Is.True);
+            Assert.That(controller.Campaign, Is.Not.SameAs(withoutTags));
+            Assert.That(controller.Campaign.Difficulty, Is.EqualTo(3));
+            Assert.That(controller.Campaign.CurrentNode.Id, Is.EqualTo("1-1"));
+            Assert.That(controller.Campaign.SquadHP, Is.EqualTo(100));
+            Assert.That(controller.Campaign.Training.AttackPercent, Is.EqualTo(.02f));
+            Assert.That(controller.Campaign.DifficultyTags, Has.Count.EqualTo(1));
+            Assert.That(overlay.GetValue(controller), Is.True, "The tag briefing precedes opening preparation.");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator FreshChallengeUnfoldsSavedBoardBeforeOpeningGrants()
+        {
+            // This seed retains the Canyon-specific river and hidden basin checks.
+            FormationShopSession.StartNew(5, fullCampaign: true);
+            var authored = new Dictionary<string, (Transform Outer, Renderer Basin, Renderer[] Gate,
+                Vector3 Position, Quaternion Rotation, Vector3 Scale)>();
 
             void CaptureAuthoredBoard(Scene scene, LoadSceneMode mode)
             {
-                if (scene.name != FormationBattleController.SceneName) return;
-                controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
-                var scenery = controller.maps.canyonScenery;
-                outerTile = scenery[0].transform.Find("Tile 00,03");
-                basinTile = scenery[0].transform.Find("Tile 12,01").GetComponent<Renderer>();
-                blueGate = scenery[3].transform.parent.Find("Blue gate row 3").GetComponentsInChildren<Renderer>(true);
-                authoredPosition = outerTile.localPosition;
-                authoredRotation = outerTile.localRotation;
-                authoredScale = outerTile.localScale;
+                if (!scene.path.StartsWith("Assets/Scenes/Maps/", StringComparison.Ordinal)) return;
+                var map = scene.GetRootGameObjects().Single().GetComponent<FormationMapScene>();
+                bool canyon = scene.path == FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon);
+                var tiles = canyon ? map.canyonScenery[0].transform : map.terrain.transform.Find("Board cells");
+                var outer = tiles.Find("Tile 00,03");
+                var basin = canyon ? tiles.Find("Tile 12,01").GetComponent<Renderer>() : null;
+                var gate = map.gates.Find("Blue gate row 3").GetComponentsInChildren<Renderer>(true);
+                authored.Add(scene.path, (outer, basin, gate, outer.localPosition, outer.localRotation, outer.localScale));
             }
 
             SceneManager.sceneLoaded += CaptureAuthoredBoard;
             try
             {
                 yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+                controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
+                Assert.That(controller, Is.Not.Null);
+                double boardDeadline = Time.realtimeSinceStartupAsDouble + 600;
+                while (!controller.Ready && Time.realtimeSinceStartupAsDouble < boardDeadline) yield return null;
             }
             finally
             {
                 SceneManager.sceneLoaded -= CaptureAuthoredBoard;
             }
-            Assert.That(outerTile, Is.Not.Null, "The authored board must be present before controller startup.");
-            Assert.That(blueGate, Is.Not.Empty);
-            Assert.That(basinTile.enabled, Is.False);
-
-            double readyDeadline = Time.realtimeSinceStartupAsDouble + 600;
-            while (!controller.Ready && Time.realtimeSinceStartupAsDouble < readyDeadline) yield return null;
             Assert.That(controller.Ready, Is.True);
+            Assert.That(controller.maps.ActiveBoard, Is.EqualTo(FormationBattleMaps.Board.Canyon));
 
             const BindingFlags nonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
             var type = typeof(FormationBattleController);
@@ -103,14 +147,17 @@ namespace YesterdayConvoy.Tests
             Assert.That(activeProperty, Is.Not.Null);
             Assert.That(elapsedProperty, Is.Not.Null);
             bool Active() => (bool)activeProperty.GetValue(controller);
-            bool AtAuthoredPose() => outerTile.localPosition.Equals(authoredPosition) &&
-                outerTile.localRotation.Equals(authoredRotation) && outerTile.localScale.Equals(authoredScale);
-            bool BlueGateCanRender() => blueGate.Any(part => part.gameObject.activeInHierarchy &&
-                part.enabled && !part.forceRenderingOff);
 
             IEnumerator VerifyOpening()
             {
                 var run = controller.Campaign;
+                var (outer, basin, gate, position, rotation, scale) = authored[controller.maps.ActiveScene.path];
+                Assert.That(gate, Is.Not.Empty);
+                if (basin != null) Assert.That(basin.enabled, Is.False);
+                bool AtAuthoredPose() => outer.localPosition.Equals(position) &&
+                    outer.localRotation.Equals(rotation) && outer.localScale.Equals(scale);
+                bool BlueGateCanRender() => gate.Any(part => part.gameObject.activeInHierarchy &&
+                    part.enabled && !part.forceRenderingOff);
                 double deadline = Time.realtimeSinceStartupAsDouble + 8;
                 while (!Active() && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 Assert.That(Active(), Is.True, "A fresh official challenge must unfold the board.");
@@ -132,7 +179,7 @@ namespace YesterdayConvoy.Tests
                 Assert.That(moved, Is.True, "The saved outer tile must physically move during the unfold.");
                 Assert.That(grantsHeld, Is.True, "Shopping, grants and preplans must wait until the board is open.");
                 Assert.That(AtAuthoredPose(), Is.True, "The real tile must return to its exact authored pose.");
-                Assert.That(basinTile.enabled, Is.False, "The unfold must not restore the covered basin tile.");
+                if (basin != null) Assert.That(basin.enabled, Is.False, "The unfold must not restore the covered basin tile.");
                 Assert.That(gateWasHidden, Is.True, "The blue gate must wait for its part of the board to unfold.");
                 Assert.That(BlueGateCanRender(), Is.True, "The authored gate must render again after the unfold.");
                 yield return WaitForOpeningDelivery(controller);
@@ -140,8 +187,11 @@ namespace YesterdayConvoy.Tests
 
             yield return VerifyOpening();
             var previousRun = controller.Campaign;
-            controller.ResetDemo();
+            var restart = type.GetMethod("SetNewFormationSession", nonPublic);
+            var variant = FormationShopSession.StartNew(20261117, fullCampaign: true);
+            restart.Invoke(controller, new object[] { variant, true });
             Assert.That(controller.Campaign, Is.Not.SameAs(previousRun));
+            Assert.That(controller.maps.ActiveBoard, Is.EqualTo(FormationBattleMaps.Board.SubterraneanArchive));
             yield return VerifyOpening();
         }
 
@@ -183,6 +233,8 @@ namespace YesterdayConvoy.Tests
             var starter=controller.Campaign.Inventory.First();
             Assert.That(controller.Campaign.Equip(starter.Instance,deployed[0].Instance).Success,Is.True);
 
+            var mapPaths = ((FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board)))
+                .Select(FormationBattleMaps.ScenePath).ToArray();
             foreach(int index in Enumerable.Range(0,nodes.Length))
             {
                 int previous=controller.Campaign.NodeIndex;
@@ -193,6 +245,14 @@ namespace YesterdayConvoy.Tests
                     continue;
                 }
                 Assert.That(controller.Campaign.CurrentNode.Id,Is.EqualTo(nodes[index].Id));
+                var expectedBoard = FormationBattleMaps.ForNode(nodes[index].Id, nodes[index].Plane);
+                Assert.That(controller.maps.ActiveBoard, Is.EqualTo(expectedBoard));
+                string expectedScene = FormationBattleMaps.ScenePath(expectedBoard);
+                Assert.That(controller.maps.ActiveScene.path, Is.EqualTo(expectedScene));
+                var visibleMaps = mapPaths.Select(SceneManager.GetSceneByPath)
+                    .Where(scene => scene.isLoaded && scene.GetRootGameObjects().Any(root => root.activeInHierarchy))
+                    .Select(scene => scene.path);
+                CollectionAssert.AreEqual(new[] { expectedScene }, visibleMaps);
                 Assert.That(controller.Model.Round,Is.EqualTo(index+1));
                 Assert.That(controller.Model.Defenders.Count,Is.EqualTo(nodes[index].DefenderCount));
                 Assert.That(controller.Model.LimitSeconds,Is.EqualTo(nodes[index].TimeLimit));
@@ -253,7 +313,8 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Model.Units.Count,Is.EqualTo(3));
             Assert.That(controller.Model.Defenders.Count,Is.EqualTo(3));
             Assert.That(double.IsPositiveInfinity(controller.Model.LimitSeconds),Is.True,"Opening reward battles must have no deadline.");
-            Assert.That(controller.terrain.regions.Length,Is.EqualTo(4));
+            Assert.That(controller.maps.ActiveBoard, Is.EqualTo(controller.Campaign.CurrentBoard));
+            Assert.That(controller.Model.Terrain.Regions, Is.EqualTo(controller.maps.ActiveMap.terrain.regions));
             Assert.That(FormationBattleModel.Width,Is.EqualTo(22));
             Assert.That(FormationBattleModel.Height,Is.EqualTo(8));
             Assert.That(FormationBattleModel.DeploymentColumns,Is.EqualTo(10));
@@ -290,6 +351,7 @@ namespace YesterdayConvoy.Tests
             var startingArmy = controller.Shop.Bench.ToArray();
             int onBoard = startingArmy[0].Instance;
             int inReserve = startingArmy[1].Instance;
+            int fullReserve = startingArmy[2].Instance;
             Assert.That(controller.MovePiece(onBoard, true, 0).Success, Is.True);
             controller.SetMarketVisible(false);
             controller.SetFormationView(false);
@@ -303,6 +365,8 @@ namespace YesterdayConvoy.Tests
             var fieldItem = controller.Campaign.AddItem("AB");
             var reserveItem = controller.Campaign.AddItem("D");
             var gem = controller.Campaign.AddItem("赤宝石");
+            foreach (var key in new[] { "A", "B", "C" })
+                Assert.That(controller.Campaign.Equip(controller.Campaign.AddItem(key).Instance, fullReserve).Success, Is.True);
             var originalPositions = controller.Model.Units.Select(unit => (unit.Instance, unit.Spawn)).ToArray();
             int gold = controller.Shop.Gold;
 
@@ -315,13 +379,21 @@ namespace YesterdayConvoy.Tests
                 .CreateDelegate(typeof(ItemTilePoint), controller);
             var inspectedItem = type.GetProperty("FormationInspectedItemId", nonPublic);
             var detailsRect = type.GetProperty("FormationEquipmentDetailsRect", nonPublic);
+            var hover = type.GetProperty("FormationEquipmentHover", nonPublic);
+            var feedback = type.GetProperty("FormationEquipmentFeedback", nonPublic);
+            var dismissInteraction = type.GetMethod("DismissFormationInteraction", nonPublic);
 
-            void DragItem(int item, Vector2 destination)
+            (int Owner, bool Allowed, string Message) Hover() =>
+                ((int, bool, string)) hover.GetValue(controller);
+
+            (int Item, int Owner, bool Equipped) Feedback() =>
+                ((int, int, bool)) feedback.GetValue(controller);
+
+            void DragOver(int item, Vector2 destination)
             {
                 Assert.That(equipmentTilePoint(item, out var source), Is.True, "The item must be visible on the equipment rail.");
                 Assert.That(equipmentPointer(EventType.MouseDown, source), Is.True);
                 Assert.That(equipmentPointer(EventType.MouseDrag, destination), Is.True);
-                Assert.That(equipmentPointer(EventType.MouseUp, destination), Is.True);
             }
 
             Assert.That(equipmentTilePoint(fieldItem.Instance, out var railPoint), Is.True);
@@ -332,19 +404,58 @@ namespace YesterdayConvoy.Tests
             Assert.That(fieldItem.Owner, Is.Zero, "Inspecting an inventory item must leave it unequipped.");
 
             var bodyPoint = controller.FormationPieceRect(onBoard).center;
+            var reservePoint = controller.FormationPieceRect(inReserve).center;
+            var fullReservePoint = controller.FormationPieceRect(fullReserve).center;
+            var emptySlotPoint = FormationBattleController.FormationReserveRect(controller.Session.Seats.FirstEmpty(false, 10)).center;
             Assert.That(FormationBattleController.BoardInputRect.Contains(bodyPoint), Is.True);
-            DragItem(fieldItem.Instance, bodyPoint);
+            DragOver(fieldItem.Instance, bodyPoint);
+            Assert.That(Hover().Owner, Is.EqualTo(onBoard));
+            Assert.That(Hover().Allowed, Is.True);
+            Assert.That(fieldItem.Owner, Is.Zero, "Hovering leaves the equipment in inventory.");
+            Assert.That(equipmentPointer(EventType.MouseDrag, emptySlotPoint), Is.True);
+            Assert.That(Hover().Owner, Is.Zero, "Moving off the character removes its preview.");
+            Assert.That(equipmentPointer(EventType.MouseDrag, bodyPoint), Is.True);
+            Assert.That(equipmentPointer(EventType.MouseUp, bodyPoint), Is.True);
             Assert.That(fieldItem.Owner, Is.EqualTo(onBoard));
+            Assert.That(Hover().Owner, Is.Zero);
+            Assert.That(Feedback(), Is.EqualTo((fieldItem.Instance, onBoard, true)));
             Assert.That(equipmentTilePoint(fieldItem.Instance, out _), Is.False);
 
-            var reservePoint = controller.FormationPieceRect(inReserve).center;
-            var emptySlot = controller.Session.Seats.FirstEmpty(false, 10);
-            DragItem(reserveItem.Instance, FormationBattleController.FormationReserveRect(emptySlot).center);
+            DragOver(reserveItem.Instance, emptySlotPoint);
+            Assert.That(Hover().Owner, Is.Zero);
+            Assert.That(equipmentPointer(EventType.MouseUp, emptySlotPoint), Is.True);
+            Assert.That(Feedback(), Is.EqualTo((reserveItem.Instance, 0, false)));
             Assert.That(reserveItem.Owner, Is.Zero, "An empty reserve seat cannot receive equipment.");
-            DragItem(gem.Instance, reservePoint);
+
+            DragOver(reserveItem.Instance, fullReservePoint);
+            Assert.That(Hover().Owner, Is.EqualTo(fullReserve));
+            Assert.That(Hover().Allowed, Is.False);
+            Assert.That(Hover().Message, Does.Contain("三件"));
+            Assert.That(equipmentPointer(EventType.MouseUp, fullReservePoint), Is.True);
+            Assert.That(Feedback(), Is.EqualTo((reserveItem.Instance, fullReserve, false)));
+            Assert.That(reserveItem.Owner, Is.Zero);
+            Assert.That(controller.Campaign.Equipment(fullReserve).Count, Is.EqualTo(3));
+
+            DragOver(gem.Instance, reservePoint);
+            Assert.That(Hover().Owner, Is.EqualTo(inReserve));
+            Assert.That(Hover().Allowed, Is.False);
+            Assert.That(equipmentPointer(EventType.MouseUp, reservePoint), Is.True);
             Assert.That(gem.Owner, Is.Zero, "A gem is a crafting material and must stay in inventory.");
-            DragItem(reserveItem.Instance, reservePoint);
+
+            DragOver(reserveItem.Instance, reservePoint);
+            Assert.That(Hover().Owner, Is.EqualTo(inReserve));
+            Assert.That(Hover().Allowed, Is.True);
+            dismissInteraction.Invoke(controller, null);
+            Assert.That(Hover().Owner, Is.Zero);
+            Assert.That(Feedback(), Is.EqualTo((reserveItem.Instance, 0, false)));
+            Assert.That(equipmentPointer(EventType.MouseUp, reservePoint), Is.False);
+            Assert.That(reserveItem.Owner, Is.Zero, "Escape cancels a legal hover before releasing the button.");
+
+            DragOver(reserveItem.Instance, reservePoint);
+            Assert.That(reserveItem.Owner, Is.Zero);
+            Assert.That(equipmentPointer(EventType.MouseUp, reservePoint), Is.True);
             Assert.That(reserveItem.Owner, Is.EqualTo(inReserve));
+            Assert.That(Feedback(), Is.EqualTo((reserveItem.Instance, inReserve, true)));
             Assert.That(controller.Model.Units.Select(unit => (unit.Instance, unit.Spawn)), Is.EqualTo(originalPositions));
             Assert.That(controller.Shop.Gold, Is.EqualTo(gold));
 
@@ -364,6 +475,8 @@ namespace YesterdayConvoy.Tests
             controller.StartBattle();
             Assert.That(controller.Model.Phase, Is.EqualTo(FormationPhase.Fighting));
             Assert.That(inspectedItem.GetValue(controller), Is.EqualTo(0));
+            Assert.That(Hover().Owner, Is.Zero);
+            Assert.That(Feedback().Item, Is.Zero);
             Assert.That(equipmentPointer(EventType.MouseDown, railPoint), Is.False);
             Assert.That(controller.Campaign.Equipment(onBoard).Single().Instance, Is.EqualTo(fieldItem.Instance));
             Assert.That(controller.Campaign.Equipment(inReserve).Single().Instance, Is.EqualTo(reserveItem.Instance));

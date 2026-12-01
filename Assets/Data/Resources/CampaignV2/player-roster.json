@@ -103,7 +103,7 @@
         "感染生物"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/OriginiumSlug.asset",
         "effects": [],
         "actionTiming": [
@@ -353,7 +353,7 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M02.asset",
         "effects": []
       },
@@ -600,7 +600,7 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M03.asset",
         "effects": []
       },
@@ -845,10 +845,10 @@
         "感染生物"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M04.asset",
         "effects": [
-          "Assets/Scripts/Runtime/MonsterEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/MonsterEffects.cs"
         ]
       },
       "notes": [
@@ -1086,10 +1086,10 @@
         "感染生物"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M05.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs"
         ]
       },
       "notes": [
@@ -1322,10 +1322,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M06.asset",
         "effects": [
-          "Assets/Scripts/Runtime/MonsterEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/MonsterEffects.cs"
         ]
       },
       "notes": [
@@ -1570,7 +1570,7 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M07.asset",
         "effects": []
       },
@@ -1815,7 +1815,7 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M08.asset",
         "effects": []
       },
@@ -2060,7 +2060,7 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M09.asset",
         "effects": []
       },
@@ -2305,7 +2305,7 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M10.asset",
         "effects": []
       },
@@ -2515,10 +2515,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M11.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs"
         ]
       },
       "notes": [
@@ -2788,10 +2788,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M12.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs"
         ]
       },
       "notes": [
@@ -3023,10 +3023,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M13.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs"
         ]
       },
       "notes": [
@@ -3258,11 +3258,11 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M14.asset",
         "effects": [
-          "Assets/Scripts/Runtime/MonsterEffects.cs",
-          "Assets/Scripts/Runtime/FrostSeal.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/MonsterEffects.cs",
+          "Assets/Scripts/Runtime/Combat/Effects/FrostSeal.cs"
         ]
       },
       "notes": [
@@ -3640,10 +3640,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M15.asset",
         "effects": [
-          "Assets/Scripts/Runtime/HarvesterEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/HarvesterEffects.cs"
         ]
       },
       "notes": [
@@ -3913,10 +3913,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M16.asset",
         "effects": [
-          "Assets/Scripts/Runtime/BasicRosterProfile.cs"
+          "Assets/Scripts/Runtime/Combat/BasicRosterProfile.cs"
         ]
       },
       "notes": [
@@ -4155,10 +4155,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M17.asset",
         "effects": [
-          "Assets/Scripts/Runtime/BasicRosterProfile.cs"
+          "Assets/Scripts/Runtime/Combat/BasicRosterProfile.cs"
         ]
       },
       "notes": [
@@ -4390,10 +4390,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M18.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs"
         ]
       },
       "notes": [
@@ -4619,7 +4619,7 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M19.asset",
         "effects": []
       },
@@ -4830,11 +4830,11 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M20.asset",
         "effects": [
-          "Assets/Scripts/Runtime/PatriotEffects.cs",
-          "Assets/Scripts/Runtime/BasicRosterProfile.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/PatriotEffects.cs",
+          "Assets/Scripts/Runtime/Combat/BasicRosterProfile.cs"
         ]
       },
       "notes": [
@@ -5333,10 +5333,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M21.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs"
         ]
       },
       "notes": [
@@ -5606,10 +5606,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M22.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs"
         ]
       },
       "notes": [
@@ -5841,10 +5841,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M23.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs"
         ]
       },
       "notes": [
@@ -6076,10 +6076,10 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M24.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs"
         ]
       },
       "notes": [
@@ -6325,10 +6325,10 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M25.asset",
         "effects": [
-          "Assets/Scripts/Runtime/MonsterEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/MonsterEffects.cs"
         ]
       },
       "notes": [
@@ -6556,7 +6556,7 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M26.asset",
         "effects": []
       },
@@ -6766,10 +6766,10 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M27.asset",
         "effects": [
-          "Assets/Scripts/Runtime/MonsterEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/MonsterEffects.cs"
         ]
       },
       "notes": [
@@ -7041,11 +7041,11 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M28.asset",
         "effects": [
-          "Assets/Scripts/Runtime/MonsterEffects.cs",
-          "Assets/Scripts/Runtime/Gramophones.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/MonsterEffects.cs",
+          "Assets/Scripts/Runtime/Combat/Gramophones.cs"
         ]
       },
       "notes": [
@@ -7458,7 +7458,7 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M42.asset",
         "effects": []
       },
@@ -7668,10 +7668,10 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M43.asset",
         "effects": [
-          "Assets/Scripts/Runtime/MonsterEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/MonsterEffects.cs"
         ]
       },
       "notes": [
@@ -7942,10 +7942,10 @@
         "深池"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M29.asset",
         "effects": [
-          "Assets/Scripts/Runtime/MonsterEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/MonsterEffects.cs"
         ]
       },
       "notes": [
@@ -8176,10 +8176,10 @@
         "深池"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M30.asset",
         "effects": [
-          "Assets/Scripts/Runtime/FlamechaserEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/FlamechaserEffects.cs"
         ]
       },
       "notes": [
@@ -8461,10 +8461,10 @@
         "深池"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M31.asset",
         "effects": [
-          "Assets/Scripts/Runtime/FlamerazerEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/FlamerazerEffects.cs"
         ]
       },
       "notes": [
@@ -8781,10 +8781,10 @@
         "深池"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M32.asset",
         "effects": [
-          "Assets/Scripts/Runtime/MandragoraEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/MandragoraEffects.cs"
         ]
       },
       "notes": [
@@ -9214,10 +9214,10 @@
         "海嗣"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M33.asset",
         "effects": [
-          "Assets/Scripts/Runtime/NeuralEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/NeuralEffects.cs"
         ]
       },
       "notes": [
@@ -9476,10 +9476,10 @@
         "海嗣"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M34.asset",
         "effects": [
-          "Assets/Scripts/Runtime/HarvesterEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/HarvesterEffects.cs"
         ]
       },
       "notes": [
@@ -9768,7 +9768,7 @@
         "海嗣"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M35.asset",
         "effects": []
       },
@@ -9977,11 +9977,11 @@
         "海嗣"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M36.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs",
-          "Assets/Scripts/Runtime/FirstSpeakerEffects.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs",
+          "Assets/Scripts/Runtime/Combat/Effects/FirstSpeakerEffects.cs"
         ]
       },
       "notes": [
@@ -10277,7 +10277,7 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M37.asset",
         "effects": []
       },
@@ -10486,10 +10486,10 @@
         "头号玩家"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M41.asset",
         "effects": [
-          "Assets/Scripts/Runtime/SilverWolfCombat.cs"
+          "Assets/Scripts/Runtime/Combat/SilverWolfCombat.cs"
         ]
       },
       "notes": [
@@ -10833,10 +10833,10 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/M38.asset",
         "effects": [
-          "Assets/Scripts/Runtime/ShacklerEffects.cs"
+          "Assets/Scripts/Runtime/Combat/Effects/ShacklerEffects.cs"
         ]
       },
       "notes": [
@@ -11102,15 +11102,15 @@
         "整合运动"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/TalulahFireRain.asset",
         "effects": [
-          "Assets/Scripts/Runtime/EngagementCombat.cs",
-          "Assets/Scripts/Runtime/TalulahEffects.cs"
+          "Assets/Scripts/Runtime/Combat/EngagementCombat.cs",
+          "Assets/Scripts/Runtime/Combat/Effects/TalulahEffects.cs"
         ],
         "actionTiming": [
           "Assets/Data/ArtCatalogs/TalulahOriginal/manifest.json",
-          "Assets/Scripts/Runtime/DemoSpriteVisual.cs:544-548"
+          "Assets/Scripts/Runtime/Presentation/DemoSpriteVisual.cs:544-548"
         ]
       },
       "notes": [
@@ -11495,14 +11495,14 @@
         "萨卡兹"
       ],
       "source": {
-        "campaign": "Assets/Scripts/Runtime/CampaignBalance.cs",
+        "campaign": "Assets/Scripts/Runtime/Campaign/CampaignBalance.cs",
         "engagement": "Assets/Data/Battles/WisadelVsKroos.asset",
         "effects": [
-          "Assets/Scripts/Runtime/ViviCombat.cs"
+          "Assets/Scripts/Runtime/Combat/ViviCombat.cs"
         ],
         "actionTiming": [
           "Assets/Data/Cards/WisadelApril.asset",
-          "Assets/Scripts/Runtime/DemoSpriteVisual.cs:171-199"
+          "Assets/Scripts/Runtime/Presentation/DemoSpriteVisual.cs:171-199"
         ]
       },
       "notes": [

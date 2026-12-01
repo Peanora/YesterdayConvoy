@@ -46,6 +46,96 @@ namespace YesterdayConvoy.Tests
             Assert.That(m.PreviewPurchase(0).Success,Is.False);Assert.That(m.PreviewPurchase(1).FinalStar,Is.EqualTo(1));m.Sell(bought.Instance);
             Assert.That(m.PreviewPurchase(1).FinalStar,Is.EqualTo(1));m.Validate();
         }
+        [TestCase(1)]
+        [TestCase(2)]
+        public void OfferUpgradeShowsEveryMatchingCardAndUpdatesAfterPurchase(int held)
+        {
+            var m = Model();
+            m.EnableFormationEconomy();
+            m.Preset(Enumerable.Range(0, held).Select(_ => Piece("R0")), new[] { "R0", "R1", "R0" }, xp: 0, gold: 2);
+            int stock = m.Available("R0");
+
+            Assert.That(m.PreviewPurchase(0).FinalStar, Is.EqualTo(held));
+            Assert.That(m.Offers.Select(m.PreviewOfferUpgrade), Is.EqualTo(new[] { 2, 0, 2, 0, 0 }));
+            Assert.That(m.Bench.Select(piece => piece.Star), Is.All.EqualTo(1));
+            Assert.That(m.Gold, Is.EqualTo(2));
+            Assert.That(m.Available("R0"), Is.EqualTo(stock));
+
+            Assert.That(m.Purchase(0).FinalStar, Is.EqualTo(held));
+            Assert.That(m.Offers.Select(m.PreviewOfferUpgrade), Is.EqualTo(new[] { 0, 0, held == 1 ? 2 : 0, 0, 0 }));
+            if (held == 1) Assert.That(m.Purchase(2).FinalStar, Is.EqualTo(2));
+            Assert.That(m.PreviewOfferUpgrade("R0"), Is.Zero);
+            m.Validate();
+        }
+
+        [Test]
+        public void OfferUpgradeRequiresGoldForAllNecessaryCopies()
+        {
+            var m = Model();
+            m.EnableFormationEconomy();
+            m.Preset(new[] { Piece("R0") }, new[] { "R0", "R0" }, xp: 0, gold: 1);
+
+            Assert.That(m.PreviewPurchase(0).Success && m.CanAfford(m.PreviewPurchase(0).Value), Is.True);
+            Assert.That(m.PreviewOfferUpgrade("R0"), Is.Zero);
+            m.AddGold(1);
+            Assert.That(m.PreviewOfferUpgrade("R0"), Is.EqualTo(2));
+        }
+
+        [TestCase(8, 0, 2)]
+        [TestCase(9, 0, 0)]
+        [TestCase(10, 1, 0)]
+        [TestCase(10, 2, 2)]
+        public void OfferUpgradeChecksReserveCapacityAtEveryPurchase(int occupied, int held, int expectedStar)
+        {
+            var m = Model();
+            m.EnableFormationEconomy();
+            var pieces = Enumerable.Range(0, held).Select(_ => Piece("R0"))
+                .Concat(Enumerable.Range(1, occupied - held).Select(i => Piece("R" + i)));
+            m.Preset(pieces, new[] { "R0", "R0", "R0" }, xp: 0, gold: 3);
+
+            Assert.That(m.PreviewOfferUpgrade("R0"), Is.EqualTo(expectedStar));
+            Assert.That(m.Bench.Count, Is.EqualTo(occupied));
+            Assert.That(m.Gold, Is.EqualTo(3));
+        }
+
+        [TestCase(3)]
+        [TestCase(4)]
+        public void OfferUpgradeUsesActualChainedMergeAndDoesNotSpendInventory(int targetStar)
+        {
+            var m = Model();
+            m.EnableFormationEconomy();
+            var pieces = new[] { Piece("R0"), Piece("R0", 2), Piece("R0", 2) }.ToList();
+            if (targetStar == 4) pieces.AddRange(new[] { Piece("R0", 3), Piece("R0", 3) });
+            m.Preset(pieces, new[] { "R0", "R0", "R0" }, xp: 0, gold: 2);
+            int stock = m.Available("R0");
+
+            Assert.That(m.PreviewOfferUpgrade("R0"), Is.EqualTo(targetStar));
+            Assert.That(m.Bench.Select(piece => piece.Star), Is.EqualTo(pieces.Select(piece => piece.Star)));
+            Assert.That(m.Available("R0"), Is.EqualTo(stock));
+            Assert.That(m.Purchase(0).FinalStar, Is.EqualTo(1));
+            Assert.That(m.Purchase(1).FinalStar, Is.EqualTo(targetStar));
+            Assert.That(m.PreviewOfferUpgrade("R0"), Is.Zero);
+            m.Validate();
+        }
+
+        [Test]
+        public void OfferUpgradeStopsAtTalulahChoiceAndReportsNoOffersWhileBlocked()
+        {
+            var m = new ShopTrialModel(new[] { new ShopTrialModel.Role { Id = "T", Name = "Talulah", Cost = 3 } });
+            m.EnableFormationEconomy("T");
+            m.Preset(new[] { Piece("T"), Piece("T"), Piece("T", 2), Piece("T", 2) },
+                new[] { "T", "T" }, xp: 0, gold: 6);
+
+            Assert.That(m.PreviewOfferUpgrade("T"), Is.EqualTo(2));
+            Assert.That(m.PendingTalulahChoice, Is.Zero);
+            Assert.That(m.Purchase(0).FinalStar, Is.EqualTo(2));
+            Assert.That(m.PendingTalulahChoice, Is.EqualTo(3));
+            Assert.That(m.Offers[1], Is.EqualTo("T"));
+            Assert.That(m.PreviewOfferUpgrade("T"), Is.Zero);
+            Assert.That(m.Purchase(1).Success, Is.False);
+            m.Validate();
+        }
+
         [Test]public void QuoteAndSaleAgreeAndReturnNineCopiesOnlyOnce()
         {
             var m=Model();m.Preset(new[]{Piece("R0",3)},new[]{"R1"});int id=m.Bench[0].Instance,gold=m.Gold;

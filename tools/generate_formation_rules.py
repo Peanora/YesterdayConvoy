@@ -9,7 +9,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'docs/design/parameters.v0.8.json'
-TARGET = ROOT / 'Assets/Scripts/Runtime/FormationCampaignRules.cs'
+TARGET = ROOT / 'Assets/Scripts/Runtime/Formation/Campaign/FormationCampaignRules.cs'
 data = json.loads(SOURCE.read_text(encoding='utf-8'))
 
 def cs(value):

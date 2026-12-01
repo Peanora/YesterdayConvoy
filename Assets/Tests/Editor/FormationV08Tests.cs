@@ -171,6 +171,37 @@ namespace YesterdayConvoy.Tests
             Step(model,60);Assert.That(model.Phase,Is.EqualTo(FormationPhase.Won));
         }
 
+        [TestCase(4, .25f, .35f, 0f)]
+        [TestCase(5, .4f, .5f, 4f)]
+        [TestCase(6, .4f, .5f, 4f)]
+        [TestCase(7, .4f, .5f, 4f)]
+        public void DeepFiveGrantsFullScorchAndEmberBeforeTheEternalTier(int count, float scorch, float ember, float emberSP)
+        {
+            var ids = new[] { "M29", "M30", "M31", "M32", "B07", "B01", "M03" };
+            var model = Fixture(out var run, ids.Take(count).ToArray());
+            foreach (var carrier in run.Shop.Bench.Skip(5)) Badge(run, "深池", carrier.Instance);
+            model.BindCampaign(run);
+            var enemy = Dummy(model, 100000);
+            Assert.That(model.StartBattle(), Is.True);
+
+            var actionUntil = typeof(FormationActor).GetField("ActionUntil", BindingFlags.Instance | BindingFlags.NonPublic);
+            foreach (var unit in model.Units) actionUntil.SetValue(unit, 1000d);
+            var source = model.Units.First(unit => unit.ArtId == "M29");
+            Call(model, "DeepBurn", source, enemy);
+            float before = enemy.Health;
+            Step(model, 1.05f);
+            float eternal = count == 7 ? enemy.MaxHealth * .01f : 0;
+            Assert.That(before - enemy.Health, Is.EqualTo(source.Attack * scorch + eternal).Within(.02f));
+            Assert.That((float)Call(model, "Buff", enemy, "eternal_heal_down"), Is.EqualTo(count == 7 ? .5f : 0));
+
+            source.Position = enemy.Position + Vector2.left;
+            source.SkillCharge = 0;
+            Call(model, "CombatDamage", source, enemy, 1000000f, 2, false, false, false);
+            Assert.That(enemy.Alive, Is.False);
+            Assert.That((float)Call(model, "Buff", source, "ember"), Is.EqualTo(ember));
+            Assert.That(source.SkillCharge, Is.EqualTo(emberSP));
+        }
+
         [Test]
         public void DeepSevenBurnIsOneLockedPercentTickAndAppliesToReinforcements()
         {

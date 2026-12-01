@@ -227,7 +227,7 @@
       ]
     }
   ],
-  "portrait": "Assets/Art/Cards/Portraits/wisadel-comic-idle.png",
+  "portrait": "Assets/Art/UI/Cards/Portraits/wisadel-comic-idle.png",
   "faceCrops": [
     {
       "sourceFrame": 0,
@@ -237,7 +237,7 @@
         390,
         272
       ],
-      "file": "Assets/Art/VFX/Attacks/WisadelComic/face-00.png"
+      "file": "Assets/Art/VFX/Shared/Attacks/WisadelComic/face-00.png"
     },
     {
       "sourceFrame": 6,
@@ -247,7 +247,7 @@
         390,
         272
       ],
-      "file": "Assets/Art/VFX/Attacks/WisadelComic/face-01.png"
+      "file": "Assets/Art/VFX/Shared/Attacks/WisadelComic/face-01.png"
     },
     {
       "sourceFrame": 28,
@@ -257,7 +257,7 @@
         390,
         272
       ],
-      "file": "Assets/Art/VFX/Attacks/WisadelComic/face-02.png"
+      "file": "Assets/Art/VFX/Shared/Attacks/WisadelComic/face-02.png"
     },
     {
       "sourceFrame": 35,
@@ -267,7 +267,7 @@
         390,
         272
       ],
-      "file": "Assets/Art/VFX/Attacks/WisadelComic/face-03.png"
+      "file": "Assets/Art/VFX/Shared/Attacks/WisadelComic/face-03.png"
     },
     {
       "sourceFrame": 42,
@@ -277,7 +277,7 @@
         390,
         272
       ],
-      "file": "Assets/Art/VFX/Attacks/WisadelComic/face-04.png"
+      "file": "Assets/Art/VFX/Shared/Attacks/WisadelComic/face-04.png"
     },
     {
       "sourceFrame": 57,
@@ -287,7 +287,7 @@
         390,
         272
       ],
-      "file": "Assets/Art/VFX/Attacks/WisadelComic/face-05.png"
+      "file": "Assets/Art/VFX/Shared/Attacks/WisadelComic/face-05.png"
     }
   ]
 }

@@ -74,7 +74,7 @@ if not args.fx:
  tree_meta(images);tree_meta(data);tree_meta(PROJECT/'Assets/Data/Resources/SteamKnight')
 else:
  capture=json.loads((args.fx/'capture.json').read_text(encoding='utf-8'));clips=[]
- images=PROJECT/'Assets/Art/VFX/BossRoster/STEAM';data=PROJECT/'Assets/Data/ArtCatalogs/BossRosterFx/STEAM'
+ images=PROJECT/'Assets/Art/VFX/Attackers/BossRoster/STEAM';data=PROJECT/'Assets/Data/ArtCatalogs/BossRosterFx/STEAM'
  for c in capture['clips']:
   frames=[args.fx/c['key']/f'{i:04}.png' for i in range(c['frames'])]
   crop,cell,pivotX,pivotY=effect_crop(frames);columns=min(8,2048//cell)

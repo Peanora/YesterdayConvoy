@@ -14,10 +14,10 @@ capture,output,project=args.capture.resolve(),args.output.resolve(),args.project
 audit=json.loads((capture/'SOURCE-AUDIT.json').read_text(encoding='utf8'))
 metadata={p['key']:p for p in json.loads((capture/'native-cache/metadata.json').read_text(encoding='utf8'))['prefabs']}
 task='WIS_APRIL_G9'
-art=output/'Assets/Art/VFX/BossRoster'/task
+art=output/'Assets/Art/VFX/Attackers/BossRoster'/task
 data=output/'Assets/Data/ArtCatalogs/BossRosterFx'/task
 namespace=uuid.UUID('31ba0112-8ab6-42e8-98ab-c2ebcf05f2bc')
-template=(project/'Assets/Art/VFX/BossRoster/B22/enemy_mirbst_a_attack_01_start/00.png.meta').read_text(encoding='utf8')
+template=(project/'Assets/Art/VFX/Attackers/BossRoster/B22/enemy_mirbst_a_attack_01_start/00.png.meta').read_text(encoding='utf8')
 def meta(path):
     import re
     rel=path.relative_to(output).as_posix();guid=uuid.uuid5(namespace,rel).hex

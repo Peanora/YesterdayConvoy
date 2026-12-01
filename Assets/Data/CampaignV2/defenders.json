@@ -26,8 +26,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D01.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -269,8 +269,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D02.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -519,8 +519,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D03.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -772,8 +772,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D04.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -1015,8 +1015,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D05.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -1279,8 +1279,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D06.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -1521,8 +1521,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D07.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -1806,8 +1806,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D08.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -2069,8 +2069,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D09.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -2318,8 +2318,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D10.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -2564,8 +2564,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D11.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -2824,8 +2824,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D12.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs"
         ]
       },
       "stages": [
@@ -3080,8 +3080,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D21.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\AdvancedDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\AdvancedDefenderSkills.cs"
         ]
       },
       "stages": [
@@ -3416,8 +3416,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D22.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\AdvancedDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\AdvancedDefenderSkills.cs"
         ]
       },
       "stages": [
@@ -3761,8 +3761,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D23.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\FifthDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\FifthDefenderSkills.cs"
         ]
       },
       "stages": [
@@ -4126,8 +4126,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D24.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\FifthDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\FifthDefenderSkills.cs"
         ]
       },
       "stages": [
@@ -4489,8 +4489,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D25.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\FifthDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\FifthDefenderSkills.cs"
         ]
       },
       "stages": [
@@ -4829,8 +4829,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D26.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\SixthDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\SixthDefenderSkills.cs"
         ]
       },
       "stages": [
@@ -5180,8 +5180,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D27.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\SixthDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\SixthDefenderSkills.cs"
         ]
       },
       "stages": [
@@ -5538,8 +5538,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D28.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\SixthDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\SixthDefenderSkills.cs"
         ]
       },
       "stages": [
@@ -5889,8 +5889,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D29.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\AdvancedDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\AdvancedDefenderSkills.cs"
         ]
       },
       "stages": [
@@ -6190,8 +6190,8 @@
       "source": {
         "asset": "E:\\珍贵资料\\昨日圆车\\Assets\\Data\\Resources\\DefenderTrials\\D30.asset",
         "logic": [
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\DefenderSkills.cs",
-          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\AdvancedDefenderSkills.cs"
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\DefenderSkills.cs",
+          "E:\\珍贵资料\\昨日圆车\\Assets\\Scripts\\Runtime\\Characters\\Defenders\\AdvancedDefenderSkills.cs"
         ]
       },
       "stages": [

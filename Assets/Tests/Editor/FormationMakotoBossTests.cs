@@ -5,7 +5,6 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using YesterdayConvoy.Editor;
 
 namespace YesterdayConvoy.Tests
 {
@@ -201,12 +200,11 @@ namespace YesterdayConvoy.Tests
         {
             var starter = typeof(FormationShopSession).GetMethod("StartMakotoBossTrial", BindingFlags.Static | BindingFlags.NonPublic);
             session = (FormationShopSession)starter.Invoke(null, new object[] { Seed });
-            var scene = EditorSceneManager.OpenPreviewScene(FormationBattleTools.ScenePath);
+            var scene = EditorSceneManager.OpenPreviewScene(FormationBattleMaps.ScenePath(FormationBattleMaps.Board.Canyon));
             try
             {
-                var terrain = scene.GetRootGameObjects()
-                    .SelectMany(root => root.GetComponentsInChildren<FormationBattleController>(true)).Single().terrain.BuildLayout();
-                var model = new FormationBattleModel(Seed, terrain);
+                var map = scene.GetRootGameObjects().Single().GetComponent<FormationMapScene>();
+                var model = new FormationBattleModel(Seed, map.terrain.BuildLayout());
                 session.ApplyTo(model);
                 return model;
             }

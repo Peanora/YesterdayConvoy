@@ -211,7 +211,7 @@ namespace YesterdayConvoy.Tests
                 }
                 Assert.That(run.CurrentNode.Id, Is.EqualTo(node.Id));
                 model.BindCampaign(run);
-                Assert.That(model.Defenders.Count, Is.EqualTo(node.DefenderCount), node.Id);
+                Assert.That(model.Defenders.Count, Is.EqualTo(node.Kind == "首领" ? 1 : node.DefenderCount), node.Id);
                 Assert.That(model.Defenders.Select(d => d.Position).Distinct().Count(), Is.EqualTo(model.Defenders.Count), node.Id);
                 Assert.That(model.Defenders.All(d => d.Position.x >= FormationBattleModel.DeploymentColumns + 2 &&
                     d.Position.x < FormationBattleModel.Width - 1 && d.Position.y >= 0 &&

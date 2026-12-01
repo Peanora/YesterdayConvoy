@@ -117,7 +117,7 @@ def pack_clip(key,folder,bound,job,out,project,source):
 
 def verify_package(project,source):
     """Read-only source-to-atlas verification; never creates files or metas."""
-    roots=[project/"Assets/Art/VFX/Skills/Talulah/Resources/TalulahNative",project/"Assets/Art/VFX/Skills/Talulah/Unbound"]
+    roots=[project/"Assets/Art/VFX/Attackers/Skills/Talulah/Resources/TalulahNative",project/"Assets/Art/VFX/Attackers/Skills/Talulah/Unbound"]
     catalogs=[roots[0],project/"Assets/Data/ArtCatalogs/TalulahUnboundVfx"]
     package=json.loads((catalogs[1]/"package-report.json").read_text(encoding="utf8"))
     infos={i["key"]:i for i in package["clips"]};clip_count=page_count=frame_count=0;png_bytes=0
@@ -173,8 +173,8 @@ def main():
     args=ap.parse_args();source=args.source.resolve();project=args.project.resolve()
     if args.verify_only:
         verify_package(project,source);return
-    bound_root=project/"Assets/Art/VFX/Skills/Talulah/Resources/TalulahNative"
-    unbound_root=project/"Assets/Art/VFX/Skills/Talulah/Unbound"
+    bound_root=project/"Assets/Art/VFX/Attackers/Skills/Talulah/Resources/TalulahNative"
+    unbound_root=project/"Assets/Art/VFX/Attackers/Skills/Talulah/Unbound"
     unbound_catalog=project/"Assets/Data/ArtCatalogs/TalulahUnboundVfx"
     for output in (bound_root,unbound_root,unbound_catalog):
         if source==output or source in output.parents or output in source.parents:raise ValueError("Source captures and package output must not overlap")
