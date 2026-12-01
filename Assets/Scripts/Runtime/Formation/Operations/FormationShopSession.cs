@@ -9,7 +9,7 @@ namespace YesterdayConvoy
     /// Real finite-stock preparation for the existing recruitable catalog. The battle never owns money,
     /// card copies or XP. Unlimited test gold bypasses payment, while stock, XP and population remain real.
     /// </summary>
-    public sealed class FormationShopSession
+    public sealed partial class FormationShopSession
     {
         static readonly int[] OpeningCostWeights = { 75, 20, 5 };
         public static FormationShopSession Current { get; private set; }
@@ -481,8 +481,8 @@ namespace YesterdayConvoy
             }
             bool already=Run.NodeSettled;
             int growthGrade = already || model == null || Run.CurrentNode.Kind == "奖励" ? 0 : model.RiftbeastGrowthGrade();
-            LastReward=Run.SettleBattle(won,progress,initialCount,remainingCount,bossAlive,growthGrade);
-            if(!already&&model!=null)Shop.AddGold(model.BattleGold);
+            LastReward=Run.SettleBattle(won,progress,initialCount,remainingCount,bossAlive,growthGrade,model?.SkillCasts);
+            if(LastReward!=null&&!already&&model!=null)Shop.AddGold(model.BattleGold);
             Synchronize();return LastReward;
         }
 

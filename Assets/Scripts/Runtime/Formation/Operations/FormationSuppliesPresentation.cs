@@ -59,6 +59,8 @@ namespace YesterdayConvoy
                 if (!equipmentDragging || !CanUseEquipmentTiles || !CanTrade) return default;
                 int owner = FormationEquipmentDropTarget(equipmentPointer);
                 if (owner == 0) return default;
+                var item = Campaign.Inventory.FirstOrDefault(entry => entry.Instance == equipmentPressedItem);
+                if (item == null || FormationCampaignRun.IsConsumable(item.Key)) return default;
                 var result = Campaign.PreviewEquip(equipmentPressedItem, owner);
                 return (owner, result.Success, result.Message);
             }
@@ -73,6 +75,7 @@ namespace YesterdayConvoy
 
         internal static Texture2D SupplyItemArt(string key)
         {
+            if(FormationCampaignRun.IsConsumable(key))return FormationConsumableArt.Icon(key);
             string population=key=="CROWN"?"v08-crown":key=="AEGIS"?"v08-shield":key=="CLOAK"?"v08-cloak":null;
             if(population!=null)
             {
@@ -281,9 +284,17 @@ namespace YesterdayConvoy
                     int owner = target == null && CanTrade ? FormationEquipmentDropTarget(point) : 0;
                     if (owner > 0)
                     {
-                        var result = Campaign.Equip(source, owner);
-                        CampaignAction(result);
-                        StartEquipmentTransfer(item, owner, result.Success, result.Success ? null : result.Message);
+                        if (FormationCampaignRun.IsConsumable(item.Key))
+                        {
+                            var result = UseFormationItem(source, owner, point);
+                            if (!result.Success) StartEquipmentTransfer(item, 0, false, result.Message);
+                        }
+                        else
+                        {
+                            var result = Campaign.Equip(source, owner);
+                            CampaignAction(result);
+                            StartEquipmentTransfer(item, owner, result.Success, result.Success ? null : result.Message);
+                        }
                     }
                     else StartEquipmentTransfer(item, 0, false, null);
                 }
@@ -525,6 +536,7 @@ namespace YesterdayConvoy
         void DrawFormationEquipmentOverlay()
         {
             if (!CanUseEquipmentTiles) return;
+            DrawConsumableFeedback();
             if (EquipmentCombinationPending)
             {
                 if (PreviewEquipmentPair(equipmentCombinationFirst,equipmentCombinationSecond,out string key))

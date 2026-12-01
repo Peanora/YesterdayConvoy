@@ -43,9 +43,12 @@ namespace YesterdayConvoy
         {
             Application.runInBackground = true;
             FormationUnitArt.RegisterCards(formationCards);
-            bool fullCampaign=!FormationBattleSmokeDriver.Requested&&Array.IndexOf(Environment.GetCommandLineArgs(),"-formationLegacyDemo")<0;
+            string[] args = Environment.GetCommandLineArgs();
+            bool fullCampaign = !FormationBattleSmokeDriver.Requested && Array.IndexOf(args, "-formationLegacyDemo") < 0;
+            bool v09Evidence = Array.Exists(args, arg => arg is "-formationEconomySmoke" or "-formationConsumableSmoke" or
+                "-formationBalanceCompare" or "-formationBalancePreview");
             if (fullCampaign && FormationShopSession.Current == null && !FormationCampaignEvidence.Requested &&
-                !FormationShowcaseRecorder.Requested && !Application.isBatchMode)
+                !FormationShowcaseRecorder.Requested && !v09Evidence && !Application.isBatchMode)
             {
                 OpenFormationStart();
                 while (FormationStartOverlayVisible) yield return null;
@@ -109,7 +112,7 @@ namespace YesterdayConvoy
                 if (FormationBoardUnfoldActive) return;
             }
             RefreshFormationAnimationProfiles();
-            bool showcaseDrives = FormationShowcaseRecorder.Drives(this);
+            bool showcaseDrives = FormationShowcaseRecorder.Drives(this) || FormationBalanceEvidence.Drives || FormationEconomyEvidence.Drives;
             bool opening = FormationBattleOpeningActive;
             if(!showcaseDrives)
             {
