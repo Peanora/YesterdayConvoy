@@ -6,8 +6,8 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        static readonly Color LineupEditorField = new Color32(17, 27, 35, 255);
-        static readonly Color LineupEditorRow = new Color32(31, 46, 57, 255);
+        static readonly Color LineupEditorField = new Color32(255, 239, 212, 255);
+        static readonly Color LineupEditorRow = new Color32(217, 195, 159, 255);
         static readonly FormationCampaignRules.UnitDefinition[] LineupEditorUnits = FormationCampaignRules.AllUnits
             .OrderBy(unit => unit.Cost).ThenBy(unit => unit.Name, StringComparer.Ordinal).ToArray();
         static readonly string[] LineupEditorEquipment = FormationCampaignRules.AllItems.Select(item => item.Id)
@@ -47,13 +47,13 @@ namespace YesterdayConvoy
                 lineupEditorGearOwner = null;
             }
 
-            Fill(area, StartBackground);
-            ApprovedUi.Border(area, StartLine);
-            Fill(new Rect(area.x, area.y, area.width, 2), StartGold);
+            Fill(area, FormationPrint.Paper);
+            ApprovedUi.Border(area, FormationPrint.Rule);
+            Fill(new Rect(area.x, area.y, area.width, 2), FormationPrint.Red);
             float left = area.x + 16;
             float right = area.xMax - 16;
             float nameY = area.y + 16;
-            StartLabel(new Rect(left, nameY, 92, 36), "攻略名称", 16, StartGold, 650);
+            GuideBookLabel(new Rect(left, nameY, 92, 36), "攻略名称", 16, FormationPrint.Red, 650);
             draft.Name = LineupEditorInput(new Rect(left + 96, nameY, right - left - 96, 36), draft.Name,
                 FormationLineupGuideLibrary.MaxNameLength, "输入攻略名称");
 
@@ -71,28 +71,28 @@ namespace YesterdayConvoy
             string validation = !validName ? "填写攻略名称后可保存" :
                 draft.FinalCards.Length == 0 ? "至少加入一名成型角色" : lineupEditorError;
             if (!string.IsNullOrEmpty(validation))
-                StartLabel(new Rect(left, footerY, right - left - 234, 38), validation, 15, StartMuted);
-            if (StartButton(new Rect(right - 218, footerY, 94, 38), "取消"))
+                GuideBookLabel(new Rect(left, footerY, right - left - 234, 38), validation, 15, FormationPrint.Muted);
+            if (GuideBookButton(new Rect(right - 218, footerY, 94, 38), "取消"))
             {
                 CloseLineupGuideEditor(null);
                 return;
             }
-            if (!StartButton(new Rect(right - 114, footerY, 114, 38), "保存攻略", canSave, accent: true)) return;
+            if (!GuideBookButton(new Rect(right - 114, footerY, 114, 38), "保存攻略", canSave, accent: true)) return;
             if (lineupGuideLibrary.SaveCustom(draft)) CloseLineupGuideEditor(draft.Id);
             else lineupEditorError = "无法保存这套攻略，请重试。";
         }
 
         void DrawLineupEditorRoster(Rect panel, FormationLineupGuide draft)
         {
-            Fill(panel, StartSurface);
+            Fill(panel, GuideWash);
             float x = panel.x + 12;
             float w = panel.width - 24;
             float tabWidth = (w - 8) * .5f;
             var finalTab = new Rect(x, panel.y + 12, tabWidth, 32);
             var transitionTab = new Rect(finalTab.xMax + 8, finalTab.y, tabWidth, finalTab.height);
-            if (StartButton(finalTab, $"成型角色  {draft.FinalCards.Length}", accent: !lineupEditorTransition))
+            if (GuideBookButton(finalTab, $"成型角色  {draft.FinalCards.Length}", accent: !lineupEditorTransition))
                 SelectLineupEditorPhase(false);
-            if (StartButton(transitionTab, $"过渡角色  {draft.TransitionCards.Length}", accent: lineupEditorTransition))
+            if (GuideBookButton(transitionTab, $"过渡角色  {draft.TransitionCards.Length}", accent: lineupEditorTransition))
                 SelectLineupEditorPhase(true);
 
             string[] cards = lineupEditorTransition ? draft.TransitionCards : draft.FinalCards;
@@ -131,13 +131,13 @@ namespace YesterdayConvoy
             if (cards.Length == 0)
             {
                 string empty = lineupEditorTransition ? "从下方加入过渡角色" : "从下方加入角色，首位为主C";
-                StartLabel(viewport, empty, 15, StartMuted, alignment: TextAnchor.MiddleCenter);
+                GuideBookLabel(viewport, empty, 15, FormationPrint.Muted, alignment: TextAnchor.MiddleCenter);
                 return cards;
             }
 
             float width = viewport.width - 18;
-            lineupEditorRosterScroll = GUI.BeginScrollView(viewport, lineupEditorRosterScroll,
-                new Rect(0, 0, width, cards.Length * 32), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            lineupEditorRosterScroll = BeginGuideBookScroll(viewport, lineupEditorRosterScroll,
+                new Rect(0, 0, width, cards.Length * 32), dragBody: false);
             int remove = -1;
             for (int index = 0; index < cards.Length; index++)
             {
@@ -146,22 +146,22 @@ namespace YesterdayConvoy
                 var row = new Rect(2, y, width - 2, 30);
                 bool carry = index == 0 && !lineupEditorTransition;
                 Fill(row, LineupEditorRow);
-                Fill(new Rect(row.x, row.y + 3, 3, 24), carry ? StartGold : StartLine);
+                Fill(new Rect(row.x, row.y + 3, 3, 24), carry ? FormationPrint.Red : FormationPrint.Rule);
                 string cardId = cards[index];
                 int stars = draft.RecommendedStars(cardId, final: !lineupEditorTransition);
-                if (StartButton(new Rect(10, y + 1, 60, 28), new string('★', stars)))
+                if (GuideBookButton(new Rect(10, y + 1, 60, 28), new string('★', stars)))
                     draft.SetRecommendedStars(cardId, final: !lineupEditorTransition, stars: stars % 3 + 1);
-                if (carry) StartLabel(new Rect(77, y, 39, 30), "主C", 13, StartGold, 650);
+                if (carry) GuideBookLabel(new Rect(77, y, 39, 30), "主C", 13, FormationPrint.Red, 650);
                 float nameLeft = carry ? 116 : 77;
                 var character = new Rect(nameLeft, y, width - 115 - nameLeft, 30);
                 bool hover = character.Contains(Event.current.mousePosition);
-                StartLabel(character, unit?.Name ?? cards[index], 15, hover ? StartGold : StartInk);
+                GuideBookLabel(character, unit?.Name ?? cards[index], 15, hover ? FormationPrint.Red : FormationPrint.Ink);
                 if (GUI.Button(character, new GUIContent(string.Empty, "为该角色配置推荐装备"), GUIStyle.none))
                     SelectLineupEditorGearOwner(cards[index]);
                 int target = index;
-                if (StartButton(new Rect(width - 106, y + 1, 30, 28), "↑", index > 0)) target--;
-                if (StartButton(new Rect(width - 72, y + 1, 30, 28), "↓", index < cards.Length - 1)) target++;
-                if (StartButton(new Rect(width - 38, y + 1, 38, 28), "移除")) remove = index;
+                if (GuideBookButton(new Rect(width - 106, y + 1, 30, 28), "↑", index > 0)) target--;
+                if (GuideBookButton(new Rect(width - 72, y + 1, 30, 28), "↓", index < cards.Length - 1)) target++;
+                if (GuideBookButton(new Rect(width - 38, y + 1, 38, 28), "移除")) remove = index;
                 if (target != index) (cards[index], cards[target]) = (cards[target], cards[index]);
             }
             GUI.EndScrollView();
@@ -175,7 +175,7 @@ namespace YesterdayConvoy
                 StringComparison.OrdinalIgnoreCase)).ToArray();
             if (matches.Length == 0)
             {
-                StartLabel(viewport, "没有匹配的角色", 15, StartMuted, alignment: TextAnchor.MiddleCenter);
+                GuideBookLabel(viewport, "没有匹配的角色", 15, FormationPrint.Muted, alignment: TextAnchor.MiddleCenter);
                 return null;
             }
 
@@ -184,8 +184,8 @@ namespace YesterdayConvoy
             float width = viewport.width - 18;
             float cardWidth = (width - 8) / columns;
             float height = ((matches.Length + columns - 1) / columns) * rowPitch;
-            lineupEditorPoolScroll = GUI.BeginScrollView(viewport, lineupEditorPoolScroll,
-                new Rect(0, 0, width, height), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            lineupEditorPoolScroll = BeginGuideBookScroll(viewport, lineupEditorPoolScroll,
+                new Rect(0, 0, width, height), dragBody: false);
             string added = null;
             for (int index = 0; index < matches.Length; index++)
             {
@@ -194,13 +194,13 @@ namespace YesterdayConvoy
                 bool included = cards.Contains(unit.Id);
                 bool available = !included && cards.Length < FormationLineupGuideLibrary.MaxCards;
                 bool hover = available && cell.Contains(Event.current.mousePosition);
-                Fill(cell, hover ? Color.Lerp(LineupEditorRow, StartGold, .15f) : LineupEditorRow);
-                Fill(new Rect(cell.x, cell.y, 3, cell.height), included ? StartGold : StartLine);
-                StartLabel(new Rect(cell.x + 10, cell.y, cell.width - 48, cell.height), unit.Name, 14,
-                    included ? StartMuted : StartInk);
+                Fill(cell, hover ? Color.Lerp(LineupEditorRow, FormationPrint.Red, .15f) : LineupEditorRow);
+                Fill(new Rect(cell.x, cell.y, 3, cell.height), included ? FormationPrint.Red : FormationPrint.Rule);
+                GuideBookLabel(new Rect(cell.x + 10, cell.y, cell.width - 48, cell.height), unit.Name, 14,
+                    included ? FormationPrint.Muted : FormationPrint.Ink);
                 string action = included ? "已选" : "+";
-                StartLabel(new Rect(cell.xMax - 36, cell.y, 30, cell.height), action, 13,
-                    available ? StartGold : StartMuted, alignment: TextAnchor.MiddleRight);
+                GuideBookLabel(new Rect(cell.xMax - 36, cell.y, 30, cell.height), action, 13,
+                    available ? FormationPrint.Red : FormationPrint.Muted, alignment: TextAnchor.MiddleRight);
                 bool enabled = GUI.enabled;
                 GUI.enabled = enabled && available;
                 if (GUI.Button(cell, GUIContent.none, GUIStyle.none)) added = unit.Id;
@@ -212,7 +212,7 @@ namespace YesterdayConvoy
 
         void DrawLineupEditorNotes(Rect panel, FormationLineupGuide draft)
         {
-            Fill(panel, StartSurface);
+            Fill(panel, GuideWash);
             if (lineupEditorPickingGear)
             {
                 DrawLineupEditorGear(panel, draft);
@@ -221,9 +221,9 @@ namespace YesterdayConvoy
 
             float x = panel.x + 12;
             float width = panel.width - 24;
-            StartLabel(new Rect(x, panel.y + 10, width - 162, 32), "攻略内容", 18, StartGold, 650);
+            GuideBookLabel(new Rect(x, panel.y + 10, width - 162, 32), "攻略内容", 18, FormationPrint.Red, 650);
             string firstCard = draft.FinalCards.Concat(draft.TransitionCards).FirstOrDefault();
-            if (StartButton(new Rect(x + width - 149, panel.y + 10, 149, 32), "编辑角色装备", firstCard != null))
+            if (GuideBookButton(new Rect(x + width - 149, panel.y + 10, 149, 32), "编辑角色装备", firstCard != null))
             {
                 SelectLineupEditorGearOwner(firstCard);
                 return;
@@ -238,8 +238,8 @@ namespace YesterdayConvoy
             float positionHeight = LineupEditorTextHeight(draft.Positioning, contentWidth);
             float stepHeight = LineupEditorTextHeight(draft.NextSteps, contentWidth);
             float height = transitionHeight + operationHeight + positionHeight + stepHeight + 4 * 35 + legacyHeight;
-            lineupEditorNotesScroll = GUI.BeginScrollView(notes, lineupEditorNotesScroll,
-                new Rect(0, 0, contentWidth, height), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            lineupEditorNotesScroll = BeginGuideBookScroll(notes, lineupEditorNotesScroll,
+                new Rect(0, 0, contentWidth, height), dragBody: false);
             float y = 0;
             draft.Transition = LineupEditorNote(ref y, contentWidth, transitionHeight, "过渡换人", draft.Transition);
             draft.Operation = LineupEditorNote(ref y, contentWidth, operationHeight, "运营思路", draft.Operation);
@@ -269,13 +269,13 @@ namespace YesterdayConvoy
             float x = panel.x + 12;
             float width = panel.width - 24;
             float y = panel.y + 10;
-            if (StartButton(new Rect(x, y, 28, 32), "‹", index > 0))
+            if (GuideBookButton(new Rect(x, y, 28, 32), "‹", index > 0))
                 SelectLineupEditorGearOwner(roster[--index]);
-            if (StartButton(new Rect(x + 33, y, 28, 32), "›", index + 1 < roster.Length))
+            if (GuideBookButton(new Rect(x + 33, y, 28, 32), "›", index + 1 < roster.Length))
                 SelectLineupEditorGearOwner(roster[++index]);
             var unit = FormationCampaignRules.Find(roster[index]);
-            StartLabel(new Rect(x + 73, y, width - 172, 32), unit.Name + " · 推荐装备", 17, StartGold, 650);
-            if (StartButton(new Rect(x + width - 92, y, 92, 32), "完成"))
+            GuideBookLabel(new Rect(x + 73, y, width - 172, 32), unit.Name + " · 推荐装备", 17, FormationPrint.Red, 650);
+            if (GuideBookButton(new Rect(x + width - 92, y, 92, 32), "完成"))
             {
                 lineupEditorPickingGear = false;
                 return;
@@ -294,15 +294,15 @@ namespace YesterdayConvoy
                 if (slot >= loadout.ItemKeys.Length)
                 {
                     Fill(rect, LineupEditorField);
-                    StartLabel(rect, "空槽", 13, StartMuted, alignment: TextAnchor.MiddleCenter);
+                    GuideBookLabel(rect, "空槽", 13, FormationPrint.Muted, alignment: TextAnchor.MiddleCenter);
                     continue;
                 }
                 string key = loadout.ItemKeys[slot];
                 Fill(rect, LineupEditorRow);
                 DrawSupplyItem(new Rect(rect.x + 5, rect.y + 4, 31, 31), key);
-                StartLabel(new Rect(rect.x + 41, rect.y, rect.width - 75, rect.height),
-                    FormationCampaignRun.ItemName(key), 13, StartInk);
-                if (StartButton(new Rect(rect.xMax - 28, rect.y + 5, 23, 29), "×"))
+                GuideBookLabel(new Rect(rect.x + 41, rect.y, rect.width - 75, rect.height),
+                    FormationCampaignRun.ItemName(key), 13, FormationPrint.Ink);
+                if (GuideBookButton(new Rect(rect.xMax - 28, rect.y + 5, 23, 29), "×"))
                     loadout.ItemKeys = loadout.ItemKeys.Where((_, at) => at != slot).ToArray();
             }
             loadout.Note = LineupEditorInput(new Rect(x, y + 91, width, 54), loadout.Note,
@@ -311,9 +311,8 @@ namespace YesterdayConvoy
             var picker = new Rect(x, y + 155, width, panel.yMax - y - 166);
             float contentWidth = picker.width - 18;
             const int rowHeight = 33;
-            lineupEditorGearScroll = GUI.BeginScrollView(picker, lineupEditorGearScroll,
-                new Rect(0, 0, contentWidth, rowHeight * LineupEditorEquipment.Length), false, false,
-                GUIStyle.none, GUI.skin.verticalScrollbar);
+            lineupEditorGearScroll = BeginGuideBookScroll(picker, lineupEditorGearScroll,
+                new Rect(0, 0, contentWidth, rowHeight * LineupEditorEquipment.Length), dragBody: false);
             for (int i = 0; i < LineupEditorEquipment.Length; i++)
             {
                 string key = LineupEditorEquipment[i];
@@ -323,12 +322,12 @@ namespace YesterdayConvoy
                     (badge == null || !unit.Factions.Contains(badge) && !unit.Styles.Contains(badge) &&
                         !loadout.ItemKeys.Any(item => FormationCampaignRun.BadgeTrait(item) != null));
                 DrawSupplyItem(new Rect(2, row + 2, 27, 27), key);
-                if (StartButton(new Rect(34, row, 123, 30), FormationCampaignRun.ItemName(key), allowed))
+                if (GuideBookButton(new Rect(34, row, 123, 30), FormationCampaignRun.ItemName(key), allowed))
                     loadout.ItemKeys = loadout.ItemKeys.Append(key).ToArray();
                 string description = CampaignItemDescription(key) ?? string.Empty;
                 int newline = description.IndexOf('\n');
                 if (newline >= 0) description = description.Substring(0, newline);
-                StartLabel(new Rect(169, row, contentWidth - 173, 31), description, 12, StartMuted);
+                GuideBookLabel(new Rect(169, row, contentWidth - 173, 31), description, 12, FormationPrint.Muted);
             }
             GUI.EndScrollView();
         }
@@ -342,7 +341,7 @@ namespace YesterdayConvoy
 
         string LineupEditorNote(ref float y, float width, float height, string label, string value)
         {
-            StartLabel(new Rect(0, y, width, 24), label, 16, StartInk, 650);
+            GuideBookLabel(new Rect(0, y, width, 24), label, 16, FormationPrint.Ink, 650);
             var field = new Rect(0, y + 25, width, height);
             y += height + 35;
             return LineupEditorInput(field, value, FormationLineupGuideLibrary.MaxTextLength, multiline: true);
@@ -352,7 +351,7 @@ namespace YesterdayConvoy
         {
             value ??= string.Empty;
             Fill(rect, LineupEditorField);
-            ApprovedUi.Border(rect, StartLine);
+            ApprovedUi.Border(rect, FormationPrint.Rule);
             if (multiline)
             {
                 lineupEditorAreaStyle ??= CreateLineupEditorInputStyle(multiline: true);
@@ -364,7 +363,7 @@ namespace YesterdayConvoy
                 value = GUI.TextField(rect, value, limit, lineupEditorFieldStyle);
             }
             if (value.Length == 0 && !string.IsNullOrEmpty(hint))
-                StartLabel(new Rect(rect.x + 10, rect.y + 3, rect.width - 20, 24), hint, 14, StartMuted);
+                GuideBookLabel(new Rect(rect.x + 10, rect.y + 3, rect.width - 20, 24), hint, 14, FormationPrint.Muted);
             return value;
         }
 
@@ -379,7 +378,7 @@ namespace YesterdayConvoy
             foreach (var state in new[] { style.normal, style.hover, style.active, style.focused })
             {
                 state.background = null;
-                state.textColor = StartInk;
+                state.textColor = FormationPrint.Ink;
             }
             return style;
         }

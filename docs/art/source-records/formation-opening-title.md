@@ -1,5 +1,15 @@
 # 《昨日圆车》开场标题来源
 
+## 2026-12-01 纸本封面与战前手册
+
+封面取自用户确认的《塔露拉与初雪》V4 原图，直接使用 1672 × 941 PNG，SHA-256 为 `DD8776BD0D5F4A12E3062A81379BFDFB441139CED59EEB4F05551A1AB43B2F53`。字标、落子手、仪表和编队册取自确认的 V5。V6 确认稿提供纸纹、校准插画、五项索引、石谷绘图和三幅主将像。刻度图集取自同版看稿的六种刻度，由游戏实际等级选择。封面和版画插图是生成美术。菜单文字、选择、阵容成员和档位均由游戏绘制。 [接入纹理](../../../Assets/Art/UI/Title/Resources/UI/Handbook)
+
+霜星、泥岩、不死的黑蛇分别对照项目现役 B18、B19、B24 角色源图。泥岩保留全盔重装造型。其余主将采用现有卡面。同源石谷的地形版画用于辨认地图，格位与门的位置以游戏棋盘为准。另外两种视图展示棋盘缩略图和既有 Player 战前截图。角色及源素材沿用原权利记录。 [霜星](../../../Assets/Art/Characters/Monsters/BossRoster/B18/main/portrait.png) · [泥岩](../../../Assets/Art/Characters/Monsters/BossRoster/B19/main/portrait.png) · [不死的黑蛇](../../../Assets/Art/Characters/Monsters/BossRoster/B24/main/portrait.png) · [同源石谷](formation-canyon.md)
+
+界面走查沿用《明日方舟》难度选项与属性节点的原作实录作功能对照。难度页保留连续滚动和锁档，训练页用朱针、级数与收益显示选中项和下一级。 [《卫戍协议：规程》00:46–00:54](https://www.bilibili.com/video/BV1VfWH61E6B/?t=46) · [《水月与深蓝之树》00:19、00:49](https://www.bilibili.com/video/BV1eW4y1v7ak/?p=2&t=49)
+
+## 2026-11-28 开场标题
+
 2026-11-28，用户确认接入项目外生成预览。运行纹理逐字节保留确认稿，分辨率为 1672 × 941，SHA-256 为 3AC9B1F2777CDD35B720C4FFD7C513A66C1C5A78D869D0D93499595E7C738BE3。[开场底图](../../../Assets/Art/UI/Title/Resources/UI/Title/formation-opening.png)
 
 字形和暖金亮边以用户提供的「昨日圆车」缩略图为直接参考。先前也对照《明日方舟》国服登录实录 01:08 的粗竖、斜细横和尖收笔。接入图为生成素材，未打包参考缩略图、原版字标、角色画面或原客户端资产。[国服登录实录 01:08](https://www.bilibili.com/video/BV1Tu4y1Z7K2/?t=68)

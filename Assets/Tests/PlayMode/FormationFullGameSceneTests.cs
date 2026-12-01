@@ -57,6 +57,107 @@ namespace YesterdayConvoy.Tests
         }
 
         [UnityTest]
+        public IEnumerator HandbookTrainingPurchasesTheSelectedStatAndLocksTheSpecialtyIntoANewChallenge()
+        {
+            FormationShopSession.StartNew(20261201, fullCampaign: true);
+            yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+            controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
+            Assert.That(controller, Is.Not.Null);
+            double deadline = Time.realtimeSinceStartupAsDouble + 90;
+            while (!controller.Ready && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(controller.Ready, Is.True);
+
+            const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(FormationBattleController);
+            var profile = new FormationDifficultyProgress();
+            type.GetField("formationProgress", privateInstance).SetValue(controller, profile);
+            var finish = typeof(FormationDifficultyProgress).GetMethod("Finish", privateInstance);
+            for (int tier = 1; tier <= 11; tier++)
+                finish.Invoke(profile, new object[] { tier, true, tier == 11 ? 85 : 100, FormationDifficulty.Roll(tier, 11) });
+            Assert.That(profile.AvailablePoints, Is.EqualTo(54));
+            int[] baseRanks = { 3, 3, 3, 4, 2 };
+            foreach (var stat in FormationDifficultyProgress.TrainingStats)
+                for (int i = 0; i < baseRanks[(int)stat]; i++) Assert.That(profile.TryUpgrade(stat), Is.True);
+            Assert.That(profile.AvailablePoints, Is.EqualTo(8), "46 points spent: one purchase short of the first specialty.");
+
+            var page = type.GetField("formationStartPage", privateInstance);
+            var open = type.GetMethod("OpenFormationStart", privateInstance);
+            var selected = type.GetField("handbookTrainingStat", privateInstance);
+            var enable = type.GetMethod("EnableHandbookSpecialty", privateInstance);
+            var streakBonus = Enum.Parse(enable.GetParameters()[0].ParameterType, "StreakBonus");
+            void OpenTraining()
+            {
+                open.Invoke(controller, new object[] { null });
+                page.SetValue(controller, Enum.Parse(page.FieldType, "Training"));
+            }
+            OpenTraining();
+            enable.Invoke(controller, new[] { streakBonus });
+            Assert.That(type.GetField("handbookTrainingFeedback", privateInstance).GetValue(controller), Is.Null,
+                "The locked specialty must not report a successful purchase.");
+            selected.SetValue(controller, FormationTrainingStat.Health);
+            type.GetMethod("UpgradeHandbookTraining", privateInstance).Invoke(controller, null);
+            Assert.That(FormationDifficultyProgress.TrainingStats.Select(profile.Ranks), Is.EqualTo(new[] { 3, 4, 3, 4, 2 }));
+            Assert.That(profile.AvailablePoints, Is.EqualTo(3), "The 3 → 4 purchase takes total investment from 46 to 51.");
+            enable.Invoke(controller, new[] { streakBonus });
+            Assert.That(profile.AvailablePoints, Is.EqualTo(3), "Enabling an unlocked specialty is free.");
+
+            string capture = Environment.GetEnvironmentVariable("YESTERDAY_CONVOY_HANDBOOK_CAPTURE");
+            if (!string.IsNullOrWhiteSpace(capture) && !Application.isBatchMode &&
+                SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                yield return new WaitForEndOfFrame();
+                var image = ScreenCapture.CaptureScreenshotAsTexture();
+                Assert.That(image, Is.Not.Null);
+                try
+                {
+                    System.IO.Directory.CreateDirectory(capture);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(capture, "training-specialty.png"), image.EncodeToPNG());
+                }
+                finally { UnityEngine.Object.Destroy(image); }
+            }
+
+            var launch = type.GetMethod("LaunchFormationDifficulty", privateInstance);
+            Assert.That(launch.Invoke(controller, new object[] { 1 }), Is.True);
+            var enhanced = controller.Campaign;
+            Assert.That(enhanced.Training.HealthPercent, Is.EqualTo(.12f).Within(.0001f));
+            OpenTraining();
+            type.GetMethod("ResetHandbookTraining", privateInstance).Invoke(controller, null);
+            Assert.That(profile.AvailablePoints, Is.EqualTo(54));
+            Assert.That(FormationDifficultyProgress.TrainingStats.Select(profile.Ranks), Is.All.EqualTo(0));
+            Assert.That(launch.Invoke(controller, new object[] { 1 }), Is.True);
+            var reset = controller.Campaign;
+            Assert.That(reset.Training.HealthPercent, Is.Zero);
+
+            // The opening reward battles pay no streak gold. The first eligible sixth victory is 2-1.
+            foreach (var run in new[] { enhanced, reset })
+            {
+                if (run.OpeningRewardsPending)
+                    typeof(FormationCampaignRun).GetMethod("CompleteOpeningDelivery", privateInstance).Invoke(run, null);
+                while (run.CurrentNode.Id != "2-1")
+                {
+                    while (run.HasBlockingChoice) Assert.That(run.Choose(0).Success, Is.True, run.CurrentNode.Id);
+                    if (!run.NodeSettled)
+                    {
+                        int before = run.Shop.WinStreak;
+                        var receipt = run.SettleBattle(true, 1, 3, 0, false);
+                        Assert.That(receipt, Is.Not.Null, run.CurrentNode.Id);
+                        if (run.CurrentNode.Kind == "奖励")
+                        {
+                            Assert.That(receipt.Streak, Is.Zero, run.CurrentNode.Id);
+                            Assert.That(run.Shop.WinStreak, Is.EqualTo(before), run.CurrentNode.Id);
+                        }
+                    }
+                    Assert.That(run.AdvanceNode(), Is.True, run.CurrentNode.Id);
+                }
+                Assert.That(run.Shop.WinStreak, Is.EqualTo(5));
+                var sixth = run.SettleBattle(true, 1, 3, 0, false);
+                Assert.That(sixth, Is.Not.Null);
+                Assert.That(run.Shop.WinStreak, Is.EqualTo(6));
+                Assert.That(sixth.Streak, Is.EqualTo(run == enhanced ? 4 : 3));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RankedStartRoutesSelectionsIntoTheOfficialCampaign()
         {
             FormationShopSession.StartNew(20261117, fullCampaign: true);

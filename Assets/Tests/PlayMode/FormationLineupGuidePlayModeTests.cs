@@ -41,6 +41,19 @@ namespace YesterdayConvoy.Tests
             Assert.That(Invoke(board, "ApplyFormationLineupGuide", "snow-control"), Is.False);
             Assert.That(SelectedGuide(), Is.Empty);
             yield return Capture("01-title-guide");
+            Assert.That(ReadField<IList>(board, "lineupBookEntries").Count, Is.EqualTo(20));
+            Invoke(board, "TurnLineupBookPage", 1);
+            Assert.That(ReadField<int>(board, "lineupBookPage"), Is.EqualTo(1));
+            Invoke(board, "SetLineupBookPopulation", 8);
+            Assert.That(ReadField<IList>(board, "lineupBookEntries").Count, Is.EqualTo(10));
+            Invoke(board, "SetLineupBookPopulation", 9);
+            Assert.That(ReadField<IList>(board, "lineupBookEntries").Count, Is.EqualTo(10));
+            Invoke(board, "TurnLineupBookPage", 3);
+            Assert.That(ReadField<int>(board, "lineupBookPage"), Is.EqualTo(3), "The last partial page must remain reachable.");
+            Invoke(board, "TurnLineupBookPage", 1);
+            Assert.That(ReadField<int>(board, "lineupBookPage"), Is.EqualTo(3));
+            Invoke(board, "SetLineupBookPopulation", 0);
+            Invoke(board, "FocusLineupGuide", "snow-control");
             var section = Controller.GetField("lineupGuideSection", PrivateInstance);
             foreach (var (index, name) in new[] { (1, "01a-transition"), (2, "01b-operation") })
             {
@@ -51,6 +64,12 @@ namespace YesterdayConvoy.Tests
             Invoke(board, "OpenLineupGuideCharacter", "M14");
             Assert.That(ReadField<string>(board, "lineupGuideCharacter"), Is.EqualTo("M14"));
             yield return Capture("01c-character-detail");
+            Controller.GetField("lineupGuideItem", PrivateInstance).SetValue(board, "CF");
+            yield return Capture("01c-item-detail");
+            Invoke(board, "BackFromFormationLineupGuide");
+            Assert.That(ReadField<string>(board, "lineupGuideItem"), Is.Null);
+            Assert.That(ReadField<string>(board, "lineupGuideCharacter"), Is.EqualTo("M14"),
+                "Returning from an equipped item should reopen its character.");
             Invoke(board, "BackFromFormationLineupGuide");
             Assert.That(ReadProperty<bool>(board, "FormationStartOverlayVisible"), Is.True);
             Assert.That(ReadField<string>(board, "lineupGuideCharacter"), Is.Null.Or.Empty);
