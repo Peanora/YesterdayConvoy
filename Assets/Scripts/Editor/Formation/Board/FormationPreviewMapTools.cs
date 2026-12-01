@@ -19,18 +19,16 @@ namespace YesterdayConvoy.Editor
         readonly struct Map
         {
             public readonly string Stem, Title;
-            public readonly Color Floor, Road, Platform, Edge, Accent, Recess;
+            public readonly Color Platform, Edge, Accent, Recess;
             public readonly FormationBattleTerrainRegion[] Terrain;
             public readonly RectInt[] Corridors;
             public readonly FormationGuardPositions[] Guards;
 
-            public Map(string stem, string title, uint floor, uint road, uint platform, uint edge, uint accent, uint recess,
+            public Map(string stem, string title, uint platform, uint edge, uint accent, uint recess,
                 FormationBattleTerrainRegion[] terrain, RectInt[] corridors, FormationGuardPositions[] guards = null)
             {
                 Stem = stem;
                 Title = title;
-                Floor = Tone(floor);
-                Road = Tone(road);
                 Platform = Tone(platform);
                 Edge = Tone(edge);
                 Accent = Tone(accent);
@@ -51,21 +49,21 @@ namespace YesterdayConvoy.Editor
 
         static readonly Map[] PreviewMaps =
         {
-            new("ElevatedInterchange", "高架换乘站", 0xa99d9b, 0xb5a7a2, 0x898994, 0x595765, 0xbb8d44, 0x524c51,
+            new("ElevatedInterchange", "高架换乘站", 0x898994, 0x595765, 0xbb8d44, 0x524c51,
                 new[] { Raised(13, 6, 5, 2, .42f), Raised(16, 0, 4, 2, .42f) },
                 new[] { Area(11, 2, 4, 2), Area(15, 3, 6, 2) }),
 
-            new("Saltworks", "盐蚀采掘场", 0xc1af9d, 0xcebcad, 0xb3a08f, 0x816d60, 0x9f5445, 0x837785,
+            new("Saltworks", "盐蚀采掘场", 0xb3a08f, 0x816d60, 0x9f5445, 0x837785,
                 new[] { Raised(13, 6, 4, 2, .39f), Raised(14, 0, 3, 2, .39f),
                     Raised(17, 6, 4, 2, -.67f, false), Raised(17, 0, 2, 2, -.67f, false) },
                 new[] { Area(11, 3, 10, 2) }),
 
-            new("BasaltHeatExchange", "玄岩换热站", 0x676672, 0x777680, 0x575b67, 0x42434c, 0xb2784b, 0x343841,
+            new("BasaltHeatExchange", "玄岩换热站", 0x575b67, 0x42434c, 0xb2784b, 0x343841,
                 new[] { Raised(14, 7, 6, 1, -.58f, false), Raised(13, 6, 1, 2, -.58f, false),
                     Raised(20, 6, 1, 2, -.58f, false), Raised(15, 6, 4, 1, .33f), Raised(15, 1, 4, 1, .33f) },
                 new[] { Area(11, 3, 10, 2), Area(11, 1, 4, 1) }),
 
-            new("StormSubstation", "雨幕变电站", 0x6c8792, 0x7c9299, 0x506570, 0x394f58, 0xbd9b48, 0x344e56,
+            new("StormSubstation", "雨幕变电站", 0x506570, 0x394f58, 0xbd9b48, 0x344e56,
                 new[] { Raised(14, 3, 3, 2, .42f, false), Raised(17, 6, 3, 2, .37f, false), Raised(17, 0, 3, 1, .31f) },
                 new[] { Area(11, 2, 6, 1), Area(11, 5, 6, 1), Area(17, 2, 4, 4) },
                 new[]
@@ -76,11 +74,11 @@ namespace YesterdayConvoy.Editor
                         new[] { C(17, 5), C(17, 4), C(18, 4), C(18, 5), C(20, 5) }, C(16, 6), C(13, 5))
                 }),
 
-            new("SubterraneanArchive", "地下档案库", 0xa99280, 0xc1a18a, 0x665766, 0x634d48, 0xac7549, 0x61464b,
+            new("SubterraneanArchive", "地下档案库", 0x665766, 0x634d48, 0xac7549, 0x61464b,
                 new[] { Raised(13, 6, 4, 1, .27f, false), Raised(13, 1, 4, 1, .27f, false) },
                 new[] { Area(11, 3, 10, 2) }),
 
-            new("NightFreight", "夜间货运台", 0x777981, 0x868187, 0x885858, 0x474952, 0xb98b51, 0x554950,
+            new("NightFreight", "夜间货运台", 0x885858, 0x474952, 0xb98b51, 0x554950,
                 new[] { Raised(14, 2, 4, 2, .37f) },
                 new[] { Area(11, 0, 10, 2), Area(11, 4, 10, 2) },
                 new[]
@@ -107,7 +105,6 @@ namespace YesterdayConvoy.Editor
             EnsureFolder(PreviewArt);
             boxMesh = LoadPrimitive(PrimitiveType.Cube, "Box");
             cylinderMesh = LoadPrimitive(PrimitiveType.Cylinder, "Cylinder");
-            var tileMesh = LoadTileMesh();
             var grain = LoadTileGrain();
             var originalActiveScene = SceneManager.GetActiveScene();
             // A clean batch-mode launch starts on the unsaved default scene, which Unity
@@ -122,7 +119,7 @@ namespace YesterdayConvoy.Editor
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                 try
                 {
-                    WriteMap(map, scene, gates, terrainShader, standardShader, tileMesh, grain);
+                    WriteMap(map, scene, gates, terrainShader, standardShader, grain);
                     if (!EditorSceneManager.SaveScene(scene, path))
                         throw new InvalidOperationException("Could not save " + path);
                 }
@@ -138,7 +135,7 @@ namespace YesterdayConvoy.Editor
         }
 
         static void WriteMap(Map map, Scene scene, GameObject gates, Shader terrainShader, Shader standardShader,
-            Mesh tileMesh, Texture2D grain)
+            Texture2D grain)
         {
             var root = new GameObject(map.Title + " · 地图场景");
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -155,24 +152,24 @@ namespace YesterdayConvoy.Editor
             bindings.terrain = authoring;
             bindings.gates = ((GameObject)PrefabUtility.InstantiatePrefab(gates, scene)).transform;
             bindings.gates.SetParent(root.transform, false);
+            ValidateOriginalGates(bindings.gates);
             var tiles = Group(board, "Board cells");
             var surroundings = Group(root.transform, "Surroundings");
             var perimeter = Group(root.transform, "Deck perimeter");
 
             string folder = $"{PreviewArt}/{map.Stem}";
             EnsureFolder(folder);
-            Material Surface(string name, Color color) => SaveMaterial(folder, name, terrainShader, color, grain);
+            var (floor, raised) = SourcePaving(map.Stem);
             Material SceneryMaterial(string name, Color color) => SaveMaterial(folder, name, standardShader, color);
 
-            var floor = Surface("Concrete", map.Floor);
-            var darkFloor = Surface("Concrete dark", Color.Lerp(map.Floor, map.Edge, .13f));
-            var lightFloor = Surface("Concrete light", Color.Lerp(map.Floor, Color.white, .065f));
-            var road = Surface("Lane paving", map.Road);
-            var platform = Surface("Platform", map.Platform);
-            var rust = Surface("Rim cladding", map.Edge);
-            var recess = Surface("Recess floor", map.Recess);
+            var platform = SaveMaterial(folder, "Platform", terrainShader, map.Platform, grain);
+            var edge = SaveMaterial(folder, "Rim cladding", terrainShader, map.Edge, grain);
+            var recess = SaveMaterial(folder, "Recess floor", terrainShader, map.Recess, grain);
             var stripe = SceneryMaterial("Safety paint", map.Accent);
-            var loadSquare = Surface("Loading area", Color.Lerp(map.Platform, Tone(0x90605d), .66f));
+            bool archive = map.Stem == "SubterraneanArchive";
+            var loading = archive
+                ? LoadingDeck(map.Stem)
+                : Array.Empty<NativeSurface>();
 
             for (int row = 0; row < FormationBattleModel.Height; row++)
                 for (int col = 0; col < FormationBattleModel.Width; col++)
@@ -180,40 +177,34 @@ namespace YesterdayConvoy.Editor
                     var cell = C(col, row);
                     float height = layout.HeightAt(cell);
                     var point = FormationBattleController.WorldPoint(cell) + Vector3.up * height;
-                    Material surface;
-                    if (height > 0) surface = platform;
-                    else if (height < 0) surface = recess;
-                    else if (map.Stem == "SubterraneanArchive" && Area(18, 3, 2, 2).Contains(cell)) surface = loadSquare;
-                    else if (map.Corridors.Any(area => area.Contains(cell))) surface = road;
-                    else surface = ((col * 17 + row * 11) % 7) switch { 0 or 1 => darkFloor, 2 => lightFloor, _ => floor };
-
-                    var tile = MeshPart(tiles, $"Tile {col:00},{row:00}", point, tileMesh, surface, rust);
-                    BuildTileEdges(tile, cell, point, height, layout, rust, stripe);
+                    var tile = Group(tiles, $"Tile {col:00},{row:00}");
+                    tile.position = point;
+                    var source = archive && Area(18, 3, 2, 2).Contains(cell) ? loading : height > 0 ? raised : floor;
+                    int choice = (col * 17 + row * 13) % source.Length;
+                    source[choice].Place(tile, tile.name + " surface", point,
+                        new Vector3(.992f, height > 0 ? .22f : .15f, .992f));
+                    BuildTileEdges(tile, cell, point, height, layout, height < 0 ? recess : edge, stripe);
                     BuildTileFeature(map.Stem, tile, cell, point, SceneryMaterial);
                 }
 
-            BuildDeck(perimeter, rust, platform, stripe);
+            BuildDeck(map.Stem, perimeter, edge, platform, stripe, SceneryMaterial);
             Dress(map.Stem, surroundings, SceneryMaterial);
+            ValidateSceneryFootprint(map.Stem, surroundings);
         }
 
-        static void BuildDeck(Transform perimeter, Material edge, Material platform, Material stripe)
+        static void ValidateSceneryFootprint(string map, Transform surroundings)
         {
-            const float beamY = -.24f;
-            foreach (int side in new[] { -1, 1 })
+            const float floorY = .12f;
+            const float edgeTolerance = .035f;
+            const float halfWidth = FormationBattleModel.Width * .5f - edgeTolerance;
+            const float halfDepth = FormationBattleModel.Height * .5f - edgeTolerance;
+            foreach (var renderer in surroundings.GetComponentsInChildren<MeshRenderer>())
             {
-                Box(perimeter, $"Deck end {side}", new Vector3(side * 11.09f, beamY, 0), new Vector3(.21f, .52f, 8.3f), edge);
-                Box(perimeter, $"Deck edge {side}", new Vector3(0, beamY, side * 4.11f), new Vector3(22.3f, .52f, .27f), edge);
-                for (int panel = -9; panel <= 9; panel += 3)
-                    Box(perimeter, $"Rim brace {panel} {side}", new Vector3(panel, -.22f, side * 4.22f), new Vector3(.33f, .51f, .05f), platform);
+                var bounds = renderer.bounds;
+                if (bounds.max.y > floorY && bounds.min.x < halfWidth && bounds.max.x > -halfWidth &&
+                    bounds.min.z < halfDepth && bounds.max.z > -halfDepth)
+                    throw new InvalidOperationException($"{map} scenery '{renderer.name}' extends over the playfield: {bounds}");
             }
-
-            // The established reward scatter is in front of the deployment area. Its
-            // ground lines and shadows expect a surface top of 1.32 world units.
-            var shelf = Group(perimeter, "Front reward shelf");
-            Box(shelf, "Payout tabletop", new Vector3(-6.65f, 1.14f, -4.61f), new Vector3(6.13f, .36f, 1.19f), platform);
-            Box(shelf, "Near table edge", new Vector3(-6.65f, 1.18f, -5.21f), new Vector3(6.11f, .048f, .026f), stripe);
-            foreach (float x in new[] { -9.36f, -6.65f, -3.94f })
-                Box(shelf, "Table bracket", new Vector3(x, .39f, -4.49f), new Vector3(.23f, 1.15f, .60f), edge);
         }
 
         static void ValidateLayout(Map map, FormationBattleTerrainLayout layout)
@@ -270,7 +261,11 @@ namespace YesterdayConvoy.Editor
         static void BuildTileFeature(string stem, Transform tile, Vector2Int cell, Vector3 p,
             Func<string, Color, Material> material)
         {
-            if (stem == "BasaltHeatExchange" && p.y < 0)
+            if (stem == "ElevatedInterchange" && p.y > .4f)
+                BuildInterchangePlatformTile(tile, cell, p, material);
+            else if (stem == "Saltworks" && p.y < 0)
+                BuildSaltworkPitTile(tile, cell, p, material);
+            else if (stem == "BasaltHeatExchange" && p.y < 0)
             {
                 var steel = material("Trench grate", Tone(0x4b4b50));
                 for (int row = -2; row <= 2; row++)
@@ -427,63 +422,6 @@ namespace YesterdayConvoy.Editor
             texture.Apply(true);
             AssetDatabase.CreateAsset(texture, path);
             return texture;
-        }
-
-        static Mesh LoadTileMesh()
-        {
-            string path = $"{PreviewArt}/Beveled slab.asset";
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (mesh != null) return mesh;
-
-            const float edge = .495f, top = .475f, bevel = -.025f, body = -.135f;
-            var vertices = new Vector3[36];
-            var uv = new Vector2[vertices.Length];
-            var surface = new int[30];
-            var sides = new int[24];
-
-            Vector3[] Line(float half, float y) => new[]
-            {
-                new Vector3(-half, y, -half), new Vector3(-half, y, half),
-                new Vector3(half, y, half), new Vector3(half, y, -half)
-            };
-
-            var upper = Line(top, 0);
-            var middle = Line(edge, bevel);
-            var lower = Line(edge, body);
-            AddQuad(0, surface, 0, upper[0], upper[1], upper[2], upper[3]);
-            for (int side = 0; side < 4; side++)
-            {
-                int next = (side + 1) % 4;
-                AddQuad(4 + side * 4, surface, 6 + side * 6, middle[side], middle[next], upper[next], upper[side]);
-                AddQuad(20 + side * 4, sides, side * 6, lower[side], lower[next], middle[next], middle[side]);
-            }
-
-            mesh = new Mesh { name = "Beveled slab", vertices = vertices, uv = uv, subMeshCount = 2 };
-            mesh.SetTriangles(surface, 0);
-            mesh.SetTriangles(sides, 1);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            AssetDatabase.CreateAsset(mesh, path);
-            return mesh;
-
-            void AddQuad(int start, int[] indices, int index, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
-            {
-                vertices[start] = a;
-                vertices[start + 1] = b;
-                vertices[start + 2] = c;
-                vertices[start + 3] = d;
-                for (int corner = 0; corner < 4; corner++)
-                {
-                    Vector3 point = vertices[start + corner];
-                    uv[start + corner] = new Vector2(point.x + .5f, point.z + .5f);
-                }
-                indices[index] = start;
-                indices[index + 1] = start + 1;
-                indices[index + 2] = start + 2;
-                indices[index + 3] = start;
-                indices[index + 4] = start + 2;
-                indices[index + 5] = start + 3;
-            }
         }
     }
 }

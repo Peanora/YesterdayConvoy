@@ -20,6 +20,7 @@ namespace YesterdayConvoy
 
         public Light sunlight;
 
+        static readonly Vector3 StandardLightDirection = new Vector3(.35f, -1f, .40f);
         const int MapSeedSalt = 0x4d617073;
         static readonly Board[] Boards = (Board[])Enum.GetValues(typeof(Board));
         readonly FormationMapScene[] maps = new FormationMapScene[Boards.Length];
@@ -139,25 +140,22 @@ namespace YesterdayConvoy
             if (ActiveMap != map) ActiveMap.gameObject.SetActive(false);
             ActiveBoard = board;
             map.gameObject.SetActive(true);
-            sunlight.color = board switch
+            var (color, intensity, direction) = board switch
             {
-                Board.Street => new Color(1f, .95f, .86f),
-                Board.Hall => new Color(1f, .91f, .77f),
-                Board.Ice => new Color(.83f, .92f, 1f),
-                Board.ElevatedInterchange or Board.Saltworks => new Color(1f, .96f, .89f),
-                Board.BasaltHeatExchange or Board.SubterraneanArchive => new Color(1f, .93f, .85f),
-                Board.StormSubstation or Board.NightFreight => new Color(.87f, .93f, 1f),
-                _ => canyonLight
+                Board.Street => (new Color(1f, .95f, .86f), .95f, StandardLightDirection),
+                Board.Hall => (new Color(1f, .91f, .77f), .88f, StandardLightDirection),
+                Board.Ice => (new Color(.83f, .92f, 1f), 1.03f, StandardLightDirection),
+                Board.ElevatedInterchange => (new Color(1f, .87f, .78f), .81f, new Vector3(.62f, -.93f, .28f)),
+                Board.Saltworks => (new Color(1f, .97f, .90f), .84f, new Vector3(-.42f, -.93f, .34f)),
+                Board.BasaltHeatExchange => (new Color(1f, .91f, .83f), .61f, new Vector3(-.36f, -.96f, .49f)),
+                Board.StormSubstation => (new Color(.91f, .97f, 1f), .60f, new Vector3(.12f, -1f, .24f)),
+                Board.SubterraneanArchive => (new Color(1f, .86f, .74f), .58f, new Vector3(.13f, -.94f, .54f)),
+                Board.NightFreight => (new Color(.80f, .89f, 1f), .52f, new Vector3(.27f, -.94f, .26f)),
+                _ => (canyonLight, canyonIntensity, Vector3.zero)
             };
-            sunlight.intensity = board switch
-            {
-                Board.Canyon => canyonIntensity,
-                Board.Hall => .88f,
-                Board.Ice => 1.03f,
-                _ => .95f
-            };
-            sunlight.transform.rotation = board == Board.Canyon ? canyonDirection :
-                Quaternion.LookRotation(new Vector3(.35f, -1f, .40f));
+            sunlight.color = color;
+            sunlight.intensity = intensity;
+            sunlight.transform.rotation = board == Board.Canyon ? canyonDirection : Quaternion.LookRotation(direction);
             return layout;
         }
     }

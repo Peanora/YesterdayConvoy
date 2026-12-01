@@ -24,6 +24,9 @@ Shader "YesterdayConvoy/FormationNativeSurface"
         _ConcreteAmbient ("Concrete neutral ambient", Float) = 0.70
         _ConcreteDirect ("Concrete neutral direct light", Float) = 0.32
         _ConcreteEdgeWear ("Concrete edge wear", Float) = 0.028
+        [HideInInspector] _PopulationPaintAtlas ("Population paint coverage", 2D) = "black" {}
+        [HideInInspector] _PopulationPaintRect ("Paint area (world XZ)", Vector) = (0,0,0,0)
+        [HideInInspector] _PopulationPaintPigment ("Paint pigment", Color) = (.69,.63,.54,1)
     }
     SubShader
     {
@@ -42,6 +45,7 @@ Shader "YesterdayConvoy/FormationNativeSurface"
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
+            #include "FormationPopulationPaint.cginc"
 
             sampler2D _MainTex, _BumpMap, _MetallicGlossMap, _EmissionMap, _NativeAmbient;
             samplerCUBE _NativeReflection;
@@ -108,6 +112,7 @@ Shader "YesterdayConvoy/FormationNativeSurface"
                         concrete *= 1.0-seam*0.16;
                         concrete += wear*_ConcreteEdgeWear*(0.45+0.55*grain.g);
                     }
+                    concrete = ApplyPopulationPaint(i.worldPos.xz, n.y, concrete);
                     UNITY_LIGHT_ATTENUATION(concreteAttenuation, i, i.worldPos);
                     float3 lightDirection = normalize(UnityWorldSpaceLightDir(i.worldPos));
                     // Keep the directional shadow but neutralise its colour cast for rough concrete.
@@ -121,7 +126,7 @@ Shader "YesterdayConvoy/FormationNativeSurface"
                 }
                 float4 texel = tex2D(_MainTex, i.uv);
                 if (_AlphaClip > 0.5) clip(texel.a - _Cutoff);
-                float3 albedo = texel.rgb * _Color.rgb;
+                float3 albedo = ApplyPopulationPaint(i.worldPos.xz, normalize(i.worldNormal).y, texel.rgb * _Color.rgb);
                 float3 tangentNormal = UnpackNormal(tex2D(_BumpMap, i.uv));
                 tangentNormal.xy *= _BumpScale;
                 tangentNormal.z = sqrt(saturate(1.0 - dot(tangentNormal.xy, tangentNormal.xy)));
