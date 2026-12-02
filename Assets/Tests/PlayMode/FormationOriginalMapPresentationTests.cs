@@ -56,8 +56,52 @@ namespace YesterdayConvoy.Tests
                 Assert.That(surfaces, Has.Length.EqualTo(FormationBattleModel.Width * FormationBattleModel.Height), board.ToString());
                 Assert.That(surfaces.All(surface => surface.sharedMaterials.All(material =>
                     material.mainTexture != null && material.shader.isSupported)), Is.True, $"{board} paving");
+                VerifyPrintedObstacles(board, map, surfaces);
                 if (!string.IsNullOrEmpty(captureDirectory))
                     SaveCameraFrame(controller.battleCamera, Path.Combine(captureDirectory, board + ".png"));
+            }
+        }
+
+        static void VerifyPrintedObstacles(FormationBattleMaps.Board board, FormationMapScene map,
+            MeshRenderer[] originalSurfaces)
+        {
+            int expected = board switch
+            {
+                FormationBattleMaps.Board.ElevatedInterchange or FormationBattleMaps.Board.SubterraneanArchive => 2,
+                FormationBattleMaps.Board.Saltworks => 4,
+                _ => 0
+            };
+            var root = map.terrain.transform.Find("Printed obstacles");
+            Assert.That(root == null ? 0 : root.childCount, Is.EqualTo(expected), board.ToString());
+            if (expected == 0)
+                return;
+
+            var regions = map.terrain.regions.OrderByDescending(region => region.height > 0)
+                .ThenByDescending(region => region.cells.y).ToArray();
+            Assert.That(regions, Has.Length.EqualTo(expected), board.ToString());
+            Assert.That(originalSurfaces.Count(surface => !surface.enabled),
+                Is.EqualTo(regions.Sum(region => region.cells.width * region.cells.height)), board.ToString());
+            for (int i = 0; i < regions.Length; i++)
+            {
+                var renderer = root.GetChild(i).GetComponent<MeshRenderer>();
+                var region = regions[i];
+                Assert.That(renderer.enabled && !renderer.forceRenderingOff && renderer.sharedMaterial.shader.isSupported,
+                    Is.True, $"{board} / {renderer.name}");
+                Assert.That(renderer.sharedMaterial.mainTexture, Is.Not.Null);
+                Assert.That(renderer.bounds.size.x, Is.EqualTo(region.cells.width).Within(.001f));
+                Assert.That(renderer.bounds.size.z, Is.EqualTo(region.cells.height).Within(.001f));
+                Assert.That(renderer.bounds.size.y, Is.EqualTo(Mathf.Abs(region.height)).Within(.001f));
+            }
+
+            if (board == FormationBattleMaps.Board.Saltworks)
+            {
+                var sediment = map.transform.Find("Surroundings/Piers over the salt wash")
+                    .GetComponentsInChildren<MeshRenderer>()
+                    .Where(renderer => renderer.name == "Foreground sediment undercut" &&
+                        renderer.bounds.max.x > 6f && renderer.bounds.min.x < 8f).ToArray();
+                Assert.That(sediment, Has.Length.EqualTo(2));
+                Assert.That(sediment.All(renderer => renderer.bounds.max.z <= -4f), Is.True,
+                    "The exterior sediment must stay clear of the front pit opening.");
             }
         }
 
