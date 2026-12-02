@@ -26,11 +26,8 @@ namespace YesterdayConvoy
         GUIStyle Text(int size,Color color,TextAnchor align=TextAnchor.MiddleLeft)=>ApprovedUi.Text(null,size,align,color,size>=22?650:400);
         static void Fill(Rect rect,Color color)=>ApprovedUi.Fill(rect,color);
         void Label(Rect rect,string text,int size=16,Color? color=null,TextAnchor align=TextAnchor.MiddleLeft)=>GUI.Label(rect,text,Text(size,color??White,align));
-        bool Button(Rect rect,string text,bool active=true,bool accent=false)
-        {
-            bool old=GUI.enabled;GUI.enabled=old&&active;
-            bool clicked=approvedShop.LoopButton(rect,text,accent);GUI.enabled=old;return clicked;
-        }
+        bool Button(Rect rect,string text,bool active=true,bool accent=false) =>
+            FormationPrint.Action(rect, text, active, accent);
         public static Rect RosterRect(int slot)=>FormationLineupRect(slot);
         void OnGUI()
         {
@@ -184,8 +181,8 @@ namespace YesterdayConvoy
             bool combat = CombatViewActive;
             string state = combat ? (Model.Paused ? "已暂停" : "实时统计") : "本场结算";
             Vector2? panelPosition = combat ? new Vector2(ApprovedUi.RecruitList.x, 72) : null;
-            ApprovedShopWidgets.DrawRanking(rows, rows.Sum(row => row.Damage), state, ApprovedUi.Font(null),
-                ref formationRankingScroll, ref formationRankingScrollbar, panelPosition, showCaption: false);
+            ApprovedShopWidgets.DrawPrintedRanking(rows, rows.Sum(row => row.Damage), state, ApprovedUi.Font(null),
+                ref formationRankingScroll, ref formationRankingScrollbar, panelPosition);
         }
 
         internal ApprovedShopWidgets.RankingRow[] FormationDamageRankingRows()
@@ -250,7 +247,7 @@ namespace YesterdayConvoy
         {
             bool operations = Ready && Campaign != null && !CombatViewActive;
             var toggle=operations?OperationsMenuRect:new Rect(1222,CombatViewActive?12:8,42,CombatViewActive?36:42);
-            if(operations?OperationsButton(toggle,"菜单",formationMenuOpen):Button(toggle,"菜单"))
+            if(operations?PrintedOperationsButton(toggle,"菜单",formationMenuOpen):Button(toggle,"菜单"))
             {
                 if(formationMenuOpen)CloseFormationMenu();
                 else
@@ -274,8 +271,9 @@ namespace YesterdayConvoy
             bool preparation = operations && Model.Phase == FormationPhase.Preparation && !CampaignInteractionBlocked;
             bool history = operations && Campaign.BallRewards.Count > 0;
             r.height=420+(preparation?37:0)+(history?37:0);
-            Fill(r,ApprovedUi.Paper);ApprovedUi.Border(r,ApprovedUi.Rule);
-            GUI.Label(new Rect(r.x+12,r.y+9,r.width-60,27),"系统菜单",approvedShop.LoopText(19,TextAnchor.MiddleLeft,null,700));
+            FormationPrint.Panel(r);
+            FormationPrint.Text(new Rect(r.x+12,r.y+9,r.width-60,27),"系统菜单",19,FormationPrint.Ink,true);
+            FormationPrint.RuleLine(r.x+12,r.y+38,r.width-24);
             if(Button(new Rect(r.xMax-36,r.y+9,24,24),"×"))CloseFormationMenu();
             if(Button(new Rect(r.x+12,r.y+44,r.width-24,30),soundEnabled?"关闭音效":"开启音效"))soundEnabled=!soundEnabled;
             if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试当前关卡":"重新开始本次挑战")){ResetDemo();return;}
@@ -305,13 +303,24 @@ namespace YesterdayConvoy
             var r = CampaignWindow("地图试玩", "使用 1-4 的守军与无限金币。换图或重试时保留当前试玩阵容、装备和站位。", false);
             if (Button(new Rect(r.xMax - 57, r.y + 15, 38, 30), "×")) { CloseFormationMenu(); return; }
             var boards = (FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board));
+            var thumbnails = FormationPrint.Asset("board-index");
             for (int i = 0; i < boards.Length; i++)
             {
                 var board = boards[i];
                 var button = new Rect(r.x + 24 + i % 2 * 444, r.y + 94 + i / 2 * 56, 416, 42);
                 bool current = Campaign?.IsMapTrial == true && Campaign.CurrentBoard == board;
-                if (Button(button, FormationBattleMaps.DisplayName(board), true, current))
-                { SelectMapPractice(board); return; }
+                bool clicked = Button(button, string.Empty, true, current);
+                if (Event.current.type == EventType.Repaint && thumbnails != null && (int)board < 10)
+                {
+                    int index = (int)board;
+                    var uv = new Rect(index % 2 * .5f, (4 - index / 2) * .2f, .5f, .2f);
+                    GUI.DrawTextureWithTexCoords(new Rect(button.x+4,button.y+4,102,34), thumbnails, uv);
+                }
+                var ink = current ? FormationPrint.PanelPaper : FormationPrint.Ink;
+                FormationPrint.Text(new Rect(button.x+120,button.y,button.width-154,button.height),
+                    FormationBattleMaps.DisplayName(board),16,ink,true);
+                FormationPrint.Text(new Rect(button.xMax-29,button.y,20,button.height),"›",18,ink,true,TextAnchor.MiddleCenter);
+                if (clicked) { SelectMapPractice(board); return; }
             }
         }
 
@@ -367,8 +376,9 @@ namespace YesterdayConvoy
                 bool clicked=Button(card,string.Empty,true,current);
                 string subtitle=trial.Id==FormationSynergyTrial.RiftbeastLinkId ? "四星 · 12 层 · 6 连击 ＋ 2 同频" :
                     trial.IsRiftbeastTrial ? "四星 · 单人上阵 · 0 层" : "人数档位  "+string.Join(" / ",trial.Trait.Levels);
-                CampaignLabel(new Rect(card.x+12,card.y+5,card.width-24,19),trial.Title,15,true);
-                CampaignLabel(new Rect(card.x+12,card.y+29,card.width-24,19),subtitle,11);
+                var ink = current ? FormationPrint.PanelPaper : FormationPrint.Ink;
+                FormationPrint.Text(new Rect(card.x+12,card.y+5,card.width-24,19),trial.Title,15,ink,true);
+                FormationPrint.Text(new Rect(card.x+12,card.y+29,card.width-24,19),subtitle,11,ink);
                 if(clicked){SelectSynergyTrial(trial.Id);return;}
                 i++;
             }

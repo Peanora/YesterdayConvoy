@@ -274,12 +274,12 @@ namespace YesterdayConvoy
             GUI.BeginGroup(panel);
             try
             {
-                Fill(new Rect(0, offset, panel.width, panel.height), new Color(.10f, .15f, .19f, .94f));
-                Fill(new Rect(0, offset, panel.width, MarketHeaderHeight - 4), ApprovedUi.Paper);
-                EconomyLabel(new Rect(10, offset, 80, MarketHeaderHeight - 4), "招募商店", 14, ApprovedUi.Ink, true);
-                EconomyLabel(new Rect(99, offset, Mathf.Min(520,panel.width-200), MarketHeaderHeight - 4), Campaign!=null&&(Campaign.Economy.Count("远见")>0||Campaign.Economy.Count("奇迹")>0)?Campaign.Economy.Summary:"点击卡牌购买", 10, ApprovedUi.Muted);
+                FormationPrint.Panel(new Rect(0, offset, panel.width, panel.height));
+                FormationPrint.Text(new Rect(10, offset, 85, MarketHeaderHeight - 4), "招募商店", 17, FormationPrint.Ink, true);
+                EconomyLabel(new Rect(99, offset, Mathf.Min(520,panel.width-200), MarketHeaderHeight - 4), Campaign!=null&&(Campaign.Economy.Count("远见")>0||Campaign.Economy.Count("奇迹")>0)?Campaign.Economy.Summary:"点击卡牌购买", 11, FormationPrint.Muted);
+                FormationPrint.RuleLine(10, offset + MarketHeaderHeight - 4, panel.width - 20);
                 if (EconomyButton(new Rect(panel.width - 96, offset + 4, 86, 20),
-                    "收起  Esc", "关闭招募商店", ApprovedUi.Paper, ApprovedUi.Ink, 11))
+                    "收起  Esc", "关闭招募商店", FormationPreparationPalette.PaperInset, FormationPrint.Blue, 11))
                     SetMarketVisible(false);
 
                 if (Event.current.type == EventType.Repaint)
@@ -300,12 +300,13 @@ namespace YesterdayConvoy
                 bool trayEnabled = GUI.enabled;
                 GUI.enabled = trayEnabled && CanTrade && !Shop.Locked &&
                     (Shop.UnlimitedGold || Shop.FreeRefreshes > 0 || Shop.CanAfford(Shop.RefreshPrice));
-                if (EconomyButton(control, refresh, "返还未购买商品，再按当前牌库刷新", ApprovedUi.Gold, ApprovedUi.Ink, 12))
+                if (EconomyButton(control, refresh, "返还未购买商品，再按当前牌库刷新", FormationPrint.Red, FormationPreparationPalette.PaperLight, 13))
                     RefreshMarket();
                 control.y += 35;
                 GUI.enabled = trayEnabled && CanTrade;
                 if (EconomyButton(control, Shop.Locked ? "已锁定 / 解锁" : "锁定商店", "锁定后过节点不自动刷新商店",
-                    Shop.Locked ? ApprovedUi.Gold : ApprovedUi.Paper, ApprovedUi.Ink, 12))
+                    Shop.Locked ? FormationPrint.Blue : FormationPreparationPalette.PaperInset,
+                    Shop.Locked ? FormationPreparationPalette.PaperLight : FormationPrint.Blue, 12))
                     Session.SetLocked(!Shop.Locked);
                 GUI.enabled = trayEnabled;
                 DrawFormationRecruitmentOdds(new Rect(0, offset + MarketHeaderHeight + MarketCardHeight,
@@ -321,19 +322,20 @@ namespace YesterdayConvoy
         void DrawFormationRecruitmentOdds(Rect bounds)
         {
             bool hovered = GUI.enabled && bounds.Contains(Event.current.mousePosition);
-            Fill(bounds, hovered ? FormationPreparationPalette.Hover : FormationPreparationPalette.Recess);
+            Fill(bounds, hovered ? FormationPreparationPalette.ScoutFace : FormationPrint.Blue);
+            FormationPrint.RuleLine(bounds.x, bounds.y, bounds.width);
             EconomyLabel(new Rect(bounds.x + 10, bounds.y, 130, bounds.height), $"{Shop.Level}级招募概率", 12,
-                FormationPreparationPalette.Text, true);
+                FormationPreparationPalette.PaperLight, true);
             float step = (bounds.width - 240) / 5;
             var probabilities = ShopProbabilityUi.FirstDraw(Shop, Shop.Level);
             for (int i = 0; i < probabilities.Length; i++)
             {
-                var shade = Color.Lerp(ApprovedUi.Tier(i + 1), Color.white, .58f);
+                Color shade = probabilities[i] > 0 ? FormationPreparationPalette.PaperLight : new Color32(206,209,205,255);
                 var column = new Rect(bounds.x + 130 + step * i, bounds.y, step, bounds.height);
                 EconomyLabel(column, $"{i + 1}费   {probabilities[i]:0.#}%", 12, shade, true, TextAnchor.MiddleCenter);
             }
             EconomyLabel(new Rect(bounds.xMax - 94, bounds.y, 83, bounds.height), "详情 ›", 12,
-                FormationPreparationPalette.Text, true, TextAnchor.MiddleRight);
+                FormationPreparationPalette.PaperLight, true, TextAnchor.MiddleRight);
             if (TraitHit(bounds, "查看各等级招募概率及当前库存影响")) OpenFormationOdds();
         }
 
@@ -342,9 +344,9 @@ namespace YesterdayConvoy
             string id = Shop.Offers[slot];
             if (id == null)
             {
-                Fill(card, new Color(.52f, .60f, .65f, .50f));
-                ApprovedUi.Border(card, new Color(.78f, .84f, .88f, .55f));
-                EconomyLabel(card, "空缺", 12, EconomyMuted, false, TextAnchor.MiddleCenter);
+                Fill(card, FormationPreparationPalette.PaperInset);
+                ApprovedUi.Border(card, FormationPrint.Rule);
+                EconomyLabel(card, "空缺", 12, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
                 return;
             }
 
@@ -362,28 +364,34 @@ namespace YesterdayConvoy
                     new Rect(0, 0, finish.width / 14, finish.height * 1.2f / 14));
             }
             DrawFormationPortrait(new Rect(card.x + card.width * .34f, card.y + 5, card.width * .64f, 108), id);
-            Fill(new Rect(card.x, card.y + 73, card.width, card.height - 73), new Color(.09f, .15f, .20f, .91f));
-            if (!affordable || !preview.Success)
+            Fill(new Rect(card.x, card.y + 73, card.width, card.height - 73), FormationPrint.Blue);
+            FormationPrint.RuleLine(card.x, card.y + 73, card.width);
+            bool unavailable = !affordable || !preview.Success;
+            if (unavailable)
                 Fill(card, new Color(.16f, .16f, .16f, .60f));
             bool pressed = hovered && pressedFormationOffer == slot;
             if (hovered && upgrade == 0) ApprovedUi.Border(card, EconomyIce, pressed ? 2 : 1);
             DrawFormationCoin(new Rect(card.x + 11, card.y + 12, 13, 13));
-            EconomyLabel(new Rect(card.x + 29, card.y + 5, 36, 26), Shop.Price(id).ToString(), 23, EconomyInk, true);
+            var price = Shop.Price(id).ToString();
+            var priceRect = new Rect(card.x + 29, card.y + 5, 36, 26);
+            EconomyLabel(new Rect(priceRect.x + 1, priceRect.y + 1, priceRect.width, priceRect.height),
+                price, 23, unavailable ? FormationPrint.Ink : FormationPreparationPalette.PaperLight, true);
+            EconomyLabel(priceRect, price, 23, unavailable ? FormationPreparationPalette.PaperLight : FormationPreparationPalette.CardPriceInk, true);
 
             var status = new Rect(card.xMax - 65, card.y + 6, 59, 17);
-            if (!affordable || !preview.Success)
+            if (unavailable)
             {
                 Fill(status, EconomyPanel);
                 EconomyLabel(status, !preview.Success ? "备战已满" : "金币不足", 10, EconomyMuted, true, TextAnchor.MiddleCenter);
             }
 
-            EconomyLabel(new Rect(card.x + 10, card.y + 74, card.width - 20, 22), role.Name,
-                role.Name.Length > 9 ? 12 : 14, EconomyInk, true);
+            FormationPrint.Text(new Rect(card.x + 10, card.y + 74, card.width - 20, 22), role.Name,
+                role.Name.Length > 9 ? 12 : 15, FormationPreparationPalette.PaperLight, true);
 
             var definition = FormationCampaignRules.Find(id);
             string tags = definition == null ? "" : string.Join(" / ", definition.Factions.Concat(definition.Styles).OrderByDescending(FormationEconomyV09.IsTrait).Take(3));
             EconomyLabel(new Rect(card.x + 10, card.yMax - 24, card.width - 20, 19), tags,
-                tags.Length > 9 ? 9 : 10, EconomyMuted);
+                tags.Length > 9 ? 9 : 10, FormationPreparationPalette.PaperInset);
             DrawFormationGuideShopMark(card, id);
             if (upgrade > 0) DrawFormationOfferUpgrade(card, upgrade, pressed);
         }
@@ -485,18 +493,19 @@ namespace YesterdayConvoy
             overflowPage = Mathf.Min(overflowPage, OverflowPages - 1);
             if (OverflowCount == 0) return;
             var panel = FormationOverflowPanel;
+            FormationPrint.Panel(panel);
             EconomyLabel(new Rect(panel.x + 7, panel.y + 2, 164, 19),
                 $"备战溢出  {OverflowCount}", 12,
-                GroundRewardOverflowWarning ? FormationPreparationPalette.RustEdge : FormationPreparationPalette.Text, true);
+                GroundRewardOverflowWarning ? FormationPrint.Red : FormationPrint.Blue, true);
             if (OverflowPages > 1)
             {
                 if (EconomyButton(new Rect(panel.xMax - 78, panel.y + 3, 19, 17), "‹", "上一页",
-                    FormationPreparationPalette.Surface, FormationPreparationPalette.Text))
+                    FormationPreparationPalette.PaperInset, FormationPrint.Blue))
                     overflowPage = Mathf.Max(0, overflowPage - 1);
                 EconomyLabel(new Rect(panel.xMax - 55, panel.y + 2, 30, 19), $"{overflowPage + 1}/{OverflowPages}",
-                    10, FormationPreparationPalette.Text, false, TextAnchor.MiddleCenter);
+                    10, FormationPrint.Ink, false, TextAnchor.MiddleCenter);
                 if (EconomyButton(new Rect(panel.xMax - 23, panel.y + 3, 19, 17), "›", "下一页",
-                    FormationPreparationPalette.Surface, FormationPreparationPalette.Text))
+                    FormationPreparationPalette.PaperInset, FormationPrint.Blue))
                     overflowPage = Mathf.Min(OverflowPages - 1, overflowPage + 1);
             }
             var first = OverflowFirst;
@@ -507,21 +516,24 @@ namespace YesterdayConvoy
                 if (piece == null) continue;
                 var rect = FormationOverflowRect(index);
                 var definition = Shop.Definition(piece.Id);
-                var surface = rewardOverflowRecruits.Contains(instance) ? FormationPreparationPalette.Rust : FormationPreparationPalette.Surface;
-                Fill(rect, Color.Lerp(surface, FormationFeeColor(definition.Cost), .35f));
+                var surface = rewardOverflowRecruits.Contains(instance) ? FormationPreparationPalette.PaperInset : FormationPreparationPalette.PaperLight;
+                Fill(rect, Color.Lerp(surface, FormationFeeColor(definition.Cost), .27f));
                 if (!(pointerHeld && instance == shopDragInstance && DragPreviewVisible))
                     DrawFormationPortrait(new Rect(rect.x + 1, rect.y + 1, rect.width - 2, 46), piece.Id);
-                if (selectedPiece == instance) ApprovedUi.Border(rect, EconomyIce);
-                EconomyLabel(new Rect(rect.x + 3, rect.y, 10, 13), definition.Cost.ToString(), 10, EconomyInk, true);
+                if (selectedPiece == instance) ApprovedUi.Border(rect, FormationPrint.Red);
+                EconomyLabel(new Rect(rect.x + 3, rect.y, 10, 13), definition.Cost.ToString(), 10, FormationPreparationPalette.CardPriceInk, true);
                 approvedShop.DrawShopStars(new Rect(rect.xMax - 4 - piece.Star * 8, rect.y + 2, piece.Star * 8, 8),
                     piece.Star, new Color(1,.94f,.72f));
-                Fill(new Rect(rect.x + 1, rect.yMax - 14, rect.width - 2, 13), FormationPreparationPalette.Recess);
+                Fill(new Rect(rect.x + 1, rect.yMax - 14, rect.width - 2, 13), FormationPrint.Blue);
                 EconomyLabel(new Rect(rect.x + 2, rect.yMax - 14, rect.width - 4, 13), definition.Name,
                     definition.Name.Length > 6 ? 8 : 10, EconomyInk, false, TextAnchor.MiddleCenter);
             }
         }
         void DrawFormationPreparation()
         {
+            var bench = FormationBenchRect;
+            var rail = Rect.MinMaxRect(bench.xMin, bench.yMin, FormationCoinRect.xMax, bench.yMax);
+            FormationPrint.Panel(rail);
             approvedShop.DrawShopBench(approvedShop.LoopText(12,TextAnchor.MiddleCenter));
             if (Model.Phase == FormationPhase.Preparation) DrawFormationOverflow();
             if (Campaign != null && Model.Phase == FormationPhase.Preparation)
@@ -540,18 +552,25 @@ namespace YesterdayConvoy
             var start = FormationStartRect;
             bool overflowBlocked = OverflowCount > 0;
             GUI.enabled = GUI.enabled && openingGroundBall == null && !overflowBlocked;
-            if (EconomyButton(start, overflowBlocked ? "先处理溢出" : RosterArtReady ? "开始进攻  ›" : "准备动作…",
-                overflowBlocked ? "上阵或出售角色，清空溢出区后开战" :
-                "锁定本场阵容并发起进攻", FormationPreparationPalette.Rust, FormationPreparationPalette.Text, 15))
+            bool hovered = GUI.enabled && start.Contains(Event.current.mousePosition);
+            Fill(start, GUI.enabled ? (hovered ? FormationPrint.Blue : FormationPrint.Red) : FormationPrint.Muted);
+            ApprovedUi.Border(new Rect(start.x + 3, start.y + 3, start.width - 6, start.height - 6), FormationPrint.Rule);
+            var stamp = new Rect(start.x + 7, start.y + 12, 24, 24);
+            Fill(stamp, FormationPreparationPalette.PaperInset);
+            FormationPrint.Image(stamp, "ink-start");
+            FormationPrint.Text(new Rect(start.x + 35, start.y, start.width - 39, start.height),
+                overflowBlocked ? "先处理溢出" : RosterArtReady ? "开始进攻 ›" : "准备动作…", 15,
+                FormationPreparationPalette.PaperLight, true, TextAnchor.MiddleCenter);
+            if (GUI.Button(start, new GUIContent(string.Empty, overflowBlocked ? "上阵或出售角色，清空溢出区后开战" :
+                "锁定本场阵容并发起进攻"), GUIStyle.none))
                 StartFormationBattleOpening();
-            Fill(new Rect(start.x, start.y, 3, start.height), GUI.enabled ? FormationPreparationPalette.RustEdge : FormationPreparationPalette.Line);
             GUI.enabled=enabled;
         }
         void DrawFormationDropTarget()
         {
             if(!pointerHeld||shopDragInstance<=0||Vector2.Distance(formationShopPointer,pointerStart)<=6||
                 !FindFormationReserveSeat(formationShopPointer,out int seat))return;
-            ApprovedUi.Border(FormationReserveRect(seat),new Color(.86f,.83f,.72f,.8f),1);
+            ApprovedUi.Border(FormationReserveRect(seat),FormationPrint.Blue,2);
         }
         void DrawFormationSaleTargets()
         {
@@ -560,17 +579,17 @@ namespace YesterdayConvoy
             foreach(var rect in new[]{FormationSellLeft,FormationSellRight})
             {
                 bool hit=rect.Contains(formationShopPointer);
-                var ink=hit?new Color(.46f,.32f,.21f):new Color(.28f,.38f,.46f);
-                Fill(rect,hit?new Color(.92f,.86f,.79f,.97f):new Color(.85f,.89f,.91f,.95f));
-                ApprovedUi.Border(rect,hit?new Color(.71f,.54f,.34f):ApprovedUi.Rule,hit?2:1);
+                var ink=hit?FormationPrint.Red:FormationPrint.Blue;
+                FormationPrint.Panel(rect);
+                if(hit)ApprovedUi.Border(rect,FormationPrint.Red,2);
                 float y=rect.center.y-88;
                 GUI.Label(new Rect(rect.x+7,y,rect.width-14,30),"出售",approvedShop.LoopText(20,TextAnchor.MiddleCenter,ink,600));
                 GUI.Label(new Rect(rect.x+7,y+39,rect.width-14,24),"松开出售",approvedShop.LoopText(14,TextAnchor.MiddleCenter,ink,600));
                 GUI.Label(new Rect(rect.x+7,y+68,rect.width-14,22),quote.Message,approvedShop.LoopText(quote.Message.Length>6?9:11,TextAnchor.MiddleCenter,ink,500));
-                GUI.Label(new Rect(rect.x+7,y+94,rect.width-14,18),quote.FinalStar+"星",approvedShop.LoopText(10,TextAnchor.MiddleCenter,ApprovedUi.Muted));
-                GUI.Label(new Rect(rect.x+7,y+119,rect.width-14,40),"+"+quote.Value,approvedShop.LoopText(28,TextAnchor.MiddleCenter,new Color(.56f,.43f,.23f),700));
-                GUI.Label(new Rect(rect.x+7,y+159,rect.width-14,18),"金币",approvedShop.LoopText(10,TextAnchor.MiddleCenter,new Color(.56f,.43f,.23f)));
-                GUI.Label(new Rect(rect.x+7,y+194,rect.width-14,18),"拖回或Esc取消",approvedShop.LoopText(9,TextAnchor.MiddleCenter,ApprovedUi.Muted));
+                GUI.Label(new Rect(rect.x+7,y+94,rect.width-14,18),quote.FinalStar+"星",approvedShop.LoopText(10,TextAnchor.MiddleCenter,FormationPrint.Muted));
+                GUI.Label(new Rect(rect.x+7,y+119,rect.width-14,40),"+"+quote.Value,approvedShop.LoopText(28,TextAnchor.MiddleCenter,FormationPrint.Red,700));
+                GUI.Label(new Rect(rect.x+7,y+159,rect.width-14,18),"金币",approvedShop.LoopText(10,TextAnchor.MiddleCenter,FormationPrint.Muted));
+                GUI.Label(new Rect(rect.x+7,y+194,rect.width-14,18),"拖回或Esc取消",approvedShop.LoopText(9,TextAnchor.MiddleCenter,FormationPrint.Muted));
             }
         }
     }

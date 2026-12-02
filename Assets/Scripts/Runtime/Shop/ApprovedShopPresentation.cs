@@ -206,18 +206,19 @@ namespace YesterdayConvoy
             {
                 bool overflow=host.ReserveOverflow?.Invoke()??false;
                 var deck=host.ReserveDeck?.Invoke()??new Rect(184,627,950,73);
-                Fill(deck,overflow?FormationPreparationPalette.Rust:FormationPreparationPalette.Recess);
-                ShopBorder(deck,overflow?FormationPreparationPalette.RustEdge:FormationPreparationPalette.Edge);
                 for(int slot=0;slot<10;slot++)
                 {
                     var pad=host.ReserveSlot?.Invoke(slot)??ApprovedUi.ReserveSlot(slot);
-                    Fill(pad,overflow?Color.Lerp(FormationPreparationPalette.Surface,FormationPreparationPalette.Rust,.45f):FormationPreparationPalette.Surface);
-                    ShopBorder(pad,overflow?FormationPreparationPalette.RustEdge:FormationPreparationPalette.Line);
+                    Fill(pad,FormationPreparationPalette.PaperLight);
+                    ShopBorder(pad,overflow?FormationPrint.Red:FormationPrint.Rule);
+                    Fill(new Rect(pad.x+5,pad.y+5,8,1),FormationPreparationPalette.PaperInset);
+                    Fill(new Rect(pad.x+5,pad.y+5,1,5),FormationPreparationPalette.PaperInset);
+                    FormationPrint.Text(new Rect(pad.x+7,pad.yMax-22,29,19),(slot+1).ToString("00"),11,FormationPrint.Muted);
                 }
                 string reserveText=$"备战席 {Mathf.Min(reserve, ShopSeatLayout.ReserveCapacity)}/{ShopSeatLayout.ReserveCapacity}";
-                GUI.Label(new Rect(deck.x+7,deck.y+1,135,15),reserveText,LoopText(10,TextAnchor.MiddleLeft,FormationPreparationPalette.Text,600));
+                FormationPrint.Text(new Rect(deck.x+7,deck.y+1,135,15),reserveText,11,overflow?FormationPrint.Red:FormationPrint.Blue,true);
                 GUI.Label(new Rect(deck.xMax-139,deck.y+1,132,15),$"已上阵 {shop.Bench.Count(p=>host.InLineup(p.Instance))}/{shop.PopulationCap}",
-                    LoopText(10,TextAnchor.MiddleRight,FormationPreparationPalette.Muted,600));
+                    LoopText(11,TextAnchor.MiddleRight,FormationPrint.Blue,600));
             }
             else
             {
@@ -236,8 +237,8 @@ namespace YesterdayConvoy
                 if(singleReserve)
                 {
                     Color tier=host.ReserveFee?.Invoke(cost)??ApprovedUi.Tier(cost);
-                    Fill(r,Color.Lerp(FormationPreparationPalette.Surface,tier,.57f));
-                    ShopBorder(r,Color.Lerp(FormationPreparationPalette.Line,tier,.70f));
+                    Fill(r,Color.Lerp(FormationPreparationPalette.PaperLight,tier,.30f));
+                    ShopBorder(r,Color.Lerp(FormationPrint.Rule,tier,.55f));
                 }
                 else DrawLoopCostBackground(r,cost);
                 Fill(new Rect(r.x+15,r.y+51,r.width-30,5),new Color(.04f,.09f,.13f,.31f));
@@ -247,16 +248,17 @@ namespace YesterdayConvoy
             for(int i=0;i<shop.Bench.Count;i++)
             {
                 var p=shop.Bench[i];var r=ShopPieceRect(i);if(r.width<=0||r.height<=0)continue;
-                int cost=shop.Definition(p.Id).Cost;Fill(new Rect(r.x+3,r.y+2,15,15),new Color(.12f,.23f,.32f,.9f));
-                GUI.Label(new Rect(r.x+3,r.y+1,15,16),cost.ToString(),ApprovedUi.Text(host.Font(),12,TextAnchor.MiddleCenter,Color.white,700));
+                int cost=shop.Definition(p.Id).Cost;
+                if(!singleReserve)Fill(new Rect(r.x+3,r.y+2,15,15),new Color(.12f,.23f,.32f,.9f));
+                GUI.Label(new Rect(r.x+3,r.y+1,15,16),cost.ToString(),ApprovedUi.Text(host.Font(),12,TextAnchor.MiddleCenter,singleReserve?FormationPrint.Ink:Color.white,700));
                 int star=ShopDisplayedStar(p);DrawShopStars(new Rect(r.xMax-8-star*12,r.y+2,star*12,12),star,new Color(1,.94f,.72f));
                 var footer=new Rect(r.x,r.y+55,r.width,singleReserve?14:16);
                 Color fee=singleReserve?(host.ReserveFee?.Invoke(cost)??ApprovedUi.Tier(cost)):ApprovedUi.Tier(cost);
-                Fill(footer,Color.Lerp(fee,Color.black,singleReserve?.31f:.30f));
+                Fill(footer,singleReserve?Color.Lerp(FormationPrint.Blue,fee,.18f):Color.Lerp(fee,Color.black,.30f));
                 footer.x+=1;footer.width-=2;
                 string name=shop.Definition(p.Id).Name;
                 GUI.Label(footer,name,ApprovedUi.Text(host.Font(),name.Length>8&&singleReserve?10:11,TextAnchor.MiddleCenter,Color.white,600));
-                if(singleReserve&&host.ReserveSelection?.Invoke(p.Instance)==true)ShopBorder(r,new Color32(167,217,255,255),1.5f);
+                if(singleReserve&&host.ReserveSelection?.Invoke(p.Instance)==true)ShopBorder(r,FormationPrint.Red,2);
             }
             host.DrawDropTarget?.Invoke();
         }

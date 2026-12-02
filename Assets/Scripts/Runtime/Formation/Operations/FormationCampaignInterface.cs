@@ -20,7 +20,7 @@ namespace YesterdayConvoy
 
         GUIStyle CampaignText(int size=13,bool bold=false,TextAnchor align=TextAnchor.UpperLeft)
         {
-            var style=new GUIStyle(approvedShop.LoopText(size,align,null,bold?650:400));
+            var style=new GUIStyle(approvedShop.LoopText(size,align,FormationPrint.Ink,bold?650:400));
             style.wordWrap=true;style.clipping=TextClipping.Clip;return style;
         }
         void CampaignLabel(Rect rect,string value,int size=13,bool bold=false)=>GUI.Label(rect,value??"",CampaignText(size,bold));
@@ -163,9 +163,11 @@ namespace YesterdayConvoy
         Rect CampaignWindow(string title,string subtitle,bool close=true)
         {
             Fill(new Rect(0,64,1280,650),new Color(.04f,.07f,.10f,.65f));
-            var r=CampaignWindowRect;Fill(r,ApprovedUi.Paper);ApprovedUi.Border(r,ApprovedUi.Rule,1);
-            CampaignLabel(new Rect(r.x+22,r.y+18,r.width-90,30),title,23,true);
-            CampaignLabel(new Rect(r.x+22,r.y+52,r.width-48,37),subtitle,12);
+            var r=CampaignWindowRect;
+            FormationPrint.Panel(r);
+            Fill(new Rect(r.x+1,r.y+1,r.width-2,3),FormationPrint.Blue);
+            FormationPrint.Text(new Rect(r.x+22,r.y+18,r.width-90,30),title,24,FormationPrint.Ink,true);
+            FormationPrint.Text(new Rect(r.x+22,r.y+49,r.width-48,32),subtitle,13,FormationPrint.Muted,false,TextAnchor.MiddleLeft,true);
             if(close&&Button(new Rect(r.xMax-57,r.y+15,38,30),"×"))CloseCampaignPanels();
             return r;
         }
@@ -175,15 +177,18 @@ namespace YesterdayConvoy
             if (Campaign.DifficultyResult is { } result)
             {
                 string grade = result.Won ? $"评级 {result.Grade}" : "本局未通关";
-                CampaignLabel(new Rect(r.x+25,r.y+110,r.width-50,49),
-                    $"难度 {result.Difficulty:00}   ·   {grade}   ·   队伍生命 {result.SquadHP}/100", 24, true);
+                FormationPrint.RuleLine(r.x+25,r.y+95,r.width-50);
+                FormationPrint.Text(new Rect(r.x+25,r.y+110,131,49),$"难度 {result.Difficulty:00}",25,FormationPrint.Ink,true);
+                FormationPrint.Text(new Rect(r.x+170,r.y+110,180,49),grade,25,FormationPrint.Red,true);
+                FormationPrint.Text(new Rect(r.x+354,r.y+110,r.width-379,49),$"队伍生命 {result.SquadHP}/100",25,FormationPrint.Blue,true);
                 string reward = $"本次获得 {result.PointsAwarded} 点属性点";
                 if (result.UnlockedDifficulty is int unlocked) reward += $"   ·   已解锁难度 {unlocked:00}";
-                CampaignLabel(new Rect(r.x+25,r.y+174,r.width-50,37), reward, 19, true);
+                FormationPrint.Text(new Rect(r.x+25,r.y+174,r.width-50,37),reward,19,FormationPrint.Blue,true);
                 CampaignLabel(new Rect(r.x+25,r.y+234,r.width-50,77), result.Tags.Count == 0 ? "本局无负面标签" :
                     "本局标签    " + string.Join("、", result.Tags.Select(tag => tag.Name)), 16);
                 int next = result.Difficulty + 1;
                 bool canAdvance = result.Won && FormationProgress.CanPlay(next);
+                FormationPrint.RuleLine(r.x+25,r.yMax-103,r.width-50);
                 if (Button(new Rect(r.x + 25, r.yMax - 80, 204, 45), "返回开始页"))
                 { OpenFormationStart(canAdvance ? next : result.Difficulty); return; }
                 if (Button(new Rect(r.xMax - 255, r.yMax - 80, 230, 45),
@@ -208,7 +213,7 @@ namespace YesterdayConvoy
                     $"狂躁切割 {stats.SkillCasts} 次  ·  连击补击 {stats.ComboTriggers} 次  ·  重斩 {stats.HeavyStrikes} 次";
             }
             bool showProgress=!string.IsNullOrEmpty(progress);
-            var r=new Rect(350,198,580,showProgress?270:234);Fill(r,ApprovedUi.Paper);ApprovedUi.Border(r,ApprovedUi.Rule,2);
+            var r=new Rect(350,198,580,showProgress?270:234);FormationPrint.Panel(r);
             string outcome=riftbeastTrial?"测伤完成":Model.Phase==FormationPhase.Won?"蓝门突破":"本关失利";
             string title=Campaign.GuardTrialArt is { } guardArt ? FormationCampaignRules.DefenderByArtId(guardArt).Name :
                 Campaign.IsMapTrial ? FormationBattleMaps.DisplayName(Campaign.CurrentBoard) :
@@ -235,7 +240,8 @@ namespace YesterdayConvoy
             for(int i=0;i<inventory.Length;i++)
             {
                 var item=inventory[i];var row=new Rect(0,i*48,396,43);
-                Fill(row,campaignSelectedItem==item.Instance||campaignCombineItem==item.Instance?new Color(.81f,.87f,.87f):new Color(.91f,.92f,.91f));
+                Fill(row,campaignSelectedItem==item.Instance||campaignCombineItem==item.Instance?FormationPrint.Paper:FormationPrint.PanelPaper);
+                ApprovedUi.Border(row,FormationPrint.Hairline);
                 DrawSupplyItem(new Rect(6,row.y+3,36,36),item.Key);
                 CampaignLabel(new Rect(51,row.y+10,223,29),item.Name,13,true);
                 if(Button(new Rect(280,row.y+6,107,30),campaignSelectedItem==item.Instance?"已选第一件":"选择"))
@@ -260,7 +266,8 @@ namespace YesterdayConvoy
             for(int i=0;i<units.Length;i++)
             {
                 var piece=units[i];var equipment=Campaign.Equipment(piece.Instance).ToArray();var row=new Rect(0,i*77,421,71);
-                Fill(row,campaignSelectedPiece==piece.Instance?new Color(.81f,.87f,.87f):new Color(.91f,.92f,.91f));
+                Fill(row,campaignSelectedPiece==piece.Instance?FormationPrint.Paper:FormationPrint.PanelPaper);
+                ApprovedUi.Border(row,FormationPrint.Hairline);
                 CampaignLabel(new Rect(8,row.y+5,225,24),Shop.Definition(piece.Id).Name+" "+new string('★',piece.Star)+(Session.Seats.InLineup(piece.Instance)?" · 上阵":" · 备战"),12,true);
                 var chosen=inventory.FirstOrDefault(x=>x.Instance==campaignSelectedItem);
                 string action=chosen?.Key==FormationCampaignRun.CopierKey?"复制1张":chosen?.Key==FormationCampaignRun.RemoverKey?"卸下全部装备":"装备所选物品";
@@ -406,16 +413,30 @@ namespace YesterdayConvoy
             int row=0;
             foreach(var d in Model.Defenders)
             {
+                float y = row++ * 110;
+                if (y + 102 < campaignScoutScroll.y || y > campaignScoutScroll.y + view.height) continue;
+                var card = new Rect(0,y,view.width-18,102);
+                FormationPrint.Panel(card);
                 var guard=FormationCampaignRules.DefenderByArtId(d.ArtId);
-                string line=guard==null?"":((d.FrontGuardPost ?? guard.Role<=2)?"前排":"后排")+(guard.Rarity==6?" · 六星　":"　");
+                bool front=d.FrontGuardPost ?? (guard != null && guard.Role<=2);
+                string role=guard==null?"":(front?"前排":"后排")+(guard.Rarity==6?" · 六星":"");
+                var accent=front?FormationPrint.Blue:FormationPrint.Red;
+                Fill(new Rect(0,y,2,102),accent);
+                FormationPrint.Text(new Rect(12,y+6,80,25),role,12,accent,true);
+                FormationPrint.Text(new Rect(94,y+4,210,31),d.Name,18,FormationPrint.Ink,true);
                 string life = d.HasBossHealthPhases
                     ? $"总生命 {d.MaxHealth + Model.GuardFutureHealth(d):0}（{d.BossHealthPhaseCount}段）"
                     : $"生命 {d.MaxHealth:0}";
-                CampaignLabel(new Rect(0,row*110,850,24),line+d.Name+"　"+life+"　攻击 "+d.Attack.ToString("0")+"　护甲 "+d.Armor.ToString("0")+"　法抗 "+d.MagicResistance.ToString("0")+"　射程 "+d.Range.ToString("0.0"),14,true);
-                CampaignLabel(new Rect(0,row*110+28,850,25),"技力 "+d.SkillCharge.ToString("0")+" / "+d.SkillRequired.ToString("0")+"　攻击间隔 "+d.Interval.ToString("0.00")+"秒　部署格 "+d.Position,12);
+                FormationPrint.Text(new Rect(300,y+4,card.width-398,30),$"{life}　攻击 {d.Attack:0}　护甲 {d.Armor:0}　法抗 {d.MagicResistance:0}　射程 {d.Range:0.0}",
+                    13,FormationPrint.Ink,true);
+                FormationPrint.RuleLine(12,y+36,card.width-120);
+                CampaignLabel(new Rect(12,y+42,card.width-115,22),$"技力 {d.SkillCharge:0} / {d.SkillRequired:0}　攻击间隔 {d.Interval:0.00} 秒　部署格 {d.Position}",12);
                 string effect = Model.PlaneBossEffect(d) ?? (Campaign.StandaloneBoss is { } boss && d.ArtId == boss.ArtId
                     ? boss.Effect : FormationCampaignRules.DefenderSkillDescription(Campaign.CurrentNode.Id, d.ArtId));
-                CampaignLabel(new Rect(0,row*110+57,850,42),effect,12);row++;
+                CampaignLabel(new Rect(12,y+63,card.width-115,37),effect,12);
+                if (Event.current.type == EventType.Repaint && art.TryGetValue(d.ArtId,out var source)
+                    && !source.Auxiliary && !source.Rear && source.Portrait is Sprite portrait)
+                    ApprovedShopPresentation.DrawTestPortrait(new Rect(card.xMax-95,y+5,87,92),portrait);
             }
             GUI.EndScrollView();
         }

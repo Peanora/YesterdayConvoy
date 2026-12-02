@@ -24,6 +24,11 @@ namespace YesterdayConvoy
         internal static readonly Color PlateActive = new Color32(234, 212, 172, 255);
         internal static readonly Color BronzeEdge = new Color32(145, 100, 62, 255);
         internal static readonly Color BronzeInk = new Color32(97, 60, 27, 255);
+        internal static readonly Color PaperLight = new Color32(248, 238, 216, 255);
+        internal static readonly Color PaperInset = new Color32(232, 219, 192, 255);
+        internal static readonly Color PaperCompleted = new Color32(212, 213, 197, 255);
+        internal static readonly Color ScoutFace = new Color32(40, 55, 69, 255);
+        internal static readonly Color CardPriceInk = new Color32(14, 16, 16, 255);
     }
 
     public sealed partial class FormationBattleController
@@ -48,20 +53,19 @@ namespace YesterdayConvoy
             bool selected = formationInspectedTag == "整合";
             bool interactive = GUI.enabled && !(pointerHeld && shopDragInstance > 0);
             bool hovered = interactive && panel.Contains(Event.current.mousePosition);
-            var accent = FormationPreparationPalette.Amber;
-            Fill(panel, selected ? FormationPreparationPalette.Selected
-                : hovered ? FormationPreparationPalette.Hover : FormationPreparationPalette.Surface);
-            ApprovedUi.Border(panel, selected || hovered ? accent : FormationPreparationPalette.Edge);
+            var accent = FormationPrint.Red;
+            FormationPrint.Panel(panel);
+            if (selected || hovered) ApprovedUi.Border(panel, accent);
             Fill(new Rect(panel.x, panel.y, 3, panel.height), accent);
-            EconomyLabel(new Rect(panel.x + 11, panel.y + 5, 114, 21), "整合运动", 14, FormationPreparationPalette.Text, true);
+            FormationPrint.Text(new Rect(panel.x + 11, panel.y + 5, 114, 21), "整合运动", 14, FormationPrint.Ink, true);
             EconomyLabel(new Rect(panel.xMax - 32, panel.y + 5, 21, 21), selected ? "−" : "›",
                 17, accent, false, TextAnchor.MiddleRight);
-            EconomyLabel(new Rect(panel.x + 11, panel.y + 27, 37, 28), "希望", 13, FormationPreparationPalette.Muted, true);
+            EconomyLabel(new Rect(panel.x + 11, panel.y + 27, 37, 28), "希望", 13, FormationPrint.Muted, true);
             EconomyLabel(new Rect(panel.x + 45, panel.y + 24, 61, 32), hope.ToString(), 25, accent, true);
             EconomyLabel(new Rect(panel.x + 106, panel.y + 28, panel.width - 117, 27),
-                milestone == 0 ? "已达成" : $"/ {milestone}", 13, FormationPreparationPalette.Text, false, TextAnchor.MiddleRight);
+                milestone == 0 ? "已达成" : $"/ {milestone}", 13, FormationPrint.Blue, false, TextAnchor.MiddleRight);
             var track = new Rect(panel.x + 11, panel.yMax - 13, panel.width - 22, 5);
-            Fill(track, FormationPreparationPalette.Recess);
+            Fill(track, FormationPreparationPalette.PaperInset);
             float progress = milestone == 0 ? 1f : Mathf.Clamp01((float)hope / milestone);
             Fill(new Rect(track.x, track.y, track.width * progress, track.height), accent);
             if (interactive && TraitHit(panel, "查看整合运动的希望奖励"))
@@ -89,20 +93,17 @@ namespace YesterdayConvoy
             var coin = FormationCoinRect;
             var interest = FormationInterestRect;
             var wallet = Rect.MinMaxRect(coin.xMin, interest.yMin, coin.xMax, coin.yMax);
-            Color face = marketVisible ? FormationPreparationPalette.Selected : FormationPreparationPalette.Surface;
-            Color gold = FormationPreparationPalette.Amber;
-            Fill(wallet, Event.current != null && GUI.enabled && wallet.Contains(Event.current.mousePosition)
-                ? FormationPreparationPalette.Hover : face);
-            ApprovedUi.Border(wallet, FormationPreparationPalette.Edge);
-            Fill(new Rect(wallet.x, wallet.y, wallet.width, 2), gold);
+            bool hovered = GUI.enabled && wallet.Contains(Event.current.mousePosition);
+            Color walletInk = hovered || marketVisible ? FormationPrint.Red : FormationPrint.Blue;
             EconomyLabel(new Rect(interest.x + 7, interest.y + 4, interest.width - 14, interest.height - 4),
-                Shop.UnlimitedGold ? "无限金币" : $"预计利息 +{FormationDisplayedInterest}", 10, FormationPreparationPalette.Muted);
+                Shop.UnlimitedGold ? "无限金币" : $"预计利息 +{FormationDisplayedInterest}", 11, FormationPrint.Muted);
             DrawFormationCoin(new Rect(coin.x + 8, coin.y + 11, 19, 19));
             EconomyLabel(new Rect(coin.x + 33, coin.y + 5, coin.width - 40, 32),
-                Shop.UnlimitedGold ? "∞" : Shop.Gold.ToString(), 26, gold, true);
-            Fill(new Rect(coin.x + 7, coin.y + 37, coin.width - 14, 1), FormationPreparationPalette.Line);
-            EconomyLabel(new Rect(coin.x + 8, coin.y + 38, coin.width - 17, 20),
-                marketVisible ? "收起商店" : "招募商店", 11, FormationPreparationPalette.Text, true);
+                Shop.UnlimitedGold ? "∞" : Shop.Gold.ToString(), 26, walletInk, true);
+            FormationPrint.RuleLine(coin.x + 7, coin.y + 37, coin.width - 14);
+            FormationPrint.Text(new Rect(coin.x + 8, coin.y + 38, coin.width - 24, 20),
+                marketVisible ? "收起商店" : "招募商店", 13, walletInk, true);
+            EconomyLabel(new Rect(coin.xMax - 20, coin.y + 38, 12, 20), marketVisible ? "‹" : "›", 15, walletInk, true, TextAnchor.MiddleRight);
             if (GUI.Button(wallet, new GUIContent(string.Empty,
                 "招募商店 · 点击或按 Tab 切换"), GUIStyle.none))
                 ToggleFormationMarket();
@@ -120,15 +121,13 @@ namespace YesterdayConvoy
             float flash = Mathf.Max(press * .63f, levelFlash);
             bool canBuyExperience = enabled && preparing && CanTrade && !actual.MaxLevel && Shop.CanAfford(4);
             bool xpHovered = canBuyExperience && xp.Contains(Event.current.mousePosition);
-            var idleAccent = display.MaxLevel ? FormationPreparationPalette.Amber : FormationPreparationPalette.Muted;
-            var xpAccent = Color.Lerp(idleAccent, ExperienceCyan, flash);
-            var panel = xpHovered ? FormationPreparationPalette.Hover : FormationPreparationPalette.Surface;
-            Fill(xp, Color.Lerp(panel, ExperienceCyan, .13f * flash));
-            ApprovedUi.Border(xp, Color.Lerp(xpHovered || display.MaxLevel ? idleAccent : FormationPreparationPalette.Edge,
-                ExperienceCyan, flash));
+            var idleAccent = display.MaxLevel ? FormationPrint.Red : FormationPrint.Blue;
+            var xpAccent = Color.Lerp(idleAccent, FormationPrint.Red, flash);
+            FormationPrint.Panel(xp);
+            if (xpHovered) ApprovedUi.Border(xp, FormationPrint.Blue);
             Fill(new Rect(xp.x, xp.y, xp.width, 2), xpAccent);
             DrawExperienceScan(xp, levelAge - ExperienceLevelBeat);
-            EconomyLabel(new Rect(xp.x + 7, xp.y + 6, xp.width - 14, 14), "团队等级", 10, FormationPreparationPalette.Muted);
+            EconomyLabel(new Rect(xp.x + 7, xp.y + 6, xp.width - 14, 14), "团队等级", 11, FormationPrint.Muted);
             DrawExperienceLevelNumber(new Rect(xp.x + 7, xp.y + 20, 47, 27), display.Level, levelAge, levelFlash);
             string experienceText = display.ExperienceText;
             if (levelAge >= ExperienceFillSeconds && levelAge < ExperienceLevelBeat)
@@ -136,10 +135,10 @@ namespace YesterdayConvoy
             EconomyLabel(new Rect(xp.x + 44, xp.y + 23, xp.width - 51, 22), experienceText,
                 11, xpAccent, false, TextAnchor.MiddleRight);
             var track = new Rect(xp.x + 7, xp.y + 51, xp.width - 14, 2);
-            Fill(track, FormationPreparationPalette.Line);
+            Fill(track, FormationPreparationPalette.PaperInset);
             float progress = FormationExperienceProgress(actual, levelAge, purchaseAge);
             var trackColor = purchaseAge < ExperienceFillSeconds && levelAge < ExperienceLevelBeat
-                ? FormationPreparationPalette.Amber : xpAccent;
+                ? FormationPrint.Red : xpAccent;
             Fill(new Rect(track.x, track.y, track.width * progress, track.height), trackColor);
             if (populationIncrease > 0 && levelAge >= ExperienceLevelBeat && levelAge < 1.24f)
             {
@@ -152,9 +151,9 @@ namespace YesterdayConvoy
             if (!display.MaxLevel)
             {
                 string xpPrice = Shop.UnlimitedGold ? "免费" : "4金";
-                EconomyLabel(new Rect(xp.x + 5, xp.y + 58 + 1.5f * press, xp.width - 10, 22),
-                    $"经验 +{Shop.PurchasedXP}  {xpPrice}", 11,
-                    canBuyExperience ? FormationPreparationPalette.Text : FormationPreparationPalette.Muted,
+                FormationPrint.Text(new Rect(xp.x + 5, xp.y + 58 + 1.5f * press, xp.width - 10, 22),
+                    $"经验 +{Shop.PurchasedXP}  {xpPrice}", 12,
+                    canBuyExperience ? FormationPrint.Blue : FormationPrint.Muted,
                     true, TextAnchor.MiddleCenter);
                 GUI.enabled = canBuyExperience;
                 if (TraitHit(xp, "购买团队经验")) BuyExperience();
@@ -163,7 +162,7 @@ namespace YesterdayConvoy
 
         void DrawExperienceLevelNumber(Rect area, int level, float age, float flash)
         {
-            var color = Color.Lerp(FormationPreparationPalette.Text, ExperienceCyan, flash);
+            var color = Color.Lerp(FormationPrint.Blue, FormationPrint.Red, flash);
             float t = (age - ExperienceLevelBeat) / ExperienceRollSeconds;
             if (t < 0 || t >= 1)
             {
@@ -171,7 +170,7 @@ namespace YesterdayConvoy
                 return;
             }
             float roll = FeedbackEase(t);
-            var old = FormationPreparationPalette.Text;
+            var old = FormationPrint.Blue;
             old.a = 1 - roll;
             color.a = roll;
             GUI.BeginGroup(area);

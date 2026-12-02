@@ -18,9 +18,12 @@ namespace YesterdayConvoy.Tests
         public void FreezeFixture()
         { if (controller?.Model != null) controller.Model.Paused = true; }
 
-        IEnumerator OpenFinitePreparation()
+        // These two floor-paint checks inspect Canyon's authored mesh and shader by name.
+        const int CanyonOpeningSeed = 20261125;
+
+        IEnumerator OpenFinitePreparation(int seed = 20261117)
         {
-            FormationShopSession.StartNew(20261117, fullCampaign: true);
+            FormationShopSession.StartNew(seed, fullCampaign: true);
             yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
             double deadline = Time.realtimeSinceStartupAsDouble + 600;
             while (Time.realtimeSinceStartupAsDouble < deadline)
@@ -31,6 +34,8 @@ namespace YesterdayConvoy.Tests
             }
             Assert.That(controller, Is.Not.Null); Assert.That(controller.Ready, Is.True);
             Assert.That(controller.Campaign, Is.Not.Null); Assert.That(controller.Shop.UnlimitedGold, Is.False);
+            if (seed == CanyonOpeningSeed)
+                Assert.That(controller.Campaign.CurrentBoard, Is.EqualTo(FormationBattleMaps.Board.Canyon));
             yield return FormationFullGameSceneTests.WaitForOpeningDelivery(controller);
             int choices = 0;
             while (controller.Campaign.HasBlockingChoice)
@@ -172,7 +177,7 @@ namespace YesterdayConvoy.Tests
         [UnityTest]
         public IEnumerator CoinDrawerAndReserveOnlyLayoutSupportRealPurchaseUpgradeAndDirectDeployment()
         {
-            yield return OpenFinitePreparation();
+            yield return OpenFinitePreparation(CanyonOpeningSeed);
             Assert.That(FormationBattleModel.Width * FormationBattleModel.Height, Is.EqualTo(176));
             Assert.That(FormationBattleModel.DeploymentColumns, Is.EqualTo(10));
             Assert.That(FormationBattleModel.Width - FormationBattleModel.DeploymentColumns - 2, Is.EqualTo(10));
@@ -376,7 +381,7 @@ namespace YesterdayConvoy.Tests
         [UnityTest]
         public IEnumerator ExperiencePurchaseAndPopulationIncreaseUseSeparateFeedback()
         {
-            yield return OpenFinitePreparation();
+            yield return OpenFinitePreparation(CanyonOpeningSeed);
             Assert.That(controller.Shop.Level, Is.EqualTo(3));
             Assert.That(controller.Shop.XP, Is.Zero);
             controller.Shop.AddGold(8 - controller.Shop.Gold);

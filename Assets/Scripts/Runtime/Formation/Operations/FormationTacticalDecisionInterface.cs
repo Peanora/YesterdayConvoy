@@ -168,7 +168,7 @@ namespace YesterdayConvoy
                 options.Add(new DecisionOption
                 {
                     Name = role.Name,
-                    Outcome = $"{piece.Star}星",
+                    Outcome = $"{piece.Star}星 · {role.Cost}费",
                     Description = describe?.Invoke(piece),
                     Icon = icon,
                     ArtId = piece.Id,
@@ -262,7 +262,7 @@ namespace YesterdayConvoy
                 var passenger = Shop.Definition(pair.Passenger.Id);
                 options.Add(new DecisionOption
                 {
-                    Name = "乘客", Outcome = passenger.Name, ArtId = pair.Passenger.Id, Cost = passenger.Cost,
+                    Name = $"乘客 · {passenger.Cost}费", Outcome = passenger.Name, ArtId = pair.Passenger.Id, Cost = passenger.Cost,
                     Description = "载具 · " + Shop.Definition(pair.Carrier.Id).Name,
                     Current = pair == current
                 });

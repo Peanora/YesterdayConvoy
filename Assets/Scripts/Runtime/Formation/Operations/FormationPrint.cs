@@ -11,6 +11,8 @@ namespace YesterdayConvoy
         internal static readonly Color Muted = new Color32(101, 90, 71, 255);
         internal static readonly Color Rule = new Color32(146, 128, 102, 255);
         internal static readonly Color Paper = new Color32(242, 223, 187, 255);
+        internal static readonly Color PanelPaper = new Color32(244, 233, 210, 255);
+        internal static readonly Color Hairline = new Color32(193, 177, 149, 255);
 
         static readonly Dictionary<string, Texture2D> Textures = new();
         static readonly Dictionary<(int, Color32, bool, TextAnchor, bool), GUIStyle> Styles = new();
@@ -40,6 +42,41 @@ namespace YesterdayConvoy
             var grain = Asset("paper");
             if (grain == null) ApprovedUi.Fill(rect, Paper);
             else GUI.DrawTextureWithTexCoords(rect, grain, new Rect(0, 0, rect.width / 350f, rect.height / 350f));
+        }
+
+        internal static void Panel(Rect rect)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var tint = GUI.color;
+            ApprovedUi.Fill(rect, PanelPaper * tint);
+            var grain = Asset("paper");
+            if (grain != null)
+            {
+                GUI.color = new Color(tint.r, tint.g, tint.b, tint.a * .2f);
+                GUI.DrawTextureWithTexCoords(rect, grain,
+                    new Rect(rect.x / 350f, -rect.yMax / 350f, rect.width / 350f, rect.height / 350f));
+                GUI.color = tint;
+            }
+            ApprovedUi.Border(rect, Hairline * tint);
+        }
+
+        internal static bool Action(Rect rect, string text, bool active = true, bool accent = false, Color? accentColor = null)
+        {
+            bool previous = GUI.enabled;
+            GUI.enabled = previous && active;
+            bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
+            bool strong = active && accent;
+            if (Event.current.type == EventType.Repaint)
+            {
+                var selected = accentColor ?? Blue;
+                var fill = strong ? (hover ? Color.Lerp(selected, Ink, .18f) : selected) : PanelPaper;
+                ApprovedUi.Fill(rect, fill * GUI.color);
+                ApprovedUi.Border(rect, (hover ? Red : strong ? selected : Hairline) * GUI.color);
+                Text(rect, text, 13, strong ? PanelPaper : active ? Ink : Muted, true, TextAnchor.MiddleCenter);
+            }
+            bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            GUI.enabled = previous;
+            return clicked;
         }
 
         internal static void RuleLine(float x, float y, float width, float height = 1f)

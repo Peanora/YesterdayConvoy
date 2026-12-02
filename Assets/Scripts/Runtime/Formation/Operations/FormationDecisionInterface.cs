@@ -29,12 +29,8 @@ namespace YesterdayConvoy
         static readonly Rect DecisionPanel = new Rect(270, DecisionTop, 740, DecisionHeight);
         static readonly Rect DecisionOptions = new Rect(288, 157, 704, 158);
         internal static readonly Rect FormationDecisionConfirmRect = new Rect(854, 329, 138, 33);
-        static readonly Color DecisionSurface = new Color32(43, 42, 37, 255);
-        static readonly Color DecisionCardSurface = new Color32(52, 50, 43, 255);
-        static readonly Color DecisionPaper = new Color32(240, 228, 205, 255);
-        static readonly Color DecisionMuted = new Color32(190, 182, 163, 255);
-        static readonly Color DecisionLine = new Color32(124, 111, 85, 255);
-        static readonly Color DecisionAccent = new Color32(239, 186, 106, 255);
+        static readonly Color DecisionCardSurface = new Color32(247, 234, 210, 255);
+        static readonly Color DecisionSelectedSurface = new Color32(230, 207, 172, 255);
 
         DecisionRequest shownFormationDecision;
         int selectedFormationDecision = -1;
@@ -275,7 +271,7 @@ namespace YesterdayConvoy
                     string footer = formationDecisionError ?? request.Footer;
                     if (!string.IsNullOrEmpty(footer))
                         DecisionLabel(new Rect(panel.x + 18, confirmButton.y, confirmButton.x - panel.x - 29, confirmButton.height),
-                            footer, 12, formationDecisionError == null ? DecisionMuted : new Color32(255, 171, 143, 255),
+                            footer, 12, formationDecisionError == null ? FormationPrint.Muted : FormationPrint.Red,
                             TextAnchor.MiddleRight, wrap: true);
                     DrawDecisionAction(confirmButton, "确认选择", canConfirm, true);
                 }
@@ -368,45 +364,45 @@ namespace YesterdayConvoy
 
         void DrawDecisionShell(Rect panel, DecisionRequest request)
         {
-            Fill(new Rect(panel.x - 2, panel.y + 5, panel.width + 4, panel.height), new Color(0, 0, 0, .45f));
-            DrawDecisionPlate(panel, DecisionSurface, DecisionLine, 10);
-            Fill(new Rect(panel.x - 5, panel.y, panel.width + 10, 4), new Color32(105, 95, 76, 255));
-            Fill(new Rect(panel.x - 5, panel.y, panel.width + 10, 1), new Color32(187, 167, 127, 255));
-            for (int edge = 0; edge < 2; edge++)
+            Fill(new Rect(panel.x - 2, panel.y + 4, panel.width + 4, panel.height), new Color(0, 0, 0, .27f));
+            DrawDecisionPlate(panel, FormationPrint.Paper, FormationPrint.Blue, 10);
+            var grain = FormationPrint.Asset("paper");
+            if (grain != null)
             {
-                float x = edge == 0 ? panel.x - 4 : panel.xMax - 8;
-                var bracket = new Rect(x, panel.y + 1, 12, 31);
-                Fill(bracket, DecisionCardSurface);
-                ApprovedUi.Border(bracket, DecisionLine);
-                Fill(new Rect(x + 4, panel.y + 6, 4, 4), DecisionLine);
-                Fill(new Rect(x + 4, panel.y + 21, 4, 4), DecisionLine);
+                var sheet = new Rect(panel.x + 1, panel.y + 2, panel.width - 2, panel.height - 12);
+                var old = GUI.color;
+                GUI.color *= new Color(1, 1, 1, .14f);
+                GUI.DrawTextureWithTexCoords(sheet, grain, new Rect(0, 0, sheet.width / 350, sheet.height / 350));
+                GUI.color = old;
             }
+            Fill(new Rect(panel.x - 2, panel.y, panel.width + 4, 3), FormationPrint.Blue);
 
             var tab = new Rect(panel.center.x - 70, 0, 140, 27);
-            DrawDecisionPlate(tab, new Color32(70, 62, 48, 255), DecisionLine, 6);
+            DrawDecisionPlate(tab, FormationPrint.Blue, FormationPrint.Blue, 6);
             var chevron = new Vector2(tab.x + 21, tab.y + 11);
             var chevronTip = chevron + new Vector2(5, 4);
-            DrawDecisionLine(chevron, chevronTip, DecisionAccent, 2);
-            DrawDecisionLine(chevronTip, chevron + new Vector2(10, 0), DecisionAccent, 2);
-            DecisionLabel(new Rect(tab.x + 43, tab.y + 1, 78, tab.height - 2), "待抉择", 14, DecisionPaper, TextAnchor.MiddleLeft, true);
+            DrawDecisionLine(chevron, chevronTip, FormationPrint.Paper, 2);
+            DrawDecisionLine(chevronTip, chevron + new Vector2(10, 0), FormationPrint.Paper, 2);
+            DecisionLabel(new Rect(tab.x + 43, tab.y + 1, 78, tab.height - 2), "待抉择", 14, DecisionCardSurface, TextAnchor.MiddleLeft, true);
 
-            DecisionLabel(new Rect(panel.x + 18, 35, panel.width * .57f, 34), request.Title, 22, DecisionPaper,
+            DecisionLabel(new Rect(panel.x + 18, 35, panel.width * .57f, 34), request.Title, 22, FormationPrint.Ink,
                 TextAnchor.MiddleLeft, true);
             float endInset = request.Close == null ? 18 : 48;
             DecisionLabel(new Rect(panel.x + panel.width * .57f, 37, panel.width * .43f - endInset, 30),
-                request.Subtitle, 13, DecisionMuted, TextAnchor.MiddleRight);
-            Fill(new Rect(panel.x + 17, 74, panel.width - 34, 1), DecisionLine);
-            Fill(new Rect(panel.x + 17, 246, panel.width - 34, 1), DecisionLine);
+                request.Subtitle, 13, FormationPrint.Blue, TextAnchor.MiddleRight);
+            FormationPrint.RuleLine(panel.x + 17, 74, panel.width - 34);
+            FormationPrint.RuleLine(panel.x + 17, 246, panel.width - 34);
         }
 
         void DrawDecisionCard(Rect rect, DecisionOption option, bool navigation, bool selected, bool hover)
         {
-            var ink = option.Disabled ? DecisionMuted : DecisionPaper;
-            var border = selected ? DecisionAccent : hover ? DecisionPaper : DecisionLine;
-            var surface = selected ? new Color32(81, 65, 43, 255) : hover ? new Color32(66, 60, 48, 255) : DecisionCardSurface;
+            var ink = option.Disabled ? FormationPrint.Muted : selected ? FormationPrint.Red : FormationPrint.Blue;
+            var border = selected ? FormationPrint.Red : hover ? FormationPrint.Blue : FormationPrint.Rule;
+            var surface = selected ? DecisionSelectedSurface : hover ? Color.Lerp(DecisionCardSurface, Color.white, .48f) :
+                option.Disabled ? Color.Lerp(DecisionCardSurface, FormationPrint.Rule, .24f) : DecisionCardSurface;
             DrawDecisionPlate(rect, surface, border, 7);
             if (selected)
-                Fill(new Rect(rect.x + 8, rect.y + 1, rect.width - 9, 1), DecisionAccent);
+                Fill(new Rect(rect.x, rect.y + 10, 3, rect.height - 20), FormationPrint.Red);
             if (option.Cost > 0)
                 DrawDecisionLine(new Vector2(rect.x + 1, rect.y + 16), new Vector2(rect.x + 16, rect.y + 1),
                     ApprovedUi.Tier(option.Cost), 4);
@@ -417,23 +413,24 @@ namespace YesterdayConvoy
                 DecisionLabel(new Rect(rect.x + 38, rect.y + 2, rect.width - 48, 16), option.Name, 13, ink,
                     TextAnchor.MiddleLeft, true);
                 DecisionLabel(new Rect(rect.x + 38, rect.y + 17, rect.width - 48, 15), option.Outcome ?? option.Description,
-                    10, DecisionMuted, TextAnchor.MiddleLeft);
+                    10, FormationPrint.Muted, TextAnchor.MiddleLeft);
                 return;
             }
 
             var icon = new Rect(rect.x + 12, rect.y + 12, 37, 37);
-            DrawDecisionIcon(icon, option, option.Disabled ? DecisionMuted : DecisionAccent);
+            DrawDecisionIcon(icon, option, ink);
             float titleWidth = rect.width - (option.Current ? 107 : 67);
             DecisionLabel(new Rect(icon.xMax + 8, rect.y + 14, titleWidth, 33), option.Name, 17, ink,
                 TextAnchor.MiddleLeft, true);
             if (option.Current)
-                DecisionLabel(new Rect(rect.xMax - 43, rect.y + 16, 33, 26), "当前", 11, DecisionAccent, TextAnchor.MiddleRight);
+                DecisionLabel(new Rect(rect.xMax - 43, rect.y + 16, 33, 26), "当前", 11, FormationPrint.Red, TextAnchor.MiddleRight);
             if (!string.IsNullOrEmpty(option.Outcome))
-                DecisionLabel(new Rect(rect.x + 13, rect.y + 49, rect.width - 26, 30), option.Outcome, 19, ink,
+                DecisionLabel(new Rect(rect.x + 13, rect.y + 49, rect.width - 26, 30), option.Outcome, 19,
+                    option.Disabled ? FormationPrint.Muted : FormationPrint.Ink,
                     TextAnchor.MiddleLeft, true);
             float descriptionTop = string.IsNullOrEmpty(option.Outcome) ? 58 : 86;
             DecisionLabel(new Rect(rect.x + 13, rect.y + descriptionTop, rect.width - 26, rect.height - descriptionTop - 9),
-                option.Description, 12, DecisionMuted, TextAnchor.UpperLeft, wrap: true);
+                option.Description, 12, FormationPrint.Muted, TextAnchor.UpperLeft, wrap: true);
         }
 
         void DrawDecisionIcon(Rect rect, DecisionOption option, Color color)
@@ -480,15 +477,22 @@ namespace YesterdayConvoy
         void DrawDecisionAction(Rect button, string name, bool enabled, bool primary)
         {
             bool hovered = enabled && button.Contains(Event.current.mousePosition);
-            var surface = enabled && primary ? DecisionAccent : hovered ? DecisionLine : DecisionCardSurface;
-            DrawDecisionPlate(button, surface, enabled ? DecisionLine : new Color32(90, 85, 72, 255), 4);
-            var ink = enabled && primary ? DecisionSurface : enabled ? DecisionPaper : DecisionMuted;
+            Color surface = enabled ? DecisionCardSurface : new Color32(222, 206, 176, 255);
+            if (enabled && primary)
+                surface = hovered ? Color.Lerp(FormationPrint.Red, FormationPrint.Ink, .16f) : FormationPrint.Red;
+            DrawDecisionPlate(button, surface, hovered || primary && enabled ? FormationPrint.Red : FormationPrint.Rule, 4);
+            var ink = enabled && primary ? DecisionCardSurface : enabled ? FormationPrint.Blue : FormationPrint.Muted;
             DecisionLabel(button, name, primary ? 14 : 19, ink, TextAnchor.MiddleCenter, true);
         }
 
         void DecisionLabel(Rect rect, string text, int size, Color color, TextAnchor alignment, bool bold = false, bool wrap = false)
         {
             if (string.IsNullOrEmpty(text)) return;
+            if (bold && size >= 14)
+            {
+                FormationPrint.Text(rect, text, size, color, true, alignment, wrap);
+                return;
+            }
             var style = approvedShop.LoopText(size, alignment, color, bold ? 650 : 400);
             if (wrap) style = new GUIStyle(style) { wordWrap = true, clipping = TextClipping.Clip };
             GUI.Label(rect, text, style);

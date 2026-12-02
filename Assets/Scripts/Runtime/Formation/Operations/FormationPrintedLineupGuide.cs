@@ -140,7 +140,7 @@ namespace YesterdayConvoy
             else GuideBookLabel(new Rect(1013, 18, 211, 36), "战前整备", 15, FormationPrint.Blue, 650, TextAnchor.MiddleRight);
             FormationPrint.RuleLine(54, 65, 1172, 2);
             FormationPrint.RuleLine(54, 69, 1172);
-            DrawLineupBookIndex();
+            DrawLineupBookIndex(outsideRun);
             var guide = LineupGuides.Find(lineupGuideViewed);
             if (guide == null)
             {
@@ -162,7 +162,7 @@ namespace YesterdayConvoy
             else DrawLineupBookModal(guide, outsideRun);
         }
 
-        void DrawLineupBookIndex()
+        void DrawLineupBookIndex(bool outsideRun)
         {
             if (FormationPrint.Action(new Rect(52, 78, 78, 34), "推荐阵容", 16,
                 lineupGuideShowCustom ? FormationPrint.Muted : FormationPrint.Red)) SwitchLineupGuideList(false);
@@ -187,6 +187,11 @@ namespace YesterdayConvoy
                 var rect = new Rect(357 + slot * 250, 75, 249, 40);
                 Fill(new Rect(rect.x, 81, 1, 23), GuideLightWash);
                 bool current = guide.Id == lineupGuideViewed;
+                if (current && !outsideRun)
+                {
+                    Fill(new Rect(rect.x + 6, 79, 3, 28), FormationPrint.Red);
+                    Fill(new Rect(rect.x + 45, 113, rect.width - 78, 2), FormationPrint.Red);
+                }
                 GuideBookLabel(new Rect(rect.x + 6, 75, 237, 23), ShortGuideName(guide.Name, 16), 15,
                     current ? FormationPrint.Red : FormationPrint.Ink, 700, TextAnchor.MiddleCenter);
                 bool selected = guide.Id == LineupGuides.SelectedId;
@@ -220,7 +225,7 @@ namespace YesterdayConvoy
                     lineupGuideSection = i;
                     lineupGuideDetailScroll = Vector2.zero;
                 }
-                if (active) Fill(new Rect(tab.x, 159, Mathf.Min(108, GuideSections[i].Length * 22), 2), FormationPrint.Red);
+                if (active) Fill(new Rect(tab.x, 159, Mathf.Min(108, GuideSections[i].Length * 22), outsideRun ? 2 : 3), FormationPrint.Red);
             }
             FormationPrint.RuleLine(520, 162, 706);
             if (lineupGuideSection == 2) DrawLineupBookStrategy(guide);
@@ -281,7 +286,7 @@ namespace YesterdayConvoy
             {
                 bool applied = guide.Id == LineupGuides.SelectedId;
                 GuideBookLabel(new Rect(71, 621, 214, 32), applied ? "商店已显示成型与过渡推荐" : "战前整备", 13, FormationPrint.Muted);
-                if (GuideBookButton(new Rect(327, 620, 138, 32), applied ? "取消选用" : "选用这套", accent: !applied))
+                if (FormationPrint.Action(new Rect(327, 620, 138, 32), applied ? "取消选用" : "选用这套", true, !applied, FormationPrint.Red))
                     ApplyFormationLineupGuide(applied ? null : guide.Id);
             }
             else

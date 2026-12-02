@@ -51,20 +51,40 @@ namespace YesterdayConvoy
         }
         public static void DrawRanking(IReadOnlyList<RankingRow> rows,float total,string state,Font font,ref Vector2 scroll,
             ref GUIStyle scrollbar,Vector2? panelPosition=null,bool showCaption=true)
+            => DrawRankingPanel(rows,total,state,font,ref scroll,ref scrollbar,panelPosition,showCaption,false);
+
+        internal static void DrawPrintedRanking(IReadOnlyList<RankingRow> rows,float total,string state,Font font,
+            ref Vector2 scroll,ref GUIStyle scrollbar,Vector2? panelPosition)
+            => DrawRankingPanel(rows,total,state,font,ref scroll,ref scrollbar,panelPosition,false,true);
+
+        static void DrawRankingPanel(IReadOnlyList<RankingRow> rows,float total,string state,Font font,ref Vector2 scroll,
+            ref GUIStyle scrollbar,Vector2? panelPosition,bool showCaption,bool printed)
         {
+            Color ink = printed ? FormationPrint.Ink : ApprovedUi.Ink;
+            Color muted = printed ? FormationPrint.Muted : ApprovedUi.Muted;
+            Color rule = printed ? FormationPrint.Hairline : ApprovedUi.Rule;
             GUIStyle LoopText(int size=15,TextAnchor alignment=TextAnchor.MiddleLeft,Color? color=null,int weight=400)
-                =>ApprovedUi.Text(font,size,alignment,color??ApprovedUi.Ink,weight);
+                =>ApprovedUi.Text(font,size,alignment,color??ink,weight);
             Rect panel=ApprovedUi.RecruitList;
             if (panelPosition.HasValue) panel.position = panelPosition.Value;
             GUI.BeginGroup(panel);
             try
             {
-                Fill(new Rect(0,0,panel.width,panel.height),ApprovedUi.Paper);
-                GUI.Label(new Rect(10,5,118,25),"伤害排行",LoopText(14,TextAnchor.MiddleLeft,null,700));
+                var local = new Rect(0,0,panel.width,panel.height);
+                if (printed)
+                {
+                    FormationPrint.Panel(local);
+                    FormationPrint.Text(new Rect(10,5,118,25),"伤害排行",17,ink,true);
+                }
+                else
+                {
+                    Fill(local,ApprovedUi.Paper);
+                    GUI.Label(new Rect(10,5,118,25),"伤害排行",LoopText(14,TextAnchor.MiddleLeft,null,700));
+                }
 
-                GUI.Label(new Rect(150,8,92,20),state,LoopText(9,TextAnchor.MiddleRight,ApprovedUi.Muted));
+                GUI.Label(new Rect(150,8,92,20),state,LoopText(9,TextAnchor.MiddleRight,muted));
                 GUI.Label(new Rect(10,30,230,18),"总伤害  "+RankingDamageText(total),LoopText(10,TextAnchor.MiddleLeft,null,600));
-                Fill(new Rect(8,50,panel.width-16,1),ApprovedUi.Rule);
+                Fill(new Rect(8,50,panel.width-16,1),rule);
                 var viewport=new Rect(6,54,panel.width-12,160);
                 bool scrolling=rows.Count>5;
                 if(scrollbar==null)scrollbar=new GUIStyle(GUI.skin.verticalScrollbar){fixedWidth=8,margin=new RectOffset(4,0,0,0)};
@@ -79,8 +99,10 @@ namespace YesterdayConvoy
                         bool shared=entry.Shared;
                         bool pursuit=entry.Pursuit;
                         Color accent=i==0&&entry.Damage>0?new Color(.69f,.51f,.22f):shared||pursuit?new Color(.55f,.43f,.63f):new Color(.28f,.50f,.66f);
-                        Fill(row,new Color(.95f,.97f,.98f,.85f));
-                        GUI.Label(new Rect(2,row.y,16,29),(i+1).ToString(),LoopText(10,TextAnchor.MiddleCenter,entry.Damage>0?accent:ApprovedUi.Muted,600));
+                        if (printed) accent = i == 0 && entry.Damage > 0 ? FormationPrint.Red :
+                            shared || pursuit ? new Color32(121,83,107,255) : FormationPrint.Blue;
+                        else Fill(row,new Color(.95f,.97f,.98f,.85f));
+                        GUI.Label(new Rect(2,row.y,16,29),(i+1).ToString(),LoopText(10,TextAnchor.MiddleCenter,entry.Damage>0?accent:muted,600));
                         bool golem=entry.Golem;
                         string name=entry.Name;
                         if(entry.Portrait!=null)ApprovedShopPresentation.DrawTestPortrait(new Rect(20,row.y,28,30),entry.Portrait);
@@ -89,16 +111,16 @@ namespace YesterdayConvoy
                         GUI.Label(new Rect(53,row.y+1,width-118,16),new GUIContent(name,name+"："+RankingDamageText(entry.Damage)),text);
                         GUI.Label(new Rect(width-64,row.y+1,60,16),RankingDamageText(entry.Damage),LoopText(11,TextAnchor.MiddleRight,null,600));
                         float barWidth=width-98;
-                        Fill(new Rect(53,row.y+22,barWidth,4),new Color(.79f,.84f,.87f));
+                        Fill(new Rect(53,row.y+22,barWidth,4),printed ? FormationPrint.Hairline : new Color(.79f,.84f,.87f));
                         if(highest>0)Fill(new Rect(53,row.y+22,barWidth*entry.Damage/highest,4),accent);
                         float share=total>0?entry.Damage/total:0;
-                        GUI.Label(new Rect(width-42,row.y+16,38,13),share.ToString("P0",CultureInfo.InvariantCulture),LoopText(8,TextAnchor.MiddleRight,ApprovedUi.Muted));
+                        GUI.Label(new Rect(width-42,row.y+16,38,13),share.ToString("P0",CultureInfo.InvariantCulture),LoopText(8,TextAnchor.MiddleRight,muted));
                     }
                 }
                 finally{GUI.EndScrollView();}
                 if (showCaption)
                     GUI.Label(new Rect(10,214,panel.width-20,10),"仅计实际扣血",LoopText(7,TextAnchor.MiddleLeft,ApprovedUi.Muted));
-                ShopBorder(new Rect(0,0,panel.width,panel.height),ApprovedUi.Rule,1);
+                if (!printed) ShopBorder(local,rule,1);
             }
             finally{GUI.EndGroup();}
         }
