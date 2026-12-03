@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -47,33 +48,41 @@ namespace YesterdayConvoy.Tests
                     Invoke(board, "SelectFormationCompendiumTab", tab);
                     Assert.That(section.GetValue(board), Is.EqualTo(tab));
                     Assert.That(Page(board), Is.EqualTo("Compendium"));
+                    var entries = IndexEntries(board).ToArray();
+                    Assert.That(entries, Is.Not.Empty, tab.ToString());
+                    Assert.That(entries.Select(listed => DiscoveryState(board, listed)),
+                        Is.All.EqualTo("Seen"), $"All entries in {tab} are readable on an empty profile.");
                 }
 
                 const string unitId = "B01";
                 var characters = sections.GetValue(0);
                 Invoke(board, "SelectFormationCompendiumTab", characters);
-                Assert.That(IndexContains(board, unitId), Is.True, "Unseen entries still have a placeholder.");
                 Controller.GetField("compendiumQuery", Instance).SetValue(board, FormationCampaignRules.Find(unitId).Name);
                 Invoke(board, "RefreshCompendiumIndex", (object)null);
-                Assert.That(IndexContains(board, unitId), Is.False,
-                    "Searching by a hidden name must not identify an unseen entry.");
+                var entry = IndexEntry(board, unitId);
+                Assert.That(entry, Is.Not.Null, "An entry without a stored observation is searchable by name.");
+                Assert.That(DiscoveryState(board, entry), Is.EqualTo("Seen"));
                 Assert.That(Snapshot(), Is.EqualTo(initialSnapshot), "Browsing and search are read-only.");
 
-                var observe = discoveryType.GetMethod("Observe", methods);
-                var seen = Enum.Parse(observe.GetParameters()[2].ParameterType, "Seen");
-                Assert.That(observe.Invoke(profile, new[] { characters, unitId, seen }), Is.True);
-                string seenSnapshot = Snapshot();
-                Invoke(board, "RefreshCompendiumIndex", (object)null);
-                Assert.That(IndexContains(board, unitId), Is.True, "Once seen, the name is searchable.");
                 var ownership = Controller.GetField("compendiumOwnership", Instance);
                 ownership.SetValue(board, Enum.Parse(ownership.FieldType, "Acquired"));
                 Invoke(board, "RefreshCompendiumIndex", (object)null);
-                Assert.That(IndexContains(board, unitId), Is.False,
-                    "Seeing an entry does not include it in the acquired filter.");
+                Assert.That(IndexEntry(board, unitId), Is.Null,
+                    "Default discovery does not include an entry in the acquired filter.");
+                Assert.That(Snapshot(), Is.EqualTo(initialSnapshot));
+
+                var observe = discoveryType.GetMethod("Observe", methods);
+                var acquired = Enum.Parse(observe.GetParameters()[2].ParameterType, "Acquired");
+                Assert.That(observe.Invoke(profile, new[] { characters, unitId, acquired }), Is.True);
+                string acquiredSnapshot = Snapshot();
+                Invoke(board, "RefreshCompendiumIndex", (object)null);
+                entry = IndexEntry(board, unitId);
+                Assert.That(entry, Is.Not.Null, "A genuinely acquired entry appears in the acquired filter.");
+                Assert.That(DiscoveryState(board, entry), Is.EqualTo("Acquired"));
 
                 Invoke(board, "CloseFormationCompendium");
                 Assert.That(Page(board), Is.EqualTo("Title"));
-                Assert.That(Snapshot(), Is.EqualTo(seenSnapshot));
+                Assert.That(Snapshot(), Is.EqualTo(acquiredSnapshot));
                 Assert.That(board.Ready, Is.False);
                 Assert.That(board.Session, Is.Null);
                 Assert.That(board.Model, Is.Null);
@@ -135,10 +144,16 @@ namespace YesterdayConvoy.Tests
         static string Page(FormationBattleController board) =>
             Controller.GetField("formationStartPage", Instance).GetValue(board).ToString();
 
-        static bool IndexContains(FormationBattleController board, string id)
+        static string DiscoveryState(FormationBattleController board, object entry) =>
+            Controller.GetMethod("CompendiumDiscovery", Instance).Invoke(board, new[] { entry }).ToString();
+
+        static object IndexEntry(FormationBattleController board, string id) =>
+            IndexEntries(board).FirstOrDefault(entry => (string)entry.GetType().GetProperty("Id").GetValue(entry) == id);
+
+        static IEnumerable<object> IndexEntries(FormationBattleController board)
         {
             var entries = (IEnumerable)Controller.GetField("compendiumEntries", Instance).GetValue(board);
-            return entries.Cast<object>().Any(entry => (string)entry.GetType().GetProperty("Id").GetValue(entry) == id);
+            return entries.Cast<object>();
         }
 
         static void Invoke(FormationBattleController board, string method, params object[] arguments) =>

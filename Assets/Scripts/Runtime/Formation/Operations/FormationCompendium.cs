@@ -103,8 +103,12 @@ namespace YesterdayConvoy
             compendiumTalulahCost = 3;
         }
 
-        FormationCompendiumDiscoveryState CompendiumDiscovery(FormationCompendiumEntry entry) =>
-            GetFormationCompendiumDiscovery(entry.Section, entry.Id);
+        FormationCompendiumDiscoveryState CompendiumDiscovery(FormationCompendiumEntry entry)
+        {
+            // Make the full catalog readable without writing discoveries to the player's collection.
+            var state = GetFormationCompendiumDiscovery(entry.Section, entry.Id);
+            return state == FormationCompendiumDiscoveryState.Unknown ? FormationCompendiumDiscoveryState.Seen : state;
+        }
 
         bool MatchesCompendiumFilter(FormationCompendiumEntry entry, string query)
         {
@@ -269,6 +273,10 @@ namespace YesterdayConvoy
 
         bool DrawCompendiumTile(Rect tile, FormationCompendiumEntry entry)
         {
+            if (Event.current.type == EventType.Repaint &&
+                (tile.yMax <= compendiumIndexScroll.y || tile.yMin >= compendiumIndexScroll.y + CompendiumIndex.height))
+                return GUI.Button(tile, GUIContent.none, GUIStyle.none);
+
             var state = CompendiumDiscovery(entry);
             var color = CompendiumColor(entry);
             DrawCompendiumEntrySurface(tile, state, color, entry == compendiumSelected);
