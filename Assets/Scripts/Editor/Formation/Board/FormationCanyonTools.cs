@@ -101,6 +101,7 @@ namespace YesterdayConvoy.Editor
             RenderSettings.ambientIntensity=1;
             canyon.terrain.BuildLayout();
             FormationMapTools.BindCanyonScenery(canyon);
+            FormationPavingTools.ApplyToCells("Canyon", canyon.terrain, tiles);
             EditorUtility.SetDirty(canyon.terrain);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.MarkSceneDirty(entry);

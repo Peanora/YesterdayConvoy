@@ -8,6 +8,7 @@ namespace YesterdayConvoy
     {
         const float PopulationPaintGlyphWidth = .88f, PopulationPaintHeight = .96f;
         const int PopulationHeadGlyph = 11, PopulationSlashGlyph = 10;
+        const string PavingRendererName = "Continuous paving";
         static readonly Vector3 PopulationPaintCenter = WorldPoint(new Vector2((FormationBattleModel.DeploymentColumns - 1) * .5f, 5.05f));
         static readonly Vector3 PopulationPaintGrid = WorldPoint(new Vector2(-.5f, -.5f));
         static readonly int PopulationPaintAtlas = Shader.PropertyToID("_PopulationPaintAtlas");
@@ -64,12 +65,18 @@ namespace YesterdayConvoy
             var grid = new Vector4(PopulationPaintGrid.x, PopulationPaintGrid.z, 0, 0);
             var pigment = maps.ActiveBoard == FormationBattleMaps.Board.Ice
                 ? new Color(.49f, .495f, .48f) : new Color(.69f, .63f, .54f);
+            var pavingPigment = maps.ActiveBoard switch
+            {
+                FormationBattleMaps.Board.Ice or FormationBattleMaps.Board.Street or FormationBattleMaps.Board.Saltworks
+                    => new Color(.29f, .32f, .33f),
+                _ => new Color(1f, .96f, .88f)
+            };
             foreach (var tile in populationPaintTiles)
             {
                 tile.GetPropertyBlock(populationPaintProperties);
                 populationPaintProperties.SetTexture(PopulationPaintAtlas, populationPaintAtlas);
                 populationPaintProperties.SetVector(PopulationPaintRect, rect);
-                populationPaintProperties.SetColor(PopulationPaintPigment, pigment);
+                populationPaintProperties.SetColor(PopulationPaintPigment, tile.name == PavingRendererName ? pavingPigment : pigment);
                 populationPaintProperties.SetVector(PopulationPaintGridOrigin, grid);
                 populationPaintProperties.SetFloatArray(PopulationPaintGlyphs, populationPaintGlyphs);
                 populationPaintProperties.SetFloat(PopulationPaintCount, glyphCount);
@@ -127,7 +134,8 @@ namespace YesterdayConvoy
                 PopulationPaintCenter.z - .64f, maxWidth + .76f, 1.26f);
             // The map authoring tools name their saved floor meshes "Tile CC,RR".
             populationPaintTiles = map.GetComponentsInChildren<MeshRenderer>(true)
-                .Where(tile => tile.name.StartsWith("Tile ", StringComparison.Ordinal) && OverlapsPopulationPaint(tile.bounds, footprint))
+                .Where(tile => (tile.name.StartsWith("Tile ", StringComparison.Ordinal) || tile.name == PavingRendererName) &&
+                    OverlapsPopulationPaint(tile.bounds, footprint))
                 .ToArray();
         }
 

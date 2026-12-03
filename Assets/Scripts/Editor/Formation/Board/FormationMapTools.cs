@@ -108,6 +108,7 @@ namespace YesterdayConvoy.Editor
             {
                 { FormationBattleMaps.Board.Canyon, canyon.terrain.BuildLayout() }
             };
+            FormationPavingTools.ValidateSaved("Canyon", canyon.terrain, canyon.canyonScenery[0].transform);
             foreach (var (folder, board) in Maps)
             {
                 bool alreadyOpen = SceneManager.GetSceneByPath(FormationBattleMaps.ScenePath(board)).isLoaded;
@@ -191,6 +192,7 @@ namespace YesterdayConvoy.Editor
                         layout.IsWalkable(cell) && !layout.TryExit(cell, out _))
                         throw new InvalidOperationException($"Illegal floor or no route to a blue gate on {path} at {cell}.");
                 }
+            FormationPavingTools.ValidateSaved(Path.GetFileNameWithoutExtension(path), board, cells);
             return layout;
         }
 
@@ -214,7 +216,8 @@ namespace YesterdayConvoy.Editor
             var tiles = authoring.transform.Find("Board cells");
             if (tiles == null || tiles.childCount != FormationBattleModel.Width * FormationBattleModel.Height ||
                 authoring.GetComponentsInChildren<MeshRenderer>(true).Any(renderer =>
-                    renderer.sharedMaterials.Any(mat => mat == null || !AssetDatabase.GetAssetPath(mat).StartsWith(Art + "/" + folder + "/", StringComparison.Ordinal))))
+                    renderer.name != "Continuous paving" && renderer.sharedMaterials.Any(mat =>
+                        mat == null || !AssetDatabase.GetAssetPath(mat).StartsWith(Art + "/" + folder + "/", StringComparison.Ordinal))))
                 throw new InvalidOperationException("Incomplete tiles or mixed source materials in " + folder);
             for (int row = 0; row < FormationBattleModel.Height; row++)
                 for (int col = 0; col < FormationBattleModel.Width; col++)
@@ -235,6 +238,7 @@ namespace YesterdayConvoy.Editor
                     !layout.IsWalkable(formation.reconstruction) || !layout.IsWalkable(formation.chess))
                     throw new InvalidOperationException("Illegal guard formation or skill cell in " + folder);
             }
+            FormationPavingTools.ValidateSaved(folder, authoring, tiles);
             return layout;
         }
 
@@ -284,6 +288,7 @@ namespace YesterdayConvoy.Editor
                     cells.SetParent(root.transform, false);
                     surroundings.SetParent(root.transform, false);
                     foreach (var placement in catalog.placements) Place(placement, placement.tile ? cells : surroundings);
+                    FormationPavingTools.ApplyToCells(Path.GetFileName(directory), board, cells);
                     board.BuildLayout();
                     root.SetActive(false);
                     if (PrefabUtility.SaveAsPrefabAsset(root, directory + "/Board.prefab") == null)

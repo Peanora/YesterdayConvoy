@@ -188,6 +188,7 @@ namespace YesterdayConvoy.Editor
                 }
 
             BuildPrintedObstacles(map.Stem, authoring, tiles);
+            FormationPavingTools.ApplyToCells(map.Stem, authoring, tiles);
             BuildDeck(map.Stem, perimeter, edge, platform, stripe, SceneryMaterial);
             Dress(map.Stem, surroundings, SceneryMaterial);
             ValidateSceneryFootprint(map.Stem, surroundings);

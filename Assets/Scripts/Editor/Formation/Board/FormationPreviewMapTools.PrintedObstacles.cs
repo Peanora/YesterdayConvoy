@@ -135,10 +135,15 @@ namespace YesterdayConvoy.Editor
                 var material = LoadPrintedObstacleMaterial(assetPath, name);
                 Vector3 origin = FormationBattleController.WorldPoint(region.cells.min) -
                     new Vector3(.5f, TileSurfaceY, .5f);
-                var part = salt
-                    ? MeshPart(art, name, origin, mesh, material,
-                        LoadPrintedObstacleMaterial(ObstacleArt + "/Saltworks-apron", "Saltwork cut margins"))
-                    : MeshPart(art, name, origin, mesh, material);
+                Transform part;
+                if (salt)
+                {
+                    var margins = LoadPrintedObstacleMaterial(ObstacleArt + "/Saltworks-apron", "Saltwork cut margins");
+                    FormationPavingTools.ConfigureSaltworkMargins(margins);
+                    part = MeshPart(art, name, origin, mesh, material, margins);
+                }
+                else
+                    part = MeshPart(art, name, origin, mesh, material);
                 part.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
         }
