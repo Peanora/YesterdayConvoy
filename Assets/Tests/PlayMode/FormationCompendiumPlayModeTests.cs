@@ -51,7 +51,7 @@ namespace YesterdayConvoy.Tests
                     var entries = IndexEntries(board).ToArray();
                     Assert.That(entries, Is.Not.Empty, tab.ToString());
                     Assert.That(entries.Select(listed => DiscoveryState(board, listed)),
-                        Is.All.EqualTo("Seen"), $"All entries in {tab} are readable on an empty profile.");
+                        Is.All.EqualTo("Acquired"), $"All entries in {tab} display in full color on an empty profile.");
                 }
 
                 const string unitId = "B01";
@@ -61,28 +61,24 @@ namespace YesterdayConvoy.Tests
                 Invoke(board, "RefreshCompendiumIndex", (object)null);
                 var entry = IndexEntry(board, unitId);
                 Assert.That(entry, Is.Not.Null, "An entry without a stored observation is searchable by name.");
-                Assert.That(DiscoveryState(board, entry), Is.EqualTo("Seen"));
-                Assert.That(Snapshot(), Is.EqualTo(initialSnapshot), "Browsing and search are read-only.");
+                Assert.That(DiscoveryState(board, entry), Is.EqualTo("Acquired"));
 
                 var ownership = Controller.GetField("compendiumOwnership", Instance);
                 ownership.SetValue(board, Enum.Parse(ownership.FieldType, "Acquired"));
                 Invoke(board, "RefreshCompendiumIndex", (object)null);
-                Assert.That(IndexEntry(board, unitId), Is.Null,
-                    "Default discovery does not include an entry in the acquired filter.");
-                Assert.That(Snapshot(), Is.EqualTo(initialSnapshot));
+                Assert.That(IndexEntry(board, unitId), Is.Not.Null,
+                    "The acquired filter uses the display status on an empty profile.");
 
-                var observe = discoveryType.GetMethod("Observe", methods);
-                var acquired = Enum.Parse(observe.GetParameters()[2].ParameterType, "Acquired");
-                Assert.That(observe.Invoke(profile, new[] { characters, unitId, acquired }), Is.True);
-                string acquiredSnapshot = Snapshot();
+                ownership.SetValue(board, Enum.Parse(ownership.FieldType, "Missing"));
                 Invoke(board, "RefreshCompendiumIndex", (object)null);
-                entry = IndexEntry(board, unitId);
-                Assert.That(entry, Is.Not.Null, "A genuinely acquired entry appears in the acquired filter.");
-                Assert.That(DiscoveryState(board, entry), Is.EqualTo("Acquired"));
+                Assert.That(IndexEntry(board, unitId), Is.Null,
+                    "The missing filter excludes entries displayed as acquired.");
 
                 Invoke(board, "CloseFormationCompendium");
                 Assert.That(Page(board), Is.EqualTo("Title"));
-                Assert.That(Snapshot(), Is.EqualTo(acquiredSnapshot));
+                var stored = discoveryType.GetMethod("Get", methods).Invoke(profile, new[] { characters, unitId });
+                Assert.That(stored.ToString(), Is.EqualTo("Unknown"));
+                Assert.That(Snapshot(), Is.EqualTo(initialSnapshot), "Browsing and filtering leave the profile empty.");
                 Assert.That(board.Ready, Is.False);
                 Assert.That(board.Session, Is.Null);
                 Assert.That(board.Model, Is.Null);

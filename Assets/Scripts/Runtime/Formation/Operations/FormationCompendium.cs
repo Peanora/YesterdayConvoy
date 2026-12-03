@@ -8,6 +8,7 @@ namespace YesterdayConvoy
     public sealed partial class FormationBattleController
     {
         internal static readonly Rect FormationTitleCompendiumButtonRect = new Rect(55, 443, 235, 49);
+        const FormationCompendiumDiscoveryState MinimumCompendiumDisplayState = FormationCompendiumDiscoveryState.Acquired;
         static readonly string[] CompendiumTabs = { "角色", "羁绊", "装备", "战略战备", "战略预案" };
         static readonly string[] CompendiumOwnershipLabels = { "全部", "已获取", "未获取" };
         static readonly Color CompendiumWash = new Color32(219, 202, 169, 255);
@@ -105,9 +106,9 @@ namespace YesterdayConvoy
 
         FormationCompendiumDiscoveryState CompendiumDiscovery(FormationCompendiumEntry entry)
         {
-            // Make the full catalog readable without writing discoveries to the player's collection.
+            // Preview collection states without recording acquisitions in the player's save.
             var state = GetFormationCompendiumDiscovery(entry.Section, entry.Id);
-            return state == FormationCompendiumDiscoveryState.Unknown ? FormationCompendiumDiscoveryState.Seen : state;
+            return state < MinimumCompendiumDisplayState ? MinimumCompendiumDisplayState : state;
         }
 
         bool MatchesCompendiumFilter(FormationCompendiumEntry entry, string query)
