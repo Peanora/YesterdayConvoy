@@ -73,7 +73,7 @@ namespace YesterdayConvoy
                     {
                         if (FormationOpeningReachedDefenders) DrawWorldLabels();
                         DrawFormationBattleOpening();
-                        if (FormationOpeningReachedDefenders) DrawFormationCombatHud();
+                        if (FormationOpeningHudVisible) DrawFormationCombatHud();
                         else if (Button(new Rect(1174, 12, 42, 36), Model.Paused ? "继续" : "暂停"))
                             Model.Paused = !Model.Paused;
                         DrawFormationPauseOverlay();
