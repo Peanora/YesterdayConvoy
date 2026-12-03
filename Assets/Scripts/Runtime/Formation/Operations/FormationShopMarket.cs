@@ -289,6 +289,7 @@ namespace YesterdayConvoy
                         var card = FormationOfferRect(slot);
                         card.position -= panel.position;
                         card.y += offset;
+                        if (GUI.enabled) SeeFormationDiscoveryCharacter(Shop.Offers[slot]);
                         DrawFormationOffer(slot, card);
                     }
                 }

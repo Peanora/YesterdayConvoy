@@ -98,6 +98,11 @@ namespace YesterdayConvoy
             bool showLabel = travel < .45f;
             float size = Mathf.Min(rect.width - 10, rect.height - (showLabel ? 36 : 10));
             var icon = new Rect(rect.center.x - size / 2, rect.y + (showLabel ? 11 : 5), size, size);
+            if (alpha >= .6f)
+            {
+                if (recruit != null) SeeFormationDiscoveryCharacter(recruit.CardId);
+                else SeeFormationDiscoveryEquipment(component);
+            }
             var previous = GUI.color;
             GUI.color = previous * new Color(1, 1, 1, alpha);
             if (recruit != null) ApprovedShopPresentation.DrawTestPortrait(icon, FormationUnitArt.For(recruit.CardId)?.Portrait);

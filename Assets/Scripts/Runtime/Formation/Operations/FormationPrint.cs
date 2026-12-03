@@ -88,6 +88,14 @@ namespace YesterdayConvoy
             TextAnchor align = TextAnchor.MiddleLeft, bool wrap = false)
         {
             if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
+            GUI.Label(r, text, TextStyle(size, color, bold, align, wrap));
+        }
+
+        internal static float WrappedTextHeight(string text, int size, float width) =>
+            TextStyle(size, Ink, false, TextAnchor.UpperLeft, true).CalcHeight(new GUIContent(text), width);
+
+        static GUIStyle TextStyle(int size, Color color, bool bold, TextAnchor align, bool wrap)
+        {
             var key = (size, (Color32)color, bold, align, wrap);
             if (!Styles.TryGetValue(key, out var style))
             {
@@ -112,7 +120,7 @@ namespace YesterdayConvoy
                 style.clipping = TextClipping.Clip;
                 Styles.Add(key, style);
             }
-            GUI.Label(r, text, style);
+            return style;
         }
 
         internal static bool Action(Rect r, string text, int size, Color color, bool enabled = true,

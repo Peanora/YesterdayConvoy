@@ -15,7 +15,7 @@ namespace YesterdayConvoy
         static readonly string[] StartStrengthNames = { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ" };
         static readonly Dictionary<(int, Color32, int, TextAnchor, bool), GUIStyle> StartLabelStyles = new();
 
-        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides }
+        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides, Compendium }
 
         FormationDifficultyProgress formationProgress;
         FormationStartPage formationStartPage;
@@ -27,6 +27,7 @@ namespace YesterdayConvoy
 
         internal void OpenFormationStart(int? suggestedDifficulty = null)
         {
+            CaptureFormationDiscoveryBeforeLeavingPreparation();
             CloseFormationMenu();
             CancelFormationDrag();
             CancelFormationDifficultyPointer();
@@ -66,6 +67,9 @@ namespace YesterdayConvoy
                     break;
                 case FormationStartPage.LineupGuides:
                     if (cancel) BackFromFormationLineupGuide();
+                    break;
+                case FormationStartPage.Compendium:
+                    if (cancel) CloseFormationCompendium();
                     break;
                 case FormationStartPage.Training:
                     TickFormationHandbookTrainingInput();
@@ -140,6 +144,9 @@ namespace YesterdayConvoy
                 case FormationStartPage.LineupGuides:
                     DrawFormationLineupGuide(outsideRun: true);
                     return;
+                case FormationStartPage.Compendium:
+                    DrawFormationCompendium();
+                    return;
                 case FormationStartPage.Brief:
                     DrawFormationDifficultyBrief();
                     return;
@@ -179,6 +186,9 @@ namespace YesterdayConvoy
 
             if (TitleEntry(FormationTitleGuideButtonRect, "ink-guide", "阵容攻略", "成员与配装"))
                 OpenFormationLineupGuide(outsideRun: true);
+
+            if (TitleEntry(FormationTitleCompendiumButtonRect, "ink-guide", "图鉴", "角色、羁绊与装备"))
+                OpenFormationCompendium();
 
             if (CanContinueFormation && FormationPrint.Action(new Rect(55, 652, 132, 40), "继续本局  ›", 19, FormationPrint.Blue))
                 formationStartPage = FormationStartPage.Closed;

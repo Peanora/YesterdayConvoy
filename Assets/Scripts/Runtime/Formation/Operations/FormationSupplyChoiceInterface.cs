@@ -222,6 +222,7 @@ namespace YesterdayConvoy
             var original = GUI.matrix;
             GUI.matrix = original * Matrix4x4.TRS(new Vector3(x, y, 0), Quaternion.identity, new Vector3(scaleX, scaleY, 1));
             var face = new Rect(-card.width / 2, 0, card.width, card.height);
+            if (GUI.enabled && spread >= .6f) SeeFormationDiscoveryCharacter(option.SupplyUnit.CardId);
             DrawSupplyCardFace(face, option.SupplyUnit, selected, hovered, age);
             float tray = StrategyEaseOut(StrategyProgress(age - .72f, .38f));
             if (tray > .005f && option.SupplyComponent != null)
@@ -282,6 +283,7 @@ namespace YesterdayConvoy
             ApprovedUi.Border(equipmentIcon, SupplyLine);
             if (!withheld)
             {
+                if (GUI.enabled && reveal >= .6f) SeeFormationDiscoveryEquipment(component);
                 DrawSupplyItem(new Rect(equipmentIcon.x + 2, equipmentIcon.y + 2, 44, 44), component);
                 FormationPrint.Text(new Rect(tray.x + 66, tray.y + 6, tray.width - 74, 25), FormationCampaignRun.ItemName(component), 15, FormationPrint.Blue, true);
                 SupplyLabel(new Rect(tray.x + 66, tray.y + 32, tray.width - 74, 18),

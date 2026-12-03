@@ -294,6 +294,8 @@ namespace YesterdayConvoy
             if (facing < 0) DrawStrategyCardBack(rect, StrategyGlints[column]);
             else
             {
+                if (facing >= .55f && GUI.enabled && Event.current.type == EventType.Repaint)
+                    SeeFormationDiscoveryChoice(option);
                 if (hovered && !selected)
                     Fill(new Rect(rect.x, rect.y - 1, rect.width - 21, 2), StrategyTint(new Color(.76f, .90f, .91f, .47f)));
                 DrawStrategyCard(rect, option, description, column, index, selected);

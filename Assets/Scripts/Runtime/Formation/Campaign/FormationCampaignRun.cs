@@ -1115,25 +1115,42 @@ namespace YesterdayConvoy
             if(HasBlockingChoice)return Fail("请先完成待选事项");
             if(x==null||y==null||x==y)return Fail("选择两个不同物品");
             if(x.Owner!=y.Owner)return Fail("请先使用拆卸器，或选择同一角色身上的两件材料");
-            bool Base(string s)=>s.Length==1&&"ABCDEF".Contains(s);
-            if(Base(x.Key)&&Base(y.Key))key=string.Concat(new[]{x.Key[0],y.Key[0]}.OrderBy(c=>c));
-            else if(x.Key.EndsWith("宝石")&&y.Key.EndsWith("宝石"))
-                key=x.Key==y.Key?(x.Key=="赤宝石"?"CROWN":"AEGIS"):"CLOAK";
-            else
-            {
-                var gem=x.Key.EndsWith("宝石")?x:y.Key.EndsWith("宝石")?y:null;var component=gem==x?y:x;
-                if(gem!=null&&Base(component.Key))
-                {string[] traits=gem.Key=="赤宝石"?new[]{"整合","雪怪","泥岩","深池","萨卡兹","海嗣"}:new[]{"连击","迅攻","复苏","接棒","同频","提词"};string trait=traits["ABCDEF".IndexOf(component.Key,StringComparison.Ordinal)];if(badgeCounts.GetValueOrDefault(trait)>=2)return Fail("同类徽章整局最多两枚");key="徽章:"+trait+":"+component.Key;}
-            }
-            if(key==null)return Fail("这两件物品没有合成配方");
-            string recipeKey=key;
+            string recipeKey = CombinationKey(x.Key, y.Key);
+            if (recipeKey == null) return Fail("这两件物品没有合成配方");
+            string badge = BadgeTrait(recipeKey);
+            if (badge != null && badgeCounts.GetValueOrDefault(badge) >= 2) return Fail("同类徽章整局最多两枚");
+            key = recipeKey;
             if(x.Owner!=0&&Equipment(x.Owner).Except(new[]{x,y}).Any(i=>i.Key==recipeKey))
                 return Fail("目标已有同名进阶装备，请先使用拆卸器再合成");
-            if(x.Owner!=0&&BadgeTrait(key) is { } resultTrait&&shop.Bench.FirstOrDefault(p=>p.Instance==x.Owner) is { } wearer&&
-                (HasNativeTrait(wearer.Id,resultTrait)||Equipment(x.Owner).Except(new[]{x,y}).Any(i=>BadgeTrait(i.Key)!=null)))
+            if(x.Owner!=0&&badge!=null&&shop.Bench.FirstOrDefault(p=>p.Instance==x.Owner) is { } wearer&&
+                (HasNativeTrait(wearer.Id,badge)||Equipment(x.Owner).Except(new[]{x,y}).Any(i=>BadgeTrait(i.Key)!=null)))
                 return Fail("该角色不能穿戴此徽章，请先使用拆卸器");
             return Ok(ItemName(key));
         }
+
+        static readonly string[] RedGemTraits = { "整合", "雪怪", "泥岩", "深池", "萨卡兹", "海嗣" };
+        static readonly string[] BlueGemTraits = { "连击", "迅攻", "复苏", "接棒", "同频", "提词" };
+
+        internal static string CombinationKey(string first, string second)
+        {
+            const string componentKeys = "ABCDEF";
+            bool IsComponent(string key) => key.Length == 1 && componentKeys.Contains(key);
+            if (IsComponent(first) && IsComponent(second))
+                return string.Concat(new[] { first[0], second[0] }.OrderBy(letter => letter));
+
+            bool firstGem = first.EndsWith("宝石"), secondGem = second.EndsWith("宝石");
+            if (firstGem && secondGem)
+                return first != second ? "CLOAK" : first == "赤宝石" ? "CROWN" : "AEGIS";
+            if (!firstGem && !secondGem) return null;
+
+            string gem = firstGem ? first : second;
+            string component = firstGem ? second : first;
+            if (!IsComponent(component)) return null;
+
+            string[] traits = gem == "赤宝石" ? RedGemTraits : BlueGemTraits;
+            return "徽章:" + traits[componentKeys.IndexOf(component, StringComparison.Ordinal)] + ":" + component;
+        }
+
         public ShopTrialModel.Result UseCopier(int itemInstance,int pieceInstance)
         {
             if(HasBlockingChoice)return Fail("请先完成待选事项");var item=items.Find(x=>x.Instance==itemInstance&&x.Key=="复制器");var piece=shop.Bench.FirstOrDefault(p=>p.Instance==pieceInstance);

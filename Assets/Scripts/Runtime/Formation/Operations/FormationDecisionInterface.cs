@@ -19,6 +19,7 @@ namespace YesterdayConvoy
         sealed class DecisionOption
         {
             public string Name, Outcome, Description, Icon, ArtId, ItemId;
+            public FormationCampaignRun.ChoiceOption CampaignChoice;
             public int Cost;
             public bool Current, Disabled;
         }
@@ -131,6 +132,7 @@ namespace YesterdayConvoy
             var unit = FormationCampaignRules.Find(option.Id);
             return new DecisionOption
             {
+                CampaignChoice = option,
                 Name = option.Name,
                 Outcome = option.Outcome,
                 Description = option.Description,
@@ -253,8 +255,11 @@ namespace YesterdayConvoy
                 bool visible = !scroll || rect.yMax > formationDecisionScroll.y &&
                     rect.yMin < formationDecisionScroll.y + view.height;
                 if (repaint && visible)
+                {
+                    if (canInteract) SeeFormationDiscoveryChoice(option.CampaignChoice);
                     DrawDecisionCard(rect, option, request.Navigation, index == selectedFormationDecision,
                         interactive && rect.Contains(input.mousePosition));
+                }
                 if (interactive && GUI.Button(rect, GUIContent.none, GUIStyle.none)) hit = index;
             }
 

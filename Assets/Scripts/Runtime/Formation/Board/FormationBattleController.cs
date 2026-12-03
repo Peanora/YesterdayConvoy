@@ -99,6 +99,7 @@ namespace YesterdayConvoy
         }
         void Update()
         {
+            TickFormationDiscovery();
             if (FormationStartOverlayVisible)
             {
                 TickFormationStartInput();
@@ -265,6 +266,7 @@ namespace YesterdayConvoy
             if(Campaign!=null&&!Model.ValidateSeaPlacement(out var seaReason)){notice=seaReason;return false;}
             Session.SavePositions(Model);Session.ApplyTo(Model);
             if(!Model.StartBattle()){notice="请先将至少一名已购买角色加入上阵席位。";return false;}
+            CaptureFormationDiscoveryBeforeLeavingPreparation();
             campaignSeaPainting=false;rewardHistoryOpen=false;CloseFormationTraitDetails();CloseFormationInspection();CloseFormationRouteDetails();
             CancelFormationEquipmentInteraction();CloseFormationEquipmentDetails();SetMarketVisible(false);CancelFormationDrag();RefreshFormationOperatingVisibility();notice="自动攻击与技能已开启；清空守军后前往蓝门。";SyncActors();
             if (playOpening) BeginFormationBattleOpening();
@@ -311,6 +313,7 @@ namespace YesterdayConvoy
 
         void SetNewFormationSession(FormationShopSession session, bool fullCampaign)
         {
+            CaptureFormationDiscoveryBeforeLeavingPreparation();
             Session = session;
             seed = session.Seed;
             if (!Ready) return;
@@ -440,6 +443,8 @@ namespace YesterdayConvoy
         }
         void OnDestroy()
         {
+            CaptureFormationDiscoveryBeforeLeavingPreparation();
+            ReleaseCompendiumArtwork();
             EndFormationBoardUnfold();
             DisposeGroundRewards();
             DisposeFormationNativeEffects();

@@ -220,6 +220,9 @@ namespace YesterdayConvoy
                 ball.Body.localScale = Vector3.one * (ball.Radius * (1 - .19f * Mathf.Sin(pop * 2.6f)));
                 ball.Body.rotation = ball.Drop.Component != null ? battleCamera.transform.rotation :
                     Quaternion.Euler(24 + fall * 150, clock * 34 + ball.Drop.Id * 43 + pop * 52, -16);
+                if (!opening && ball.Drop.Component != null && CanPickGroundRewards &&
+                    BattleRect.Contains(RewardProjection(ball.Body.position)))
+                    SeeFormationDiscoveryEquipment(ball.Drop.Component);
                 if (ball.Orbit != null)
                     ball.Orbit.localRotation = Quaternion.Euler(0, clock * (ball.Grade == 2 ? 58 : 42), 0);
                 rewardTint.SetFloat("_Boost", .95f + (hover ? .22f : 0) + pop * .85f);
@@ -615,6 +618,7 @@ namespace YesterdayConvoy
             var rect = new Rect(point.x-size/2,point.y-size/2,size,size);
             if (recruit != null)
             {
+                SeeFormationDiscoveryCharacter(recruit.CardId);
                 Fill(rect,TraitPanel);ApprovedUi.Border(rect,BallAccent(recruit.Star==2?"金":"蓝"),2);
                 var face = FormationUnitArt.For(recruit.CardId)?.Portrait;
                 if (face != null) ApprovedShopPresentation.DrawTestPortrait(new Rect(rect.x+2,rect.y+2,rect.width-4,rect.height-4),face);
@@ -624,7 +628,11 @@ namespace YesterdayConvoy
             else if (coin && formationCoin != null) GUI.DrawTexture(rect,formationCoin,ScaleMode.ScaleToFit,true);
             else if (key == "刷新" || key == "自选")
                 TraitLabel(new Rect(point.x-24,point.y-13,48,26),key,13,BallAccent("金"),true,TextAnchor.MiddleCenter);
-            else DrawSupplyItem(rect,key);
+            else
+            {
+                SeeFormationDiscoveryEquipment(key);
+                DrawSupplyItem(rect,key);
+            }
         }
 
         static void DrawLootStreak(Vector2 start,Vector2 end,Color color,float thickness)
