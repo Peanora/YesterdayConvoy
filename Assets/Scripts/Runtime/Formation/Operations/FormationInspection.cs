@@ -5,23 +5,29 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        const float InspectionWidth = 300, InspectionHeight = 224;
+        const float InspectionWidth = 300, InspectionHeight = 224, TraitInspectionHeight = 338;
         int formationInspectedInstance;
         string formationInspectionCard;
+        bool formationInspectionFromTrait;
         Vector2 formationInspectionScroll;
 
         public string FormationInspectedCardId => FormationInspectionAvailable ? formationInspectionCard : null;
 
         bool FormationInspectionAvailable => Campaign != null && Model.Phase == FormationPhase.Preparation &&
-            formationInspectionCard != null && FormationPieceRect(formationInspectedInstance).width > 0;
+            formationInspectionCard != null && (formationInspectionFromTrait
+                ? formationInspectedTag != null : FormationInspectionTarget.width > 0);
 
-        Rect FormationInspectionTarget => FormationPieceRect(formationInspectedInstance);
+        Rect FormationInspectionTarget => formationInspectionFromTrait
+            ? FormationTraitDetailsRect : FormationPieceRect(formationInspectedInstance);
 
         Rect FormationInspectionRect
         {
             get
             {
                 var anchor = FormationInspectionTarget;
+                if (formationInspectionFromTrait)
+                    return new Rect(anchor.xMax + 9, FormationStrategyHistoryAnchor.yMax + 8, InspectionWidth, TraitInspectionHeight);
+
                 float x = anchor.center.x > 640 ? anchor.xMin - InspectionWidth - 9 : anchor.xMax + 9;
                 float y = anchor.yMin >= FormationExperienceRect.yMin - 2 ? anchor.yMin - InspectionHeight - 9 : anchor.yMin + 4;
                 return new Rect(Mathf.Clamp(x, 170, 1261 - InspectionWidth),
@@ -39,6 +45,7 @@ namespace YesterdayConvoy
             CloseFormationEquipmentDetails();
             formationInspectionCard = null;
             formationInspectedInstance = 0;
+            formationInspectionFromTrait = false;
             formationInspectionScroll = Vector2.zero;
             return true;
         }
@@ -51,17 +58,29 @@ namespace YesterdayConvoy
             bool wasOpen = formationInspectedInstance == instance;
             CloseFormationInspection();
             if (wasOpen) return;
-            OpenFormationInspection(piece.Id);
-            formationInspectedInstance = instance;
+            OpenFormationInspection(piece.Id, instance);
         }
 
-        void OpenFormationInspection(string id)
+        bool IsFormationTraitMemberInspected(FormationTraitMemberView member) => formationInspectionFromTrait &&
+            formationInspectionCard == member.CardId && formationInspectedInstance == member.Instance;
+
+        internal void ToggleFormationTraitMemberInspection(FormationTraitMemberView member)
+        {
+            if (formationInspectedTag == null) return;
+            bool wasOpen = IsFormationTraitMemberInspected(member);
+            CloseFormationInspection();
+            if (!wasOpen) OpenFormationInspection(member.CardId, member.Instance, fromTrait: true);
+        }
+
+        void OpenFormationInspection(string id, int instance, bool fromTrait = false)
         {
             CloseFormationRouteDetails();
-            CloseFormationTraitDetails();
+            if (!fromTrait) CloseFormationTraitDetails();
             CancelFormationEquipmentInteraction();
             CloseFormationEquipmentDetails();
             formationInspectionCard = id;
+            formationInspectedInstance = instance;
+            formationInspectionFromTrait = fromTrait;
         }
 
         static Rect FormationInspectionEquipmentSlot(Rect panel, int index) =>
@@ -103,13 +122,13 @@ namespace YesterdayConvoy
             string card = formationInspectionCard;
             var spec = FormationCampaignRules.Find(card);
             var piece = Shop.Bench.FirstOrDefault(entry => entry.Instance == formationInspectedInstance);
-            var actor = Model.Units.FirstOrDefault(unit => unit.Instance == formationInspectedInstance);
+            var actor = piece == null ? null : Model.Units.FirstOrDefault(unit => unit.Instance == piece.Instance);
             var r = FormationInspectionRect;
             int star = piece?.Star ?? 1;
 
             FormationPrint.Panel(r);
             Fill(new Rect(r.x, r.y, 3, r.height), FormationPrint.Red);
-            string location = actor == null ? "备战席" : "已上阵";
+            string location = piece == null ? "未拥有 · 一星资料" : actor == null ? "备战席" : "已上阵";
             int cost = Shop.Definition(card).Cost;
             OperationsLabel(new Rect(r.x + 11, r.y + 6, 244, 17), $"{location} · {cost}费 · {spec.Role}", 11, FormationPrint.Muted);
             int nameSize = spec.Name.Length <= 10 ? 18 : 15;

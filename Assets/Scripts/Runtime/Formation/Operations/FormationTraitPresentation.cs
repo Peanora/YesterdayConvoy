@@ -81,6 +81,7 @@ namespace YesterdayConvoy
             if (formationInspectedTag == null) return false;
             formationInspectedTag = null;
             formationTraitDetailScroll = Vector2.zero;
+            if (formationInspectionFromTrait) CloseFormationInspection();
             CancelFormationDrag();
             return true;
         }
@@ -330,6 +331,7 @@ namespace YesterdayConvoy
             const float tierHeight = 58;
             const float sectionHeadingHeight = 24;
             float contentHeight = tierHeight + 2 * sectionHeadingHeight + effectHeight + extraHeight + 9 + membersHeight + badgeHeight;
+            bool pointerInBody = body.Contains(Event.current.mousePosition);
             formationTraitDetailScroll = ApprovedUi.BeginDragScrollView(body, formationTraitDetailScroll,
                 new Rect(0, 0, width, Mathf.Max(body.height, contentHeight)));
 
@@ -348,12 +350,12 @@ namespace YesterdayConvoy
             y += 9;
             DrawFormationTraitSection(y, width, "羁绊成员");
             y += sectionHeadingHeight;
-            DrawFormationTraitMembers(view.Members, y, width);
+            DrawFormationTraitMembers(view.Members, y, width, pointerInBody);
             if (hasBadgeMembers)
             {
                 y += membersHeight;
                 DrawFormationTraitSection(y, width, "徽章成员 · 上阵后计入人数");
-                DrawFormationTraitMembers(view.BadgeMembers, y + 30, width);
+                DrawFormationTraitMembers(view.BadgeMembers, y + 30, width, pointerInBody);
             }
             GUI.EndScrollView();
         }
@@ -424,7 +426,7 @@ namespace YesterdayConvoy
             FormationPrint.Text(new Rect(0, y + 2, width, 21), title, 14, FormationPrint.Ink, true);
         }
 
-        void DrawFormationTraitMembers(IReadOnlyList<FormationTraitMemberView> members, float y, float width)
+        void DrawFormationTraitMembers(IReadOnlyList<FormationTraitMemberView> members, float y, float width, bool pointerInBody)
         {
             float step = width / TraitMemberColumns;
             for (int i = 0; i < members.Count; i++)
@@ -434,6 +436,8 @@ namespace YesterdayConvoy
                     step - 5, TraitMemberRowHeight - 5);
                 bool lineup = member.State == FormationTraitMemberState.Lineup;
                 bool owned = member.State != FormationTraitMemberState.Missing;
+                bool selected = IsFormationTraitMemberInspected(member);
+                bool hovered = GUI.enabled && pointerInBody && tile.Contains(Event.current.mousePosition);
                 approvedShop.DrawLoopCostBackground(tile, member.Cost, GUI.color.a);
                 Fill(new Rect(tile.x, tile.y + 48, tile.width, tile.height - 48),
                     TraitTint(lineup ? FormationPrint.Blue : new Color32(228, 214, 184, 255)));
@@ -450,6 +454,10 @@ namespace YesterdayConvoy
                     11, lineup ? Color.white : FormationPrint.Ink, owned, TextAnchor.MiddleCenter);
                 TraitLabel(new Rect(tile.x + 2, tile.y + 73, tile.width - 4, 14), member.StateText,
                     10, lineup ? FormationPrint.Paper : FormationPrint.Muted, lineup, TextAnchor.MiddleCenter);
+                if (selected || hovered)
+                    ApprovedUi.Border(tile, TraitTint(FormationPrint.Red), selected ? 2 : 1);
+                if (TraitHit(tile, "查看 " + member.Name + " 的详情") && pointerInBody)
+                    ToggleFormationTraitMemberInspection(member);
             }
         }
     }

@@ -15,6 +15,8 @@ namespace YesterdayConvoy
         static readonly Rect RewardChoiceRect = new Rect(1104, 88, 94, 22);
         static readonly Rect RewardPageRect = new Rect(1104, 116, 94, 22);
         static readonly Rect EquipmentCombinationRect = new Rect(854, 223, 330, 218);
+        static readonly string[] EquipmentRecipeMaterials = FormationCampaignRules.AllComponents
+            .Select(component => component.Id).Concat(new[] { "赤宝石", "蓝宝石" }).ToArray();
         const float EquipmentTileWidth = 47, EquipmentTileHeight = 44, EquipmentTilePitch = 50;
         const float EquipmentRailRight = 1253;
         const int EquipmentRows = 6, EquipmentColumnsPerPage = 14, EquipmentPageCapacity = EquipmentRows * EquipmentColumnsPerPage;
@@ -190,13 +192,41 @@ namespace YesterdayConvoy
 
         internal int FormationInspectedItemId => CanUseEquipmentTiles && InspectedEquipment != null ? inspectedEquipment : 0;
 
+        internal (string Material, string Result, bool Available)[] FormationEquipmentRecipeRows
+        {
+            get
+            {
+                var item = InspectedEquipment;
+                if (!CanUseEquipmentTiles || item == null || !EquipmentRecipeMaterials.Contains(item.Key))
+                    return Array.Empty<(string, string, bool)>();
+
+                var inventory = Campaign.Inventory;
+                return EquipmentRecipeMaterials.Select(material =>
+                {
+                    string result = FormationCampaignRun.CombinationKey(item.Key, material);
+                    var partner = inventory.FirstOrDefault(candidate => candidate.Instance != item.Instance && candidate.Key == material);
+                    return (Material: material, Result: result,
+                        Available: partner != null && FormationEquipmentRecipeHighlights(partner.Instance));
+                }).Where(row => row.Result != null).ToArray();
+            }
+        }
+
+        internal bool FormationEquipmentRecipeHighlights(int itemInstance)
+        {
+            if (!CanUseEquipmentTiles || !CanTrade || EquipmentCombinationPending) return false;
+            int source = equipmentDragging ? equipmentPressedItem : inspectedEquipment;
+            return PreviewEquipmentPair(source, itemInstance, out _);
+        }
+
         internal Rect FormationEquipmentDetailsRect
         {
             get
             {
                 if (!CanUseEquipmentTiles || InspectedEquipment is not { } item) return Rect.zero;
                 const float width = 308, gap = 8;
-                float height = item.Key.Length == 1 ? 116 : 181;
+                float top = MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + gap : 85;
+                float bottom = FormationExperienceRect.yMin - gap;
+                float height = EquipmentRecipeMaterials.Contains(item.Key) ? Mathf.Min(391, bottom - top) : 181;
                 float rightEdge = (FormationCampaignRun.IsEquipmentTool(item.Key) ? equipmentDetailsAnchor.xMin : EquipmentRailLeft) - gap;
                 float x = rightEdge - width;
                 if (item.Owner > 0 && FormationInspectionAvailable)
@@ -205,14 +235,15 @@ namespace YesterdayConvoy
                     var character = FormationInspectionTarget;
                     float left = Mathf.Min(role.xMin, character.xMin) - gap - width;
                     float right = Mathf.Max(role.xMax, character.xMax) + gap;
-                    if (left >= FormationTraitSidebarRect.xMax && (right + width > rightEdge || character.center.x > role.center.x))
+                    if (formationInspectionFromTrait)
+                        x = Mathf.Min(role.xMax + gap, 1280 - width - gap);
+                    else if (left >= FormationTraitSidebarRect.xMax && (right + width > rightEdge || character.center.x > role.center.x))
                         x = left;
                     else if (role.xMax + gap + width <= rightEdge)
                         x = Mathf.Min(right, rightEdge - width);
                     else x = role.xMin - gap - width;
                 }
-                float top = MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + gap : 85;
-                return new Rect(x, Mathf.Clamp(equipmentDetailsAnchor.y, top, FormationExperienceRect.yMin - height - gap), width, height);
+                return new Rect(x, Mathf.Clamp(equipmentDetailsAnchor.y, top, bottom - height), width, height);
             }
         }
 
@@ -234,7 +265,7 @@ namespace YesterdayConvoy
             if (item == null || item.Owner != 0 && item.Owner != formationInspectedInstance) return;
             CancelFormationDrag();
             CloseFormationRouteDetails();
-            CloseFormationTraitDetails();
+            if (item.Owner == 0) CloseFormationTraitDetails();
             inspectedEquipment = item.Instance;
             equipmentDetailsAnchor = anchor;
             equipmentDetailsOpenedAt = Time.unscaledTimeAsDouble;
@@ -365,8 +396,9 @@ namespace YesterdayConvoy
         {
             key = null;
             if (first == second || first <= 0 || second <= 0) return false;
-            var inventory = Campaign.Inventory;
-            return inventory.Any(item=>item.Instance==first) && inventory.Any(item=>item.Instance==second) &&
+            var equipment = Campaign.AllEquipment;
+            return equipment.Any(item => item.Owner == 0 && item.Instance == first) &&
+                equipment.Any(item => item.Owner == 0 && item.Instance == second) &&
                 Campaign.PreviewCombination(first,second,out key).Success;
         }
 
@@ -579,11 +611,12 @@ namespace YesterdayConvoy
                 var slot = EquipmentTileOnScreen(i);
                 var item = inventory[i];
                 bool highlight = item.Instance == equipmentPressedItem || item.Instance == equipmentCombinationFirst ||
-                    item.Instance == equipmentCombinationSecond || item.Instance == selected ||
-                    equipmentDragging && slot.Contains(equipmentPointer) &&
-                    PreviewEquipmentPair(equipmentPressedItem,item.Instance,out _);
+                    item.Instance == equipmentCombinationSecond || item.Instance == selected;
+                bool compatible = FormationEquipmentRecipeHighlights(item.Instance);
                 Fill(slot, FormationPrint.Paper);
-                ApprovedUi.Border(slot, highlight ? FormationPrint.Red : FormationPrint.Rule, highlight ? 2 : 1);
+                ApprovedUi.Border(slot, highlight ? FormationPrint.Red : compatible ? FormationPrint.Ink : FormationPrint.Rule, highlight ? 2 : 1);
+                if (compatible)
+                    ApprovedUi.Border(new Rect(slot.x + 1, slot.y + 1, slot.width - 2, slot.height - 2), Color.white, 2.5f);
                 Color previous = GUI.color;
                 if ((equipmentDragging && item.Instance == equipmentPressedItem) || equipmentTransfer is { Equipped: false } returning &&
                     returning.Item == item && returning.Age < EquipmentReturnSeconds)
@@ -877,12 +910,38 @@ namespace YesterdayConvoy
                 style.richText = true;
                 var body = new Rect(panel.x + 13, panel.y + 73, panel.width - 22, panel.height - 83);
                 float width = body.width - 17;
-                float height = Mathf.Max(body.height, style.CalcHeight(description, width));
+                float descriptionHeight = Mathf.Ceil(style.CalcHeight(description, width));
+                var recipes = FormationEquipmentRecipeRows;
+                float recipeTop = descriptionHeight + 11;
+                float height = Mathf.Max(body.height, recipes.Length == 0 ? descriptionHeight : recipeTop + 25 + recipes.Length * 30);
                 equipmentDetailsScroll = ApprovedUi.BeginDragScrollView(body, equipmentDetailsScroll, new Rect(0, 0, width, height));
-                GUI.Label(new Rect(0, 0, width, height), description, style);
+                GUI.Label(new Rect(0, 0, width, descriptionHeight), description, style);
+                if (recipes.Length > 0) DrawEquipmentRecipeRows(recipes, recipeTop, width);
                 GUI.EndScrollView();
             }
             finally { EndFormationDetailReveal(previous); }
+        }
+
+        void DrawEquipmentRecipeRows((string Material, string Result, bool Available)[] recipes, float top, float width)
+        {
+            FormationPrint.RuleLine(0, top, width);
+            TraitLabel(new Rect(0, top + 3, 125, 20), "搭配材料 → 成品", 13, FormationPrint.Ink, true);
+            int available = recipes.Count(row => row.Available);
+            if (available > 0)
+                TraitLabel(new Rect(width - 115, top + 3, 115, 20), $"{available} 项可合成", 12, FormationPrint.Blue, true, TextAnchor.MiddleRight);
+            for (int i = 0; i < recipes.Length; i++)
+            {
+                var recipe = recipes[i];
+                float y = top + 25 + i * 30;
+                Fill(new Rect(0, y, width, 28), recipe.Available ? Color.white : FormationPrint.Paper);
+                DrawSupplyItem(new Rect(4, y + 2, 24, 24), recipe.Material);
+                TraitLabel(new Rect(32, y, 68, 28), FormationCampaignRun.ItemName(recipe.Material), 12, FormationPrint.Ink);
+                TraitLabel(new Rect(99, y, 21, 28), "→", 13, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
+                DrawSupplyItem(new Rect(122, y + 2, 24, 24), recipe.Result);
+                TraitLabel(new Rect(150, y, width - 198, 28), FormationCampaignRun.ItemName(recipe.Result), 12, FormationPrint.Ink, true);
+                if (recipe.Available)
+                    TraitLabel(new Rect(width - 45, y, 41, 28), "可合成", 11, FormationPrint.Blue, true, TextAnchor.MiddleRight);
+            }
         }
 
         string PrintedItemDescription(string key)

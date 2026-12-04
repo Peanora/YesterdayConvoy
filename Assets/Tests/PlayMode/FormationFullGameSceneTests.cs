@@ -431,6 +431,180 @@ namespace YesterdayConvoy.Tests
         delegate bool ItemTilePoint(int instance, out Vector2 point);
         delegate bool EquippedSlot(int instance, out Rect slot);
 
+        IEnumerator OpenInspectionFixture()
+        {
+            FormationShopSession.StartNew(20261117, fullCampaign: true);
+            yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+            double deadline = Time.realtimeSinceStartupAsDouble + 120;
+            while (Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
+                if (controller?.Ready == true) break;
+                yield return null;
+            }
+            Assert.That(controller?.Ready, Is.True);
+            var openFixture = controller.GetType().GetMethod("OpenEconomyFixture", BindingFlags.Instance | BindingFlags.NonPublic);
+            yield return (IEnumerator)openFixture.Invoke(controller, new object[] { false, false });
+            controller.SetMarketVisible(false);
+            deadline = Time.realtimeSinceStartupAsDouble + 5;
+            while (controller.ShopPanelTransitioning && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(controller.ShopPanelTransitioning, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator EquipmentRecipePreviewUsesActualEligibleMaterialInstances()
+        {
+            yield return OpenInspectionFixture();
+
+            const BindingFlags nonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(FormationBattleController);
+            var pointer = (Func<EventType, Vector2, bool>)type.GetMethod("ProcessFormationEquipmentPointer", nonPublic)
+                .CreateDelegate(typeof(Func<EventType, Vector2, bool>), controller);
+            var tilePoint = (ItemTilePoint)type.GetMethod("TryEquipmentTilePoint", nonPublic)
+                .CreateDelegate(typeof(ItemTilePoint), controller);
+            var highlights = (Func<int, bool>)type.GetMethod("FormationEquipmentRecipeHighlights", nonPublic)
+                .CreateDelegate(typeof(Func<int, bool>), controller);
+            var recipeRows = type.GetProperty("FormationEquipmentRecipeRows", nonPublic);
+            var inspectedItem = type.GetProperty("FormationInspectedItemId", nonPublic);
+            var dismiss = type.GetMethod("DismissFormationInteraction", nonPublic);
+            var run = controller.Campaign;
+            Assert.That(run.Inventory, Is.Empty);
+
+            Vector2 Point(FormationCampaignRun.ItemInstance item)
+            {
+                Assert.That(tilePoint(item.Instance, out var point), Is.True);
+                return point;
+            }
+
+            void Click(FormationCampaignRun.ItemInstance item)
+            {
+                var point = Point(item);
+                Assert.That(pointer(EventType.MouseDown, point), Is.True);
+                Assert.That(pointer(EventType.MouseUp, point), Is.True);
+                Assert.That(inspectedItem.GetValue(controller), Is.EqualTo(item.Instance));
+            }
+
+            (string Material, string Result, bool Available) Row(string key)
+            {
+                var rows = (IEnumerable<(string Material, string Result, bool Available)>)recipeRows.GetValue(controller);
+                return rows.Single(row => row.Material == key);
+            }
+
+            var first = run.AddItem("A");
+            var second = run.AddItem("B");
+            var red = run.AddItem("赤宝石");
+            var blue = run.AddItem("蓝宝石");
+            var complete = run.AddItem("AB");
+            var prior = run.AllEquipment.Select(item => (item.Instance, item.Key, item.Owner)).ToArray();
+            int gold = controller.Shop.Gold;
+
+            Click(first);
+            Assert.That(Row("A"), Is.EqualTo(("A", "AA", false)), "One component cannot combine with itself.");
+            Assert.That(Row("B"), Is.EqualTo(("B", "AB", true)));
+            Assert.That(Row("C"), Is.EqualTo(("C", "AC", false)), "Unavailable recipes remain discoverable.");
+            Assert.That(Row("赤宝石").Available, Is.True);
+            Assert.That(Row("蓝宝石").Available, Is.True);
+            Assert.That(highlights(first.Instance), Is.False);
+            Assert.That(highlights(second.Instance), Is.True);
+            Assert.That(highlights(red.Instance), Is.True);
+            Assert.That(highlights(blue.Instance), Is.True);
+            Assert.That(highlights(complete.Instance), Is.False);
+            Assert.That(run.AllEquipment.Select(item => (item.Instance, item.Key, item.Owner)), Is.EqualTo(prior));
+            Assert.That(controller.Shop.Gold, Is.EqualTo(gold));
+
+            var duplicate = run.AddItem("A");
+            Assert.That(Row("A").Available, Is.True);
+            Assert.That(highlights(duplicate.Instance), Is.True);
+            Click(red);
+            Assert.That(Row("赤宝石"), Is.EqualTo(("赤宝石", "CROWN", false)));
+            Assert.That(Row("蓝宝石"), Is.EqualTo(("蓝宝石", "CLOAK", true)));
+            Assert.That(Row("A").Result, Is.EqualTo("徽章:整合:A"));
+            Assert.That(Row("A").Available, Is.True);
+
+            run.AddItem("徽章:整合");
+            run.AddItem("徽章:整合");
+            Assert.That(Row("A").Available, Is.False, "The badge limit is reflected in an already open preview.");
+            Assert.That(highlights(first.Instance), Is.False);
+            Assert.That(highlights(duplicate.Instance), Is.False);
+            Assert.That(highlights(blue.Instance), Is.True);
+            Click(blue);
+            Assert.That(Row("蓝宝石"), Is.EqualTo(("蓝宝石", "AEGIS", false)));
+            Assert.That(Row("赤宝石"), Is.EqualTo(("赤宝石", "CLOAK", true)));
+            Assert.That(Row("A").Result, Is.EqualTo("徽章:连击:A"));
+            Assert.That(Row("A").Available, Is.True, "Capping a red gem badge does not disable a blue gem recipe.");
+
+            dismiss.Invoke(controller, null);
+            Assert.That(inspectedItem.GetValue(controller), Is.Zero);
+            Assert.That(highlights(first.Instance), Is.False);
+            var source = Point(first);
+            var target = Point(second);
+            Assert.That(pointer(EventType.MouseDown, source), Is.True);
+            Assert.That(pointer(EventType.MouseDrag, target), Is.True);
+            Assert.That(pointer(EventType.MouseUp, target), Is.True);
+            Assert.That((bool)type.GetProperty("EquipmentCombinationPending", nonPublic).GetValue(controller), Is.True);
+            Assert.That(run.Inventory.Any(item => item.Instance == first.Instance), Is.True);
+            Assert.That(run.Inventory.Any(item => item.Instance == second.Instance), Is.True);
+            Assert.That(type.GetMethod("ConfirmFormationEquipmentCombination", nonPublic).Invoke(controller, null), Is.True);
+            Assert.That(run.Inventory.Any(item => item.Instance == first.Instance), Is.False);
+            Assert.That(run.Inventory.Any(item => item.Instance == second.Instance), Is.False);
+            Assert.That(run.Inventory.Count(item => item.Key == "AB"), Is.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator TraitMemberInspectionPreservesTraitAndSupportsOwnedAndMissingCards()
+        {
+            yield return OpenInspectionFixture();
+
+            var type = typeof(FormationBattleController);
+            const BindingFlags nonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
+            var inspect = type.GetMethod("ToggleFormationTraitMemberInspection", nonPublic);
+            var equippedSlot = (EquippedSlot)type.GetMethod("TryFormationInspectedEquipmentSlot", nonPublic)
+                .CreateDelegate(typeof(EquippedSlot), controller);
+            var traitScroll = type.GetField("formationTraitDetailScroll", nonPublic);
+            var dismiss = type.GetMethod("DismissFormationInteraction", nonPublic);
+            Assert.That(controller.InspectFormationTrait("远见"), Is.True);
+            var members = controller.SelectedFormationTrait.Members;
+            var deployed = members.First(member => member.State == FormationTraitMemberState.Lineup);
+            var missing = members.First(member => member.State == FormationTraitMemberState.Missing);
+            var gear = controller.Campaign.AddItem("AA");
+            Assert.That(controller.Campaign.Equip(gear.Instance, deployed.Instance).Success, Is.True);
+            var original = controller.Shop.Bench.Select(piece => (piece.Instance, piece.Star)).ToArray();
+            int gold = controller.Shop.Gold;
+            var scrollPosition = new Vector2(0, 94);
+            traitScroll.SetValue(controller, scrollPosition);
+
+            inspect.Invoke(controller, new object[] { deployed });
+            Assert.That(controller.FormationInspectedCardId, Is.EqualTo(deployed.CardId));
+            Assert.That(controller.SelectedFormationTraitId, Is.EqualTo("远见"));
+            Assert.That(traitScroll.GetValue(controller), Is.EqualTo(scrollPosition));
+            Assert.That(equippedSlot(gear.Instance, out var slot), Is.True);
+            Assert.That(slot.width, Is.GreaterThan(0));
+
+            inspect.Invoke(controller, new object[] { missing });
+            Assert.That(controller.FormationInspectedCardId, Is.EqualTo(missing.CardId));
+            Assert.That(controller.FormationTraitDetailsOpen, Is.True);
+            Assert.That(equippedSlot(gear.Instance, out _), Is.False);
+            Assert.That(controller.Shop.Bench.Select(piece => (piece.Instance, piece.Star)), Is.EqualTo(original));
+            Assert.That(controller.Shop.Gold, Is.EqualTo(gold));
+
+            inspect.Invoke(controller, new object[] { missing });
+            Assert.That(controller.FormationInspectedCardId, Is.Null);
+            Assert.That(controller.FormationTraitDetailsOpen, Is.True);
+            inspect.Invoke(controller, new object[] { deployed });
+            dismiss.Invoke(controller, null);
+            Assert.That(controller.FormationInspectedCardId, Is.Null);
+            Assert.That(controller.FormationTraitDetailsOpen, Is.True);
+            dismiss.Invoke(controller, null);
+            Assert.That(controller.FormationTraitDetailsOpen, Is.False);
+
+            Assert.That(controller.InspectFormationTrait("远见"), Is.True);
+            inspect.Invoke(controller, new object[] { deployed });
+            controller.StartBattle();
+            Assert.That(controller.Model.Phase, Is.EqualTo(FormationPhase.Fighting));
+            Assert.That(controller.FormationInspectedCardId, Is.Null);
+            Assert.That(controller.FormationTraitDetailsOpen, Is.False);
+        }
+
         [UnityTest]
         public IEnumerator EquipmentRailCanInspectAndDragToFieldAndBench()
         {
