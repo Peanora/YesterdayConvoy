@@ -38,8 +38,10 @@ namespace YesterdayConvoy.Tests
             Assert.That(board.Model.EnabledCount, Is.Zero);
             Assert.That(board.Shop.Bench.All(piece => board.Session.Seats.For(piece.Instance) is { Lineup: false }), Is.True,
                 "Opening recruits belong to the reserve until explicitly deployed.");
-            Assert.That(run.Inventory.Count, Is.EqualTo(1));
-            Assert.That(new[] { "A", "B", "C", "D", "E", "F" }, Does.Contain(run.Inventory.Single().Key));
+            Assert.That(run.Inventory.Count, Is.EqualTo(2));
+            Assert.That(run.Inventory.Count(item => item.Key == FormationCampaignRun.RemoverKey), Is.EqualTo(1));
+            Assert.That(new[] { "A", "B", "C", "D", "E", "F" },
+                Does.Contain(run.Inventory.Single(item => item.Key != FormationCampaignRun.RemoverKey).Key));
             Assert.That(run.PendingBalls, Is.Empty);
             Assert.That(run.BallRewards, Is.Empty);
             Assert.That(run.Choices.Count, Is.EqualTo(3));

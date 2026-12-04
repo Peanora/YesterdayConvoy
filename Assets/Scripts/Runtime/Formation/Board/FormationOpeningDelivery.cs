@@ -8,6 +8,7 @@ namespace YesterdayConvoy
         const float OpeningDispatchGap = .15f;
         const float OpeningFlight = .57f;
         const float OpeningSettle = .29f;
+        const int OpeningEquipmentCount = 2;
         FormationCampaignRun openingDeliveryRun;
         float openingDeliveryAge;
 
@@ -29,7 +30,7 @@ namespace YesterdayConvoy
             if (formationMenuOpen) return;
 
             openingDeliveryAge += deltaTime;
-            float duration = OpeningFirstDispatch + Campaign.OpeningRecruits.Count * OpeningDispatchGap + OpeningFlight + OpeningSettle;
+            float duration = OpeningLastDispatch(Campaign.OpeningRecruits.Count) + OpeningFlight + OpeningSettle;
             if (openingDeliveryAge < duration || !Session.CompleteOpeningDelivery()) return;
             notice = "开局补给已发放";
             RefreshCampaignPreparation();
@@ -42,9 +43,11 @@ namespace YesterdayConvoy
 
             float age = openingDeliveryAge;
             var recruits = Campaign.OpeningRecruits;
-            float lastDispatch = OpeningFirstDispatch + recruits.Count * OpeningDispatchGap;
+            int tokenCount = recruits.Count + OpeningEquipmentCount;
+            float lastDispatch = OpeningLastDispatch(recruits.Count);
             float panelAlpha = StrategyEaseOut(StrategyProgress(age, .19f)) * (1 - StrategyProgress(age - lastDispatch, .24f));
-            var panel = new Rect(414, 238, 452, 167);
+            float width = Mathf.Max(452, tokenCount * 106 + 28);
+            var panel = new Rect((1280 - width) / 2, 238, width, 167);
             if (panelAlpha > .005f)
             {
                 Fill(BattleRect, new Color(.045f, .065f, .07f, .24f * panelAlpha));
@@ -55,14 +58,16 @@ namespace YesterdayConvoy
                     OpeningAlpha(FormationPreparationPalette.Text, panelAlpha), true, TextAnchor.MiddleCenter);
             }
 
-            for (int index = 0; index <= recruits.Count; index++)
+            for (int index = 0; index < tokenCount; index++)
             {
-                bool equipment = index == recruits.Count;
+                bool equipment = index >= recruits.Count;
+                bool remover = index > recruits.Count;
                 var recruit = equipment ? null : recruits[index];
                 int cost = equipment ? 0 : Shop.Definition(recruit.CardId).Cost;
                 var accent = equipment ? FormationPreparationPalette.Amber : FormationFeeColor(cost);
-                var origin = new Rect(panel.center.x - recruits.Count * 53 - 46 + index * 106, 277, 92, 112);
-                var target = equipment ? EquipmentTileOnScreen(0) : FormationReserveRect(index);
+                var origin = new Rect(panel.center.x - (tokenCount - 1) * 53 - 46 + index * 106, 277, 92, 112);
+                var target = remover ? FormationEquipmentToolRect(FormationCampaignRun.RemoverKey) :
+                    equipment ? EquipmentTileOnScreen(0) : FormationReserveRect(index);
                 float appearance = StrategyEaseOut(StrategyProgress(age - .10f - index * .06f, .22f));
                 if (appearance <= .005f) continue;
 
@@ -81,13 +86,16 @@ namespace YesterdayConvoy
                     var previous = OpeningFlightPoint(origin.center, target.center, Mathf.Max(0, travel - .13f), equipment);
                     DrawLootStreak(previous, point, OpeningAlpha(accent, Mathf.Sin(travel * Mathf.PI) * .75f), 2);
                 }
-                var size = Vector2.Lerp(new Vector2(origin.width, origin.height) * Mathf.Lerp(.87f, 1, appearance),
-                    new Vector2(equipment ? 42 : 68, equipment ? 40 : 58), travel);
+                var landedSize = remover ? target.size : new Vector2(equipment ? 42 : 68, equipment ? 40 : 58);
+                var size = Vector2.Lerp(origin.size * Mathf.Lerp(.87f, 1, appearance), landedSize, travel);
                 var token = new Rect(point - size / 2, size);
-                var component = equipment ? Campaign.OpeningComponent : null;
+                var component = remover ? FormationCampaignRun.RemoverKey : equipment ? Campaign.OpeningComponent : null;
                 DrawOpeningToken(token, recruit, component, cost, accent, appearance, travel);
             }
         }
+
+        static float OpeningLastDispatch(int recruitCount) =>
+            OpeningFirstDispatch + (recruitCount + OpeningEquipmentCount - 1) * OpeningDispatchGap;
 
         void DrawOpeningToken(Rect rect, FormationCampaignRun.RewardRecruit recruit, string component, int cost,
             Color accent, float alpha, float travel)

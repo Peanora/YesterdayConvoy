@@ -19,13 +19,16 @@ namespace YesterdayConvoy
         const float EquipmentRailRight = 1253;
         const int EquipmentRows = 6, EquipmentColumnsPerPage = 14, EquipmentPageCapacity = EquipmentRows * EquipmentColumnsPerPage;
         int equipmentPage;
-        float EquipmentRailTop => MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + 5 : 103;
-        int EquipmentCount => (Campaign?.Inventory.Count ?? 0) + PendingGroundRewardItems;
+        float EquipmentRailTop => MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + 5 : 120;
+        IReadOnlyList<FormationCampaignRun.ItemInstance> EquipmentRailInventory =>
+            Campaign?.AllEquipment.Where(IsEquipmentRailItem).ToArray() ?? Array.Empty<FormationCampaignRun.ItemInstance>();
+        int EquipmentRailItemCount => Campaign?.AllEquipment.Count(IsEquipmentRailItem) ?? 0;
+        int EquipmentCount => EquipmentRailItemCount + PendingGroundRewardItems;
         int EquipmentPageCount => Mathf.Max(1, (EquipmentCount + EquipmentPageCapacity - 1) / EquipmentPageCapacity);
         int EquipmentFirst => Mathf.Min(equipmentPage, EquipmentPageCount - 1) * EquipmentPageCapacity;
         int EquipmentColumnCount => Mathf.Clamp((EquipmentCount - EquipmentFirst + EquipmentRows - 1) / EquipmentRows, 1, EquipmentColumnsPerPage);
         float EquipmentRailLeft => EquipmentRailRight - EquipmentTileWidth - (EquipmentColumnCount - 1) * EquipmentTilePitch;
-        Rect EquipmentPageRect => new Rect(EquipmentRailRight - 132, EquipmentRailTop + EquipmentRows * EquipmentTilePitch - 4, 132, 21);
+        Rect EquipmentPageRect => new Rect(EquipmentRailRight - 132, EquipmentRailTop + EquipmentRows * EquipmentTilePitch - 4, 132, 19);
         Vector2 equipmentPointerStart, equipmentPointer;
         int equipmentPressedItem, equipmentCombinationFirst, equipmentCombinationSecond;
         bool equipmentDragging;
@@ -60,7 +63,13 @@ namespace YesterdayConvoy
                 int owner = FormationEquipmentDropTarget(equipmentPointer);
                 if (owner == 0) return default;
                 var item = Campaign.Inventory.FirstOrDefault(entry => entry.Instance == equipmentPressedItem);
-                if (item == null || FormationCampaignRun.IsConsumable(item.Key)) return default;
+                if (item == null) return default;
+                if (item.Key == FormationCampaignRun.ReforgerKey)
+                {
+                    var reforge = Campaign.PreviewReforgePiece(item.Instance, owner);
+                    return (owner, reforge.Success, reforge.Message);
+                }
+                if (FormationCampaignRun.IsConsumable(item.Key)) return default;
                 var result = Campaign.PreviewEquip(equipmentPressedItem, owner);
                 return (owner, result.Success, result.Message);
             }
@@ -72,6 +81,27 @@ namespace YesterdayConvoy
         FormationCampaignRun rewardPresentationRun;
         int rewardHistorySelected = -1;
         bool rewardHistoryOpen;
+
+        static bool IsEquipmentRailItem(FormationCampaignRun.ItemInstance item) => item.Owner == 0 &&
+            !FormationCampaignRun.IsEquipmentTool(item.Key);
+
+        internal static Rect FormationEquipmentToolRect(string key) => key switch
+        {
+            FormationCampaignRun.RemoverKey => new Rect(1240, 81, 32, 36),
+            FormationCampaignRun.ReforgerKey => new Rect(1204, 81, 32, 36),
+            _ => Rect.zero
+        };
+
+        static string FixedEquipmentToolAt(Vector2 point)
+        {
+            if (FormationEquipmentToolRect(FormationCampaignRun.RemoverKey).Contains(point))
+                return FormationCampaignRun.RemoverKey;
+            return FormationEquipmentToolRect(FormationCampaignRun.ReforgerKey).Contains(point)
+                ? FormationCampaignRun.ReforgerKey : null;
+        }
+
+        internal int FormationEquipmentToolCount(string key) =>
+            Campaign?.AllEquipment.Count(item => item.Owner == 0 && item.Key == key) ?? 0;
 
         internal static Texture2D SupplyItemArt(string key)
         {
@@ -145,6 +175,7 @@ namespace YesterdayConvoy
             (Campaign.PendingRewardChoices>0 && RewardChoiceRect.Contains(point) ||
              GroundRewardPages>1 && RewardPageRect.Contains(point) ||
              FormationGuideCraftBlocksPoint(point) || EquipmentTileAt(point)!=null || EquipmentPageCount > 1 && EquipmentPageRect.Contains(point) ||
+             Model.Phase == FormationPhase.Preparation && FixedEquipmentToolAt(point) != null ||
              FormationEquipmentDetailsRect.Contains(point) ||
              EquipmentCombinationPending && EquipmentCombinationRect.Contains(point) ||
              rewardHistoryOpen && RewardHistoryRect.Contains(point));
@@ -166,7 +197,7 @@ namespace YesterdayConvoy
                 if (!CanUseEquipmentTiles || InspectedEquipment is not { } item) return Rect.zero;
                 const float width = 308, gap = 8;
                 float height = item.Key.Length == 1 ? 116 : 181;
-                float rightEdge = EquipmentRailLeft - gap;
+                float rightEdge = (FormationCampaignRun.IsEquipmentTool(item.Key) ? equipmentDetailsAnchor.xMin : EquipmentRailLeft) - gap;
                 float x = rightEdge - width;
                 if (item.Owner > 0 && FormationInspectionAvailable)
                 {
@@ -248,8 +279,16 @@ namespace YesterdayConvoy
                 CancelFormationEquipmentInteraction();
                 if (FormationTraitBlocksPoint(point) || FormationInspectionBlocksPoint(point) ||
                     OperationsBlocksPoint(point) || FormationEquipmentDetailsRect.Contains(point)) return false;
-                var pressed = EquipmentTileAt(point);
-                if (pressed == null) return false;
+                string fixedTool = FixedEquipmentToolAt(point);
+                var pressed = fixedTool == null ? EquipmentTileAt(point) :
+                    Campaign.AllEquipment.FirstOrDefault(item => item.Owner == 0 && item.Key == fixedTool);
+                if (pressed == null)
+                {
+                    if (fixedTool == null) return false;
+                    CancelFormationDrag();
+                    notice = "当前没有" + FormationCampaignRun.ItemName(fixedTool);
+                    return true;
+                }
                 CloseFormationInspection();
                 CloseFormationRouteDetails();
                 CloseFormationTraitDetails();
@@ -268,10 +307,22 @@ namespace YesterdayConvoy
                 bool dragged = equipmentDragging;
                 equipmentPressedItem = 0;
                 equipmentDragging = false;
+                var item = Campaign.Inventory.FirstOrDefault(entry => entry.Instance == source);
+                if (item == null) return true;
                 var target = EquipmentTileAt(point);
-                if (!dragged && target?.Instance == source)
-                    ToggleFormationEquipmentDetails(source, EquipmentTileOnScreen(EquipmentTileIndex(point)));
-                else if (dragged && target != null && PreviewEquipmentPair(source, target.Instance, out _))
+                if (!dragged)
+                {
+                    if (target?.Instance == source)
+                        ToggleFormationEquipmentDetails(source, EquipmentTileOnScreen(EquipmentTileIndex(point)));
+                    else if (FormationCampaignRun.IsEquipmentTool(item.Key) && FormationEquipmentToolRect(item.Key).Contains(point))
+                        ToggleFormationEquipmentDetails(source, FormationEquipmentToolRect(item.Key));
+                }
+                else if (target != null && item.Key == FormationCampaignRun.ReforgerKey && CanTrade)
+                {
+                    var result = UseFormationReforger(source, target.Instance, point);
+                    if (!result.Success) StartEquipmentTransfer(item, 0, false, result.Message);
+                }
+                else if (target != null && PreviewEquipmentPair(source, target.Instance, out _))
                 {
                     equipmentCombinationFirst = source;
                     equipmentCombinationSecond = target.Instance;
@@ -279,8 +330,6 @@ namespace YesterdayConvoy
                 }
                 else if (dragged)
                 {
-                    var item = Campaign.Inventory.FirstOrDefault(entry => entry.Instance == source);
-                    if (item == null) return true;
                     int owner = target == null && CanTrade ? FormationEquipmentDropTarget(point) : 0;
                     if (owner > 0)
                     {
@@ -374,15 +423,23 @@ namespace YesterdayConvoy
         FormationCampaignRun.ItemInstance EquipmentTileAt(Vector2 point)
         {
             int index = EquipmentTileIndex(point);
-            var inventory = Campaign.Inventory;
-            return index >= 0 && index < inventory.Count && EquipmentTileOnScreen(index).Contains(point) ? inventory[index] : null;
+            if (index < 0) return null;
+            var inventory = EquipmentRailInventory;
+            return index < inventory.Count && EquipmentTileOnScreen(index).Contains(point) ? inventory[index] : null;
         }
 
         internal bool TryEquipmentTilePoint(int itemInstance,out Vector2 point)
         {
             point = default;
-            var inventory = Campaign?.Inventory;
-            if (inventory == null) return false;
+            if (Campaign == null) return false;
+            var item = Campaign.AllEquipment.FirstOrDefault(entry => entry.Instance == itemInstance && entry.Owner == 0);
+            if (item == null) return false;
+            if (FormationCampaignRun.IsEquipmentTool(item.Key))
+            {
+                point = FormationEquipmentToolRect(item.Key).center;
+                return true;
+            }
+            var inventory = EquipmentRailInventory;
             for (int index = 0; index < inventory.Count; index++)
             {
                 if (inventory[index].Instance != itemInstance) continue;
@@ -499,7 +556,12 @@ namespace YesterdayConvoy
         {
             if (Campaign == null) return;
             DrawRewardControls();
-            var inventory = Campaign.Inventory;
+            if (Model.Phase == FormationPhase.Preparation)
+            {
+                DrawFormationEquipmentTool(FormationCampaignRun.ReforgerKey);
+                DrawFormationEquipmentTool(FormationCampaignRun.RemoverKey);
+            }
+            var inventory = EquipmentRailInventory;
             equipmentPage = Mathf.Min(equipmentPage, EquipmentPageCount - 1);
             if (EquipmentPageCount > 1)
             {
@@ -533,6 +595,29 @@ namespace YesterdayConvoy
             DrawFormationGuideCraftHint();
         }
 
+        void DrawFormationEquipmentTool(string key)
+        {
+            var slot = FormationEquipmentToolRect(key);
+            int count = FormationEquipmentToolCount(key);
+            var pressed = Campaign.AllEquipment.FirstOrDefault(item => item.Instance == equipmentPressedItem);
+            var selected = InspectedEquipment;
+            bool highlight = pressed?.Key == key || selected?.Key == key;
+            bool hovered = GUI.enabled && slot.Contains(Event.current.mousePosition);
+            Fill(slot, hovered ? FormationPreparationPalette.PaperInset : FormationPrint.Paper);
+            ApprovedUi.Border(slot, highlight ? FormationPrint.Red : FormationPrint.Rule, highlight ? 2 : 1);
+            Color previous = GUI.color;
+            if (count == 0 || equipmentDragging && pressed?.Key == key && count == 1)
+                GUI.color *= new Color(1, 1, 1, .36f);
+            DrawSupplyItem(new Rect(slot.x + 3, slot.y + 3, 26, 26), key);
+            GUI.color = previous;
+
+            var badge = new Rect(slot.x + 11, slot.yMax - 15, 19, 13);
+            Fill(badge, count == 0 ? OperationsRail : FormationPrint.Blue);
+            TraitLabel(badge, count.ToString(), 11, count == 0 ? OperationsInk : FormationPrint.Paper,
+                true, TextAnchor.MiddleCenter);
+            GUI.Label(slot, new GUIContent(string.Empty, FormationCampaignRun.ItemName(key)), GUIStyle.none);
+        }
+
         void DrawFormationEquipmentOverlay()
         {
             if (!CanUseEquipmentTiles) return;
@@ -556,7 +641,22 @@ namespace YesterdayConvoy
             var source = Campaign.Inventory.FirstOrDefault(item => item.Instance == equipmentPressedItem);
             if (source == null) return;
             var target = EquipmentTileAt(equipmentPointer);
-            if (target != null && PreviewEquipmentPair(source.Instance, target.Instance, out string combined))
+            if (source.Key == FormationCampaignRun.ReforgerKey && CanTrade)
+            {
+                if (target != null)
+                {
+                    var preview = Campaign.PreviewReforge(source.Instance, target.Instance);
+                    DrawEquipmentReforgePreview(EquipmentTileOnScreen(EquipmentTileIndex(equipmentPointer)),
+                        null, preview.Success, preview.Message);
+                }
+                else
+                {
+                    var hover = FormationEquipmentHover;
+                    if (hover.Owner > 0 && TryEquipmentOwnerLayout(hover.Owner, out var bounds, out var fighter, out _))
+                        DrawEquipmentReforgePreview(bounds, fighter, hover.Allowed, hover.Message);
+                }
+            }
+            else if (target != null && PreviewEquipmentPair(source.Instance, target.Instance, out string combined))
                 DrawEquipmentCombination(combined, source.Instance, target.Instance, false,
                     FindFormationGuideCraft(source.Instance, target.Instance));
             else
@@ -566,6 +666,28 @@ namespace YesterdayConvoy
                     DrawEquipmentWearPreview(source, hover.Owner, hover.Allowed ? null : hover.Message, false);
             }
             DrawEquipmentToken(equipmentPointer + EquipmentCarryOffset, 42, source.Key, EquipmentLanded);
+        }
+
+        void DrawEquipmentReforgePreview(Rect bounds, FormationFighter fighter, bool allowed, string message)
+        {
+            DrawEquipmentTargetCorners(bounds, fighter, allowed ? EquipmentReady : EquipmentRejected);
+            const float width = 200, gap = 8;
+            float x = Mathf.Clamp(bounds.xMin - width - gap, FormationTraitSidebarRect.xMax + gap,
+                EquipmentRailLeft - width - gap);
+            float top = MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + gap : BoardInputRect.yMin;
+            var body = new GUIContent(message);
+            Color accent = allowed ? FormationPrint.Blue : FormationPrint.Red;
+            var style = TraitText(12, FormationPrint.Ink, false, TextAnchor.UpperLeft);
+            style.wordWrap = true;
+            float bodyHeight = Mathf.Max(16, style.CalcHeight(body, width - 20));
+            float height = bodyHeight + 31;
+            float y = bounds.yMin >= FormationBenchRect.yMin ? bounds.yMin - height - gap : bounds.yMin;
+            var panel = new Rect(x, Mathf.Clamp(y, top, FormationBenchRect.yMin - height - gap), width, height);
+            FormationPrint.Panel(panel);
+            Fill(new Rect(panel.x, panel.y, 3, panel.height), accent);
+            TraitLabel(new Rect(panel.x + 10, panel.y + 3, width - 20, 20),
+                allowed ? "松手重铸" : "无法重铸", 13, accent, true);
+            GUI.Label(new Rect(panel.x + 10, panel.y + 24, width - 20, bodyHeight), body, style);
         }
 
         void DrawFormationEquipmentTransfer()

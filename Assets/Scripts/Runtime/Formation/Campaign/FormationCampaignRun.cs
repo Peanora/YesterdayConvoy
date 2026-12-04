@@ -333,6 +333,7 @@ namespace YesterdayConvoy
             FormationDifficultyProgress difficultyProgress = null, int difficulty = 1)
         {
             this.shop=shop??throw new ArgumentNullException(nameof(shop));random=new Random(seed^0x51f09);
+            reforgeRandom = new Random(seed ^ 0x5ca91);
             DefenseSeed = seed;
             Economy=new FormationEconomyV09(shop,seed);
             SynergyTrial=trial;
@@ -705,6 +706,11 @@ namespace YesterdayConvoy
                 if(PreplanId=="P01")shop.AddGold(CurrentNode.Plane==2?10:14);
                 if(PreplanId=="P06")shop.FreeRefreshes+=CurrentNode.Plane==2?4:5;
                 if(longChipPlane!=0&&CurrentNode.Plane>longChipPlane){shop.AddGold(16);longChipPlane=0;}
+                if (CurrentNode.Plane == 2)
+                {
+                    DropEquipmentTool(RemoverKey);
+                    DropEquipmentTool(ReforgerKey);
+                }
             }
             shop.BeginPreparation();if(!shop.Locked){if(shop.TransactionBlocked)deferredAutoRefresh=true;else shop.Refresh(true);}
             EnterNode();
@@ -852,7 +858,6 @@ namespace YesterdayConvoy
         {
             int[] counts={OpeningRewardBallCount("1-1"),OpeningRewardBallCount("1-2"),7,9,12};string[] ids={"1-1","1-2","1-8","2-6","3-6"};int[][] odds={new[]{70,28,2,0},new[]{55,40,5,0},new[]{40,48,11,1},new[]{30,50,18,2},new[]{22,48,27,3}};
             int index=Array.IndexOf(ids,id);if(index<0)return;
-            DropRewardRemover(id);
             for(int i=0;i<counts[index];i++){int roll=random.Next(100),sum=0;for(int k=0;k<4;k++){sum+=odds[index][k];if(roll<sum){OpenBall(new[]{"白","蓝","金","彩"}[k]);break;}}}
             if(PreplanId=="P08"&&new[]{"1-1","2-6","3-6"}.Contains(id)) DropRewardComponent(id);
             int floor = id == "1-1" ? 2 : id == "1-2" ? 3 : 0;
@@ -889,6 +894,7 @@ namespace YesterdayConvoy
                 if (DeliverRewardRecruit(recruit)) delivered.Add(recruit.CardId);
             AchievementTracker?.RecordOpeningRoster(delivered);
             AddItem(openingComponent);
+            AddItem(RemoverKey, countBudget: false);
             openingRecruits = Array.Empty<RewardRecruit>();
             openingComponent = null;
             RequestPreplan();
@@ -907,13 +913,11 @@ namespace YesterdayConvoy
             pendingBalls.Add(new RewardDrop(++ballSequence,node,color,RollBall(color,node=="1-1"||node=="1-2")));
         }
 
-        internal bool CanBeginBall => !HasBlockingChoice && !OpeningRewardsPending && !shop.ReserveFull;
-
         public BallPayout BeginBall(int id)
         {
-            if (!CanBeginBall || openingBalls.ContainsKey(id)) return null;
+            if (HasBlockingChoice || OpeningRewardsPending || openingBalls.ContainsKey(id)) return null;
             var drop = pendingBalls.Find(ball => ball.Id == id);
-            if (drop == null) return null;
+            if (drop == null || shop.ReserveFull && !IsEquipmentTool(drop.Component)) return null;
             openingBalls.Add(id, drop);
             return drop.Payout;
         }

@@ -11,8 +11,9 @@ namespace YesterdayConvoy
         public static Texture2D Icon(string key)
         {
             if(icons.TryGetValue(key,out var cached)&&cached!=null)return cached;
-            const int size=128;bool copy=key==FormationCampaignRun.CopierKey;
-            var accent=copy?new Color(.36f,.85f,1):new Color(1,.74f,.30f);
+            const int size=128;
+            bool copy=key==FormationCampaignRun.CopierKey, reforge=key==FormationCampaignRun.ReforgerKey;
+            var accent=copy?new Color(.36f,.85f,1):reforge?new Color(1,.53f,.33f):new Color(1,.74f,.30f);
             var pixels=new Color[size*size];
             for(int y=0;y<size;y++)for(int x=0;x<size;x++)
             {
@@ -29,6 +30,13 @@ namespace YesterdayConvoy
                     if(Box(57,72,32,4)||Box(57,62,24,3))c=accent;
                     if(Box(70,35,5,20)||Box(62,43,21,5))c=accent;
                 }
+                else if(reforge)
+                {
+                    float radius=Vector2.Distance(p,new Vector2(64,62));
+                    if(radius>=25&&radius<=34&&(x<=64||y<=62||x+y<=140))c=accent;
+                    if(x>=70&&x<=97&&y>=77&&y<=104&&x+y>=174)c=accent;
+                    if(Box(55,52,18,20))c=new Color(1,.81f,.55f);
+                }
                 else
                 {
                     var a=new Vector2(30,29);var b=new Vector2(68,67);var d=b-a;
@@ -43,7 +51,8 @@ namespace YesterdayConvoy
                 if((Box(12,12,4,4)||Box(112,112,4,4)))c=accent;
                 c.a=1;pixels[y*size+x]=c;
             }
-            var icon=new Texture2D(size,size,TextureFormat.RGBA32,false){name=copy?"Convoy copier":"Convoy equipment remover",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};
+            string name=copy?"Convoy copier":reforge?"Convoy equipment reforge":"Convoy equipment remover";
+            var icon=new Texture2D(size,size,TextureFormat.RGBA32,false){name=name,filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};
             icon.SetPixels(pixels);icon.Apply(false,true);icons[key]=icon;return icon;
         }
     }
@@ -60,19 +69,58 @@ namespace YesterdayConvoy
             string key=item?.Key;
             EnsureOriginalShop();
             var snapshot=approvedShop.CaptureShopFlowSnapshot();
-            var worn=Campaign?.Equipment(pieceInstance).ToArray();
+            var removed = key == FormationCampaignRun.RemoverKey
+                ? Campaign.Equipment(pieceInstance).Select(gear => gear.Instance).ToHashSet() : null;
+            var oldInventory = key == FormationCampaignRun.ReforgerKey
+                ? EquipmentRailInventory.Select(gear => gear.Instance).ToHashSet() : null;
             var result=ShopAction(()=>Session.UseItem(itemInstance,pieceInstance),key==FormationCampaignRun.CopierKey,origin);
             if(result.Success&&FormationCampaignRun.IsConsumable(key))
             {
-                consumableUsedAt=Time.unscaledTimeAsDouble;consumableUsedKey=key;
-                consumableTarget=snapshot.Bounds.TryGetValue(pieceInstance,out var bounds)?bounds:new Rect(origin-Vector2.one*24,Vector2.one*48);
-                consumableFlights.Clear();var inventory=Campaign.Inventory.ToArray();
-                if(key==FormationCampaignRun.RemoverKey&&worn!=null)
-                    foreach(var gear in worn)
-                    {int slot=System.Array.FindIndex(inventory,i=>i.Instance==gear.Instance);if(slot>=0)consumableFlights.Add((gear.Key,slot));}
+                BeginConsumableFeedback(key, snapshot.Bounds.TryGetValue(pieceInstance, out var bounds)
+                    ? bounds : new Rect(origin - Vector2.one * 24, Vector2.one * 48));
+                if (removed != null || oldInventory != null)
+                {
+                    var inventory = EquipmentRailInventory;
+                    for (int slot = 0; slot < inventory.Count; slot++)
+                    {
+                        var gear = inventory[slot];
+                        if (removed?.Contains(gear.Instance) == true || oldInventory?.Contains(gear.Instance) == false)
+                            consumableFlights.Add((gear.Key, slot));
+                    }
+                    if (oldInventory != null && consumableFlights.Count > 0)
+                        RevealEquipmentSlot(consumableFlights[^1].Slot);
+                }
             }
             return result;
         }
+
+        internal ShopTrialModel.Result UseFormationReforger(int toolInstance, int targetInstance, Vector2 origin)
+        {
+            var result = Session.UseReforger(toolInstance, targetInstance);
+            CampaignAction(result);
+            if (!result.Success) return result;
+
+            BeginConsumableFeedback(FormationCampaignRun.ReforgerKey, new Rect(origin - Vector2.one * 20, Vector2.one * 40));
+            var inventory = EquipmentRailInventory;
+            for (int slot = 0; slot < inventory.Count; slot++)
+            {
+                var gear = inventory[slot];
+                if (gear.Instance != result.Instance) continue;
+                RevealEquipmentSlot(slot);
+                consumableFlights.Add((gear.Key, slot));
+                break;
+            }
+            return result;
+        }
+
+        void BeginConsumableFeedback(string key, Rect target)
+        {
+            consumableUsedAt = Time.unscaledTimeAsDouble;
+            consumableUsedKey = key;
+            consumableTarget = target;
+            consumableFlights.Clear();
+        }
+
         void DrawConsumableFeedback()
         {
             float age=(float)(Time.unscaledTimeAsDouble-consumableUsedAt);
@@ -81,14 +129,19 @@ namespace YesterdayConvoy
             GUI.color=new Color(1,1,1,1-t);
             Rect frame=consumableTarget;frame.xMin-=6+10*t;frame.xMax+=6+10*t;
             frame.yMin-=6+10*t;frame.yMax+=6+10*t;
-            ApprovedUi.Border(frame,consumableUsedKey==FormationCampaignRun.CopierKey?new Color(.35f,.86f,1):OperationsGold,2);
-            if(consumableUsedKey==FormationCampaignRun.RemoverKey)
-                foreach(var flight in consumableFlights)
-                {
-                    Vector2 point=Vector2.Lerp(consumableTarget.center,EquipmentFlightTarget(flight.Slot),Mathf.SmoothStep(0,1,t));
-                    point.y-=Mathf.Sin(t*Mathf.PI)*48;
-                    DrawSupplyItem(new Rect(point-Vector2.one*19,Vector2.one*38),flight.Key);
-                }
+            Color accent = consumableUsedKey switch
+            {
+                FormationCampaignRun.CopierKey => new Color(.35f, .86f, 1),
+                FormationCampaignRun.ReforgerKey => new Color(1, .56f, .36f),
+                _ => OperationsGold
+            };
+            ApprovedUi.Border(frame, accent, 2);
+            foreach (var flight in consumableFlights)
+            {
+                Vector2 point = Vector2.Lerp(consumableTarget.center, EquipmentFlightTarget(flight.Slot), Mathf.SmoothStep(0, 1, t));
+                point.y -= Mathf.Sin(t * Mathf.PI) * 48;
+                DrawSupplyItem(new Rect(point - Vector2.one * 19, Vector2.one * 38), flight.Key);
+            }
             GUI.color=before;
         }
     }

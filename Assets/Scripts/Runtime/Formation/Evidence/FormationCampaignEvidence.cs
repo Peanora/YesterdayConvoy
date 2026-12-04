@@ -958,8 +958,10 @@ namespace YesterdayConvoy
             Assert(controller.Shop.Bench.Select(piece => piece.Id).SequenceEqual(recruits.Select(recruit => recruit.CardId)) &&
                 controller.Shop.Bench.All(piece => piece.Star == 1 && controller.Session.Seats.For(piece.Instance) is { Lineup: false } &&
                     controller.Shop.ReservedRewards(piece.Id) == 0) && controller.Model.EnabledCount == 0 &&
-                run.Inventory.Count == 1 && run.Inventory[0].Key == component && run.PendingBalls.Count == 0 && run.BallRewards.Count == 0,
-                "Landing places the three recruits in reserve and the component in inventory while the board stays empty");
+                run.Inventory.Count == 2 && run.Inventory.Count(item => item.Key == component) == 1 &&
+                run.Inventory.Count(item => item.Key == FormationCampaignRun.RemoverKey) == 1 &&
+                run.PendingBalls.Count == 0 && run.BallRewards.Count == 0,
+                "Landing places three recruits in reserve and one component and one remover in inventory while the board stays empty");
             Assert(run.Choices.Count == 3 && run.Choices.All(choice => choice.Strategy?.Tier == "") && !controller.Session.CanShop,
                 "Landing immediately opens the original three ungraded preplans and keeps trading locked");
             controller.Shop.Validate();

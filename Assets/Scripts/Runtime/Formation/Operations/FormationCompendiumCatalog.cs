@@ -144,7 +144,7 @@ namespace YesterdayConvoy
                     yield return Item(id, "徽章");
             }
 
-            foreach (string key in Gems.Concat(new[] { FormationCampaignRun.CopierKey, FormationCampaignRun.RemoverKey }))
+            foreach (string key in Gems.Concat(new[] { FormationCampaignRun.CopierKey, FormationCampaignRun.RemoverKey, FormationCampaignRun.ReforgerKey }))
                 yield return Item(key, "道具");
         }
 

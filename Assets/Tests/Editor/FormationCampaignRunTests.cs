@@ -68,7 +68,9 @@ namespace YesterdayConvoy.Tests
                 Assert.That(shop.RewardReservations, Is.Empty);
                 Assert.That(run.PendingBalls, Is.Empty);
                 Assert.That(run.BallRewards, Is.Empty);
-                string equipment = run.Inventory.Single().Key;
+                Assert.That(run.Inventory.Count, Is.EqualTo(2));
+                Assert.That(run.Inventory.Count(item => item.Key == FormationCampaignRun.RemoverKey), Is.EqualTo(1));
+                string equipment = run.Inventory.Single(item => item.Key != FormationCampaignRun.RemoverKey).Key;
                 Assert.That(FormationCampaignRules.AllComponents.Select(item => item.Id), Does.Contain(equipment));
                 shop.Validate();
                 return equipment + " / " + string.Join(",", ids);

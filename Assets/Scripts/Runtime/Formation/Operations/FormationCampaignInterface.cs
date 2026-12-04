@@ -234,7 +234,7 @@ namespace YesterdayConvoy
         }
         void DrawCampaignInventory()
         {
-            var r=CampaignWindow("装备与合成","选择物品后对角色使用；复制器增加1张一星牌，拆卸器一次卸下全部装备。合成不拆解，物品栏不限数量。");
+            var r=CampaignWindow("装备与合成","选择物品后对角色使用，也可选两件物品合成，或选择重铸炉与装备进行重铸。");
             var view=new Rect(r.x+20,r.y+97,425,330);var inventory=Campaign.Inventory.ToArray();
             campaignItemScroll=ApprovedUi.BeginDragScrollView(view,campaignItemScroll,new Rect(0,0,403,Mathf.Max(330,inventory.Length*48)));
             for(int i=0;i<inventory.Length;i++)
@@ -270,7 +270,13 @@ namespace YesterdayConvoy
                 ApprovedUi.Border(row,FormationPrint.Hairline);
                 CampaignLabel(new Rect(8,row.y+5,225,24),Shop.Definition(piece.Id).Name+" "+new string('★',piece.Star)+(Session.Seats.InLineup(piece.Instance)?" · 上阵":" · 备战"),12,true);
                 var chosen=inventory.FirstOrDefault(x=>x.Instance==campaignSelectedItem);
-                string action=chosen?.Key==FormationCampaignRun.CopierKey?"复制1张":chosen?.Key==FormationCampaignRun.RemoverKey?"卸下全部装备":"装备所选物品";
+                string action = chosen?.Key switch
+                {
+                    FormationCampaignRun.CopierKey => "复制1张",
+                    FormationCampaignRun.RemoverKey => "卸下全部装备",
+                    FormationCampaignRun.ReforgerKey => "重铸普通装备",
+                    _ => "装备所选物品"
+                };
                 if(Button(new Rect(292,row.y+5,119,26),action,campaignSelectedItem>0))
                 {campaignSelectedPiece=piece.Instance;if(UseFormationItem(campaignSelectedItem,piece.Instance,new Vector2(r.x+465+350,r.y+97+i*77+18)).Success)campaignSelectedItem=campaignCombineItem=0;}
                 for(int j=0;j<equipment.Length;j++)
@@ -279,7 +285,7 @@ namespace YesterdayConvoy
                     Fill(slot,TraitCard);DrawSupplyItem(new Rect(slot.x+2,slot.y+2,24,24),equipment[j].Key);
                     TraitLabel(new Rect(slot.x+30,slot.y,95,28),equipment[j].Name+" ⤴",11,TraitInk);
                     if(TraitHit(slot,"消耗1个拆卸器，卸下此角色全部装备"))
-                    {var tool=Campaign.Inventory.FirstOrDefault(x=>x.Key==FormationCampaignRun.RemoverKey);if(tool!=null)UseFormationItem(tool.Instance,piece.Instance,slot.center);else notice="需要装备拆卸器；奖励关固定掉落";break;}
+                    {var tool=Campaign.Inventory.FirstOrDefault(x=>x.Key==FormationCampaignRun.RemoverKey);if(tool!=null)UseFormationItem(tool.Instance,piece.Instance,slot.center);else notice="需要装备拆卸器，可在开局和首次进入 2-1 时获得";break;}
                 }
             }
             GUI.EndScrollView();
@@ -289,10 +295,18 @@ namespace YesterdayConvoy
             var recommended = campaignInventoryRecommendedCraft is { } pending &&
                 pending.First == campaignSelectedItem && pending.Second == campaignCombineItem
                 ? campaignInventoryRecommendedCraft : null;
-            var label = recommended is { } craft ? "合成并装备 · " + craft.OwnerName : "合成所选两件";
-            if (Button(new Rect(r.xMax-226,r.yMax-78,198,34), label, first != null && second != null))
+            bool reforge = first?.Key == FormationCampaignRun.ReforgerKey || second?.Key == FormationCampaignRun.ReforgerKey;
+            var label = reforge ? "重铸所选装备" : recommended is { } craft ? "合成并装备 · " + craft.OwnerName : "合成所选两件";
+            var apply = new Rect(r.xMax - 226, r.yMax - 78, 198, 34);
+            if (Button(apply, label, first != null && second != null))
             {
-                CampaignAction(recommended is { } chosen ? ApplyFormationGuideCraft(chosen, out _) :
+                if (reforge)
+                {
+                    bool furnaceFirst = first.Key == FormationCampaignRun.ReforgerKey;
+                    UseFormationReforger(furnaceFirst ? first.Instance : second.Instance,
+                        furnaceFirst ? second.Instance : first.Instance, apply.center);
+                }
+                else CampaignAction(recommended is { } chosen ? ApplyFormationGuideCraft(chosen, out _) :
                     Campaign.Combine(first.Instance, second.Instance));
                 campaignSelectedItem = campaignCombineItem = 0;
                 campaignInventoryRecommendedCraft = null;
@@ -317,7 +331,8 @@ namespace YesterdayConvoy
                     "赤宝石" => "与指定基础装备合成阵营徽章，成品继承该基础装备的属性。",
                     "蓝宝石" => "与指定基础装备合成流派徽章，成品继承该基础装备的属性。",
                     "复制器" => "获得一张目标角色当前形态的一星卡，占用对应卡池库存。",
-                    "拆卸器" => "整备时对角色使用，消耗1个并将其全部装备原样放回物品栏，含徽章与人口装备；不拆成基础件。目标无装备时不消耗。每个奖励关额外固定掉落1个，已有也继续获得。",
+                    FormationCampaignRun.RemoverKey => "整备时对角色使用，将其全部装备原样退回物品栏。成功卸装才消耗。开局发放 1 个，首次进入 2-1 再补给 1 个。",
+                    FormationCampaignRun.ReforgerKey => "拖到普通装备上，随机替换为同档不同装备。对角色使用会重铸并退回其全部普通装备，保留已穿戴的特殊装备。首次进入 2-1 时补给 1 个。",
                     _ => string.Empty
                 };
             }
