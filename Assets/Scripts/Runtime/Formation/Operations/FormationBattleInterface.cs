@@ -249,6 +249,8 @@ namespace YesterdayConvoy
             CancelFormationDrag();
         }
 
+        internal void SetFormationSoundEnabled(bool enabled) => soundEnabled = enabled;
+
         void DrawFormationMenuControls()
         {
             bool operations = Ready && Campaign != null && !CombatViewActive;
@@ -281,7 +283,7 @@ namespace YesterdayConvoy
             FormationPrint.Text(new Rect(r.x+12,r.y+9,r.width-60,27),"系统菜单",19,FormationPrint.Ink,true);
             FormationPrint.RuleLine(r.x+12,r.y+38,r.width-24);
             if(Button(new Rect(r.xMax-36,r.y+9,24,24),"×"))CloseFormationMenu();
-            if(Button(new Rect(r.x+12,r.y+44,r.width-24,30),soundEnabled?"关闭音效":"开启音效"))soundEnabled=!soundEnabled;
+            if(Button(new Rect(r.x+12,r.y+44,r.width-24,30),soundEnabled?"关闭音效":"开启音效"))SetFormationSoundEnabled(!soundEnabled);
             if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试当前关卡":"重新开始本次挑战")){ResetDemo();return;}
             if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"难度试玩 · 无限金币"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
             if(Button(new Rect(r.x+12,r.y+155,r.width-24,30),"羁绊试玩"))OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);

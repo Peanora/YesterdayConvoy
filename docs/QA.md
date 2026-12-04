@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-12-04 圣聆初雪首领开场
+
+- 最终 Unity 6000.6.5f1 Windows x64 Development Player 使用 D3D11。BuildReport **1,568,098,552 字节、0 错误**。末轮验收脚本调整复用了上一轮严格核验的运行美术缓存，并通过场景、角色配置与资源导出检查。
+- 初雪 Windows Player 专项 **82/82**、零托管异常。正式挑战用固定种子推进到 3-7，触发高架换乘站上的初雪开场。蓝冰雪谷试玩以正式菜单调用的控制器动作开战，两次鼠标尝试因 Windows 安全中心占据前台而中断。实测演出期间单位与战斗钟冻结，交接时引擎开场钟为 3.672 秒。暂停中的语音采样点保持 2048，恢复后推进至 3072。关闭音效同时作用于开场和随后战斗曲。配乐在演出结束后开始，第一阶段随机语音触发次数为 0。
+- 对照确认稿检查了实机圣铃、眼神停留、立绘和地图名、雪幕及战斗 HUD。最终 Player 监听器录音与确认音轨台词段的相关系数为 1.000。普通战斗纸本开场和结算专项 **53/53**、三场战斗、零托管异常。两轮验收前后的游戏偏好值相同，验收后屏幕偏好值恢复到原值。
+- 实机与报告见本机 `D:/Codex/2026-12-04/pramanix-boss-cut-in/integration/`。实际场景与监听器同录回放为 `trial-pramanix-verified-actual.mp4`，专项结果位于 `pramanix-verified/pramanix-opening-smoke.json` 和 `paper-regression-verified/campaign-smoke.json`。本地 Player 对应提交见 `Builds/Windows/SOURCE.txt`。 [演出与素材记录](art/source-records/formation-pramanix-opening-2026-12-04.md)
+
 ## 2026-12-04 配方物品详情与预览放大
 
 - 仓库检查覆盖 20,171 个跟踪文件。Unity 6000.6.5f1 D3D11 定向 PlayMode **4/4**，覆盖缺少的材料与成品也可查阅、返回配方保留选中物品和白框、库存和金币不变、两层 Esc、原装备拖装、羁绊成员详情及扩大后面板的指针阻挡。

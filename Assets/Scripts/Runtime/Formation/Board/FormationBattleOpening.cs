@@ -19,13 +19,15 @@ namespace YesterdayConvoy
         FormationBattleModel formationOpeningBattle;
         float formationOpeningElapsed, formationOpeningReturnSeconds;
         Vector3 formationOpeningOrigin;
+        bool formationOpeningIsPramanix;
 
         internal bool FormationBattleOpeningActive =>
             formationOpeningBattle != null && formationOpeningBattle == Model && Model.Phase == FormationPhase.Fighting;
 
-        float FormationOpeningTime => formationOpeningElapsed - formationOpeningReturnSeconds;
-        bool FormationOpeningReachedDefenders => FormationOpeningTime >= FormationOpeningPanEnd;
-        bool FormationOpeningHudVisible => FormationOpeningTime >= 2.16f;
+        internal float FormationOpeningTime => formationOpeningElapsed - formationOpeningReturnSeconds;
+        bool FormationOpeningReachedDefenders =>
+            FormationOpeningTime >= (formationOpeningIsPramanix ? 3.35f : FormationOpeningPanEnd);
+        bool FormationOpeningHudVisible => FormationOpeningTime >= (formationOpeningIsPramanix ? 3.35f : 2.16f);
         float FormationOpeningPanProgress =>
             FormationOpeningEase(Mathf.Clamp01((FormationOpeningTime - FormationOpeningPanStart) / FormationOpeningPanDuration));
 
@@ -35,29 +37,46 @@ namespace YesterdayConvoy
 
         void BeginFormationBattleOpening()
         {
-            FormationPrint.Asset(OpeningPaperAsset);
-            FormationPrint.Asset(OpeningTitleAsset);
-            FormationPrint.Asset(OpeningSealAsset);
+            pramanixOpeningVoiceBattle = null;
+            formationOpeningIsPramanix = CanPlayPramanixOpening();
+            if (!formationOpeningIsPramanix)
+            {
+                FormationPrint.Asset(OpeningPaperAsset);
+                FormationPrint.Asset(OpeningTitleAsset);
+                FormationPrint.Asset(OpeningSealAsset);
+            }
             formationOpeningBattle = Model;
             formationOpeningElapsed = 0;
             formationOpeningOrigin = battleCamera.transform.position;
-            formationOpeningReturnSeconds = (formationOpeningOrigin - formationLeftPreparationPose).sqrMagnitude > .001f
+            formationOpeningReturnSeconds = !formationOpeningIsPramanix &&
+                (formationOpeningOrigin - formationLeftPreparationPose).sqrMagnitude > .001f
                 ? FormationPanDuration : 0;
             formationPanElapsed = FormationPanDuration;
             ViewingDefenders = true;
+            if (formationOpeningIsPramanix) SyncPramanixOpeningAudio();
         }
 
         void TickFormationBattleOpening(float unscaledDeltaTime)
         {
-            if (!FormationBattleOpeningActive || Model.Paused) return;
+            if (!FormationBattleOpeningActive) return;
+            if (formationOpeningIsPramanix) SyncPramanixOpeningAudio();
+            if (Model.Paused) return;
             formationOpeningElapsed += unscaledDeltaTime;
-            if (FormationOpeningTime >= FormationBattleOpeningDuration) CancelFormationBattleOpening();
+            float duration = formationOpeningIsPramanix ? PramanixOpeningDuration : FormationBattleOpeningDuration;
+            if (FormationOpeningTime >= duration) CancelFormationBattleOpening();
         }
 
-        void CancelFormationBattleOpening() => formationOpeningBattle = null;
+        void CancelFormationBattleOpening()
+        {
+            formationOpeningBattle = null;
+            formationOpeningIsPramanix = false;
+            StopPramanixOpeningAudio();
+        }
 
         Vector3 FormationBattleOpeningCameraPose()
         {
+            if (formationOpeningIsPramanix)
+                return Vector3.Lerp(formationOpeningOrigin, formationRightBattlePose, FormationOpeningPanProgress);
             if (FormationOpeningTime < 0)
             {
                 float returning = FormationOpeningEase(formationOpeningElapsed / formationOpeningReturnSeconds);
@@ -70,6 +89,11 @@ namespace YesterdayConvoy
         {
             if (Event.current.type != EventType.Repaint) return;
             float time = FormationOpeningTime;
+            if (formationOpeningIsPramanix)
+            {
+                DrawPramanixOpening(time);
+                return;
+            }
             DrawFormationOpeningMatte(time);
             DrawFormationOpeningOrder(time);
         }

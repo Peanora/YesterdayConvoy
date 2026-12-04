@@ -443,6 +443,7 @@ namespace YesterdayConvoy
         }
         void OnDestroy()
         {
+            DisposePramanixOpening();
             CaptureFormationDiscoveryBeforeLeavingPreparation();
             ReleaseCompendiumArtwork();
             EndFormationBoardUnfold();
