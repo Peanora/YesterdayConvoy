@@ -21,6 +21,7 @@ namespace YesterdayConvoy
             if(item==null||piece==null)return Fail("拆卸器或目标不存在");
             var worn=Equipment(pieceInstance).ToArray();
             if(worn.Length==0)return Fail("目标没有装备，拆卸器已保留");
+            AchievementTracker?.RecordRemoval(worn);
             foreach(var gear in worn)gear.Owner=0;
             items.Remove(item);OnShopChanged();
             return new ShopTrialModel.Result{Success=true,Instance=pieceInstance,Id=piece.Id,Value=worn.Length,

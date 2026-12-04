@@ -15,15 +15,18 @@ namespace YesterdayConvoy
         static readonly string[] StartStrengthNames = { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ" };
         static readonly Dictionary<(int, Color32, int, TextAnchor, bool), GUIStyle> StartLabelStyles = new();
 
-        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides, Compendium }
+        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides, Compendium, Achievements }
 
         FormationDifficultyProgress formationProgress;
+        FormationAchievementArchive formationAchievementArchive;
         FormationStartPage formationStartPage;
         bool confirmingTitleExit;
 
         internal bool FormationStartOverlayVisible => formationStartPage != FormationStartPage.Closed;
         bool CanContinueFormation => Ready && Campaign?.Finished != true;
         FormationDifficultyProgress FormationProgress => formationProgress ??= FormationDifficultyProgress.Load();
+        internal FormationAchievementArchive AchievementArchive =>
+            formationAchievementArchive ??= FormationAchievementArchive.Load(FormationProgress);
 
         internal void OpenFormationStart(int? suggestedDifficulty = null)
         {
@@ -42,8 +45,10 @@ namespace YesterdayConvoy
 
             CancelFormationDifficultyPointer();
             int newSeed = Guid.NewGuid().GetHashCode();
-            SetNewFormationSession(FormationShopSession.StartChallenge(newSeed, FormationProgress, difficulty),
-                fullCampaign: true);
+            var formalSession = FormationShopSession.StartChallenge(newSeed, FormationProgress, difficulty);
+            formalSession.Run?.AttachAchievementArchive(AchievementArchive);
+            ResetFormationAchievementNotice();
+            SetNewFormationSession(formalSession, fullCampaign: true);
             formationStartPage = Campaign.DifficultyTags.Count > 0
                 ? FormationStartPage.Brief : FormationStartPage.Closed;
             return true;
@@ -70,6 +75,9 @@ namespace YesterdayConvoy
                     break;
                 case FormationStartPage.Compendium:
                     if (cancel) CloseFormationCompendium();
+                    break;
+                case FormationStartPage.Achievements:
+                    if (cancel) CloseFormationAchievements();
                     break;
                 case FormationStartPage.Training:
                     TickFormationHandbookTrainingInput();
@@ -147,6 +155,9 @@ namespace YesterdayConvoy
                 case FormationStartPage.Compendium:
                     DrawFormationCompendium();
                     return;
+                case FormationStartPage.Achievements:
+                    DrawFormationAchievements();
+                    return;
                 case FormationStartPage.Brief:
                     DrawFormationDifficultyBrief();
                     return;
@@ -189,6 +200,10 @@ namespace YesterdayConvoy
 
             if (TitleEntry(FormationTitleCompendiumButtonRect, "ink-guide", "图鉴", "角色、羁绊与装备"))
                 OpenFormationCompendium();
+
+            if (TitleEntry(FormationTitleAchievementButtonRect, "battle-order-seal", "成就",
+                $"已获得 {AchievementArchive.Count} / {FormationAchievements.All.Count} 枚印章"))
+                OpenFormationAchievements();
 
             if (CanContinueFormation && FormationPrint.Action(new Rect(55, 652, 132, 40), "继续本局  ›", 19, FormationPrint.Blue))
                 formationStartPage = FormationStartPage.Closed;

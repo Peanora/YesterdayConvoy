@@ -224,6 +224,13 @@ namespace YesterdayConvoy
         public bool Finished {get;private set;}
         public bool Won {get;private set;}
         public bool RankedDifficulty => difficultyProgress != null;
+        internal FormationAchievementTracker AchievementTracker { get; private set; }
+
+        internal void AttachAchievementArchive(FormationAchievementArchive archive)
+        {
+            if (RankedDifficulty && !IsPractice && AchievementTracker == null)
+                AchievementTracker = new FormationAchievementTracker(this, shop, archive);
+        }
         public int Difficulty { get; } = 1;
         public IReadOnlyList<FormationDifficultyTag> DifficultyTags { get; } = Array.Empty<FormationDifficultyTag>();
         public FormationTrainingBonuses Training { get; }
@@ -398,7 +405,15 @@ namespace YesterdayConvoy
         public ShopTrialModel.Result Choose(int index)
         {
             if(index<0||index>=Choices.Count)return Fail("无效选项");
-            if(shop.PendingTalulahChoice>0){var result=shop.ResolveTalulah(index==0);if(result.Success)OnShopChanged();return result;}
+            if (shop.PendingTalulahChoice > 0)
+            {
+                bool promote = index == 0;
+                var result = shop.ResolveTalulah(promote);
+                if (!result.Success) return result;
+                if (promote) AchievementTracker?.RecordTalulahPromotion(result.Value);
+                OnShopChanged();
+                return result;
+            }
             if(selections.Count==0)return Fail("没有待选奖励");
             var selection=selections.Peek();var option=selection.Options[index];
             if (--selection.Picks <= 0) selections.Dequeue();
@@ -476,7 +491,9 @@ namespace YesterdayConvoy
         {manualRefreshes++;if(PreplanId=="P02"&&manualRefreshes==16){shop.AddGold(18);AddItem("复制器");}OnShopChanged();}
         public void OnPurchase(string id)
         {if(plannedPurchases>0&&NodeIndex>procurementStart&&shop.Definition(id).Cost>=3&&modulus.GetValueOrDefault("purchase-node",-1)!=NodeIndex){modulus["purchase-node"]=NodeIndex;shop.FreeRefreshes++;}OnShopChanged();}
-        public void OnShopChanged()
+        public void OnShopChanged() => OnShopChanged(observeAchievements: true);
+
+        void OnShopChanged(bool observeAchievements)
         {
             Economy.ObservePromotions();
             foreach(var item in items.Where(x=>x.Owner!=0&&!shop.Bench.Any(p=>p.Instance==x.Owner)))item.Owner=0;
@@ -495,6 +512,7 @@ namespace YesterdayConvoy
                 foreach(var unit in FormationCampaignRules.AllUnits.Where(x=>x.Factions.Contains("整合")&&x.Id!="TAL"))Give(unit.Id,3,true);
                 LastSummary="塔露拉终局奖励：全部整合成员补至三星，缺货奖励进入待领";
             }
+            if (observeAchievements) AchievementTracker?.ObserveEconomy();
         }
         public void Give(string id,int star=1,bool atLeast=false)
         {
@@ -525,7 +543,11 @@ namespace YesterdayConvoy
             }
         }
         public void LockBattleLineup()
-        {lockedReunionCount=TraitCount("整合");v08BattleLocked=true;}
+        {
+            lockedReunionCount = TraitCount("整合");
+            v08BattleLocked = true;
+            AchievementTracker?.CaptureLineup();
+        }
         public int TraitCount(string trait)=>FormationEconomyV09.IsTrait(trait)?Economy.Count(trait):shop.Bench.Where(x=>shop.IsLineupInstance(x.Instance)&&HasTrait(x,trait)).Select(x=>x.Id).Distinct().Count();
         public bool HasTrait(ShopTrialModel.Piece piece,string trait)=>HasNativeTrait(piece.Id,trait)||Equipment(piece.Instance).Any(x=>BadgeTrait(x.Key)==trait);
         public static bool HasNativeTrait(string id,string trait)
@@ -584,7 +606,7 @@ namespace YesterdayConvoy
             LastRiftbeastGrowthAward = reward ? 0 : AwardRiftbeastGrowth(riftbeastGrowthGrade);
             LastSummary=$"{key} {(won?"胜利":"结算")} · {receipt.Total}金币 +2XP"+
                 (lastStandTriggered ? " · 名刀触发，队伍生命保留 1 点" : loss>0?$" · 队伍生命−{loss}":"");
-            OnShopChanged();
+            OnShopChanged(observeAchievements: false);
             if(SquadHP==0){Finished=true;Won=false;}
             else if(finalNode){Finished=true;Won=won;}
             if (Finished && RankedDifficulty)
@@ -592,6 +614,7 @@ namespace YesterdayConvoy
             int bonusGold = shop.UnlimitedGold ? 0 : shop.Gold - receipt.GoldBefore - receipt.Total;
             LastBattleSettlement = new BattleSettlement(key, receipt, healthBefore, SquadHP, lastStandTriggered, debtPaid,
                 bonusGold, bonusExperience, gainedHope, pendingBalls.Where(drop => drop.Id > previousDropSequence).ToArray());
+            AchievementTracker?.RecordBattle(receipt);
             return receipt;
         }
 
@@ -1069,6 +1092,7 @@ namespace YesterdayConvoy
             items.Remove(second);
             var equipped = AddItemWithOwner(key, countBudget: false, owner: pieceInstance);
             equippedItemInstance = equipped.Instance;
+            AchievementTracker?.RecordCombination(equipped);
             return new ShopTrialModel.Result
             {
                 Success = true, Message = $"已合成并装备：{equipped.Name}",
@@ -1106,7 +1130,9 @@ namespace YesterdayConvoy
             var piece=shop.Bench.FirstOrDefault(p=>p.Instance==owner);
             if(owner!=0&&piece!=null&&Equipment(owner).Count<3&&!Equipment(owner).Any(i=>i.Key==key)&&
                 (BadgeTrait(key)==null||!HasNativeTrait(piece.Id,BadgeTrait(key))&&!Equipment(owner).Any(i=>BadgeTrait(i.Key)!=null)))next.Owner=owner;
-            RefreshV08Economy();return Ok("合成："+next.Name);
+            RefreshV08Economy();
+            AchievementTracker?.RecordCombination(next);
+            return Ok("合成："+next.Name);
         }
 
         ShopTrialModel.Result ValidateCombination(ItemInstance x,ItemInstance y,out string key)

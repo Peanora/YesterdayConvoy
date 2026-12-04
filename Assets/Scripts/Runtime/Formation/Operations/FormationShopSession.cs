@@ -232,21 +232,39 @@ namespace YesterdayConvoy
             if (!CanShop) return Unavailable();
             SavePositions(model);
             var result = Shop.Purchase(index);
-            if (result.Success) {Run?.OnPurchase(result.Id);Synchronize();}
+            if (result.Success)
+            {
+                Run?.AchievementTracker?.RecordPurchase(result);
+                Run?.OnPurchase(result.Id);
+                Synchronize();
+            }
             return result;
         }
 
         public ShopTrialModel.Result Refresh()
         {
             if (!CanShop) return Unavailable();
-            var result=Shop.Refresh();if(result.Success)Run?.OnManualRefresh();return result;
+            bool usedCoupon = Shop.FreeRefreshes > 0;
+            int miracleEarnedBefore = Run?.Economy.EarnedRefreshes ?? 0;
+            var result = Shop.Refresh();
+            if (result.Success)
+            {
+                Run?.AchievementTracker?.RecordRefresh(usedCoupon, miracleEarnedBefore);
+                Run?.OnManualRefresh();
+            }
+            return result;
         }
 
         public ShopTrialModel.Result BuyExperience()
         {
             if (!CanShop) return Unavailable();
             var result = Shop.Upgrade();
-            if (result.Success) {Run?.OnShopChanged();Synchronize();}
+            if (result.Success)
+            {
+                Run?.AchievementTracker?.RecordExperiencePurchase(result);
+                Run?.OnShopChanged();
+                Synchronize();
+            }
             return result;
         }
 

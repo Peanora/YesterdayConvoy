@@ -33,10 +33,11 @@ namespace YesterdayConvoy
         {
             var input=Event.current;
             if (input?.type == EventType.KeyDown && input.keyCode == KeyCode.Escape) ApprovedUi.ReleaseScrollDrag();
+            if (input?.type == EventType.Layout) TickFormationAchievementNotices();
             if(Ready&&!FormationStartOverlayVisible&&!FormationBoardUnfoldActive&&input!=null&&input.button==0&&(input.type==EventType.MouseDown||input.type==EventType.MouseDrag||input.type==EventType.MouseUp))
             {
                 var point=TacticalViewport.Current.FromTopLeft(input.mousePosition);
-                if (!CampaignSettlementBlocksPoint(point))
+                if (!CampaignSettlementBlocksPoint(point) && !FormationAchievementToastBlocksPoint(point))
                 {
                     if (!ProcessFormationEquipmentPointer(input.type, point) &&
                         !ProcessFormationRewardPointer(input.type, point)) ProcessPointer(input.type,point);
@@ -129,6 +130,7 @@ namespace YesterdayConvoy
                 DrawFormationExitConfirmation();
                 GUI.enabled=enabled;
                 if (!formationExitOpen) DrawFormationMenuControls();
+                DrawFormationAchievementToast();
             }
             finally
             {
