@@ -8,12 +8,52 @@ namespace YesterdayConvoy
     static class FormationConsumableArt
     {
         static readonly Dictionary<string,Texture2D> icons=new Dictionary<string,Texture2D>();
+        static readonly Color RemoverAccent = new Color(1, .74f, .30f);
+        static Texture2D removerGlyph;
+
+        internal static Texture2D RemoverGlyph()
+        {
+            if (removerGlyph != null) return removerGlyph;
+            // Crop the shared wrench geometry closely for display on paper cards.
+            const int left = 21, bottom = 20, width = 83, height = 85;
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                pixels[y * width + x] = DrawRemoverPixel(new Vector2(x + left, y + bottom), Color.clear, Color.clear);
+
+            removerGlyph = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                name = "Convoy equipment remover symbol",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            removerGlyph.SetPixels(pixels);
+            removerGlyph.Apply(false, true);
+            return removerGlyph;
+        }
+
+        static Color DrawRemoverPixel(Vector2 point, Color background, Color hole)
+        {
+            var handleEnd = new Vector2(30, 29);
+            var handleJoint = new Vector2(68, 67);
+            var handle = handleJoint - handleEnd;
+            float progress = Mathf.Clamp01(Vector2.Dot(point - handleEnd, handle) / handle.sqrMagnitude);
+            float distanceToHandle = Vector2.Distance(point, handleEnd + progress * handle);
+            if (distanceToHandle < 10) background = new Color(.76f, .82f, .80f);
+            if (distanceToHandle < 5) background = RemoverAccent;
+            float jaw = Vector2.Distance(point, new Vector2(77, 78));
+            if (jaw < 27 && jaw > 14 && point.x + point.y < 177) background = RemoverAccent;
+            if (jaw < 23 && jaw > 18 && point.x + point.y < 171) background = new Color(.98f, .88f, .61f);
+            return Vector2.Distance(point, handleEnd) < 5 ? hole : background;
+        }
+
         public static Texture2D Icon(string key)
         {
             if(icons.TryGetValue(key,out var cached)&&cached!=null)return cached;
             const int size=128;
             bool copy=key==FormationCampaignRun.CopierKey, reforge=key==FormationCampaignRun.ReforgerKey;
-            var accent=copy?new Color(.36f,.85f,1):reforge?new Color(1,.53f,.33f):new Color(1,.74f,.30f);
+            var accent=copy?new Color(.36f,.85f,1):reforge?new Color(1,.53f,.33f):RemoverAccent;
             var pixels=new Color[size*size];
             for(int y=0;y<size;y++)for(int x=0;x<size;x++)
             {
@@ -37,17 +77,7 @@ namespace YesterdayConvoy
                     if(x>=70&&x<=97&&y>=77&&y<=104&&x+y>=174)c=accent;
                     if(Box(55,52,18,20))c=new Color(1,.81f,.55f);
                 }
-                else
-                {
-                    var a=new Vector2(30,29);var b=new Vector2(68,67);var d=b-a;
-                    float t=Mathf.Clamp01(Vector2.Dot(p-a,d)/d.sqrMagnitude);
-                    if(Vector2.Distance(p,a+t*d)<10)c=new Color(.76f,.82f,.80f);
-                    if(Vector2.Distance(p,a+t*d)<5)c=accent;
-                    float r=Vector2.Distance(p,new Vector2(77,78));
-                    if(r<27&&r>14&&x+y<177)c=accent;
-                    if(r<23&&r>18&&x+y<171)c=new Color(.98f,.88f,.61f);
-                    if(Vector2.Distance(p,a)<5)c=new Color(.09f,.16f,.19f);
-                }
+                else c=DrawRemoverPixel(p,c,new Color(.09f,.16f,.19f));
                 if((Box(12,12,4,4)||Box(112,112,4,4)))c=accent;
                 c.a=1;pixels[y*size+x]=c;
             }
