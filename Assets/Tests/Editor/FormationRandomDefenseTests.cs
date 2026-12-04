@@ -18,7 +18,6 @@ namespace YesterdayConvoy.Tests
         static readonly MethodInfo AuthoredDefense = typeof(FormationCampaignRun).GetMethod("AuthoredDefenseFor", Instance);
         static readonly MethodInfo FutureHealth = typeof(FormationBattleModel).GetMethod("GuardFutureHealth", Instance);
         static readonly MethodInfo IsBoss = typeof(FormationBattleModel).GetMethod("IsBossDefender", Instance);
-        static readonly MethodInfo DefenseCount = typeof(FormationCampaignRun).GetMethod("DefenseCount", Instance);
         static readonly Vector2Int[] ChessOffsets =
         {
             Vector2Int.zero, Vector2Int.left, Vector2Int.right, Vector2Int.down, Vector2Int.up
@@ -225,7 +224,7 @@ namespace YesterdayConvoy.Tests
                     var node = nodes[plane];
                     FormationCampaignCombatTests.ReachNode(run, node.Id, collectDrops: false);
                     var terrain = layouts[run.CurrentBoard];
-                    Assert.That(DefenseCount.Invoke(run, new object[] { run.CurrentNode }), Is.EqualTo(1), node.Id);
+                    Assert.That(run.DefenseCount(run.CurrentNode), Is.EqualTo(1), node.Id);
                     var model = new FormationBattleModel(seed, terrain);
                     model.BindCampaign(run);
                     var guard = model.Defenders.Single();
@@ -279,7 +278,7 @@ namespace YesterdayConvoy.Tests
                     Assert.That(id, Is.EqualTo(Read<string>(authored, "Id")), $"seed {seed}");
                     Assert.That(Read<string>(model, "GuardFormationName"), Is.EqualTo(Read<string>(authored, "Name")));
                     var slots = SlotsFor(authored);
-                    Assert.That(DefenseCount.Invoke(run, new object[] { node }), Is.EqualTo(slots.Length), nodeId);
+                    Assert.That(run.DefenseCount(node), Is.EqualTo(slots.Length), nodeId);
                     Assert.That(model.Defenders.Select(guard => (guard.ArtId, guard.Position)),
                         Is.EqualTo(slots.Select(slot => (Read<string>(slot, "ArtId"), (Vector2)Read<Vector2Int>(slot, "Cell")))));
                 }
@@ -358,7 +357,7 @@ namespace YesterdayConvoy.Tests
             var board = FormationBattleMaps.ForNode(nodeId, run.CurrentNode.Plane);
             var model = new FormationBattleModel(seed, FormationCampaignCombatTests.SavedTerrain(board));
             model.BindCampaign(run);
-            Assert.That(DefenseCount.Invoke(run, new object[] { run.CurrentNode }), Is.EqualTo(count));
+            Assert.That(run.DefenseCount(run.CurrentNode), Is.EqualTo(count));
             Assert.That(model.Defenders.Count, Is.EqualTo(count));
             var boss = model.Defenders.Single(guard => (bool)IsBoss.Invoke(model, new object[] { guard }));
             Assert.That(boss.ArtId, Is.EqualTo(bossId));

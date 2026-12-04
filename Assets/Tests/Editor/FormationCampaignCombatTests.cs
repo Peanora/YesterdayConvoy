@@ -131,7 +131,6 @@ namespace YesterdayConvoy.Tests
                 ["D29"] = "塞雷娅", ["D30"] = "玛恩纳", ["D31"] = "维什戴尔 · 超新星", ["D32"] = "赤刃明霄陈",
                 ["D33"] = "予愿安洁莉娜", ["D34"] = "克莱门莎", ["D35"] = "凯尔希·思衡托", ["D36"] = "结城理 · 见证荣光"
             };
-            var defenseCount = typeof(FormationCampaignRun).GetMethod("DefenseCount", BindingFlags.Instance | BindingFlags.NonPublic);
 
             foreach (var node in FormationCampaignRules.Nodes)
             {
@@ -140,7 +139,7 @@ namespace YesterdayConvoy.Tests
                 var model = new FormationBattleModel(seed, terrain);
                 model.BindCampaign(run);
                 bool soloBoss = node.Kind == "首领";
-                Assert.That(model.Defenders.Count, Is.EqualTo(defenseCount.Invoke(run, new object[] { node })), node.Id);
+                Assert.That(model.Defenders.Count, Is.EqualTo(run.DefenseCount(node)), node.Id);
                 Assert.That(model.LimitSeconds, Is.EqualTo(node.TimeLimit), node.Id);
                 if (node.DefenderCount == 0) continue;
 
