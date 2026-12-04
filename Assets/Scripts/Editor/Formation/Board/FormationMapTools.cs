@@ -147,10 +147,10 @@ namespace YesterdayConvoy.Editor
                         if (!run.Choose(0).Success) throw new InvalidOperationException("Fixture choice failed for " + node.Id);
                     var model = new FormationBattleModel(seed, snapshots[run.CurrentBoard]);
                     model.BindCampaign(run);
-                    int expected = node.Kind == "首领" ? 1 : node.DefenderCount;
+                    int expected = run.DefenseCount(node);
                     if (model.Defenders.Count != expected)
                         throw new InvalidOperationException("Saved layout did not produce the intended defenders for " + node.Id);
-                    if (node.DefenderCount != 0)
+                    if (expected != 0)
                     {
                         run.SettleBattle(true, 1, model.Defenders.Count, 0, false);
                         foreach (var ball in run.PendingBalls.ToArray())

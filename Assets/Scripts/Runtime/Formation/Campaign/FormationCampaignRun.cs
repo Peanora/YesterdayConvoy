@@ -184,7 +184,7 @@ namespace YesterdayConvoy
         IReadOnlyList<ChoiceOption> talulahThreeCostChoices, talulahFourCostChoices;
         public int NodeIndex {get;private set;}
         internal int DefenseSeed { get; }
-        internal int DefenseCount(FormationCampaignRules.NodeDefinition node) =>
+        public int DefenseCount(FormationCampaignRules.NodeDefinition node) =>
             !IsPractice && node.Kind == "首领" ? 1 : AuthoredDefenseFor(node)?.Layout.Guards.Count ?? node.DefenderCount;
         public FormationCampaignRules.NodeDefinition CurrentNode => bossTrial switch
         {
