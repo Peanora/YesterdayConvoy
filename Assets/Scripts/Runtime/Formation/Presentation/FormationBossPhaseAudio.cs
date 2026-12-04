@@ -43,7 +43,7 @@ namespace YesterdayConvoy
                 if (bossPhaseAudioGuard == null) return;
 
                 bossPhaseVoiceStarts.Clear();
-                lastBossVoicePhase = bossPhaseAudioGuard.IsSnowBoss && pramanixOpeningVoiceBattle == Model ? 1 : 0;
+                lastBossVoicePhase = BossOpeningPlayedVoice(bossPhaseAudioGuard) ? 1 : 0;
                 bossPhaseMusic ??= CreateBossAudioSource(loop: true, volume: BossMusicVolume);
                 bossPhaseMusic.volume = BossMusicVolume;
                 if (bossPhaseAudioGuard.IsMakotoBoss)

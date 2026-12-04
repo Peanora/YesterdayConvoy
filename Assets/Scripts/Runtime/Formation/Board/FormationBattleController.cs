@@ -406,6 +406,7 @@ namespace YesterdayConvoy
         void ResetFormationPreparation(string message)
         {
             CancelFormationBattleOpening();
+            WarmFormationBossOpening();
             EndFormationBoardUnfold();
             CloseFormationMenu();CloseCampaignPanels();CloseFormationTraitDetails();
             ResetFormationDecisionPresentation();
@@ -443,7 +444,7 @@ namespace YesterdayConvoy
         }
         void OnDestroy()
         {
-            DisposePramanixOpening();
+            DisposeBossOpening();
             CaptureFormationDiscoveryBeforeLeavingPreparation();
             ReleaseCompendiumArtwork();
             EndFormationBoardUnfold();

@@ -24,7 +24,6 @@ namespace YesterdayConvoy
         {
             if (snowBossEffectsLoaded) return;
             snowBossEffectsLoaded = true;
-            WarmPramanixOpening();
             foreach (string key in SnowBossEffectKeys)
             {
                 var clip = Resources.Load<AudioClip>(SnowBossAudioRoot + key);

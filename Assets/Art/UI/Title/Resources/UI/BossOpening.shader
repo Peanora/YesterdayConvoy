@@ -1,4 +1,4 @@
-Shader "Hidden/YesterdayConvoy/PramanixOpening"
+Shader "Hidden/YesterdayConvoy/BossOpening"
 {
     Properties
     {
@@ -11,6 +11,13 @@ Shader "Hidden/YesterdayConvoy/PramanixOpening"
         _Title ("Name", 2D) = "white" {}
         _Place ("Blue Ice Valley", 2D) = "white" {}
         _PortraitSize ("Portrait size", Vector) = (1276,1391,0,0)
+        _TitleSize ("Title size", Vector) = (426,112,0,0)
+        _CloseUpCenters ("Detail and eye points in the source image", Vector) = (330,340,740,167)
+        _CloseUpScales ("Detail and eye zoom", Vector) = (3.12,.25,2.89,.33)
+        _CloseUpScreen ("Detail and eye screen position", Vector) = (700,350,727,352)
+        _PortraitPose ("Portrait screen position and scale", Vector) = (104,17,1.18,0)
+        _Matte ("Board matte", Color) = (.03137,.07059,.12549,1)
+        _Accent ("Air and edge light", Color) = (.74510,.87843,.96471,1)
         _OpeningTime ("Opening time", Float) = 0
         _IceLabel ("Use Blue Ice Valley label", Float) = 0
     }
@@ -27,11 +34,9 @@ Shader "Hidden/YesterdayConvoy/PramanixOpening"
             #include "UnityCG.cginc"
 
             sampler2D _Stage, _Portrait, _Panel, _SlitBacking, _Header, _Title, _Place;
-            float4 _PortraitSize;
+            float4 _PortraitSize, _TitleSize, _CloseUpCenters, _CloseUpScales, _CloseUpScreen, _PortraitPose, _Matte, _Accent;
             float _OpeningTime, _IceLabel;
             static const float2 Canvas = float2(1280, 720);
-            static const float3 Night = float3(8, 18, 32) / 255;
-            static const float3 Snow = float3(190, 224, 246) / 255;
 
             struct Varyings
             {
@@ -103,15 +108,16 @@ Shader "Hidden/YesterdayConvoy/PramanixOpening"
                 float sides = saturate((pos.x - 65) / 65) * saturate((1240 - pos.x) / 65);
                 float shape = min(saturate((edge + 4) / 9), sides) * slit;
 
-                float scale = eye ? 2.89 + .33 * drift : 3.12 - .25 * smoothstep(.39, .63, time);
-                float2 centerOnScreen = eye ? float2(727 - 34 * drift, 352 - 14 * drift) : float2(700, 350);
-                float2 centerOnArt = eye ? float2(740, 167) : float2(330, 340);
+                float scale = eye ? _CloseUpScales.z + _CloseUpScales.w * drift :
+                    _CloseUpScales.x - _CloseUpScales.y * smoothstep(.39, .63, time);
+                float2 centerOnScreen = eye ? _CloseUpScreen.zw - float2(34, 14) * drift : _CloseUpScreen.xy;
+                float2 centerOnArt = eye ? _CloseUpCenters.zw : _CloseUpCenters.xy;
                 float2 topLeft = centerOnScreen - centerOnArt * scale;
                 float4 detail = SampleLayer(_SlitBacking, pos, 0, Canvas);
-                if (eye) detail = Over(detail, Paint(Night, .031));
+                if (eye) detail = Over(detail, Paint(_Matte.rgb, .031));
                 detail = Over(detail, SampleLayer(_Portrait, pos, topLeft, _PortraitSize.xy * scale));
                 float4 result = Over(overBoard, detail * shape);
-                return Over(result, Paint(Snow, exp(-abs(edge) / 2.5) * sides * slit * .62));
+                return Over(result, Paint(_Accent.rgb, exp(-abs(edge) / 2.5) * sides * slit * .62));
             }
 
             float4 Label(sampler2D art, float2 pos, float2 corner, float2 size, float alpha)
@@ -124,17 +130,17 @@ Shader "Hidden/YesterdayConvoy/PramanixOpening"
             {
                 float entrance = EaseOut((time - 1.48) / .34);
                 float settle = smoothstep(1.69, 2.69, time);
-                float scale = 1.18 - .034 * EaseOut((time - 1.58) / .43) + .012 * settle;
-                float2 corner = float2(104, 17) + (1 - entrance) * float2(124, 9) - settle * float2(7, 4);
+                float scale = _PortraitPose.z * (1 - .028814 * EaseOut((time - 1.58) / .43) + .010169 * settle);
+                float2 corner = _PortraitPose.xy + (1 - entrance) * float2(124, 9) - settle * float2(7, 4);
                 float2 size = scale * _PortraitSize.xy;
                 float4 stage = SampleLayer(_Stage, pos, 0, Canvas);
                 float shadow = SampleLayer(_Portrait, pos, corner + float2(7, 9), size).a;
                 stage = Over(stage, Paint(float3(8, 21, 36) / 255, shadow * .45));
                 stage = Over(stage, SampleLayer(_Portrait, pos, corner, size));
                 stage = Over(stage, SampleLayer(_Panel, pos, 0, Canvas));
-                stage = Over(stage, Paint(Snow, DriftingSnow(pos, time) * .65));
+                stage = Over(stage, Paint(_Accent.rgb, DriftingSnow(pos, time) * .65));
                 stage = Over(stage, Label(_Header, pos, float2(116, 244), float2(182, 44), EaseOut((time - 1.63) / .19)));
-                stage = Over(stage, Label(_Title, pos, float2(111, 292), float2(426, 112), EaseOut((time - 1.68) / .25)));
+                stage = Over(stage, Label(_Title, pos, float2(111, 292), _TitleSize.xy, EaseOut((time - 1.68) / .25)));
                 if (_IceLabel > .5)
                     stage = Over(stage, Label(_Place, pos, float2(117, 419), float2(288, 44), smoothstep(1.86, 2.03, time)));
                 return stage;
@@ -146,12 +152,12 @@ Shader "Hidden/YesterdayConvoy/PramanixOpening"
                 float time = _OpeningTime;
                 float snow = DriftingSnow(pos, time);
                 if (time >= 3.35)
-                    return Paint(Snow, snow * .53 * (1 - smoothstep(3.18, 3.65, time)));
+                    return Paint(_Accent.rgb, snow * .53 * (1 - smoothstep(3.18, 3.65, time)));
 
                 if (time < 1.74)
                 {
-                    float4 overBoard = Paint(Night, .84 * smoothstep(.11, .48, time));
-                    overBoard = Over(overBoard, Paint(Snow, snow * .47 * smoothstep(.07, .39, time)));
+                    float4 overBoard = Paint(_Matte.rgb, .84 * smoothstep(.11, .48, time));
+                    overBoard = Over(overBoard, Paint(_Accent.rgb, snow * .47 * smoothstep(.07, .39, time)));
                     if (time >= .33)
                         overBoard = CloseUp(overBoard, pos, time);
                     if (time < 1.48)
@@ -160,7 +166,7 @@ Shader "Hidden/YesterdayConvoy/PramanixOpening"
                     float revealEdge = 1510 - 1695 * smoothstep(1.48, 1.74, time);
                     float revealDistance = pos.x + (pos.y - 360) * .38 - revealEdge;
                     overBoard = Over(overBoard, PortraitCard(pos, time) * saturate((revealDistance + 38) / 76));
-                    return Over(overBoard, Paint(Snow, exp(-abs(revealDistance) / 9) * .56));
+                    return Over(overBoard, Paint(_Accent.rgb, exp(-abs(revealDistance) / 9) * .56));
                 }
 
                 float4 card = PortraitCard(pos, time);
@@ -173,9 +179,9 @@ Shader "Hidden/YesterdayConvoy/PramanixOpening"
                 float hazeOffset = (sweepDistance + 17) / 118;
                 float haze = exp(-hazeOffset * hazeOffset) * bank;
                 card *= saturate((sweepDistance + 53) / 106);
-                card = Over(card, Paint(Snow, haze * .52));
+                card = Over(card, Paint(_Accent.rgb, haze * .52));
                 float streaks = SnowDrift(pos, time - 2.80, 55, 720, 27);
-                return Over(card, Paint(Snow, saturate(streaks * haze + snow * .7)));
+                return Over(card, Paint(_Accent.rgb, saturate(streaks * haze + snow * .7)));
             }
             ENDCG
         }

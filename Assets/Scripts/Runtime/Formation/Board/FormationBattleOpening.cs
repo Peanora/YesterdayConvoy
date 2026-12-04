@@ -19,15 +19,14 @@ namespace YesterdayConvoy
         FormationBattleModel formationOpeningBattle;
         float formationOpeningElapsed, formationOpeningReturnSeconds;
         Vector3 formationOpeningOrigin;
-        bool formationOpeningIsPramanix;
 
         internal bool FormationBattleOpeningActive =>
             formationOpeningBattle != null && formationOpeningBattle == Model && Model.Phase == FormationPhase.Fighting;
 
         internal float FormationOpeningTime => formationOpeningElapsed - formationOpeningReturnSeconds;
         bool FormationOpeningReachedDefenders =>
-            FormationOpeningTime >= (formationOpeningIsPramanix ? 3.35f : FormationOpeningPanEnd);
-        bool FormationOpeningHudVisible => FormationOpeningTime >= (formationOpeningIsPramanix ? 3.35f : 2.16f);
+            FormationOpeningTime >= (bossOpeningShot != null ? 3.35f : FormationOpeningPanEnd);
+        bool FormationOpeningHudVisible => FormationOpeningTime >= (bossOpeningShot != null ? 3.35f : 2.16f);
         float FormationOpeningPanProgress =>
             FormationOpeningEase(Mathf.Clamp01((FormationOpeningTime - FormationOpeningPanStart) / FormationOpeningPanDuration));
 
@@ -37,9 +36,8 @@ namespace YesterdayConvoy
 
         void BeginFormationBattleOpening()
         {
-            pramanixOpeningVoiceBattle = null;
-            formationOpeningIsPramanix = CanPlayPramanixOpening();
-            if (!formationOpeningIsPramanix)
+            SelectFormationBossOpening();
+            if (bossOpeningShot == null)
             {
                 FormationPrint.Asset(OpeningPaperAsset);
                 FormationPrint.Asset(OpeningTitleAsset);
@@ -48,34 +46,33 @@ namespace YesterdayConvoy
             formationOpeningBattle = Model;
             formationOpeningElapsed = 0;
             formationOpeningOrigin = battleCamera.transform.position;
-            formationOpeningReturnSeconds = !formationOpeningIsPramanix &&
+            formationOpeningReturnSeconds = bossOpeningShot == null &&
                 (formationOpeningOrigin - formationLeftPreparationPose).sqrMagnitude > .001f
                 ? FormationPanDuration : 0;
             formationPanElapsed = FormationPanDuration;
             ViewingDefenders = true;
-            if (formationOpeningIsPramanix) SyncPramanixOpeningAudio();
+            if (bossOpeningShot != null) SyncBossOpeningAudio();
         }
 
         void TickFormationBattleOpening(float unscaledDeltaTime)
         {
             if (!FormationBattleOpeningActive) return;
-            if (formationOpeningIsPramanix) SyncPramanixOpeningAudio();
+            if (bossOpeningShot != null) SyncBossOpeningAudio();
             if (Model.Paused) return;
             formationOpeningElapsed += unscaledDeltaTime;
-            float duration = formationOpeningIsPramanix ? PramanixOpeningDuration : FormationBattleOpeningDuration;
+            float duration = bossOpeningShot != null ? FormationBossOpeningDuration : FormationBattleOpeningDuration;
             if (FormationOpeningTime >= duration) CancelFormationBattleOpening();
         }
 
         void CancelFormationBattleOpening()
         {
             formationOpeningBattle = null;
-            formationOpeningIsPramanix = false;
-            StopPramanixOpeningAudio();
+            EndBossOpeningPresentation();
         }
 
         Vector3 FormationBattleOpeningCameraPose()
         {
-            if (formationOpeningIsPramanix)
+            if (bossOpeningShot != null)
                 return Vector3.Lerp(formationOpeningOrigin, formationRightBattlePose, FormationOpeningPanProgress);
             if (FormationOpeningTime < 0)
             {
@@ -89,9 +86,9 @@ namespace YesterdayConvoy
         {
             if (Event.current.type != EventType.Repaint) return;
             float time = FormationOpeningTime;
-            if (formationOpeningIsPramanix)
+            if (bossOpeningShot != null)
             {
-                DrawPramanixOpening(time);
+                DrawBossOpening(time);
                 return;
             }
             DrawFormationOpeningMatte(time);

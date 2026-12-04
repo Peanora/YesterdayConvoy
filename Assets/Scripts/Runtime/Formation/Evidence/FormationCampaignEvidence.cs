@@ -26,7 +26,8 @@ namespace YesterdayConvoy
             public MakotoBossReplay makotoBoss;
             public List<PlaneBossOpening> planeBossOpenings = new List<PlaneBossOpening>();
             public PopulationUpgradeReplay populationUpgrade;
-            public PramanixOpeningReplay pramanixOpening;
+            public BossOpeningReplay pramanixOpening;
+            public List<BossOpeningReplay> bossOpenings = new List<BossOpeningReplay>();
         }
         [Serializable] sealed class DefenseStage
         {
@@ -48,7 +49,7 @@ namespace YesterdayConvoy
         static bool started;
         readonly Report result=new Report{scope="Production v0.7 choices, shop, deployments, equipment, ground rewards and the first three battles on the joined board. Left preparation uses the same tile scale as combat. Screenshots come from the Windows Player. Accelerated battles use normal simulation time through the campaign controller."};
         FormationBattleController controller;string directory;bool done;
-        internal static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationCampaignSmokeTest")>=0 || DefenseRequested || SynergyRequested || SnowBossRequested || SupernovaBossRequested || MakotoBossRequested || PlaneBossesRequested || MapVariantsRequested || SupplyRequested || OpeningUnfoldRequested || DecisionDrawerRequested || RiftbeastTrialRequested || PopulationUpgradeRequested || PramanixOpeningRequested;
+        internal static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationCampaignSmokeTest")>=0 || DefenseRequested || SynergyRequested || SnowBossRequested || SupernovaBossRequested || MakotoBossRequested || PlaneBossesRequested || MapVariantsRequested || SupplyRequested || OpeningUnfoldRequested || DecisionDrawerRequested || RiftbeastTrialRequested || PopulationUpgradeRequested || PramanixOpeningRequested || BossOpeningsRequested;
         static bool DefenseRequested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationDefenseSmokeTest")>=0;
         static bool DefenseSkillProbe=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationDefenseSkillProbe")>=0;
         static bool SynergyRequested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationSynergySmokeTest")>=0;
@@ -72,7 +73,8 @@ namespace YesterdayConvoy
         IEnumerator Start()
         {
             var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-formationEvidenceDir");
-            var fallback = PramanixOpeningRequested ? "artifacts/formation-pramanix-opening/player" :
+            var fallback = BossOpeningsRequested ? "artifacts/formation-boss-openings/player" :
+                PramanixOpeningRequested ? "artifacts/formation-pramanix-opening/player" :
                 PopulationUpgradeRequested ? "artifacts/formation-population-upgrade/player" :
                 PlaneBossesRequested ? "artifacts/formation-plane-bosses/player" :
                 RiftbeastTrialRequested ? "artifacts/formation-riftbeast-trial/player" :
@@ -201,6 +203,11 @@ namespace YesterdayConvoy
             {controller=FindAnyObjectByType<FormationBattleController>();if(controller!=null&&controller.Ready)break;yield return null;}
             Assert(controller!=null&&controller.Ready,"Full campaign controller became ready");
             Assert(controller.Campaign!=null&&!controller.Shop.UnlimitedGold,"Default formation mode uses finite v0.7 economy");
+            if (BossOpeningsRequested)
+            {
+                yield return VerifyBossOpenings();
+                yield break;
+            }
             if (PramanixOpeningRequested)
             {
                 yield return VerifyPramanixOpening();
@@ -1695,7 +1702,8 @@ namespace YesterdayConvoy
         {
             done=true;result.error=error?.ToString();result.exceptionCount=result.exceptions.Count;result.assertions=result.checks.Count;
             result.passed=error==null&&result.exceptionCount==0;
-            string report = PramanixOpeningRequested ? "pramanix-opening-smoke.json" :
+            string report = BossOpeningsRequested ? "boss-openings-smoke.json" :
+                PramanixOpeningRequested ? "pramanix-opening-smoke.json" :
                 PopulationUpgradeRequested ? "population-upgrade-smoke.json" :
                 PlaneBossesRequested ? "plane-bosses-smoke.json" :
                 RiftbeastTrialRequested ? "riftbeast-trial-smoke.json" :
@@ -1708,7 +1716,8 @@ namespace YesterdayConvoy
                 OpeningDeliveryRequested ? "opening-delivery-smoke.json" : StrategyHistoryRequested ? "strategy-history-smoke.json" :
                 ReserveRequested ? "reserve-smoke.json" : "campaign-smoke.json";
             File.WriteAllText(Path.Combine(directory,report),JsonUtility.ToJson(result,true));
-            string marker = PramanixOpeningRequested ? "FORMATION_PRAMANIX_OPENING_SMOKE_" :
+            string marker = BossOpeningsRequested ? "FORMATION_BOSS_OPENINGS_SMOKE_" :
+                PramanixOpeningRequested ? "FORMATION_PRAMANIX_OPENING_SMOKE_" :
                 PopulationUpgradeRequested ? "FORMATION_POPULATION_UPGRADE_SMOKE_" :
                 PlaneBossesRequested ? "FORMATION_PLANE_BOSSES_SMOKE_" :
                 RiftbeastTrialRequested ? "FORMATION_RIFTBEAST_TRIAL_SMOKE_" :
