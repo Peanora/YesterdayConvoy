@@ -30,7 +30,8 @@ namespace YesterdayConvoy
             }
             if (formationMenuOpen) return;
 
-            openingDeliveryAge += deltaTime;
+            // Initial UI and portrait loading can stall a frame. Let the visible delivery catch up on later frames.
+            openingDeliveryAge += Mathf.Min(deltaTime, .05f);
             float duration = OpeningLastDispatch(Campaign.OpeningRecruits.Count) + OpeningFlight + OpeningSettle;
             if (openingDeliveryAge < duration || !Session.CompleteOpeningDelivery()) return;
             notice = "开局补给已发放";
