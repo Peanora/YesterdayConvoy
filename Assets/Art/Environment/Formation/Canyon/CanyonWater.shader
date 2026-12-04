@@ -6,6 +6,7 @@ Shader "YesterdayConvoy/Formation Canyon Water"
         _BumpMap ("Original riverbed normal", 2D) = "bump" {}
         _FlowTime ("Unpaused map time", Float) = 0
         _Tint ("Water color", Color) = (.055,.33,.30,1)
+        _BackdropShade ("Outer river shade", Range(.25,1)) = 1
     }
     SubShader
     {
@@ -15,7 +16,7 @@ Shader "YesterdayConvoy/Formation Canyon Water"
         #pragma surface Surface Standard fullforwardshadows
         #pragma target 3.0
         sampler2D _MainTex,_BumpMap;
-        float _FlowTime;
+        float _FlowTime, _BackdropShade;
         fixed4 _Tint;
         struct Input { float3 worldPos; };
         void Surface(Input input,inout SurfaceOutputStandard output)
@@ -26,7 +27,7 @@ Shader "YesterdayConvoy/Formation Canyon Water"
             float3 wave=UnpackNormal(tex2D(_BumpMap,coord*.54 + flow));
             float3 detail=UnpackNormal(tex2D(_BumpMap,coord*.91 - flow*.59));
             float glint=pow(saturate(.54+wave.x*.58+detail.y*.37),6);
-            float3 color=lerp(bed,_Tint.rgb,.65);
+            float3 color=lerp(bed,_Tint.rgb,.65)*_BackdropShade;
             output.Albedo=color;
             output.Normal=normalize(float3((wave.xy+detail.xy*.45)*.32,1));
             output.Smoothness=.41;
