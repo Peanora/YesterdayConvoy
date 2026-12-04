@@ -5,7 +5,9 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        const float InspectionWidth = 300, InspectionHeight = 224, TraitInspectionHeight = 338;
+        const float InspectionWidth = 362, InspectionHeight = 324;
+        const float TraitInspectionWidth = 378, TraitInspectionHeight = 414;
+        const float InspectionEquipmentTop = 173f, InspectionEquipmentSize = 34f;
         int formationInspectedInstance;
         string formationInspectionCard;
         bool formationInspectionFromTrait;
@@ -26,12 +28,12 @@ namespace YesterdayConvoy
             {
                 var anchor = FormationInspectionTarget;
                 if (formationInspectionFromTrait)
-                    return new Rect(anchor.xMax + 9, FormationStrategyHistoryAnchor.yMax + 8, InspectionWidth, TraitInspectionHeight);
+                    return new Rect(anchor.xMax + 10, anchor.yMin, TraitInspectionWidth, TraitInspectionHeight);
 
                 float x = anchor.center.x > 640 ? anchor.xMin - InspectionWidth - 9 : anchor.xMax + 9;
                 float y = anchor.yMin >= FormationExperienceRect.yMin - 2 ? anchor.yMin - InspectionHeight - 9 : anchor.yMin + 4;
                 return new Rect(Mathf.Clamp(x, 170, 1261 - InspectionWidth),
-                    Mathf.Clamp(y, MarketVisible ? FormationMarketRect.yMax + 7 : 87,
+                    Mathf.Clamp(y, MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + 7 : FormationTraitDetailsRect.yMin,
                         FormationExperienceRect.yMin - InspectionHeight - 5), InspectionWidth, InspectionHeight);
             }
         }
@@ -84,7 +86,7 @@ namespace YesterdayConvoy
         }
 
         static Rect FormationInspectionEquipmentSlot(Rect panel, int index) =>
-            new Rect(panel.x + 52 + index * 30, panel.y + 139, 26, 26);
+            new Rect(panel.x + 61 + index * 39, panel.y + InspectionEquipmentTop, InspectionEquipmentSize, InspectionEquipmentSize);
 
         internal bool TryFormationInspectedEquipmentSlot(int itemInstance, out Rect slot)
         {
@@ -112,8 +114,8 @@ namespace YesterdayConvoy
 
         void DrawInspectionStat(float x, float y, string label, string value)
         {
-            OperationsLabel(new Rect(x, y, 31, 17), label, 11, FormationPrint.Muted);
-            OperationsLabel(new Rect(x + 31, y, 60, 17), value, 14, FormationPrint.Ink, true);
+            OperationsLabel(new Rect(x, y, 40, 22), label, 13, FormationPrint.Muted);
+            OperationsLabel(new Rect(x + 40, y, 69, 22), value, 16, FormationPrint.Ink, true);
         }
 
         void DrawFormationInspection()
@@ -130,19 +132,20 @@ namespace YesterdayConvoy
             Fill(new Rect(r.x, r.y, 3, r.height), FormationPrint.Red);
             string location = piece == null ? "未拥有 · 一星资料" : actor == null ? "备战席" : "已上阵";
             int cost = Shop.Definition(card).Cost;
-            OperationsLabel(new Rect(r.x + 11, r.y + 6, 244, 17), $"{location} · {cost}费 · {spec.Role}", 11, FormationPrint.Muted);
-            int nameSize = spec.Name.Length <= 10 ? 18 : 15;
-            float nameWidth = piece == null ? 245 : Mathf.Min(245 - piece.Star * 16, spec.Name.Length * nameSize + 6);
-            FormationPrint.Text(new Rect(r.x + 11, r.y + 22, nameWidth, 26), spec.Name, nameSize, FormationPrint.Ink, true);
+            OperationsLabel(new Rect(r.x + 14, r.y + 8, r.width - 60, 22), $"{location} · {cost}费 · {spec.Role}", 14, FormationPrint.Muted);
+            int nameSize = spec.Name.Length <= 10 ? 22 : 19;
+            float starsWidth = piece == null ? 0 : piece.Star * 17 + 4;
+            float nameWidth = Mathf.Min(r.width - 28 - starsWidth, spec.Name.Length * nameSize + 6);
+            FormationPrint.Text(new Rect(r.x + 14, r.y + 29, nameWidth, 30), spec.Name, nameSize, FormationPrint.Ink, true);
             if (piece != null)
-                OperationsLabel(new Rect(r.x + 11 + nameWidth, r.y + 23, 52, 25), new string('★', piece.Star), 14, FormationPrint.Red, true);
-            if (FormationPrint.Action(new Rect(r.xMax - 31, r.y + 7, 23, 23), "×", 17, FormationPrint.Blue, true, TextAnchor.MiddleCenter))
+                OperationsLabel(new Rect(r.x + 14 + nameWidth, r.y + 30, starsWidth, 28), new string('★', piece.Star), 16, FormationPrint.Red, true);
+            if (FormationPrint.Action(new Rect(r.xMax - 37, r.y + 8, 28, 28), "×", 21, FormationPrint.Blue, true, TextAnchor.MiddleCenter))
             { CloseFormationInspection(); return; }
-            OperationsLabel(new Rect(r.x + 11, r.y + 49, 275, 17),
-                string.Join(" / ", spec.Factions.Concat(spec.Styles)), 11, FormationPrint.Blue);
-            FormationPrint.RuleLine(r.x + 11, r.y + 69, r.width - 22);
+            OperationsLabel(new Rect(r.x + 14, r.y + 59, r.width - 28, 21),
+                string.Join(" / ", spec.Factions.Concat(spec.Styles)), 13, FormationPrint.Blue);
+            FormationPrint.RuleLine(r.x + 14, r.y + 83, r.width - 28);
 
-            var portrait = new Rect(r.x + 11, r.y + 76, 62, 55);
+            var portrait = new Rect(r.x + 14, r.y + 91, 86, 74);
             Fill(portrait, FormationPrint.Paper);
             DrawFormationPortrait(portrait, card);
             ApprovedUi.Border(portrait, FormationPrint.Rule);
@@ -154,18 +157,18 @@ namespace YesterdayConvoy
             string attack = (actor?.Attack ?? baseAttack * FormationCampaignRules.AttackStarMultiplier(spec,star,Campaign.TalulahCost) * (1 + growthAttack)).ToString("0");
             string armor = (actor?.Armor ?? (spec.Id=="TAL"?(Campaign.TalulahCost==5?26:Campaign.TalulahCost==4?18:12):spec.Armor)+(finalFive?50:0)).ToString("0");
             string resist = (actor?.MagicResistance ?? Mathf.Min(80,(spec.Id=="TAL"?(Campaign.TalulahCost==5?40:Campaign.TalulahCost==4?30:25):spec.MagicResistance)+(finalFive?30:0))).ToString("0");
-            DrawInspectionStat(r.x + 83, r.y + 75, "生命", hp);
-            DrawInspectionStat(r.x + 180, r.y + 75, "攻击", attack);
-            DrawInspectionStat(r.x + 83, r.y + 94, "护甲", armor);
-            DrawInspectionStat(r.x + 180, r.y + 94, "法抗", resist);
-            OperationsLabel(new Rect(r.x + 83, r.y + 113, 203, 17), spec.RequiredSP <= 0 ? spec.Recovery :
+            DrawInspectionStat(r.x + 115, r.y + 90, "生命", hp);
+            DrawInspectionStat(r.x + 228, r.y + 90, "攻击", attack);
+            DrawInspectionStat(r.x + 115, r.y + 114, "护甲", armor);
+            DrawInspectionStat(r.x + 228, r.y + 114, "法抗", resist);
+            OperationsLabel(new Rect(r.x + 115, r.y + 138, r.width - 129, 23), spec.RequiredSP <= 0 ? spec.Recovery :
                 $"技力 {actor?.SkillCharge ?? spec.InitialSP:0.#}/{actor?.SkillRequired ?? spec.RequiredSP:0.#} · {spec.Recovery}回复",
-                11, FormationPrint.Blue);
+                13, FormationPrint.Blue);
             var equipped = piece == null ? null : Campaign.Equipment(piece.Instance);
-            float offset = 139;
+            float offset = InspectionEquipmentTop;
             if (piece != null)
             {
-                OperationsLabel(new Rect(r.x + 11, r.y + offset, 40, 26), "装备", 11, FormationPrint.Blue);
+                OperationsLabel(new Rect(r.x + 14, r.y + offset, 42, InspectionEquipmentSize), "装备", 13, FormationPrint.Blue);
                 for (int i = 0; i < 3; i++)
                 {
                     var slot = FormationInspectionEquipmentSlot(r, i);
@@ -175,13 +178,13 @@ namespace YesterdayConvoy
                         ToggleFormationEquipmentDetails(item.Instance, slot);
                 }
                 if (riftbeast)
-                    OperationsLabel(new Rect(r.x + 148, r.y + offset, 139, 26),
-                        $"成长 {Campaign.RiftbeastGrowthLayers}/12 · 攻击 +{growthAttack:P0}", 11, FormationPrint.Blue);
-                offset += 32;
+                    OperationsLabel(new Rect(r.x + 188, r.y + offset, r.width - 202, InspectionEquipmentSize),
+                        $"成长 {Campaign.RiftbeastGrowthLayers}/12 · 攻击 +{growthAttack:P0}", 13, FormationPrint.Blue);
+                offset += InspectionEquipmentSize + 10;
             }
-            var area = new Rect(r.x + 11, r.y + offset, r.width - 22, r.height - offset - 8);
-            FormationPrint.RuleLine(area.x, area.y - 3, area.width);
-            var style = new GUIStyle(approvedShop.LoopText(12, TextAnchor.UpperLeft, FormationPrint.Ink)){wordWrap=true,richText=true};
+            var area = new Rect(r.x + 14, r.y + offset, r.width - 28, r.height - offset - 10);
+            FormationPrint.RuleLine(area.x, area.y - 4, area.width);
+            var style = new GUIStyle(approvedShop.LoopText(15, TextAnchor.UpperLeft, FormationPrint.Ink)){wordWrap=true,richText=true};
             var hero=FormationBalanceV09.Heroes.FirstOrDefault(entry=>entry.Id==Campaign.HeroAugment&&entry.Extra==spec.Id);
             string skill = FormationInspectionSkill(spec);
             int end = skill.IndexOf('：');
@@ -190,18 +193,18 @@ namespace YesterdayConvoy
                     skill.Substring(0, end + 1) + "</color></b>" + skill.Substring(end + 1);
             var description = new GUIContent(skill+(hero==null?"":"\n\n专属战备 · "+hero.Name+"\n"+hero.Effect));
             float bodyWidth = area.width - 18;
-            float moduleHeight = piece != null && Campaign.HasTrait(piece, "蒸汽") ? 38 : 0;
+            float moduleHeight = piece != null && Campaign.HasTrait(piece, "蒸汽") ? 46 : 0;
             float bodyHeight = Mathf.Max(area.height, moduleHeight + style.CalcHeight(description, bodyWidth) + 2);
             formationInspectionScroll = ApprovedUi.BeginDragScrollView(area, formationInspectionScroll,
                 new Rect(0, 0, bodyWidth, bodyHeight));
             if (moduleHeight > 0)
             {
                 int tier = Campaign.TraitCount("蒸汽");
-                OperationsLabel(new Rect(0, 0, bodyWidth, 16), "机甲模块 · 独立栏，不占装备格", 10, FormationPrint.Muted);
+                OperationsLabel(new Rect(0, 0, bodyWidth, 19), "机甲模块 · 独立栏，不占装备格", 12, FormationPrint.Muted);
                 string[] modules = { "蒸汽重拳", "高压护甲", "过载炉芯", "肩炮" };
                 float step = bodyWidth / modules.Length;
                 for (int index = 0; index < modules.Length; index++)
-                    OperationsLabel(new Rect(index * step, 16, step, 19), modules[index], 10,
+                    OperationsLabel(new Rect(index * step, 20, step, 21), modules[index], 12,
                         tier >= Mathf.Min(index + 1, 3) ? FormationPrint.Blue : FormationPrint.Muted);
             }
             GUI.Label(new Rect(0, moduleHeight, bodyWidth, bodyHeight - moduleHeight), description, style);

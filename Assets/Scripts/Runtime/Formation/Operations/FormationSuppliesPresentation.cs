@@ -14,10 +14,11 @@ namespace YesterdayConvoy
         };
         static readonly Rect RewardChoiceRect = new Rect(1104, 88, 94, 22);
         static readonly Rect RewardPageRect = new Rect(1104, 116, 94, 22);
-        static readonly Rect EquipmentCombinationRect = new Rect(854, 223, 330, 218);
+        static readonly Rect EquipmentCombinationRect = new Rect(780, 190, 414, 280);
         static readonly string[] EquipmentRecipeMaterials = FormationCampaignRules.AllComponents
             .Select(component => component.Id).Concat(new[] { "赤宝石", "蓝宝石" }).ToArray();
         const float EquipmentTileWidth = 47, EquipmentTileHeight = 44, EquipmentTilePitch = 50;
+        const float EquipmentRecipeRowHeight = 38, EquipmentRecipeHeadingHeight = 29;
         const float EquipmentRailRight = 1253;
         const int EquipmentRows = 6, EquipmentColumnsPerPage = 14, EquipmentPageCapacity = EquipmentRows * EquipmentColumnsPerPage;
         int equipmentPage;
@@ -80,6 +81,8 @@ namespace YesterdayConvoy
         double equipmentDetailsOpenedAt;
         Rect equipmentDetailsAnchor;
         Vector2 equipmentDetailsScroll;
+        string equipmentRecipeItemKey;
+        Vector2 equipmentRecipeItemScroll;
         FormationCampaignRun rewardPresentationRun;
         int rewardHistorySelected = -1;
         bool rewardHistoryOpen;
@@ -218,16 +221,37 @@ namespace YesterdayConvoy
             return PreviewEquipmentPair(source, itemInstance, out _);
         }
 
+        internal string FormationRecipeInspectedKey => FormationInspectedItemId == 0 ? null : equipmentRecipeItemKey;
+
+        internal bool OpenFormationRecipeItem(string key)
+        {
+            if (key == null || !FormationEquipmentRecipeRows.Any(recipe => recipe.Material == key || recipe.Result == key))
+                return false;
+            equipmentRecipeItemKey = key;
+            equipmentRecipeItemScroll = Vector2.zero;
+            return true;
+        }
+
+        bool CloseFormationRecipeItem()
+        {
+            if (equipmentRecipeItemKey == null) return false;
+            equipmentRecipeItemKey = null;
+            equipmentRecipeItemScroll = Vector2.zero;
+            return true;
+        }
+
         internal Rect FormationEquipmentDetailsRect
         {
             get
             {
                 if (!CanUseEquipmentTiles || InspectedEquipment is not { } item) return Rect.zero;
-                const float width = 308, gap = 8;
+                const float preferredWidth = 450, gap = 8;
                 float top = MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + gap : 85;
-                float bottom = FormationExperienceRect.yMin - gap;
-                float height = EquipmentRecipeMaterials.Contains(item.Key) ? Mathf.Min(391, bottom - top) : 181;
+                float bottom = FormationStartRect.yMin - gap;
+                float height = Mathf.Min(EquipmentRecipeMaterials.Contains(item.Key) ? 476 : 232, bottom - top);
                 float rightEdge = (FormationCampaignRun.IsEquipmentTool(item.Key) ? equipmentDetailsAnchor.xMin : EquipmentRailLeft) - gap;
+                float leftEdge = FormationTraitSidebarRect.xMax + gap;
+                float width = item.Owner > 0 ? preferredWidth : Mathf.Min(preferredWidth, rightEdge - leftEdge);
                 float x = rightEdge - width;
                 if (item.Owner > 0 && FormationInspectionAvailable)
                 {
@@ -236,14 +260,15 @@ namespace YesterdayConvoy
                     float left = Mathf.Min(role.xMin, character.xMin) - gap - width;
                     float right = Mathf.Max(role.xMax, character.xMax) + gap;
                     if (formationInspectionFromTrait)
-                        x = Mathf.Min(role.xMax + gap, 1280 - width - gap);
-                    else if (left >= FormationTraitSidebarRect.xMax && (right + width > rightEdge || character.center.x > role.center.x))
+                        x = role.xMax + gap;
+                    else if (left >= leftEdge && (right + width > rightEdge || character.center.x > role.center.x))
                         x = left;
                     else if (role.xMax + gap + width <= rightEdge)
                         x = Mathf.Min(right, rightEdge - width);
-                    else x = role.xMin - gap - width;
+                    else x = right;
                 }
-                return new Rect(x, Mathf.Clamp(equipmentDetailsAnchor.y, top, bottom - height), width, height);
+                return new Rect(Mathf.Clamp(x, leftEdge, 1280 - width - gap),
+                    Mathf.Clamp(equipmentDetailsAnchor.y, top, bottom - height), width, height);
             }
         }
 
@@ -251,6 +276,7 @@ namespace YesterdayConvoy
         {
             if (inspectedEquipment == 0) return false;
             inspectedEquipment = 0;
+            CloseFormationRecipeItem();
             equipmentDetailsScroll = Vector2.zero;
             return true;
         }
@@ -704,23 +730,23 @@ namespace YesterdayConvoy
         void DrawEquipmentReforgePreview(Rect bounds, FormationFighter fighter, bool allowed, string message)
         {
             DrawEquipmentTargetCorners(bounds, fighter, allowed ? EquipmentReady : EquipmentRejected);
-            const float width = 200, gap = 8;
+            const float width = 266, gap = 8;
             float x = Mathf.Clamp(bounds.xMin - width - gap, FormationTraitSidebarRect.xMax + gap,
                 EquipmentRailLeft - width - gap);
             float top = MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + gap : BoardInputRect.yMin;
             var body = new GUIContent(message);
             Color accent = allowed ? FormationPrint.Blue : FormationPrint.Red;
-            var style = TraitText(12, FormationPrint.Ink, false, TextAnchor.UpperLeft);
+            var style = TraitText(15, FormationPrint.Ink, false, TextAnchor.UpperLeft);
             style.wordWrap = true;
             float bodyHeight = Mathf.Max(16, style.CalcHeight(body, width - 20));
-            float height = bodyHeight + 31;
+            float height = bodyHeight + 41;
             float y = bounds.yMin >= FormationBenchRect.yMin ? bounds.yMin - height - gap : bounds.yMin;
             var panel = new Rect(x, Mathf.Clamp(y, top, FormationBenchRect.yMin - height - gap), width, height);
             FormationPrint.Panel(panel);
             Fill(new Rect(panel.x, panel.y, 3, panel.height), accent);
-            TraitLabel(new Rect(panel.x + 10, panel.y + 3, width - 20, 20),
-                allowed ? "松手重铸" : "无法重铸", 13, accent, true);
-            GUI.Label(new Rect(panel.x + 10, panel.y + 24, width - 20, bodyHeight), body, style);
+            TraitLabel(new Rect(panel.x + 10, panel.y + 4, width - 20, 25),
+                allowed ? "松手重铸" : "无法重铸", 17, accent, true);
+            GUI.Label(new Rect(panel.x + 10, panel.y + 32, width - 20, bodyHeight), body, style);
         }
 
         void DrawFormationEquipmentTransfer()
@@ -806,15 +832,15 @@ namespace YesterdayConvoy
             DrawEquipmentTargetCorners(bounds, fighter, accent);
             bool pending = !equipped && reason == null;
             var equipment = Campaign.EquipmentWithIncoming(owner, pending ? item : null);
-            const float width = 220, gap = 8;
+            const float width = 284, gap = 8;
             float right = Mathf.Max(FormationTraitSidebarRect.xMax + width + gap, EquipmentRailLeft - gap);
             var explanation = reason ?? CampaignItemDescription(item.Key) ?? string.Empty;
             int newline = explanation.IndexOf('\n');
             if (newline >= 0) explanation = explanation.Substring(0, newline);
             var description = new GUIContent(explanation);
-            var style = TraitText(11, reason == null ? FormationPrint.Ink : paperAccent, false, TextAnchor.UpperLeft);
+            var style = TraitText(15, reason == null ? FormationPrint.Ink : paperAccent, false, TextAnchor.UpperLeft);
             style.wordWrap = true;
-            float height = 59 + Mathf.Max(12, style.CalcHeight(description, width - 20));
+            float height = 77 + Mathf.Max(17, style.CalcHeight(description, width - 22));
             float x = fighter == null ? bounds.xMin : bounds.xMax + gap + width <= right
                 ? bounds.xMax + gap : bounds.xMin - width - gap;
             float top = MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + gap : BoardInputRect.yMin + gap;
@@ -823,11 +849,11 @@ namespace YesterdayConvoy
                     right - width), Mathf.Clamp(y, top, FormationBenchRect.yMin - height - gap), width, height);
             FormationPrint.Panel(panel);
             Fill(new Rect(panel.x, panel.y, 3, panel.height), paperAccent);
-            FormationPrint.Text(new Rect(panel.x + 11, panel.y + 5, 134, 20), CampaignPieceName(owner), 14, FormationPrint.Ink, true);
+            FormationPrint.Text(new Rect(panel.x + 11, panel.y + 6, 189, 25), CampaignPieceName(owner), 18, FormationPrint.Ink, true);
             string count = pending ? $"{equipment.Count - 1}/3 → {equipment.Count}/3" : $"{equipment.Count}/3";
-            TraitLabel(new Rect(panel.xMax - 83, panel.y + 5, 73, 20), count, 11, FormationPrint.Muted, false, TextAnchor.MiddleRight);
+            TraitLabel(new Rect(panel.xMax - 83, panel.y + 6, 73, 25), count, 14, FormationPrint.Muted, false, TextAnchor.MiddleRight);
 
-            var slots = (new Vector2(panel.x + 11, panel.y + 28), 24f);
+            var slots = (new Vector2(panel.x + 11, panel.y + 34), 32f);
             for (int index = 0; index < 3; index++)
             {
                 var slot = EquipmentStripSlot(slots, index);
@@ -848,8 +874,8 @@ namespace YesterdayConvoy
             }
             string action = equipped ? "已装备" : reason == null ? "松手装备" :
                 reason == "每名角色最多三件装备" ? "装备槽已满" : "无法装备";
-            TraitLabel(new Rect(panel.xMax - 95, panel.y + 28, 85, 24), action, 12, paperAccent, true, TextAnchor.MiddleRight);
-            GUI.Label(new Rect(panel.x + 11, panel.y + 58, width - 20, height - 57), description, style);
+            TraitLabel(new Rect(panel.xMax - 110, panel.y + 34, 100, 32), action, 16, paperAccent, true, TextAnchor.MiddleRight);
+            GUI.Label(new Rect(panel.x + 11, panel.y + 72, width - 22, height - 72), description, style);
         }
 
         void DrawEquipmentTargetCorners(Rect bounds, FormationFighter fighter, Color accent)
@@ -888,60 +914,90 @@ namespace YesterdayConvoy
             var bounds = FormationEquipmentDetailsRect;
             if (bounds.width <= 0) return;
             var item = InspectedEquipment;
+            string recipeItem = FormationRecipeInspectedKey;
+            string key = recipeItem ?? item.Key;
             var panel = BeginFormationDetailReveal(bounds, equipmentDetailsOpenedAt, 13, out var previous);
             try
             {
                 DrawFormationDetailFrame(panel);
-                DrawSupplyItem(new Rect(panel.x + 13, panel.y + 10, 40, 40), item.Key);
-                FormationPrint.Text(new Rect(panel.x + 61, panel.y + 7, panel.width - 104, 27), item.Name, 19, Color.white, true);
-                string category = FormationCampaignRun.BadgeTrait(item.Key) != null ? "羁绊徽章" : item.Key.Length switch
+                DrawSupplyItem(new Rect(panel.x + 14, panel.y + 5, 49, 49), key);
+                FormationPrint.Text(new Rect(panel.x + 75, panel.y + 4, panel.width - 118, 32),
+                    FormationCampaignRun.ItemName(key), 24, Color.white, true);
+                string category = FormationCampaignRun.BadgeTrait(key) != null ? "羁绊徽章" : key.Length switch
                 {
                     1 => "基础装备",
                     2 => "进阶装备",
+                    _ when EquipmentRecipeMaterials.Contains(key) => "合成宝石",
+                    _ when FormationCampaignRules.AllPopulationItems.Any(population => population.Id == key) => "人口装备",
                     _ => "道具"
                 };
-                string status = item.Owner == 0 ? (category == "道具" ? "物品栏" : "未装备") : "已装备 · " + CampaignPieceName(item.Owner);
-                TraitLabel(new Rect(panel.x + 61, panel.y + 34, panel.width - 74, 18),
-                    category + "  /  " + status, 11, FormationPrint.Paper);
+                string status = recipeItem != null ? "配方物品" : item.Owner == 0
+                    ? "物品栏" : "已装备 · " + CampaignPieceName(item.Owner);
+                TraitLabel(new Rect(panel.x + 75, panel.y + 36, panel.width - 90, 20),
+                    category + "  /  " + status, 14, FormationPrint.Paper);
                 if (FormationDetailClosePressed(panel, "关闭装备详情")) { CloseFormationEquipmentDetails(); return; }
 
-                var description = new GUIContent(PrintedItemDescription(item.Key));
-                var style = TraitText(13, FormationPrint.Ink, false, TextAnchor.UpperLeft);
+                float bodyTop = 74;
+                if (recipeItem != null)
+                {
+                    var back = new Rect(panel.x + 14, panel.y + 70, 118, 32);
+                    if (FormationPrint.Action(back, "‹ 返回配方", 16, FormationPrint.Blue, true, TextAnchor.MiddleCenter))
+                    { CloseFormationRecipeItem(); return; }
+                    bodyTop = 114;
+                }
+
+                var description = new GUIContent(PrintedItemDescription(key));
+                var style = TraitText(17, FormationPrint.Ink, false, TextAnchor.UpperLeft);
                 style.richText = true;
-                var body = new Rect(panel.x + 13, panel.y + 73, panel.width - 22, panel.height - 83);
+                var body = new Rect(panel.x + 14, panel.y + bodyTop, panel.width - 24, panel.height - bodyTop - 11);
                 float width = body.width - 17;
                 float descriptionHeight = Mathf.Ceil(style.CalcHeight(description, width));
-                var recipes = FormationEquipmentRecipeRows;
                 float recipeTop = descriptionHeight + 11;
-                float height = Mathf.Max(body.height, recipes.Length == 0 ? descriptionHeight : recipeTop + 25 + recipes.Length * 30);
-                equipmentDetailsScroll = ApprovedUi.BeginDragScrollView(body, equipmentDetailsScroll, new Rect(0, 0, width, height));
+                var recipes = recipeItem == null ? FormationEquipmentRecipeRows : Array.Empty<(string, string, bool)>();
+                float height = Mathf.Max(body.height, recipes.Length == 0 ? descriptionHeight :
+                    recipeTop + EquipmentRecipeHeadingHeight + recipes.Length * EquipmentRecipeRowHeight);
+                bool pointerInBody = body.Contains(Event.current.mousePosition);
+                ref var scroll = ref (recipeItem == null ? ref equipmentDetailsScroll : ref equipmentRecipeItemScroll);
+                scroll = ApprovedUi.BeginDragScrollView(body, scroll, new Rect(0, 0, width, height));
                 GUI.Label(new Rect(0, 0, width, descriptionHeight), description, style);
-                if (recipes.Length > 0) DrawEquipmentRecipeRows(recipes, recipeTop, width);
+                if (recipes.Length > 0) DrawEquipmentRecipeRows(recipes, recipeTop, width, pointerInBody);
                 GUI.EndScrollView();
             }
             finally { EndFormationDetailReveal(previous); }
         }
 
-        void DrawEquipmentRecipeRows((string Material, string Result, bool Available)[] recipes, float top, float width)
+        void DrawEquipmentRecipeRows((string Material, string Result, bool Available)[] recipes, float top, float width, bool pointerInBody)
         {
             FormationPrint.RuleLine(0, top, width);
-            TraitLabel(new Rect(0, top + 3, 125, 20), "搭配材料 → 成品", 13, FormationPrint.Ink, true);
+            TraitLabel(new Rect(0, top + 3, width - 110, 24), "配方 · 点击物品查看详情", 16, FormationPrint.Ink, true);
             int available = recipes.Count(row => row.Available);
             if (available > 0)
-                TraitLabel(new Rect(width - 115, top + 3, 115, 20), $"{available} 项可合成", 12, FormationPrint.Blue, true, TextAnchor.MiddleRight);
+                TraitLabel(new Rect(width - 108, top + 3, 108, 24), $"{available} 项可合成", 14, FormationPrint.Blue, true, TextAnchor.MiddleRight);
+            float split = Mathf.Floor(width * .39f);
             for (int i = 0; i < recipes.Length; i++)
             {
                 var recipe = recipes[i];
-                float y = top + 25 + i * 30;
-                Fill(new Rect(0, y, width, 28), recipe.Available ? Color.white : FormationPrint.Paper);
-                DrawSupplyItem(new Rect(4, y + 2, 24, 24), recipe.Material);
-                TraitLabel(new Rect(32, y, 68, 28), FormationCampaignRun.ItemName(recipe.Material), 12, FormationPrint.Ink);
-                TraitLabel(new Rect(99, y, 21, 28), "→", 13, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
-                DrawSupplyItem(new Rect(122, y + 2, 24, 24), recipe.Result);
-                TraitLabel(new Rect(150, y, width - 198, 28), FormationCampaignRun.ItemName(recipe.Result), 12, FormationPrint.Ink, true);
+                float y = top + EquipmentRecipeHeadingHeight + i * EquipmentRecipeRowHeight;
+                const float rowHeight = EquipmentRecipeRowHeight - 2;
+                Fill(new Rect(0, y, width, rowHeight), recipe.Available ? Color.white : FormationPrint.Paper);
+                DrawEquipmentRecipeLink(new Rect(0, y, split, rowHeight), recipe.Material, false, pointerInBody);
+                TraitLabel(new Rect(split, y, 26, rowHeight), "→", 17, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
+                DrawEquipmentRecipeLink(new Rect(split + 26, y, width - split - 26 - 68, rowHeight),
+                    recipe.Result, true, pointerInBody);
                 if (recipe.Available)
-                    TraitLabel(new Rect(width - 45, y, 41, 28), "可合成", 11, FormationPrint.Blue, true, TextAnchor.MiddleRight);
+                    TraitLabel(new Rect(width - 67, y, 60, rowHeight), "可合成", 14, FormationPrint.Blue, true, TextAnchor.MiddleRight);
             }
+        }
+
+        void DrawEquipmentRecipeLink(Rect rect, string key, bool product, bool pointerInBody)
+        {
+            bool hover = GUI.enabled && pointerInBody && rect.Contains(Event.current.mousePosition);
+            if (hover) Fill(rect, FormationPreparationPalette.PaperInset);
+            DrawSupplyItem(new Rect(rect.x + 5, rect.y + 3, 30, 30), key);
+            TraitLabel(new Rect(rect.x + 40, rect.y, rect.width - 42, rect.height), FormationCampaignRun.ItemName(key),
+                16, hover ? FormationPrint.Blue : FormationPrint.Ink, product);
+            if (TraitHit(rect, "查看 " + FormationCampaignRun.ItemName(key)) && pointerInBody)
+                OpenFormationRecipeItem(key);
         }
 
         string PrintedItemDescription(string key)
@@ -961,22 +1017,23 @@ namespace YesterdayConvoy
             var target = inventory.First(item=>item.Instance==second);
             FormationPrint.Panel(r);
             Fill(new Rect(r.x, r.y, 3, r.height), FormationPrint.Red);
-            DrawSupplyItem(new Rect(r.x+14,r.y+12,40,40),key);
-            FormationPrint.Text(new Rect(r.x+64,r.y+10,r.width-77,26),FormationCampaignRun.ItemName(key),20,FormationPrint.Ink,true);
-            TraitLabel(new Rect(r.x+64,r.y+34,r.width-77,18),source.Name+" + "+target.Name,12,FormationPrint.Muted);
-            FormationPrint.RuleLine(r.x + 14, r.y + 60, r.width - 28);
-            var text = TraitText(13,FormationPrint.Ink,false,TextAnchor.UpperLeft);
+            DrawSupplyItem(new Rect(r.x + 16, r.y + 13, 50, 50), key);
+            FormationPrint.Text(new Rect(r.x + 80, r.y + 9, r.width - 95, 32), FormationCampaignRun.ItemName(key),
+                25, FormationPrint.Ink, true);
+            TraitLabel(new Rect(r.x + 80, r.y + 40, r.width - 95, 23), source.Name + " + " + target.Name, 16, FormationPrint.Muted);
+            FormationPrint.RuleLine(r.x + 16, r.y + 74, r.width - 32);
+            var text = TraitText(17, FormationPrint.Ink, false, TextAnchor.UpperLeft);
             text.wordWrap = true;
             text.richText = true;
-            GUI.Label(new Rect(r.x+14,r.y+69,r.width-28,recommended.HasValue ? 86 : 104),PrintedItemDescription(key),text);
+            GUI.Label(new Rect(r.x + 16, r.y + 84, r.width - 32, recommended.HasValue ? 112 : 142), PrintedItemDescription(key), text);
             if (recommended is { } craft)
-                TraitLabel(new Rect(r.x + 14, r.y + 158, r.width - 28, 19),
-                    "推荐穿戴  " + craft.OwnerName, 13, FormationPrint.Blue, true);
+                TraitLabel(new Rect(r.x + 16, r.y + 199, r.width - 32, 25),
+                    "推荐穿戴  " + craft.OwnerName, 16, FormationPrint.Blue, true);
             if (!confirm) return;
-            FormationPrint.RuleLine(r.x + 14, r.yMax - 44, r.width - 28);
-            if (FormationPrint.Action(new Rect(r.x+95,r.yMax-36,94,26),"取消"))
+            FormationPrint.RuleLine(r.x + 16, r.yMax - 51, r.width - 32);
+            if (FormationPrint.Action(new Rect(r.xMax - 251, r.yMax - 43, 100, 34), "取消"))
                 CancelFormationEquipmentInteraction();
-            var accept = new Rect(r.x+198,r.yMax-36,117,26);
+            var accept = new Rect(r.xMax - 142, r.yMax - 43, 126, 34);
             GUI.Label(accept, new GUIContent(string.Empty, recommended.HasValue ? "消耗散件并装备给推荐角色" : "消耗这两件装备"), GUIStyle.none);
             if (FormationPrint.Action(accept, recommended.HasValue ? "合成并装备" : "确认合成", true, true, FormationPrint.Red))
                 ConfirmFormationEquipmentCombination();

@@ -160,7 +160,7 @@ namespace YesterdayConvoy
             { CloseCampaignPanels(); return; }
             if (rewardHistoryOpen) { rewardHistoryOpen = false; return; }
             if (shopOddsVisible) { shopOddsVisible = false; return; }
-            if (CancelFormationEquipmentDrag() || CancelFormationEquipmentInteraction() ||
+            if (CancelFormationEquipmentDrag() || CancelFormationEquipmentInteraction() || CloseFormationRecipeItem() ||
                 CloseFormationEquipmentDetails() || CloseFormationRouteDetails() ||
                 CloseFormationInspection() || CloseFormationTraitDetails()) return;
             if (MarketVisible) SetMarketVisible(false);

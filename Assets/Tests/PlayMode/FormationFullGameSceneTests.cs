@@ -466,6 +466,9 @@ namespace YesterdayConvoy.Tests
                 .CreateDelegate(typeof(Func<int, bool>), controller);
             var recipeRows = type.GetProperty("FormationEquipmentRecipeRows", nonPublic);
             var inspectedItem = type.GetProperty("FormationInspectedItemId", nonPublic);
+            var recipeItem = type.GetProperty("FormationRecipeInspectedKey", nonPublic);
+            var openRecipeItem = (Func<string, bool>)type.GetMethod("OpenFormationRecipeItem", nonPublic)
+                .CreateDelegate(typeof(Func<string, bool>), controller);
             var dismiss = type.GetMethod("DismissFormationInteraction", nonPublic);
             var run = controller.Campaign;
             Assert.That(run.Inventory, Is.Empty);
@@ -509,8 +512,28 @@ namespace YesterdayConvoy.Tests
             Assert.That(highlights(red.Instance), Is.True);
             Assert.That(highlights(blue.Instance), Is.True);
             Assert.That(highlights(complete.Instance), Is.False);
+
+            var missingRecipe = Row("C");
+            Assert.That(openRecipeItem("DE"), Is.False, "Only materials and results in the selected recipe list can open.");
+            Assert.That(openRecipeItem(missingRecipe.Material), Is.True);
+            Assert.That(recipeItem.GetValue(controller), Is.EqualTo("C"), "A missing material opens its own details.");
+            Assert.That(inspectedItem.GetValue(controller), Is.EqualTo(first.Instance));
+            Assert.That(highlights(second.Instance), Is.True, "Opening details preserves the recipe source and matches.");
+            dismiss.Invoke(controller, null);
+            Assert.That(recipeItem.GetValue(controller), Is.Null);
+            Assert.That(Row("C"), Is.EqualTo(missingRecipe), "Closing an item returns to the same recipe list.");
+
+            Assert.That(openRecipeItem(missingRecipe.Result), Is.True);
+            Assert.That(recipeItem.GetValue(controller), Is.EqualTo("AC"), "A missing product opens its own details.");
             Assert.That(run.AllEquipment.Select(item => (item.Instance, item.Key, item.Owner)), Is.EqualTo(prior));
             Assert.That(controller.Shop.Gold, Is.EqualTo(gold));
+            dismiss.Invoke(controller, null);
+            Assert.That(recipeItem.GetValue(controller), Is.Null, "Escape closes the inner detail first.");
+            Assert.That(inspectedItem.GetValue(controller), Is.EqualTo(first.Instance));
+            Assert.That(highlights(second.Instance), Is.True);
+            dismiss.Invoke(controller, null);
+            Assert.That(inspectedItem.GetValue(controller), Is.Zero, "The next Escape closes the preview.");
+            Click(first);
 
             var duplicate = run.AddItem("A");
             Assert.That(Row("A").Available, Is.True);

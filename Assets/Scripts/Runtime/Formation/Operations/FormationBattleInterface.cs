@@ -92,7 +92,8 @@ namespace YesterdayConvoy
                     return;
                 }
                 GUI.enabled=enabled&&!shopOddsVisible&&!formationMenuOpen&&!CampaignInteractionBlocked&&shopInputBlockedFrame!=Time.frameCount &&
-                    !FormationEquipmentDetailsRect.Contains(input.mousePosition);
+                    !FormationInspectionBlocksPoint(input.mousePosition) && !FormationEquipmentDetailsRect.Contains(input.mousePosition) &&
+                    !(EquipmentCombinationPending && EquipmentCombinationRect.Contains(input.mousePosition));
                 DrawWorldLabels();DrawFormationTraitActivation();DrawFormationHeader();DrawFormationSidebars();
                 DrawCampaignToolbar();
                 DrawFormationSupplies();
@@ -121,7 +122,10 @@ namespace YesterdayConvoy
                 {
                     DrawCampaignTraitOverlay();
                     DrawFormationRouteDetails();
+                    bool overlaysEnabled = GUI.enabled;
+                    GUI.enabled = overlaysEnabled && !FormationEquipmentDetailsRect.Contains(input.mousePosition);
                     DrawFormationInspection();
+                    GUI.enabled = overlaysEnabled;
                     DrawFormationEquipmentOverlay();
                 }
                 if (!showingSupply && !FormationDecisionVisible && !FormationDecisionClosing) DrawFormationRewardFlights();
