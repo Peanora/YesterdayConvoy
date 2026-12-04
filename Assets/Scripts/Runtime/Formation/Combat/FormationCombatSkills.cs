@@ -41,7 +41,9 @@ namespace YesterdayConvoy
             if(k=="TAL"&&Campaign.TalulahCost==5)
                 foreach(var pending in presentationActions)
                     if(pending.ActorId==u.Id&&!pending.Skill&&pending.ContactAt>Clock+1e-8)pending.Cancelled=true;
-            float skillBonus=1+Buff(u,"skill_bonus")+Buff(u,"king_damage")+Buff(u,"revival_skill")+Buff(u,"ember");
+            float ember = Buff(u, "ember");
+            var achievementEvidence = CaptureAchievementSkillEvidence(s, ember);
+            float skillBonus=1+Buff(u,"skill_bonus")+Buff(u,"king_damage")+Buff(u,"revival_skill")+ember;
             if(Campaign.HasAugment("CG1")&&IsResonanceMember(u))skillBonus+=.1f;
             if(Campaign.TalulahEnhanced&&k=="TAL"&&Campaign.TalulahCost==3)skillBonus+=.25f;
             s.Stacks["cast_multiplier"]=skillBonus;s.Buffs.Remove("skill_bonus");s.Buffs.Remove("revival_skill");s.Buffs.Remove("ember");
@@ -49,7 +51,7 @@ namespace YesterdayConvoy
             if(HasItem(u,"CC")&&!AttackRecovery(u))AddStack(u,"reactor",1,10);
             if((k=="B23"||k=="B25")&&Tagged(u,"伊比利亚")&&Level("伊比利亚")>=2&&Stack(u,"evidence")>=12){s.Stacks["evidence"]-=12;s.Stacks["cast_multiplier"]+=.35f;}
             var firstSuiStrike = k=="B21" ? PrepareSuiClawStrike(u,presentation,0,target,presentation.ContactAt) : null;
-            QueueSkillAction(u,presentation,()=>
+            QueueSkillAction(u,presentation,achievementEvidence,()=>
             {
             if(TryV08Skill(u,target,presentation,firstSuiStrike))return;
             switch(k)
@@ -87,9 +89,15 @@ namespace YesterdayConvoy
                     SkillArea(u,target,3.2f,1,2,5);foreach(var d in frozen)CombatDamage(u,d,u.Attack*Power(u),1,true,false);foreach(var d in Nearby(target.Position,AreaRadius(u,2),5,target))Cold(d);break;
                 case "M13":
                     bool broken=Buff(target,"freeze")>0;float ice=broken?6.5f:4;
-                    if(Hero(u,"H13"))ice=broken?FormationBalanceV09.Hero(6.5f,8.5f):(Buff(target,"cold")>0||Buff(target,"hero_frost")>0)?FormationBalanceV09.Hero(4,6):FormationBalanceV09.Hero(4,4.5f);
-                    SkillSingle(u,target,ice,0);
-                    if(broken){State(target).Buffs.Remove("freeze");if(Level("雪怪")>=4&&Clock-State(target).LastSnowBreak>=4){State(target).LastSnowBreak=Clock;foreach(var f in Units.Where(f=>f.Enabled&&Tagged(f,"雪怪")))GainSP(f,3);}}
+                    bool hasIceBreakSpecialty = Hero(u,"H13");
+                    if(hasIceBreakSpecialty)ice=broken?FormationBalanceV09.Hero(6.5f,8.5f):(Buff(target,"cold")>0||Buff(target,"hero_frost")>0)?FormationBalanceV09.Hero(4,6):FormationBalanceV09.Hero(4,4.5f);
+                    float iceDamage = SkillSingle(u,target,ice,0);
+                    if (broken)
+                    {
+                        State(target).Buffs.Remove("freeze");
+                        if (iceDamage > 0 && hasIceBreakSpecialty) AchievementBattleEvidence |= FormationAchievementBattleEvidence.IceBreak;
+                        if(Level("雪怪")>=4&&Clock-State(target).LastSnowBreak>=4){State(target).LastSnowBreak=Clock;foreach(var f in Units.Where(f=>f.Enabled&&Tagged(f,"雪怪")))GainSP(f,3);}
+                    }
                     break;
                 case "M16": SkillSequence(u,target,5,Hero(u,"H16")?FormationBalanceV09.Hero(.95f,1.1f):.95f,0,action);break;
                 case "M25":
@@ -228,8 +236,9 @@ namespace YesterdayConvoy
                 state.SkillDamage.TryGetValue(candidate.Id, out float damage) && damage > 0;
             var target = StillInRangeAndHit(originalTarget) ? originalTarget : Defenders.FirstOrDefault(StillInRangeAndHit);
             if (target == null) return;
-            CombatDamage(fighter, target, fighter.Attack * RiftbeastHeavyStrikeMultiplier, 0, true, false, out bool landed);
+            float heavyStrikeDamage = CombatDamage(fighter, target, fighter.Attack * RiftbeastHeavyStrikeMultiplier, 0, true, false, out bool landed);
             if (landed) state.RiftbeastHeavyStrikes++;
+            if (heavyStrikeDamage > 0) AchievementBattleEvidence |= FormationAchievementBattleEvidence.ResonanceSkill;
         }
 
         float SkillSingle(FormationFighter u,FormationDefender target,float mult,int type)

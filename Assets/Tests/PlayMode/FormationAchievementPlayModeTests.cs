@@ -17,6 +17,7 @@ namespace YesterdayConvoy.Tests
         static readonly Type ControllerType = typeof(FormationBattleController);
         static readonly Type ArchiveType = ControllerType.Assembly.GetType("YesterdayConvoy.FormationAchievementArchive", true);
         static readonly Type AchievementIdType = ControllerType.Assembly.GetType("YesterdayConvoy.FormationAchievementId", true);
+        static readonly Type CatalogType = ControllerType.Assembly.GetType("YesterdayConvoy.FormationAchievements", true);
 
         [UnityTest]
         public IEnumerator FormalBlueGateVictoryRevealsTheStampAndRecordsItInTheTitleBook()
@@ -43,6 +44,9 @@ namespace YesterdayConvoy.Tests
                 Call(board, "OpenFormationAchievements");
                 Assert.That(State<bool>(board, "FormationAchievementsVisible"), Is.True);
                 Assert.That(State<int>(archive, "Count"), Is.Zero);
+                const BindingFlags staticMembers = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+                var catalog = (IEnumerable)CatalogType.GetProperty("All", staticMembers).GetValue(null);
+                Assert.That(catalog.Cast<object>().Count(), Is.EqualTo(54));
                 yield return Capture("01-title-achievements-locked");
                 Call(board, "CloseFormationAchievements");
                 Assert.That(State<bool>(board, "FormationAchievementsVisible"), Is.False);
@@ -82,6 +86,18 @@ namespace YesterdayConvoy.Tests
 
                 Assert.That(run.CurrentNode.Id, Is.EqualTo("1-3"));
                 yield return ResolveDecisions(board);
+                var starters = board.Session.Seats.Lineup(board.Shop.Bench).ToArray();
+                Assert.That(starters, Has.Length.EqualTo(3));
+                var advancedGear = FormationCampaignRules.AllItems.Take(starters.Length).ToArray();
+                for (int index = 0; index < starters.Length; index++)
+                {
+                    var item = run.AddItem(advancedGear[index].Id);
+                    var equip = board.Session.UseItem(item.Instance, starters[index].Instance);
+                    Assert.That(equip.Success, Is.True, equip.Message);
+                }
+                Assert.That(ReadRecord(archive, "ThreeEquipped"), Is.Null,
+                    "The loaded roster still has to win a scored battle.");
+
                 int interestTarget = board.Shop.InterestCap * board.Shop.InterestDivisor;
                 board.Shop.AddGold(Math.Max(0, interestTarget - board.Shop.Gold));
                 yield return WaitFor(() => board.RosterArtReady, 100, "Current opponents and lineup need their real art.");
@@ -94,6 +110,7 @@ namespace YesterdayConvoy.Tests
                 Assert.That(ReadRecord(archive, "FirstWin"), Is.Not.Null);
                 Assert.That(ReadRecord(archive, "FullInterest"), Is.Not.Null);
                 Assert.That(ReadRecord(archive, "FiveCostStar"), Is.Not.Null);
+                Assert.That(ReadRecord(archive, "ThreeEquipped"), Is.Not.Null);
                 Assert.That(State<bool>(board, "CampaignSettlementActionsVisible"), Is.False);
                 Assert.That(State<bool>(board, "FormationAchievementToastVisible"), Is.False,
                     "The stamp must wait for the settlement reveal.");
@@ -101,8 +118,11 @@ namespace YesterdayConvoy.Tests
                 yield return WaitFor(() => State<bool>(board, "FormationAchievementToastVisible"), 7,
                     "The real settlement must produce the live achievement effect.");
                 Assert.That(State<bool>(board, "CampaignSettlementActionsVisible"), Is.True);
-                Assert.That(State<int>(board, "FormationAchievementNoticeCount"), Is.GreaterThanOrEqualTo(3),
-                    "The three unlocks from this settlement must appear in one notice.");
+                Assert.That(State<int>(board, "FormationAchievementNoticeCount"), Is.GreaterThanOrEqualTo(4),
+                    "The four unlocks from this settlement must appear in one notice.");
+                var notice = (IEnumerable)ControllerType.GetField("formationAchievementNotice", Members).GetValue(board);
+                Assert.That(notice.Cast<object>().Select(id => id.ToString()), Does.Contain("ThreeEquipped"),
+                    "The merged notice includes the newly added achievement.");
                 string captures = Environment.GetEnvironmentVariable("YESTERDAY_CONVOY_ACHIEVEMENT_CAPTURE");
                 if (!string.IsNullOrWhiteSpace(captures) && !Application.isBatchMode)
                 {
@@ -119,7 +139,7 @@ namespace YesterdayConvoy.Tests
                 Call(board, "OpenFormationStart", 1);
                 Call(board, "OpenFormationAchievements");
                 Assert.That(State<bool>(board, "FormationAchievementsVisible"), Is.True);
-                Assert.That(State<int>(archive, "Count"), Is.GreaterThanOrEqualTo(3));
+                Assert.That(State<int>(archive, "Count"), Is.GreaterThanOrEqualTo(4));
                 Assert.That(board.Campaign, Is.SameAs(run));
                 Assert.That(run.CurrentNode.Id, Is.EqualTo("1-3"));
                 yield return Capture("04-title-achievements-earned");

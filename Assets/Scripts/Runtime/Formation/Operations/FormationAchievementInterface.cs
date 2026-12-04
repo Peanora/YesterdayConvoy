@@ -190,6 +190,14 @@ namespace YesterdayConvoy
 
         string FormationAchievementProgress(FormationAchievementId id)
         {
+            int target = id switch
+            {
+                FormationAchievementId.MapBossWins => 5,
+                FormationAchievementId.PreplanBossWins => 3,
+                FormationAchievementId.AdvancedGearCollection => 6,
+                _ => 0
+            };
+            if (target > 0) return $"累计进度  {Mathf.Min(AchievementArchive.Progress(id), target)} / {target}";
             if (Campaign?.AchievementTracker is not { } tracker) return null;
             return id switch
             {

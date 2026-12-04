@@ -45,9 +45,14 @@ namespace YesterdayConvoy
             if(!MilitaryTradeAvailable || HasBlockingChoice || option<0 || option>2)return Fail("军需交易当前不可用");
             if(!shop.UnlimitedGold && shop.Gold<8)return Fail("需要8金币");
             shop.AddGold(-8);modulus["v08-trade-"+CurrentNode.Plane]=1;
-            if(option==0)RequestComponents("行商军需 · 基础件自选",6);
-            else if(option==1)shop.AddExperience(8);
-            else shop.FreeRefreshes+=4;
+            if (option == 0)
+                RequestComponents("行商军需 · 基础件自选", 6, afterGrant: _ => AchievementTracker?.RecordMilitaryTrade(option));
+            else
+            {
+                if (option == 1) shop.AddExperience(8);
+                else shop.FreeRefreshes += 4;
+                AchievementTracker?.RecordMilitaryTrade(option);
+            }
             return Ok("军需交易完成，本位面剩余0次");
         }
         internal void BeginV08Preparation(){v08BattleLocked=false;wisadelSwitched=false;}

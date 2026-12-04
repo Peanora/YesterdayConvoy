@@ -85,7 +85,8 @@ namespace YesterdayConvoy
         }
         public void BeginPreparation(){CommissionUsed=false;}
         int ReserveCount(IReadOnlyList<Piece> pieces) => pieces.Count - lineup.Count(id => pieces.Any(piece => piece.Id == id));
-        internal bool ReserveFull => ReserveCount(bench) >= ShopSeatLayout.ReserveCapacity;
+        internal int ReservePieceCount => ReserveCount(bench);
+        internal bool ReserveFull => ReservePieceCount >= ShopSeatLayout.ReserveCapacity;
         internal int ReserveOverflowCount => Math.Max(0, ReserveCount(bench) - ShopSeatLayout.ReserveCapacity);
         internal string GuaranteedRefreshOffer {get;set;}
         internal string HeroRecruitId;

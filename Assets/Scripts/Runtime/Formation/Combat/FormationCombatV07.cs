@@ -132,7 +132,17 @@ namespace YesterdayConvoy
         sealed class CombatBuff { public float Value; public double Until; }
         sealed class CombatShield { public string Key; public float Amount; public double Until; public FormationActor Source; public bool Renewal; }
         sealed class CombatEvent { public double At; public int Order; public Action Fire; }
-        sealed class CombatZone { public FormationActor Source; public Vector2 Center; public float Radius, Multiplier; public int Type, Cap; public double StartedAt, Until, Next; public string Kind; public Vector2Int[] Cells; }
+        sealed class CombatZone
+        {
+            public FormationActor Source;
+            public Vector2 Center;
+            public float Radius, Multiplier;
+            public int Type, Cap;
+            public double StartedAt, Until, Next;
+            public string Kind;
+            public Vector2Int[] Cells;
+            internal FormationAchievementBattleEvidence AchievementEvidence;
+        }
         CombatState State(FormationActor a)
         {
             if (!combat.TryGetValue(a.Id,out var s)) combat[a.Id] = s = new CombatState();
@@ -643,10 +653,15 @@ namespace YesterdayConvoy
             if(key=="M13"&&Buff(target,"freeze")>0)mult*=1.8f;
             int count=key=="GOLEM"&&s.Stage>=3?3:key=="M16"?(Hero(u,"H16")?1:2):key=="M24"?3:key=="WIS"&&Buff(u,"wisadel")>0?(u.Star>=3?5:3):1;
             bool wisadelThree=key=="WIS"&&FiveStar(u)&&Buff(u,"wisadel")>0;
+            bool wisadelSecondSkill = key == "WIS" && Campaign.WisadelSkill == 2 && Buff(u,"wisadel") > 0;
             if(wisadelThree)mult=10;
             var victims=wisadelThree?Defenders.Where(enemy=>enemy.Alive).ToArray():Nearby(target.Position,count>1?1.8f:0,count,target);
             int segments=key=="M20"?3:1;
-            for(int seg=0;seg<segments;seg++)NativeSegment(u,victims,u.Attack*mult+(key=="SLUG"?u.MaxHealth*.03f:0),wisadelThree?2:s.Spec?.DamageType=="法"?1:0,false,0,false);
+            for(int seg=0;seg<segments;seg++)
+            {
+                float damage = NativeSegment(u,victims,u.Attack*mult+(key=="SLUG"?u.MaxHealth*.03f:0),wisadelThree?2:s.Spec?.DamageType=="法"?1:0,false,0,false);
+                if (wisadelSecondSkill && damage > 0) AchievementBattleEvidence |= FormationAchievementBattleEvidence.WisadelSkillTwo;
+            }
             if(key=="M29"&&u.Shield>0)foreach(var v in victims)CombatDamage(u,v,u.Attack*.8f,1,false,false);
             if(key=="SLUG"&&s.Autos%4==0)foreach(var v in Nearby(target.Position,1.2f,3,target))CombatDamage(u,v,(u.Attack+u.MaxHealth*.03f)*.6f,0,false,false);
             foreach(var v in victims)

@@ -263,6 +263,7 @@ namespace YesterdayConvoy
                 (Campaign.HasBlockingChoice || Campaign.OpeningRewardsPending || Campaign.Finished || Campaign.NodeSettled ||
                  Campaign.Shop.ReserveOverflowCount > 0)) return false;
             if(Campaign!=null&&(Campaign.CurrentNode.Kind=="补给"||!ValidateSeaPlacement(out _)))return false;
+            AchievementBattleEvidence = FormationAchievementBattleEvidence.None;
             Clock = 0; accumulator = 0; Hits.Clear(); ResetAnimationPresentation(); ResetCadejoBlinks(); Paused = false;
             foreach (var unit in Units) ResetFighter(unit);
             foreach (var defender in Defenders) ResetActor(defender, true, Vector2.left);
@@ -319,6 +320,7 @@ namespace YesterdayConvoy
 
         void PrepareRound()
         {
+            AchievementBattleEvidence = FormationAchievementBattleEvidence.None;
             Clock = 0; accumulator = 0; Hits.Clear(); ResetAnimationPresentation(); ResetCadejoBlinks(); Paused = false;
             foreach (var unit in Units) { ConfigureFighter(unit); ResetFighter(unit); }
             if (Campaign == null) BuildDefenders(); else { ConfigureCampaignTeam(); BuildCampaignDefenders(); }
@@ -718,7 +720,12 @@ namespace YesterdayConvoy
         {
             if (Phase != FormationPhase.Exiting) return;
             foreach (var unit in Units)
-                if (unit.Enabled && unit.Alive && unit.Position.x >= Width - 1 - .0001f) { Phase = FormationPhase.Won; return; }
+                if (unit.Enabled && unit.Alive && unit.Position.x >= Width - 1 - .0001f)
+                {
+                    if (Campaign != null && IsMech(unit)) AchievementBattleEvidence |= FormationAchievementBattleEvidence.SteamEnteredBlueGate;
+                    Phase = FormationPhase.Won;
+                    return;
+                }
         }
 
         FormationFighter FindSlot(int slot)

@@ -5,7 +5,7 @@ using static YesterdayConvoy.FormationAchievementId;
 
 namespace YesterdayConvoy
 {
-    internal sealed class FormationAchievementTracker
+    internal sealed partial class FormationAchievementTracker
     {
         sealed class LineupSnapshot
         {
@@ -16,6 +16,10 @@ namespace YesterdayConvoy
             internal Dictionary<int, (int Instance, string Role)> GearOwners;
             internal bool EightDeployed, LastCoinPromotion, BadgeIncreasesTier, HasCraftedGear;
             internal bool HasTransferredGear, HasOneCostStar, HasFiveCostStar, HasFiveCostTalulah;
+            internal Dictionary<string, int> Stars;
+            internal string IberianOaths;
+            internal bool UsedLockedOffer, UsedCopiedPromotion, UsedCraftedPopulationSlot, UsedPrepaidGear;
+            internal bool HasEnhancedTalulah, ThreeEquipped, AllCosts, AllTwoStars, LowCost;
         }
 
         readonly FormationCampaignRun run;
@@ -53,9 +57,11 @@ namespace YesterdayConvoy
             return result;
         }
 
-        internal void RecordPurchase(ShopTrialModel.Result result)
+        internal void RecordPurchase(ShopTrialModel.Result result, int offerIndex = -1, int reserveCountBefore = -1)
         {
-            if (result is not { Success: true, FinalStar: >= 3 }) return;
+            if (result is not { Success: true }) return;
+            RecordMarketPurchase(result, offerIndex, reserveCountBefore);
+            if (result.FinalStar < 3) return;
             string node = run.CurrentNode.Id;
             if (promotionNode != node)
             {
@@ -71,8 +77,9 @@ namespace YesterdayConvoy
             if (result is { Success: true, Value: > 0 }) spentToImprove = true;
         }
 
-        internal void RecordRefresh(bool usedCoupon, int miracleEarnedBefore)
+        internal void RecordRefresh(bool usedCoupon, int miracleEarnedBefore, bool paid = false)
         {
+            RecordMarketRefresh(paid);
             if (usedCoupon && run.Economy.MiracleChainReady && run.Economy.EarnedRefreshes > miracleEarnedBefore)
                 Award(false, new[] { Miracle });
         }
@@ -90,7 +97,9 @@ namespace YesterdayConvoy
 
         internal void RecordCombination(FormationCampaignRun.ItemInstance item)
         {
-            if (item != null && FormationCampaignRules.AllItems.Any(rule => rule.Id == item.Key))
+            if (item == null) return;
+            if (FormationCampaignRun.CrownKeys.Contains(item.Key)) craftedPopulationGear.Add(item.Instance);
+            if (FormationCampaignRules.AllItems.Any(rule => rule.Id == item.Key))
                 craftedGear.Add(item.Instance);
         }
 
@@ -165,6 +174,7 @@ namespace YesterdayConvoy
                 HasFiveCostTalulah = promotedTalulahToFive && pieces.Any(piece => piece.Id == shop.TalulahId &&
                     shop.Definition(piece.Id).Cost == 5)
             };
+            CaptureExpandedLineup(currentLineup, pieces, equipment);
             boughtPromotions.Clear();
         }
 
@@ -173,7 +183,8 @@ namespace YesterdayConvoy
 
         static bool IsScoredBattle(string kind) => kind is "战斗" or "战斗战备" or "遭遇" or "首领";
 
-        internal void RecordBattle(ShopTrialModel.RoundReward receipt)
+        internal void RecordBattle(ShopTrialModel.RoundReward receipt, FormationAchievementBattleEvidence evidence = default,
+            double timeRemaining = double.PositiveInfinity)
         {
             if (receipt == null || !settledNodes.Add(run.CurrentNode.Id)) return;
             var node = run.CurrentNode;
@@ -185,16 +196,19 @@ namespace YesterdayConvoy
                 bool maxInterest = shop.InterestCap > 0 && receipt.Interest == shop.InterestCap;
                 if (receipt.Won)
                     AddBattleAwards(achievements, lineup, maxInterest);
+                RecordExpandedBattle(achievements, lineup, receipt, evidence, timeRemaining);
                 fullInterestWinStreak = receipt.Won && maxInterest ? fullInterestWinStreak + 1 : 0;
                 previousScoredLineup = lineup;
                 previousScoredBattleWon = receipt.Won;
                 currentLineup = null;
                 spentToImprove = false;
                 removedGear.Clear();
+                boughtLockedPieces.Clear();
             }
             if (run.Finished && run.Won)
             {
                 achievements.Add(CampaignClear);
+                AddExpandedCompletionAwards(achievements);
                 if (run.SquadHP == 100) achievements.Add(PerfectClear);
                 if (run.Difficulty >= 10) achievements.Add(DifficultyTen);
                 if (run.Difficulty == FormationDifficulty.MaxLevel) achievements.Add(DifficultyTwenty);

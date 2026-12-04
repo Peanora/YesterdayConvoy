@@ -47,6 +47,7 @@ namespace YesterdayConvoy
             int newSeed = Guid.NewGuid().GetHashCode();
             var formalSession = FormationShopSession.StartChallenge(newSeed, FormationProgress, difficulty);
             formalSession.Run?.AttachAchievementArchive(AchievementArchive);
+            RememberFormationAchievementGuide(formalSession.Run);
             ResetFormationAchievementNotice();
             SetNewFormationSession(formalSession, fullCampaign: true);
             formationStartPage = Campaign.DifficultyTags.Count > 0

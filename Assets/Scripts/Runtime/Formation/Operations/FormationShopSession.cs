@@ -231,10 +231,11 @@ namespace YesterdayConvoy
         {
             if (!CanShop) return Unavailable();
             SavePositions(model);
+            int reserveCountBefore = Shop.ReservePieceCount;
             var result = Shop.Purchase(index);
             if (result.Success)
             {
-                Run?.AchievementTracker?.RecordPurchase(result);
+                Run?.AchievementTracker?.RecordPurchase(result, index, reserveCountBefore);
                 Run?.OnPurchase(result.Id);
                 Synchronize();
             }
@@ -246,10 +247,11 @@ namespace YesterdayConvoy
             if (!CanShop) return Unavailable();
             bool usedCoupon = Shop.FreeRefreshes > 0;
             int miracleEarnedBefore = Run?.Economy.EarnedRefreshes ?? 0;
+            bool paid = !usedCoupon && Shop.RefreshPrice > 0;
             var result = Shop.Refresh();
             if (result.Success)
             {
-                Run?.AchievementTracker?.RecordRefresh(usedCoupon, miracleEarnedBefore);
+                Run?.AchievementTracker?.RecordRefresh(usedCoupon, miracleEarnedBefore, paid);
                 Run?.OnManualRefresh();
             }
             return result;
@@ -499,7 +501,9 @@ namespace YesterdayConvoy
             }
             bool already=Run.NodeSettled;
             int growthGrade = already || model == null || Run.CurrentNode.Kind == "奖励" ? 0 : model.RiftbeastGrowthGrade();
-            LastReward=Run.SettleBattleWithEconomy(won,progress,initialCount,remainingCount,bossAlive,growthGrade,model?.SkillCasts);
+            LastReward = Run.SettleBattleWithEconomy(won, progress, initialCount, remainingCount, bossAlive,
+                growthGrade, model?.SkillCasts, model?.AchievementBattleEvidence ?? default,
+                model?.TimeRemaining ?? double.PositiveInfinity);
             if(LastReward!=null&&!already&&model!=null)Shop.AddGold(model.BattleGold);
             Synchronize();return LastReward;
         }

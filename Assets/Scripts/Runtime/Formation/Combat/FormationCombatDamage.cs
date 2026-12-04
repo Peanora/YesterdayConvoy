@@ -73,6 +73,7 @@ namespace YesterdayConvoy
             }
             foreach(var recorder in Units.Where(u=>u.Enabled&&Key(u)=="B09"))
             {var r=State(recorder);if(r.RecordOwner==source&&r.RecordUntil>Clock)r.RecordDamage=Mathf.Min(recorder.Attack*24,r.RecordDamage+total*.25f);}
+            if (skill && total > 0) AchievementBattleEvidence |= ActiveAchievementSkillEvidence(source);
             return total;
         }
         static float DamageAfterDefense(float raw, int type, float armor, float mr)
@@ -301,6 +302,9 @@ namespace YesterdayConvoy
         void AddZone(FormationActor source,Vector2 center,float radius,float multiplier,double duration,int cap,string kind)
         {
             var z=new CombatZone{Source=source,Center=center,Radius=radius,Multiplier=multiplier,StartedAt=Clock,Until=Clock+duration,Next=Clock+1,Cap=cap,Kind=kind};
+            // Main-skill zones deal separate periodic damage without using the cast's ember multiplier.
+            if (kind is "snow" or "burn" or "trench" or "kingdom")
+                z.AchievementEvidence = ActiveAchievementSkillEvidence(source) & FormationAchievementBattleEvidence.ThirdHandoffSkill;
             if(kind=="kingdom")z.Cells=Enumerable.Range(DeploymentColumns+1,Width-DeploymentColumns-2).SelectMany(x=>Enumerable.Range(0,Height).Select(y=>new Vector2Int(x,y))).OrderBy(c=>((Vector2)c-center).sqrMagnitude).ThenBy(c=>c.x).ThenBy(c=>c.y).Take(7).ToArray();
             zones.Add(z);
         }
@@ -316,7 +320,12 @@ namespace YesterdayConvoy
                     foreach(var d in Defenders.Where(d=>d.Alive&&z.Cells.Contains(Vector2Int.RoundToInt(d.Position))).ToArray())
                     {
                         GiveBuff(d,"kingdom_armor",-15,1.1);GiveBuff(d,"kingdom_mr",-15,1.1);
-                        if(d.Health<d.MaxHealth*.12f&&Stack(d,"execution")==0){AddStack(d,"execution",1,1);CombatDamage(z.Source,d,State(d).Boss||State(d).Elite?z.Source.Attack*3:d.Health+100,2,true,false);}
+                        if(d.Health<d.MaxHealth*.12f&&Stack(d,"execution")==0)
+                        {
+                            AddStack(d,"execution",1,1);
+                            float damage = CombatDamage(z.Source,d,State(d).Boss||State(d).Elite?z.Source.Attack*3:d.Health+100,2,true,false);
+                            if (damage > 0) AchievementBattleEvidence |= z.AchievementEvidence;
+                        }
                     }continue;
                 }
                 if(z.Kind=="trench")victims=Defenders.Where(d=>d.Alive&&new[]{-.8f,0,.8f}.Any(offset=>Mathf.Abs(d.Position.y-z.Center.y-offset)<=.6f)).ToArray();
@@ -325,7 +334,8 @@ namespace YesterdayConvoy
                 foreach(var d in victims)
                 {
                     float mult=z.Multiplier*(z.Kind=="trench"?Math.Min(2,new[]{-.8f,0,.8f}.Count(offset=>Mathf.Abs(d.Position.y-z.Center.y-offset)<=.6f)):1);
-                    CombatDamage(z.Source,d,z.Source.Attack*mult*Power(z.Source),1,true,false,out _,showPeriodicDamage:rainBurn);
+                    float damage = CombatDamage(z.Source,d,z.Source.Attack*mult*Power(z.Source),1,true,false,out _,showPeriodicDamage:rainBurn);
+                    if (damage > 0) AchievementBattleEvidence |= z.AchievementEvidence;
                     if(z.Kind=="trench"&&Level("国度")>=2&&Buff(d,"kingdom_mr")<0)GiveBuff(d,"kingdom_mr",-30,1.1);
                 }
             }

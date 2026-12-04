@@ -85,8 +85,17 @@ namespace YesterdayConvoy
 
         bool ApplyFormationLineupGuide(string id)
         {
-            return formationLineupGuideOpen && !FormationStartOverlayVisible &&
-                Model.Phase == FormationPhase.Preparation && LineupGuides.Select(id);
+            if (!formationLineupGuideOpen || FormationStartOverlayVisible ||
+                Model.Phase != FormationPhase.Preparation || !LineupGuides.Select(id)) return false;
+            RememberFormationAchievementGuide(Campaign);
+            return true;
+        }
+
+        void RememberFormationAchievementGuide(FormationCampaignRun campaign)
+        {
+            if (campaign?.AchievementTracker is not { } tracker || campaign.CurrentNode.Plane != 1) return;
+            var guide = LineupGuides.Custom.FirstOrDefault(entry => entry.Id == LineupGuides.SelectedId);
+            tracker.RecordCustomGuide(guide?.FinalCards.FirstOrDefault(), guide?.FinalCards);
         }
 
         void DrawTrialLineupGuideButton()
