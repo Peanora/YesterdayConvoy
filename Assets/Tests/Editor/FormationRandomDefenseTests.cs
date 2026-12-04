@@ -14,6 +14,8 @@ namespace YesterdayConvoy.Tests
         const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         static readonly Type Rules = typeof(FormationBattleModel).Assembly.GetType("YesterdayConvoy.FormationRandomDefenseRules");
         static readonly Type Placement = typeof(FormationBattleModel).Assembly.GetType("YesterdayConvoy.FormationGuardPlacement");
+        static readonly Type Catalog = typeof(FormationBattleModel).Assembly.GetType("YesterdayConvoy.FormationAuthoredDefenseCatalog");
+        static readonly MethodInfo AuthoredDefense = typeof(FormationCampaignRun).GetMethod("AuthoredDefenseFor", Instance);
         static readonly MethodInfo FutureHealth = typeof(FormationBattleModel).GetMethod("GuardFutureHealth", Instance);
         static readonly MethodInfo IsBoss = typeof(FormationBattleModel).GetMethod("IsBossDefender", Instance);
         static readonly MethodInfo DefenseCount = typeof(FormationCampaignRun).GetMethod("DefenseCount", Instance);
@@ -23,7 +25,7 @@ namespace YesterdayConvoy.Tests
         };
 
         [Test]
-        public void EveryAdvertisedFormationHasLegalPlacementsOnEveryCampaignBoard()
+        public void RewardAndPhasedEliteFormationsStillHaveLegalPlacementsOnEveryCampaignBoard()
         {
             var terrains = Enum.GetValues(typeof(FormationBattleMaps.Board)).Cast<FormationBattleMaps.Board>()
                 .ToDictionary(board => board, FormationCampaignCombatTests.SavedTerrain);
@@ -38,6 +40,7 @@ namespace YesterdayConvoy.Tests
                     Assert.That(choices, Is.Empty, node.Id);
                     continue;
                 }
+                if (node.Kind != "奖励" && node.Id != "3-5") continue;
 
                 Assert.That(choices.Sum(choice => Read<int>(choice, "Weight")), Is.EqualTo(100), node.Id);
                 Assert.That(choices.Select(choice => Read<string>(choice, "Id")).Distinct().Count(), Is.EqualTo(choices.Length), node.Id);
@@ -77,26 +80,126 @@ namespace YesterdayConvoy.Tests
                 }
             }
 
-            var expectedIds = new[] { "R1", "R2", "R3", "R4" }
-                .Concat(Enumerable.Range('A', 17).Select(letter => ((char)letter).ToString()));
-            Assert.That(formIds, Is.EquivalentTo(expectedIds));
-            var availableElites = Enumerable.Range(21, 16).Where(number => number is not (25 or 29))
-                .Select(number => $"D{number}");
-            Assert.That(seenGuards, Is.SupersetOf(availableElites));
+            Assert.That(formIds, Is.EquivalentTo(new[] { "R1", "R2", "R3", "R4", "P", "Q" }));
+            Assert.That(seenGuards, Is.SupersetOf(new[] { "D31", "D36" }));
             TestContext.WriteLine($"Legal placements checked: {evaluated}, campaign forms: {formIds.Count}");
         }
 
         [Test]
-        public void FormalPlaneBossesShuffleWithoutReplacementAndUseAllThreeBoardBudgets()
+        public void EachSavedBoardHasThreeReachableAuthoredFormationsWithCoveredFronts()
+        {
+            var ids = new HashSet<string>();
+            foreach (FormationBattleMaps.Board board in Enum.GetValues(typeof(FormationBattleMaps.Board)))
+            {
+                var terrain = FormationCampaignCombatTests.SavedTerrain(board);
+                var presets = PresetsFor(board);
+                Assert.That(presets, Has.Length.EqualTo(3), board.ToString());
+                var arrangements = new HashSet<string>();
+                foreach (var preset in presets)
+                {
+                    string id = Read<string>(preset, "Id");
+                    string context = $"{board} / {id}";
+                    Assert.That(ids.Add(id), Is.True, context);
+                    Assert.That(Read<string>(preset, "Name"), Is.Not.Empty, context);
+                    var slots = SlotsFor(preset);
+                    var roster = slots.Select(slot => Read<string>(slot, "ArtId")).ToArray();
+                    Assert.That(roster.Distinct().Count(), Is.EqualTo(roster.Length), context);
+                    Assert.That(roster.Count(art => FormationCampaignRules.DefenderByArtId(art).Rarity == 6),
+                        Is.InRange(2, 3), context);
+                    Assert.That(roster.Count(art => FormationCampaignRules.DefenderByArtId(art).Rarity == 3),
+                        Is.InRange(2, 5), context);
+                    Assert.That(roster, Does.Not.Contain("D31").And.Not.Contain("D36"), context);
+                    Assert.That(arrangements.Add(string.Join("|", slots.Select(slot => Read<Vector2Int>(slot, "Cell").ToString())
+                        .OrderBy(cell => cell))), Is.True, context);
+                    ValidateLayout(slots, roster, terrain, context);
+
+                    var front = slots.Where(slot => Read<bool>(slot, "Front")).ToArray();
+                    var attackers = slots.Where(slot => !Read<bool>(slot, "Front") && IsRanged(slot)).ToArray();
+                    var reliableAttackers = attackers.Where(slot => Read<string>(slot, "ArtId") is not
+                        ("D27" or "D28" or "D33" or "D34")).ToArray();
+                    Assert.That(front, Is.Not.Empty, context);
+                    Assert.That(attackers, Is.Not.Empty, context);
+                    foreach (var slot in front)
+                    {
+                        Vector2 cell = Read<Vector2Int>(slot, "Cell");
+                        var contacts = Contacts(cell, terrain).ToArray();
+                        Assert.That(contacts, Is.Not.Empty, $"{context} / front {cell}");
+                        Assert.That(contacts.All(contact => reliableAttackers.Any(guard => Covers(guard, contact))), Is.True,
+                            $"{context} / front {cell} is outside all back-line ranges");
+                    }
+                    foreach (var attacker in attackers)
+                        Assert.That(front.SelectMany(slot => Contacts(Read<Vector2Int>(slot, "Cell"), terrain))
+                                .Any(contact => Covers(attacker, contact)),
+                            Is.True, $"{context} / {Read<string>(attacker, "ArtId")} has no target at a front contact");
+                }
+            }
+            Assert.That(ids, Has.Count.EqualTo(30));
+
+            static bool IsRanged(object slot)
+            {
+                string art = Read<string>(slot, "ArtId");
+                return art is "D33" or "D34" || FormationCampaignRules.DefenderByArtId(art).Role is 3 or 4 or 6;
+            }
+
+            static IEnumerable<Vector2> Contacts(Vector2 cell, FormationBattleTerrainLayout terrain) =>
+                Enumerable.Range(-2, 5).Select(step => step * Mathf.PI / 4f)
+                    .Select(angle => cell + new Vector2(-Mathf.Cos(angle), Mathf.Sin(angle)) * .8f)
+                    .Where(contact => terrain.CanTravel(contact, cell));
+
+            static bool Covers(object slot, Vector2 contact)
+            {
+                string art = Read<string>(slot, "ArtId");
+                float range = art switch
+                {
+                    "D33" => 3.5f,
+                    "D34" => 2.5f,
+                    _ => FormationCampaignRules.Defenders[FormationCampaignRules.DefenderByArtId(art).Role].Range
+                };
+                return ((Vector2)Read<Vector2Int>(slot, "Cell") - contact).sqrMagnitude <= range * range;
+            }
+        }
+
+        [TestCase(71)]
+        [TestCase(20261119)]
+        public void FormalPlaneUsesEveryPresetBeforeRepeatingAndSkipsSpecialNodes(int seed)
+        {
+            var run = FormationCampaignCombatTests.NewDifficultyRun(seed);
+            var selectedByPlane = new Dictionary<int, List<string>>();
+            foreach (var node in FormationCampaignRules.Nodes)
+            {
+                FormationCampaignCombatTests.ReachNode(run, node.Id, collectDrops: false);
+                var preset = AuthoredDefense.Invoke(run, new object[] { node });
+                if (node.Id == "3-5" || node.Kind is "奖励" or "补给" or "首领")
+                {
+                    Assert.That(preset, Is.Null, node.Id);
+                    continue;
+                }
+                Assert.That(preset, Is.Not.Null, node.Id);
+                Assert.That(PresetsFor(run.CurrentBoard), Does.Contain(preset), node.Id);
+                if (!selectedByPlane.TryGetValue(node.Plane, out var selected))
+                    selectedByPlane.Add(node.Plane, selected = new List<string>());
+                selected.Add(Read<string>(preset, "Id"));
+            }
+            Assert.That(selectedByPlane.Keys, Is.EquivalentTo(new[] { 1, 2, 3 }));
+            foreach (var selected in selectedByPlane.Values)
+            {
+                Assert.That(selected.Take(3).Distinct().Count(), Is.EqualTo(3));
+                Assert.That(selected.Skip(3), Is.EqualTo(selected.Take(selected.Count - 3)));
+            }
+        }
+
+        [Test]
+        public void FormalPlaneBossesShuffleWithoutReplacementAndUseOrdinaryFightBudgets()
         {
             var bosses = new[] { "D27", "D31", "D36" };
             var nodes = new[]
             {
-                (Id: "1-9", Health: 32976, Seconds: 120, AttackScale: .55m, Board: FormationBattleMaps.Board.Street),
-                (Id: "2-7", Health: 245300, Seconds: 120, AttackScale: .85m, Board: FormationBattleMaps.Board.Hall),
-                (Id: "3-7", Health: 1000000, Seconds: 150, AttackScale: 1m, Board: FormationBattleMaps.Board.Ice)
+                (Id: "1-9", Health: 9634, Seconds: 120, Attack: new[] { 50, 41, 45 }),
+                (Id: "2-7", Health: 55158, Seconds: 120, Attack: new[] { 81, 66, 73 }),
+                (Id: "3-7", Health: 288132, Seconds: 150, Attack: new[] { 118, 97, 108 })
             };
-            var layouts = nodes.Select(node => FormationCampaignCombatTests.SavedTerrain(node.Board)).ToArray();
+            var layouts = Enum.GetValues(typeof(FormationBattleMaps.Board)).Cast<FormationBattleMaps.Board>()
+                .ToDictionary(board => board, FormationCampaignCombatTests.SavedTerrain);
             var drawnOrders = new HashSet<string>();
             var validatedPairs = new HashSet<(string Node, string ArtId)>();
             string[] firstOrder = null;
@@ -120,8 +223,8 @@ namespace YesterdayConvoy.Tests
                 for (int plane = 0; plane < nodes.Length; plane++)
                 {
                     var node = nodes[plane];
-                    var terrain = layouts[plane];
                     FormationCampaignCombatTests.ReachNode(run, node.Id, collectDrops: false);
+                    var terrain = layouts[run.CurrentBoard];
                     Assert.That(DefenseCount.Invoke(run, new object[] { run.CurrentNode }), Is.EqualTo(1), node.Id);
                     var model = new FormationBattleModel(seed, terrain);
                     model.BindCampaign(run);
@@ -133,12 +236,9 @@ namespace YesterdayConvoy.Tests
                     Assert.That(Read<string>(model, "GuardFormationName"), Is.EqualTo(guard.Name), context);
                     Assert.That(model.BossAlive && (bool)IsBoss.Invoke(model, new object[] { guard }), Is.True, context);
                     Assert.That(model.LimitSeconds, Is.EqualTo(node.Seconds), context);
-                    int authoredAttack = guard.ArtId switch { "D27" => 155, "D31" => 145, _ => 125 };
-                    decimal attackScale = node.Id == "1-9" && guard.ArtId == "D31" ? .48m : node.AttackScale;
-                    decimal attack = Math.Round(authoredAttack * attackScale, MidpointRounding.AwayFromZero);
-                    Assert.That(guard.Attack, Is.EqualTo((float)attack), context);
+                    Assert.That(guard.Attack, Is.EqualTo(node.Attack[Array.IndexOf(bosses, guard.ArtId)]), context);
                     Assert.That(guard.MaxHealth + (float)FutureHealth.Invoke(model, new object[] { guard }),
-                        Is.EqualTo(node.Health), context);
+                        Is.EqualTo(node.Health).Within(.1f), context);
                     Assert.That(Read<int>(guard, "BossHealthPhase"), Is.EqualTo(1), context);
                     Assert.That(Read<int>(guard, "BossHealthPhaseCount"), Is.EqualTo(guard.ArtId == "D36" ? 3 : 2), context);
                     var cell = Vector2Int.RoundToInt(guard.Position);
@@ -159,26 +259,41 @@ namespace YesterdayConvoy.Tests
         [TestCase("1-6")]
         [TestCase("3-4")]
         [TestCase("3-5")]
-        public void FormalChallengeVariesBySeedAndUsesOnlyTheNodePool(string nodeId)
+        public void FormalChallengeVariesBySeedAndUsesTheSelectedMapPreset(string nodeId)
         {
             var node = FormationCampaignRules.Nodes.Single(entry => entry.Id == nodeId);
-            var terrain = FormationCampaignCombatTests.SavedTerrain(FormationBattleMaps.ForNode(nodeId, node.Plane));
-            var eligible = Choices(nodeId).Select(choice => Read<string>(choice, "Id")).ToArray();
+            var terrains = Enum.GetValues(typeof(FormationBattleMaps.Board)).Cast<FormationBattleMaps.Board>()
+                .ToDictionary(board => board, FormationCampaignCombatTests.SavedTerrain);
             var selected = new HashSet<string>();
             var placements = new HashSet<string>();
             for (int seed = 71; seed < 95; seed++)
             {
                 var run = FormationCampaignCombatTests.NewDifficultyRun(seed);
                 FormationCampaignCombatTests.ReachNode(run, nodeId, collectDrops: false);
-                var model = new FormationBattleModel(seed, terrain);
+                var model = new FormationBattleModel(seed, terrains[run.CurrentBoard]);
                 model.BindCampaign(run);
                 string id = Read<string>(model, "GuardFormationId");
-                Assert.That(eligible, Does.Contain(id), $"seed {seed}");
+                var authored = AuthoredDefense.Invoke(run, new object[] { node });
+                if (authored != null)
+                {
+                    Assert.That(id, Is.EqualTo(Read<string>(authored, "Id")), $"seed {seed}");
+                    Assert.That(Read<string>(model, "GuardFormationName"), Is.EqualTo(Read<string>(authored, "Name")));
+                    var slots = SlotsFor(authored);
+                    Assert.That(DefenseCount.Invoke(run, new object[] { node }), Is.EqualTo(slots.Length), nodeId);
+                    Assert.That(model.Defenders.Select(guard => (guard.ArtId, guard.Position)),
+                        Is.EqualTo(slots.Select(slot => (Read<string>(slot, "ArtId"), (Vector2)Read<Vector2Int>(slot, "Cell")))));
+                }
+                else
+                {
+                    Assert.That(nodeId, Is.EqualTo("3-5"));
+                    Assert.That(Choices(nodeId).Select(choice => Read<string>(choice, "Id")), Does.Contain(id));
+                    Assert.That(model.Defenders.Count(guard => guard.ArtId is "D31" or "D36"), Is.EqualTo(2));
+                }
                 selected.Add(id);
                 placements.Add(string.Join("|", model.Defenders.Select(guard => $"{guard.ArtId}@{guard.Position}")));
             }
             Assert.That(selected.Count, Is.GreaterThan(1), nodeId);
-            Assert.That(placements.Count, Is.GreaterThan(selected.Count), nodeId);
+            Assert.That(placements.Count, Is.GreaterThanOrEqualTo(selected.Count), nodeId);
         }
 
         [Test]
@@ -191,7 +306,7 @@ namespace YesterdayConvoy.Tests
             var run = session.Run;
             while (run.HasBlockingChoice) Assert.That(run.Choose(0).Success, Is.True);
             FormationCampaignCombatTests.ReachNode(run, nodeId, collectDrops: false);
-            var terrain = FormationCampaignCombatTests.SavedTerrain(FormationBattleMaps.Board.Street);
+            var terrain = FormationCampaignCombatTests.SavedTerrain(run.CurrentBoard);
             var model = new FormationBattleModel(seed, terrain);
             model.BindCampaign(run);
             string id = Read<string>(model, "GuardFormationId");
@@ -308,18 +423,25 @@ namespace YesterdayConvoy.Tests
         static object[] Choices(string nodeId) =>
             ((IEnumerable)Rules.GetMethod("Choices", Static).Invoke(null, new object[] { nodeId })).Cast<object>().ToArray();
 
+        static object[] PresetsFor(FormationBattleMaps.Board board) =>
+            ((IEnumerable)Catalog.GetMethod("ForBoard", Static).Invoke(null, new object[] { board })).Cast<object>().ToArray();
+
+        static object[] SlotsFor(object preset) =>
+            ((IEnumerable)Read<object>(Read<object>(preset, "Layout"), "Guards")).Cast<object>().ToArray();
+
         internal static void AssertBaseBudget(FormationBattleModel model, FormationCampaignRules.NodeDefinition node)
         {
             string id = Read<string>(model, "GuardFormationId");
-            var choice = Choices(node.Id).Single(entry => Read<string>(entry, "Id") == id);
+            var authored = AuthoredDefense.Invoke(model.Campaign, new object[] { node });
+            var choice = authored == null ? Choices(node.Id).Single(entry => Read<string>(entry, "Id") == id) : null;
             var baseHealth = (int)Rules.GetMethod("HealthBudget", Static).Invoke(null, new object[] { node.Id });
-            decimal healthMultiplier = (decimal)Read<float>(choice, "HealthScale");
+            decimal healthMultiplier = choice == null ? 1m : (decimal)Read<float>(choice, "HealthScale");
             float health = model.Defenders.Sum(guard => guard.MaxHealth +
                 (float)FutureHealth.Invoke(model, new object[] { guard }));
             decimal approvedHealth = Math.Round(baseHealth * healthMultiplier, MidpointRounding.AwayFromZero);
             Assert.That(health, Is.EqualTo((float)approvedHealth).Within(.1f), $"{node.Id} / {id} health");
 
-            decimal formationAttack = (decimal)Read<float>(choice, "AttackScale");
+            decimal formationAttack = choice == null ? 1m : (decimal)Read<float>(choice, "AttackScale");
             foreach (var guard in model.Defenders)
             {
                 var definition = FormationCampaignRules.DefenderByArtId(guard.ArtId);

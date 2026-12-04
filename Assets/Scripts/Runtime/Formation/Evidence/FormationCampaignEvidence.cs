@@ -384,7 +384,7 @@ namespace YesterdayConvoy
                 yield return ResolveChoices();
                 string defense = controller.Model.GuardFormationName;
                 var scouted = controller.Model.Defenders.Select(guard => (guard.ArtId, guard.Position, guard.MaxHealth)).ToArray();
-                Assert(!string.IsNullOrEmpty(defense) && scouted.Length == controller.Campaign.CurrentNode.DefenderCount,
+                Assert(!string.IsNullOrEmpty(defense) && scouted.Length == controller.Campaign.DefenseCount(controller.Campaign.CurrentNode),
                     $"{controller.Campaign.CurrentNode.Id} scouts {defense} with {scouted.Length} guards");
                 if(battle==2)yield return VerifyEquipmentDragCombination();
                 yield return Market(true);

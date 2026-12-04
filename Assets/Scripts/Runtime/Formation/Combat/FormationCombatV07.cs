@@ -447,7 +447,8 @@ namespace YesterdayConvoy
             float attack = FormationCampaignRules.RoundedGuardStat(role.Attack, node.AttackScale, elite ? 1.10m : 1m);
             if (!elite && formationAttackScale != 1)
                 attack = FormationCampaignRules.RoundedGuardStat(attack, formationAttackScale, 1m);
-            float balanceHealth=Campaign.IsStandaloneBossTrial?1:FormationBalanceV09.GuardHealth(node.Id);
+            bool applyNodeBalance = !Campaign.IsStandaloneBossTrial && !formalBossHealth.HasValue;
+            float balanceHealth = applyNodeBalance ? FormationBalanceV09.GuardHealth(node.Id) : 1f;
             float encounterHealth = FormationCampaignRules.RoundedGuardStat(health, FormationCampaignRules.EncounterHealthScale(tier), 1m)*balanceHealth;
             if (eliteKit != null) attack = Mathf.Min(attack, eliteKit.Attack);
             var d = new FormationDefender
@@ -482,7 +483,7 @@ namespace YesterdayConvoy
                 d.MaxHealth = MakotoPhaseHealth(d, 1);
             }
             if (!d.IsSupernovaBoss && !d.IsMakotoBoss) ConfigureArchivedGuard(d);
-            if (!Campaign.IsStandaloneBossTrial) d.Attack *= FormationBalanceV09.GuardAttack(node.Id);
+            if (applyNodeBalance) d.Attack *= FormationBalanceV09.GuardAttack(node.Id);
             if (combatDifficulty.Level > 1)
             {
                 d.Attack = FormationCampaignRules.RoundedGuardStat(d.Attack, combatDifficulty.AttackMultiplier, 1m);

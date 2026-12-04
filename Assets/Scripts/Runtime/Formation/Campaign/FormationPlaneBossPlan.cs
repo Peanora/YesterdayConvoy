@@ -8,24 +8,28 @@ namespace YesterdayConvoy
     internal static class FormationPlaneBossPlan
     {
         const int BossSeedSalt = 0x536f6c6f;
+        const decimal OrdinaryHealthShare = .65m;
+        const int MeleeRole = 1;
 
         readonly struct AuthoredBoss
         {
             internal readonly BossDefinition Profile;
             internal readonly float FirstPhaseFraction;
+            internal readonly decimal AttackShare;
 
-            internal AuthoredBoss(BossDefinition profile, float firstPhaseFraction)
+            internal AuthoredBoss(BossDefinition profile, float firstPhaseFraction, decimal attackShare)
             {
                 Profile = profile;
                 FirstPhaseFraction = firstPhaseFraction;
+                AttackShare = attackShare;
             }
         }
 
         static readonly AuthoredBoss[] Pool =
         {
-            new AuthoredBoss(FormationCampaignRules.Bosses.Single(boss => boss.ArtId == "D27"), .5f),
-            new AuthoredBoss(FormationCampaignRules.SupernovaBoss, .5f),
-            new AuthoredBoss(FormationCampaignRules.MakotoBoss, MakotoFirstPhaseFraction),
+            new AuthoredBoss(FormationCampaignRules.Bosses.Single(boss => boss.ArtId == "D27"), .5f, .44m),
+            new AuthoredBoss(FormationCampaignRules.SupernovaBoss, .5f, .36m),
+            new AuthoredBoss(FormationCampaignRules.MakotoBoss, MakotoFirstPhaseFraction, .40m),
         };
 
         static float MakotoFirstPhaseFraction => FormationCampaignRules.MakotoBoss.Health /
@@ -33,27 +37,35 @@ namespace YesterdayConvoy
 
         internal static (BossDefinition Boss, int TotalHealth) Resolve(int runSeed, NodeDefinition node)
         {
-            var (drawIndex, totalHealth, attackScale) = node?.Id switch
+            var (drawIndex, ordinaryId) = node?.Id switch
             {
-                "1-9" => (0, 32976, .55f),
-                "2-7" => (1, 245300, .85f),
-                "3-7" => (2, 1000000, 1f),
-                _ => (-1, 0, 0f),
+                "1-9" => (0, "1-7"),
+                "2-7" => (1, "2-5"),
+                "3-7" => (2, "3-4"),
+                _ => (-1, null),
             };
             if (drawIndex < 0) return (null, 0);
 
             var chosen = Draw(runSeed, drawIndex);
             var profile = chosen.Profile;
-            // The opening plane has smaller teams that can lose the entire blue-gate margin to repeated salvos.
-            if (drawIndex == 0 && profile.ArtId == FormationCampaignRules.SupernovaBoss.ArtId) attackScale = .48f;
+            var ordinary = FormationCampaignRules.Nodes.Single(entry => entry.Id == ordinaryId);
+            // Anchor the whole boss fight to the late ordinary fight at encounter tier one.
+            // The result already includes its balance profile. Player difficulty is applied by combat.
+            int totalHealth = (int)FormationCampaignRules.RoundedGuardStat(
+                FormationRandomDefenseRules.HealthBudget(ordinaryId), FormationBalanceV09.GuardHealth(ordinaryId), OrdinaryHealthShare);
+            float ordinaryAttack = FormationCampaignRules.RoundedGuardStat(
+                FormationCampaignRules.Defenders[MeleeRole].Attack, ordinary.AttackScale, 1m);
+            // Each attack share accounts for the corresponding boss's damage multipliers and target count.
+            float attack = FormationCampaignRules.RoundedGuardStat(
+                ordinaryAttack, FormationBalanceV09.GuardAttack(ordinaryId), chosen.AttackShare);
             return (new BossDefinition
             {
                 NodeId = node.Id,
                 ArtId = profile.ArtId,
                 Name = profile.Name,
                 Effect = profile.Effect,
-                Health = FormationCampaignRules.RoundedGuardStat(totalHealth, chosen.FirstPhaseFraction, 1m),
-                Attack = FormationCampaignRules.RoundedGuardStat(profile.Attack, attackScale, 1m),
+                Health = totalHealth * chosen.FirstPhaseFraction,
+                Attack = attack,
                 Armor = profile.Armor,
                 MagicResistance = profile.MagicResistance,
                 Interval = profile.Interval,
