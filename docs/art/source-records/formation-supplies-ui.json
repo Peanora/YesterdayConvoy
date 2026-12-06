@@ -17,6 +17,15 @@
     "reference_gems": "https://hsr.gachabase.net/tutorials/currency-wars/100049/rare-equipment-red-gem-and-blue-gem/beta",
     "rights": "新底板和宝石为本作绘制。复用的白色羁绊图案沿用本清单和 synergy-badges-v3.json 登记的来源与权利状态，原作标志和原作图形的开放再分发许可未确认。预览确认仅记录本项目接入决定。"
   },
+  "consumable_equipment_icons": {
+    "date": "2026-12-06 Asia/Shanghai",
+    "preview": "consumables-ui-preview-sheet.png (equipment-remover.png / equipment-reforger.png / equipment-duplicator.png)",
+    "approval": "用户审看项目外预览稿后明确确认接入游戏（\"ok，做进游戏\"）。",
+    "destination": "Assets/Art/UI/FormationSupplies/Resources/UI/FormationSupplies/Items",
+    "files": ["Items/equipment-remover.png", "Items/equipment-reforger.png", "Items/equipment-duplicator.png"],
+    "art_direction": "严格对齐本作现役散件与宝石（A~F、red-gem、blue-gem）的 256×256 RGBA 透明底、最长边 224px 居中、粗黑外描边硬赛璐璐材质语言；圆腹坩埚与方体 EF 苦痛熔炉区分，双影全息菱晶与 F 战术终端／FF 储能镜区分。",
+    "rights": "三枚消耗品装备图标为本项目原创生成并经确定性去底规范化，不含第三方游戏原作位图。"
+  },
   "assets": [
     {
       "asset": "Assets/Art/UI/Synergies/Resources/UI/Synergies/iberia.png",
@@ -390,6 +399,30 @@
       "asset_sha256": "06f6116e622417153208dc474c72a4b55ec130f8acd7457f67a2d1e80d535c35",
       "name": "彩球",
       "source": "ImageGen V1 orb preview, Lanczos resize to 256x256"
+    },
+    {
+      "asset": "Assets/Art/UI/FormationSupplies/Resources/UI/FormationSupplies/Items/equipment-remover.png",
+      "preview_file": "preview/equipment-remover.png",
+      "source_sha256": "2050b1a6669bf73f257df63e19636740a94b373fad228f65ce50b65654e75534",
+      "asset_sha256": "2050b1a6669bf73f257df63e19636740a94b373fad228f65ce50b65654e75534",
+      "name": "装备拆卸器",
+      "source": "Project-authored cel-shaded equipment-style consumable icon (256x256 RGBA)"
+    },
+    {
+      "asset": "Assets/Art/UI/FormationSupplies/Resources/UI/FormationSupplies/Items/equipment-reforger.png",
+      "preview_file": "preview/equipment-reforger.png",
+      "source_sha256": "7b89547e40399ed32a08fbf459ca6640b05ef8749dc6815318aee6f87f646fb8",
+      "asset_sha256": "7b89547e40399ed32a08fbf459ca6640b05ef8749dc6815318aee6f87f646fb8",
+      "name": "重铸炉（炼金炉）",
+      "source": "Project-authored cel-shaded equipment-style consumable icon (256x256 RGBA)"
+    },
+    {
+      "asset": "Assets/Art/UI/FormationSupplies/Resources/UI/FormationSupplies/Items/equipment-duplicator.png",
+      "preview_file": "preview/equipment-duplicator.png",
+      "source_sha256": "cafca87b93b32484d5af16620e215e7e1e10608844905959246172df25cb40b6",
+      "asset_sha256": "cafca87b93b32484d5af16620e215e7e1e10608844905959246172df25cb40b6",
+      "name": "完美复制器",
+      "source": "Project-authored cel-shaded equipment-style consumable icon (256x256 RGBA)"
     }
   ]
 }

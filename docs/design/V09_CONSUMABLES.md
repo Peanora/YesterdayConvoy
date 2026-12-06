@@ -32,6 +32,6 @@
 
 ## 表现、来源和验证
 
-拆卸器沿用金色扳手图标，重铸炉在现有工具图标框内用铜色循环符号区分。固定栏和数量角标参考《货币战争》1-4 实机的装备区。图标由界面代码绘制，角色及装备原图继续使用现有资源。卸装和角色重铸后装备飞回物品栏。 [参考画面](https://cdn.prydwen.gg/images/honkai-star-rail/generic/curr_13.webp)
+2026-12-06，拆卸器、重铸炉（炼金炉）和完美复制器替换为与现役散件／宝石同风格的 256×256 透明底 PNG（`Assets/Art/UI/FormationSupplies/Resources/UI/FormationSupplies/Items/equipment-remover.png`、`equipment-reforger.png`、`equipment-duplicator.png`），取代旧版代码绘制像素图标；开局补给卡、装备工具栏、物品栏、详情顶栏和图鉴统一复用同一套贴图。固定栏和数量角标参考《货币战争》1-4 实机的装备区。卸装和角色重铸后装备飞回物品栏。 [参考画面](https://cdn.prydwen.gg/images/honkai-star-rail/generic/curr_13.webp) · [美术来源记录](../art/source-records/formation-supplies-ui.json)
 
 远见和奇迹使用原版132×132透明PNG，见[专用来源记录](../art/ECONOMIC_PACT_ICONS.md)。经济数值继续使用[325层R4规则](V09_ECONOMIC_PACTS.md)。当前验证结果以STATUS／QA为准；显式验收的预置角色、道具不属于正式开局。

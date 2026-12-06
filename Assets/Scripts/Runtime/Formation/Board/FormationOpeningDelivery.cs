@@ -133,8 +133,6 @@ namespace YesterdayConvoy
             try
             {
                 if (recruit != null) ApprovedShopPresentation.DrawTestPortrait(icon, FormationUnitArt.For(recruit.CardId)?.Portrait);
-                else if (component == FormationCampaignRun.RemoverKey)
-                    GUI.DrawTexture(icon, FormationConsumableArt.RemoverGlyph(), ScaleMode.ScaleToFit, true);
                 else DrawSupplyItem(icon, component);
 
                 if (labelAlpha <= .005f) return;

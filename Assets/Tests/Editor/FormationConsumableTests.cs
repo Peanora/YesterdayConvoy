@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace YesterdayConvoy.Tests
 {
@@ -290,6 +291,32 @@ namespace YesterdayConvoy.Tests
             foreach(var item in new[]{a,b,advanced})Assert.That(run.Equip(item.Instance,owner).Success,Is.True);
             Assert.That(run.Combine(a.Instance,b.Instance).Success,Is.True);
             Assert.That(run.Equipment(owner).Count(item=>item.Key=="AA"),Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ConsumablesLoadPackagedEquipmentStyleTextures()
+        {
+            var lookup = typeof(FormationBattleController).GetMethod("SupplyItemArt", BindingFlags.Static | BindingFlags.NonPublic);
+            var artType = typeof(FormationBattleController).Assembly.GetType("YesterdayConvoy.FormationConsumableArt");
+            var glyphMethod = artType?.GetMethod("RemoverGlyph", BindingFlags.Static | BindingFlags.NonPublic);
+
+            var remover = (Texture2D)lookup.Invoke(null, new object[] { FormationCampaignRun.RemoverKey });
+            var reforger = (Texture2D)lookup.Invoke(null, new object[] { FormationCampaignRun.ReforgerKey });
+            var copier = (Texture2D)lookup.Invoke(null, new object[] { FormationCampaignRun.CopierKey });
+            var glyph = (Texture2D)glyphMethod?.Invoke(null, null);
+
+            Assert.That(remover, Is.Not.Null);
+            Assert.That(reforger, Is.Not.Null);
+            Assert.That(copier, Is.Not.Null);
+            Assert.That(remover.name, Is.EqualTo("equipment-remover"));
+            Assert.That(reforger.name, Is.EqualTo("equipment-reforger"));
+            Assert.That(copier.name, Is.EqualTo("equipment-duplicator"));
+            Assert.That(remover, Is.SameAs(glyph));
+            foreach (var tex in new[] { remover, reforger, copier })
+            {
+                Assert.That(tex.width, Is.EqualTo(256), tex.name);
+                Assert.That(tex.height, Is.EqualTo(256), tex.name);
+            }
         }
     }
 }
