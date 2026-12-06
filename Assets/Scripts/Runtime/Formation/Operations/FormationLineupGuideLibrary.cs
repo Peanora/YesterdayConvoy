@@ -191,6 +191,23 @@ namespace YesterdayConvoy
             return guide.TransitionCards?.Contains(id) == true ? 1 : 0;
         }
 
+        public int ShopRecommendation(string shopCardId, IReadOnlyList<ShopTrialModel.Piece> owned)
+        {
+            var guide = Find(SelectedId);
+            if (guide == null || string.IsNullOrWhiteSpace(shopCardId)) return 0;
+            string id = FormationCampaignRules.Find(shopCardId.Trim())?.Id;
+            if (id == null) return 0;
+            int rank;
+            bool final;
+            if (guide.FinalCards?.Contains(id) == true) { rank = 2; final = true; }
+            else if (guide.TransitionCards?.Contains(id) == true) { rank = 1; final = false; }
+            else return 0;
+            int targetStar = guide.RecommendedStars(id, final);
+            if (owned != null && owned.Any(piece => FormationCampaignRules.Find(piece.Id)?.Id == id && piece.Star >= targetStar))
+                return 0;
+            return rank;
+        }
+
         void Restore(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) return;
@@ -260,7 +277,7 @@ namespace YesterdayConvoy
                 foreach (var value in loadout.ItemKeys ?? Array.Empty<string>())
                 {
                     string key = FormationGuideLoadout.NormalizeItemKey(value);
-                    if (key == null || keys.Contains(key)) continue;
+                    if (key == null) continue;
                     string badge = FormationCampaignRun.BadgeTrait(key);
                     if (badge != null && (card.Factions.Contains(badge) || card.Styles.Contains(badge) ||
                         keys.Any(item => FormationCampaignRun.BadgeTrait(item) != null))) continue;

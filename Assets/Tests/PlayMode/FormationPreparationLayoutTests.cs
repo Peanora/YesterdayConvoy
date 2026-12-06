@@ -58,20 +58,30 @@ namespace YesterdayConvoy.Tests
 
         Vector2 Project(Vector3 point) => TacticalViewport.Current.FromScreen(controller.battleCamera.WorldToScreenPoint(point));
 
+        MeshRenderer FindPopulationOverlay() =>
+            controller.GetComponentsInChildren<MeshRenderer>(true)
+                .SingleOrDefault(renderer => renderer.name == "FormationPopulationMarkerOverlay");
+
         void AssertPopulationPaint(params float[] glyphs)
         {
-            var tile = controller.maps.ActiveMap.GetComponentsInChildren<MeshRenderer>()
-                .Single(renderer => renderer.name == "Tile 04,05");
-            var properties = new MaterialPropertyBlock();
-            tile.GetPropertyBlock(properties);
-            var rect = properties.GetVector("_PopulationPaintRect");
+            var overlay = FindPopulationOverlay();
             if (glyphs.Length == 0)
             {
-                Assert.That(rect, Is.EqualTo(Vector4.zero));
+                if (overlay == null) return;
+                Assert.That(overlay.enabled, Is.False);
+                var hidden = new MaterialPropertyBlock();
+                overlay.GetPropertyBlock(hidden);
+                Assert.That(hidden.GetVector("_PopulationPaintRect"), Is.EqualTo(Vector4.zero));
                 return;
             }
 
-            Assert.That(tile.sharedMaterial.shader.name, Is.EqualTo("YesterdayConvoy/Formation Canyon Surface"));
+            Assert.That(overlay, Is.Not.Null);
+            Assert.That(overlay.enabled, Is.True);
+            Assert.That(overlay.sharedMaterial.shader.name, Is.EqualTo("YesterdayConvoy/Formation Population Overlay"));
+            Assert.That(overlay.sharedMaterial.renderQueue, Is.GreaterThanOrEqualTo(4000));
+            var properties = new MaterialPropertyBlock();
+            overlay.GetPropertyBlock(properties);
+            var rect = properties.GetVector("_PopulationPaintRect");
             Assert.That(properties.GetTexture("_PopulationPaintAtlas"), Is.Not.Null);
             Assert.That(properties.GetFloat("_PopulationPaintCount"), Is.EqualTo(glyphs.Length));
             Assert.That(properties.GetFloatArray("_PopulationPaintGlyphs").Take(glyphs.Length), Is.EqualTo(glyphs));
@@ -371,7 +381,7 @@ namespace YesterdayConvoy.Tests
             yield return RosterReady();
             AssertPopulationPaint(11, 4, 10, 4);
             yield return Capture("playmode-currency-four-population");
-            controller.Campaign.AddItem("CROWN");
+            controller.Shop.AddExperience(10);
             Assert.That(controller.Shop.PopulationCap, Is.EqualTo(5));
             yield return null;
             yield return new WaitForEndOfFrame();
@@ -385,8 +395,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Shop.Level, Is.EqualTo(3));
             Assert.That(controller.Shop.XP, Is.Zero);
             controller.Shop.AddGold(8 - controller.Shop.Gold);
-            var tile = controller.maps.ActiveMap.GetComponentsInChildren<MeshRenderer>()
-                .Single(renderer => renderer.name == "Tile 04,05");
+            var tile = FindPopulationOverlay();
             var paint = new MaterialPropertyBlock();
 
             var normalPurchase = controller.BuyExperience();

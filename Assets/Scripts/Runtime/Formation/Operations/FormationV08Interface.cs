@@ -33,6 +33,6 @@ namespace YesterdayConvoy
             var options=cells.Select(cell=>new DecisionOption{Name=$"{cell.x+1}列 / {cell.y+1}行",Icon="mark",Current=run.SuiCentre==cell,Disabled=Model.Terrain!=null&&!Model.Terrain.IsWalkable(cell)}).ToArray();
             return new DecisionRequest{Key="tactical:v08-sui-cell:"+rowIndex,Title="画境中心 · 选列",Options=options,Back=true,Confirm=index=>{if((uint)index>=(uint)cells.Length||options[index].Disabled||!run.SelectSuiCentre(cells[index]))return false;v08SuiRow=-1;tacticalDecisionPage=null;RefreshCampaignPreparation();return true;},Close=()=>v08SuiRow=-1};
         }
-        DecisionRequest BuildV08PopulationDecision(FormationCampaignRun run) => TacticalOptionRequest("v08-population","人口来源","人口上限14；商店等级仍最高10。",new[]{new DecisionOption{Name=$"等级 {Shop.Level}",Description=$"战备 +{(run.HasAugment("CP1")?1:0)}；冠冕装备 +{run.CrownPopulation}；实际人口 {Shop.PopulationCap}",Icon="mark"}},index=>{});
+        DecisionRequest BuildV08PopulationDecision(FormationCampaignRun run) => TacticalOptionRequest("v08-population","人口来源","人口上限11；商店等级仍最高10。",new[]{new DecisionOption{Name=$"等级 {Shop.Level}",Description=$"战备 +{(run.HasAugment("CP1")?1:0)}；实际人口 {Shop.PopulationCap}",Icon="mark"}},index=>{});
     }
 }

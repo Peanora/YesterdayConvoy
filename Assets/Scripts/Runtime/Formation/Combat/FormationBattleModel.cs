@@ -81,8 +81,7 @@ namespace YesterdayConvoy
         internal float ExpectedDamage { get; set; }
         internal bool IsOutgoingDamage { get; set; }
         internal bool ShowPeriodicDamage { get; set; }
-        internal bool ShowDamageNumber => IsOutgoingDamage && !Heal && Amount > 0 &&
-            (ShowPeriodicDamage || Amount >= Mathf.Max(100f, ExpectedDamage * 1.5f));
+        internal bool ShowDamageNumber => !Heal && Amount > 0;
     }
 
     public sealed class FormationRosterEntry
@@ -316,6 +315,33 @@ namespace YesterdayConvoy
             }
         }
 
+        public bool SkipToResolution(double maxSimulatedSeconds = 300.0)
+        {
+            if (!Running) return false;
+            Paused = false;
+            double elapsed = 0;
+            while (Running && elapsed < maxSimulatedSeconds)
+            {
+                double remaining = LimitSeconds - Clock;
+                if (remaining <= 1e-8)
+                {
+                    FinishIfAtGate();
+                    if (Running) Phase = FormationPhase.Lost;
+                    CancelPendingCadejoBlinks();
+                    break;
+                }
+                double step = Math.Min(StepSeconds, remaining);
+                Clock += step;
+                elapsed += step;
+                Tick((float)step);
+                FinishIfAtGate();
+                if (Running && Clock + 1e-8 >= LimitSeconds) Phase = FormationPhase.Lost;
+                if (!Running) CancelPendingCadejoBlinks();
+            }
+            accumulator = 0;
+            return !Running;
+        }
+
         bool Running => Phase == FormationPhase.Fighting || Phase == FormationPhase.Exiting;
 
         void PrepareRound()
@@ -480,10 +506,11 @@ namespace YesterdayConvoy
             var target = FighterTarget(unit);
             unit.TargetId = target != null ? target.Id : -1;
             if (target == null || Clock < unit.ActionUntil) return;
+            float engageRange = EffectiveAttackRange(unit, target);
             float distance = Vector2.Distance(unit.Position, target.Position);
-            if (distance > unit.Range)
+            if (distance > engageRange)
             {
-                Move(unit, target.Position, dt, true); return;
+                Move(unit, target.Position, dt, true, engageRange); return;
             }
             Face(unit, target.Position);
             if (unit.SkillCharge + 1e-5f >= unit.SkillRequired && TryFighterSkill(unit, target)) return;
@@ -710,10 +737,29 @@ namespace YesterdayConvoy
             }
         }
 
+        float EffectiveAttackRange(FormationFighter unit, FormationDefender target)
+        {
+            if (target == null) return unit.Range;
+            float guardReach = Mathf.Max(1f, target.Range);
+            float desired = Mathf.Min(unit.Range, guardReach);
+            if (desired >= unit.Range - 1e-4f) return unit.Range;
+            if (Terrain == null || (target.Position - unit.Position).sqrMagnitude <= desired * desired + 1e-4f ||
+                Terrain.TryApproach(unit.Position, target.Position, desired, out _, out _))
+                return desired;
+            return unit.Range;
+        }
+
         static void Face(FormationActor actor, Vector2 target)
         {
             Vector2 difference = target - actor.Position;
-            if (difference.sqrMagnitude > .00001f) actor.Facing = difference.normalized;
+            if (difference.sqrMagnitude <= .00001f) return;
+            Vector2 direction = difference.normalized;
+            if (Mathf.Abs(direction.x) < .05f)
+            {
+                float sign = actor.Facing.x < -.01f ? -1f : actor.Facing.x > .01f ? 1f : actor is FormationDefender ? -1f : 1f;
+                direction = new Vector2(sign * .05f, direction.y).normalized;
+            }
+            actor.Facing = direction;
         }
 
         void FinishIfAtGate()

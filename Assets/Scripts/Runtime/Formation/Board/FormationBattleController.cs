@@ -445,6 +445,7 @@ namespace YesterdayConvoy
         void OnDestroy()
         {
             DisposeBossOpening();
+            DisposePopulationOverlay();
             CaptureFormationDiscoveryBeforeLeavingPreparation();
             ReleaseCompendiumArtwork();
             EndFormationBoardUnfold();

@@ -43,6 +43,24 @@ namespace YesterdayConvoy
             GUI.Label(new Rect(27, 37, 210, 16), riftbeastTrial ? $"{Model.LimitSeconds:0} 秒单靶测伤" : "清空守军后进入蓝门",
                 approvedShop.LoopText(11, TextAnchor.MiddleLeft, FormationPrint.Muted));
 
+            var skip = new Rect(918, 12, 86, 36);
+            bool skipUnlocked = !FormationBattleOpeningActive && Model.Clock + 1e-6 >= SkipBattleUnlockSeconds;
+            if (skipUnlocked)
+            {
+                Color skipColor = FormationPrint.Blue;
+                if (GUI.enabled && skip.Contains(Event.current.mousePosition)) skipColor = Color.Lerp(skipColor, FormationPrint.Ink, .2f);
+                Fill(skip, skipColor);
+                GUI.Label(skip, "跳过战斗", approvedShop.LoopText(13, TextAnchor.MiddleCenter, Color.white, 700));
+                if (GUI.Button(skip, GUIContent.none, GUIStyle.none)) SkipFormationBattle();
+            }
+            else
+            {
+                int remainingWait = Mathf.CeilToInt((float)System.Math.Max(0, SkipBattleUnlockSeconds - Model.Clock));
+                Fill(skip, FormationPreparationPalette.PaperInset);
+                ApprovedUi.Border(skip, FormationPrint.Rule);
+                GUI.Label(skip, $"跳过 {remainingWait}s", approvedShop.LoopText(12, TextAnchor.MiddleCenter, FormationPrint.Muted, 700));
+            }
+
             var status = new Rect(ApprovedUi.RecruitList.x, 12, 155, phase.height);
             FormationPrint.Panel(status);
             Fill(new Rect(status.x, status.y, status.width, 2), FormationPrint.Blue);
@@ -59,6 +77,17 @@ namespace YesterdayConvoy
             if (GUI.Button(pause, GUIContent.none, GUIStyle.none)) Model.Paused = !Model.Paused;
 
             DrawFormationRespawnCountdowns(new Color(.055f, .085f, .11f, .91f), new Color(.29f, .38f, .43f, .8f));
+        }
+
+        internal const double SkipBattleUnlockSeconds = 20.0;
+
+        internal bool SkipFormationBattle()
+        {
+            if (!CombatViewActive || FormationBattleOpeningActive || Model.Clock + 1e-6 < SkipBattleUnlockSeconds) return false;
+            if (!Model.SkipToResolution()) return false;
+            TickCampaignSettlement();
+            SyncActors();
+            return true;
         }
 
         void DrawFormationCombatValue(Rect area, string caption, string value, bool seconds = false)

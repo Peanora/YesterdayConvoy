@@ -187,7 +187,9 @@ namespace YesterdayConvoy
         static int[] AllocateGuardHealth(FormationCampaignRules.NodeDefinition node,
             FormationCampaignRules.BossDefinition boss, FormationDefenseChoice choice, string[] artIds)
         {
-            if (node.Kind == "奖励") return Enumerable.Repeat(1, artIds.Length).ToArray();
+            if (node.Kind == "奖励")
+                return artIds.Select(artId => Math.Max(1, (int)Math.Round(GuardBaseHealth(node,
+                    FormationCampaignRules.DefenderByArtId(artId)) * .01, MidpointRounding.AwayFromZero))).ToArray();
             var health = new int[artIds.Length];
             var ordinary = new List<int>();
             int budget = (int)FormationCampaignRules.RoundedGuardStat(FormationRandomDefenseRules.HealthBudget(node.Id), choice.HealthScale, 1m);

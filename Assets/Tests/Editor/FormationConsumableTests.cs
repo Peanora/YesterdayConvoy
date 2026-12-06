@@ -100,10 +100,10 @@ namespace YesterdayConvoy.Tests
             run.AddItem(FormationCampaignRun.RemoverKey);Assert.That(run.Unequip(first.Instance).Success,Is.True);Assert.That(first.Owner,Is.Zero);
             Assert.That(run.Equip(first.Instance,b.Instance).Success,Is.True);
         }
-        [Test] public void SellingReturnsGearWithoutToolAndRemoverPreservesCrownPopulationAndOneTimeRewards()
+        [Test] public void SellingReturnsGearWithoutToolAndRemoverReturnsEquippedGear()
         {
             var run=Fixture(("M17",1));int target=run.Shop.Bench.Single().Instance;
-            foreach(var key in FormationCampaignRun.CrownKeys)run.Equip(run.AddItem(key).Instance,target);
+            foreach(var key in new[]{"AA","AB","AC"})run.Equip(run.AddItem(key).Instance,target);
             int gold=run.Shop.Gold,population=run.Shop.PopulationCap;
             Assert.That(run.UseRemover(run.AddItem(FormationCampaignRun.RemoverKey).Instance,target).Success,Is.True);
             Assert.That(run.Shop.PopulationCap,Is.EqualTo(population));Assert.That(run.Shop.Gold,Is.EqualTo(gold));
@@ -271,7 +271,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(RewardContents(reforged), Is.EqualTo(RewardContents(baseline)));
         }
 
-        [Test] public void CopiedNinthCardAwardsThreeStarMilestoneWithoutPurchaseLayers()
+        [Test] public void CopiedNinthCardPromotesToThreeStarWithoutRemovedForesightLayers()
         {
             FormationBalanceV09.Select(FormationBalanceV09.Variant.B);
             try
@@ -279,20 +279,17 @@ namespace YesterdayConvoy.Tests
                 var run=Fixture(("M17",2),("M17",2),("M17",1),("M17",1),("M16",1),("B05",1));
                 var target=run.Shop.Bench.First(p=>p.Id==Card("M17"));
                 Assert.That(run.UseCopier(run.AddItem(FormationCampaignRun.CopierKey).Instance,target.Instance).Success,Is.True);
-                Assert.That(run.Shop.Bench.Single(p=>p.Id==target.Id).Star,Is.EqualTo(3));Assert.That(run.Economy.ForesightLayers,Is.EqualTo(32));
-                run.OnShopChanged();Assert.That(run.Economy.ForesightLayers,Is.EqualTo(32));
+                Assert.That(run.Shop.Bench.Single(p=>p.Id==target.Id).Star,Is.EqualTo(3));Assert.That(run.Economy.ForesightLayers,Is.Zero);
             }
             finally{FormationBalanceV09.Select(FormationBalanceV09.Variant.Baseline);}
         }
-        [Test] public void DuplicateRecipeOnWearerCannotEjectGearWithoutRemover()
+        [Test] public void DuplicateRecipeOnWearerCombinesDirectlyIntoSecondAdvancedCopy()
         {
             var run=Fixture(("M17",1));int owner=run.Shop.Bench.Single().Instance;
             var a=run.AddItem("A");var b=run.AddItem("A");var advanced=run.AddItem("AA");
             foreach(var item in new[]{a,b,advanced})Assert.That(run.Equip(item.Instance,owner).Success,Is.True);
-            Assert.That(run.Combine(a.Instance,b.Instance).Success,Is.False);
-            Assert.That(run.Equipment(owner),Is.EquivalentTo(new[]{a,b,advanced}));
-            Assert.That(run.UseRemover(run.AddItem(FormationCampaignRun.RemoverKey).Instance,owner).Success,Is.True);
             Assert.That(run.Combine(a.Instance,b.Instance).Success,Is.True);
+            Assert.That(run.Equipment(owner).Count(item=>item.Key=="AA"),Is.EqualTo(2));
         }
     }
 }

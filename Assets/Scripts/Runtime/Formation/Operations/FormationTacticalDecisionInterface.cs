@@ -126,7 +126,7 @@ namespace YesterdayConvoy
             Add("v08-trade","行商 · 军需交易",run.MilitaryTradeAvailable?"8金币 · 本位面1次":"本位面已用或未上阵","mark",()=>BuildV08TradeDecision(run),!run.MilitaryTradeAvailable?"需行商上阵且本位面未成交":null);
             Add("v08-sui","画中天地 · 画境中心",run.SuiCentre.HasValue?run.SuiCentre.Value.ToString():"默认岁起始格","mark",()=>BuildV08SuiDecision(run),run.TraitCount("画中天地")<1?"需岁上阵":null);
             AddRole("v08-steam","蒸汽骑士 · 主驾驶","普通装备触发只继承主驾驶；所有驾驶员保留羁绊计数。","mark",Members("蒸汽"),run.SteamMainDriver,value=>run.SteamMainDriver=value,unavailable:run.TraitCount("蒸汽")==0?"需蒸汽成员上阵":null);
-            Add("v08-population","人口来源",$"等级{Shop.Level} + 战备{(run.HasAugment("CP1")?1:0)} + 冠冕{run.CrownPopulation} = {Shop.PopulationCap}","mark",()=>BuildV08PopulationDecision(run));
+            Add("v08-population","人口来源",$"等级{Shop.Level} + 战备{(run.HasAugment("CP1")?1:0)} = {Shop.PopulationCap}","mark",()=>BuildV08PopulationDecision(run));
 
             var page = entries.Find(entry => entry.Key == tacticalDecisionPage);
             if (page?.Build != null && !page.MenuOption.Disabled) return page.Build();

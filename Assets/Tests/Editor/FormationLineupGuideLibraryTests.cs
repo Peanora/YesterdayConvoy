@@ -102,64 +102,17 @@ namespace YesterdayConvoy.Tests
             Assert.That(threeStarCarries, Is.GreaterThan(0));
         }
 
-        [TestCase("endgame-amiya-prompts", "远见",
-            new[] { "M17", "M16", "B09" }, new[] { "M17", "B26", "B12" })]
-        [TestCase("iberia-penance", "奇迹",
-            new[] { "B01", "M38", "B23" }, new[] { "B23", "B25", "M38" })]
-        [TestCase("endgame-saint-blessing", "奇迹",
-            new[] { "B01", "M38", "B23", "B25" }, new[] { "B25", "B13", "B23", "M38" })]
-        public void EconomicGuidesUseCurrentMembersAndReachDistinctMemberTiers(string id, string trait,
-            string[] expectedTransition, string[] expectedFinal)
+        [TestCase("endgame-amiya-prompts", "炉芯四提词队")]
+        [TestCase("iberia-penance", "伊比利亚连击队")]
+        [TestCase("endgame-saint-blessing", "圣徒赐福连段队")]
+        public void UpdatedGuidesDoNotReferenceRemovedEconomicTraits(string id, string expectedName)
         {
             var guide = BuiltInGuides().Single(entry => Read<string>(entry, "Id") == id);
-            var transition = Read<string[]>(guide, "TransitionCards");
-            var final = Read<string[]>(guide, "FinalCards");
-            Assert.That(transition.Where(card => FormationEconomyV09.Member(card, trait)),
-                Is.EquivalentTo(expectedTransition));
-            Assert.That(final.Where(card => FormationEconomyV09.Member(card, trait)),
-                Is.EquivalentTo(expectedFinal));
-
-            var early = transition.Select(FormationCampaignRules.Find)
-                .Where(unit => unit.Cost <= 2 && FormationEconomyV09.Member(unit.CardId, trait))
-                .OrderBy(unit => unit.Cost).Select(unit => unit.Id).ToArray();
-            Assert.That(early, Is.EqualTo(expectedTransition.Take(2)));
-
-            var previousVariant = FormationBalanceV09.Active;
-            FormationBalanceV09.Select(FormationBalanceV09.Variant.B);
-            try
+            Assert.That(Read<string>(guide, "Name"), Is.EqualTo(expectedName));
+            foreach (string field in new[] { "Name", "Transition", "Operation", "NextSteps", "Positioning" })
             {
-                var shop = new ShopTrialModel(FormationCampaignRules.AllUnits.Select(unit =>
-                    new ShopTrialModel.Role { Id = unit.CardId, Name = unit.Name, Cost = unit.Cost }));
-                shop.EnableFormationEconomy();
-                var economy = new FormationEconomyV09(shop, 17);
-
-                void Preset(string[] cards, bool finalStage = false)
-                {
-                    shop.Preset(cards.Select(card => new ShopTrialModel.Piece
-                    {
-                        Id = FormationCampaignRules.Find(card).CardId,
-                        Star = finalStage ? Stars(guide, card, final: true) : 1
-                    }), Array.Empty<string>(), level: 9, xp: 0, gold: 0);
-                }
-
-                Preset(new[] { early[0], early[0] });
-                Assert.That(economy.Count(trait), Is.EqualTo(1));
-                Assert.That(economy.Level(trait), Is.Zero);
-                Preset(new[] { early[0], early[0], early[1] });
-                Assert.That(economy.Count(trait), Is.EqualTo(2));
-                Assert.That(economy.Level(trait), Is.EqualTo(2));
-                Preset(transition);
-                Assert.That(economy.Count(trait), Is.EqualTo(expectedTransition.Length));
-                Assert.That(economy.Level(trait), Is.EqualTo(3));
-
-                Preset(final, finalStage: true);
-                Assert.That(economy.Level(trait), Is.EqualTo(3));
-                if (trait == "远见")
-                    Assert.That(economy.Qualified(trait), Is.GreaterThanOrEqualTo(3));
-            }
-            finally
-            {
-                FormationBalanceV09.Select(previousVariant);
+                string text = Read<string>(guide, field) ?? "";
+                Assert.That(text, Does.Not.Contain("远见").And.Not.Contain("奇迹"), $"{id}.{field}");
             }
         }
 
@@ -227,7 +180,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(Selected(library), Is.EqualTo("legacy"));
             Assert.That(Read<string>(restored, "Equipment"), Is.EqualTo("保留旧配装备忘"));
             Assert.That(Read<string>(loadout, "CardId"), Is.EqualTo("M11"));
-            Assert.That(Read<string[]>(loadout, "ItemKeys"), Is.EqualTo(new[] { "CF", "徽章:同频", "AA" }));
+            Assert.That(Read<string[]>(loadout, "ItemKeys"), Is.EqualTo(new[] { "CF", "CF", "徽章:同频" }));
             Assert.That(Read<string>(loadout, "Note"), Is.EqualTo("角色自己的装备说明"));
         }
 

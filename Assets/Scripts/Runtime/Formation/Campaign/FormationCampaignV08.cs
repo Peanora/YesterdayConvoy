@@ -7,9 +7,9 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationCampaignRun
     {
-        public static readonly string[] CrownKeys = { "CROWN", "AEGIS", "CLOAK" };
-        public int CrownPopulation => items.Count(item => CrownKeys.Contains(item.Key));
-        public bool TripleCrownUnlocked => modulus.GetValueOrDefault("v08-three-crowns") == 1;
+        public static readonly string[] CrownKeys = Array.Empty<string>();
+        public int CrownPopulation => 0;
+        public bool TripleCrownUnlocked => false;
         public int IberiaFirst { get; private set; }
         public int IberiaSecond { get; private set; } = 1;
         public int SteamMainDriver { get; set; }
@@ -58,17 +58,11 @@ namespace YesterdayConvoy
         internal void BeginV08Preparation(){v08BattleLocked=false;wisadelSwitched=false;}
         void RefreshV08Economy()
         {
-            shop.ExtraPopulation=(HasAugment("CP1")?1:0)+CrownPopulation;
-            bool complete=items.Where(item=>item.Owner!=0).GroupBy(item=>item.Owner)
-                .Any(group=>CrownKeys.All(key=>group.Any(item=>item.Key==key)));
-            if(complete && !TripleCrownUnlocked)
-            {modulus["v08-three-crowns"]=1;modulus["v08-crown-node-"+CurrentNode.Id]=1;shop.AddGold(300);}
+            shop.ExtraPopulation = HasAugment("CP1") ? 1 : 0;
         }
         void EnterV08Node()
         {
             BeginV08Preparation();
-            if(TripleCrownUnlocked && modulus.GetValueOrDefault("v08-crown-node-"+CurrentNode.Id)==0)
-            {modulus["v08-crown-node-"+CurrentNode.Id]=1;shop.AddGold(100);}
             if(modulus.GetValueOrDefault("cannott-3star")!=0 && modulus.GetValueOrDefault("v08-can-node-"+CurrentNode.Id)==0)
             {modulus["v08-can-node-"+CurrentNode.Id]=1;shop.AddGold(100);}
         }

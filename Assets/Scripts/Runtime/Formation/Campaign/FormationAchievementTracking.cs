@@ -80,14 +80,10 @@ namespace YesterdayConvoy
         internal void RecordRefresh(bool usedCoupon, int miracleEarnedBefore, bool paid = false)
         {
             RecordMarketRefresh(paid);
-            if (usedCoupon && run.Economy.MiracleChainReady && run.Economy.EarnedRefreshes > miracleEarnedBefore)
-                Award(false, new[] { Miracle });
+            if (usedCoupon && false) Award(false, new[] { Miracle });
         }
 
-        internal void ObserveEconomy()
-        {
-            if (run.Economy.GlobalDiscountReady && archive.Get(Foresight) == null) Award(false, new[] { Foresight });
-        }
+        internal void ObserveEconomy() { }
 
         internal void RecordTalulahPromotion(int newFee)
         {
@@ -189,7 +185,6 @@ namespace YesterdayConvoy
             if (receipt == null || !settledNodes.Add(run.CurrentNode.Id)) return;
             var node = run.CurrentNode;
             var achievements = new List<FormationAchievementId>();
-            if (run.Economy.GlobalDiscountReady) achievements.Add(Foresight);
             if (IsScoredBattle(node.Kind))
             {
                 var lineup = currentLineup?.NodeId == node.Id ? currentLineup : null;

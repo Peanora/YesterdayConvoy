@@ -111,7 +111,8 @@ namespace YesterdayConvoy.Tests
             Assert.That(rewardRun.DifficultyTags.Single().Id, Is.EqualTo(FormationDifficultyTagId.TemporaryCover));
             Assert.That(rewards.Defenders.Select(guard => guard.Attack), Is.EqualTo(baseline.Defenders.Select(guard => guard.Attack)));
             Assert.That(rewards.StartBattle(), Is.True);
-            Assert.That(rewards.Defenders.All(guard => guard.MaxHealth == 1 && guard.Health == 1 && guard.Shield == 0), Is.True);
+            Assert.That(rewards.Defenders.Select(guard => guard.MaxHealth), Is.EqualTo(baseline.Defenders.Select(guard => guard.MaxHealth)));
+            Assert.That(rewards.Defenders.All(guard => guard.MaxHealth > 1 && guard.Health == guard.MaxHealth && guard.Shield == 0), Is.True);
 
             var combat = Prepare("1-3", 3, seed, out var combatRun);
             Assert.That(combatRun.DifficultyTags.Select(tag => tag.Id), Is.EqualTo(rewardRun.DifficultyTags.Select(tag => tag.Id)));

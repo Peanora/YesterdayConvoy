@@ -49,7 +49,17 @@ namespace YesterdayConvoy
 
         void TickGuardChess(FormationDefender guard, GuardKit kit)
         {
-            if (GuardEffect(guard) != null || Clock < kit.NextPlacement) return;
+            if (GuardEffect(guard) != null)
+            {
+                guard.SkillCharge = 0;
+                return;
+            }
+            if (Clock < kit.NextPlacement)
+            {
+                guard.SkillCharge = Mathf.Clamp((float)(guard.SkillRequired - (kit.NextPlacement - Clock)), 0, guard.SkillRequired);
+                return;
+            }
+            guard.SkillCharge = guard.SkillRequired;
             if (!kit.WangCenter.HasValue || !WangCrossFits(kit.WangCenter.Value))
                 kit.WangCenter = FindWangCrossCenter(guard);
             if (kit.WangCenter is not { } center)

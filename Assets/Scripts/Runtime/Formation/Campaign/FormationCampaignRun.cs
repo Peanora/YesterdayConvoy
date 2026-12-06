@@ -479,7 +479,7 @@ namespace YesterdayConvoy
             switch(id)
             {
                 case "P01":shop.AddGold(6);break;
-                case "P04":shop.AddGold(18);break;
+                case "P04":shop.AddGold(12);break;
                 case "P06":shop.FreeRefreshes+=3;break;
                 case "P07":
                     RequestAdvanced("军械预付", 3, afterGrant: item => AchievementTracker?.RecordPrepaidGear(item));
@@ -590,12 +590,16 @@ namespace YesterdayConvoy
             int previousDropSequence = ballSequence;
             bool reward=CurrentNode.Kind=="奖励";
             bool finalNode = NodeIndex == FormationCampaignRules.Nodes.Length - 1;
-            int debtPaid = Math.Min(3, debt);
+            int baseGold = key == "1-1" ? 2 : key == "1-2" ? 3 : key == "1-3" ? 4 : 5;
+            int debtPaid = Math.Min(Math.Min(3, baseGold), debt);
             debt -= debtPaid;
-            var receipt=shop.SettleRound("formation-v07-"+key,won,5-debtPaid,2,!reward,Training.StreakBonus);
+            var receipt=shop.SettleRound("formation-v07-"+key,won,baseGold-debtPaid,2,!reward,Training.StreakBonus);
             Economy.SettleCasts(key,economyCasts??Array.Empty<FormationBattleModel.CastEvent>());
-            int loss=won||reward?0:Math.Min(18,(CurrentNode.Plane==1?3:CurrentNode.Plane==2?5:7)+(int)Math.Ceiling(6d*remainingCount/Math.Max(1,initialCount))+(bossAlive?3:0));
-            if(!won&&!reward&&PreplanId=="P14"&&CurrentNode.Kind=="遭遇")loss=Math.Min(21,loss+3);
+            int loss=won||reward?0:Math.Min(68,
+                (CurrentNode.Plane==1?18:CurrentNode.Plane==2?30:44)
+                +(int)Math.Ceiling((CurrentNode.Plane==1?10d:CurrentNode.Plane==2?14d:16d)*remainingCount/Math.Max(1,initialCount))
+                +(bossAlive?(CurrentNode.Plane==1?4:CurrentNode.Plane==2?5:8):0));
+            if(!won&&!reward&&PreplanId=="P14"&&CurrentNode.Kind=="遭遇")loss=Math.Min(74,loss+6);
             bool lastStandTriggered = Training.LastStand && !lastStandUsed && !finalNode && loss > 0 && loss >= healthBefore;
             lastStandUsed |= lastStandTriggered;
             SquadHP = lastStandTriggered ? 1 : Math.Max(0, healthBefore - loss);
@@ -822,7 +826,7 @@ namespace YesterdayConvoy
                 case "EP6":shop.AddGold(12);shop.RefreshPrice=1;break;
                 case "CG1":AddItem("徽章:同频");Give("M25");break;
                 case "CG2":AddItem("徽章:整合");Give("M25");AddHope(10);break;
-                case "CP1":shop.ExtraPopulation=1+CrownPopulation;break;
+                case "CP1":shop.ExtraPopulation=1;break;
                 case "CP3":AddItem("徽章:同频");break;
                 case "CP4":AddItem("徽章:便车");break;
                 case "CP5":AddItem("徽章:接棒");break;
@@ -852,15 +856,15 @@ namespace YesterdayConvoy
                 }
             }
         }
-        static int OpeningRewardBallCount(string id) => id switch { "1-1" => 2, "1-2" => 3, _ => 0 };
+        static int OpeningRewardBallCount(string id) => id switch { "1-1" => 1, "1-2" => 2, _ => 0 };
 
         void RewardNode(string id)
         {
-            int[] counts={OpeningRewardBallCount("1-1"),OpeningRewardBallCount("1-2"),7,9,12};string[] ids={"1-1","1-2","1-8","2-6","3-6"};int[][] odds={new[]{70,28,2,0},new[]{55,40,5,0},new[]{40,48,11,1},new[]{30,50,18,2},new[]{22,48,27,3}};
+            int[] counts={OpeningRewardBallCount("1-1"),OpeningRewardBallCount("1-2"),4,5,6};string[] ids={"1-1","1-2","1-8","2-6","3-6"};int[][] odds={new[]{80,20,0,0},new[]{70,28,2,0},new[]{50,40,10,0},new[]{35,48,15,2},new[]{25,47,25,3}};
             int index=Array.IndexOf(ids,id);if(index<0)return;
             for(int i=0;i<counts[index];i++){int roll=random.Next(100),sum=0;for(int k=0;k<4;k++){sum+=odds[index][k];if(roll<sum){OpenBall(new[]{"白","蓝","金","彩"}[k]);break;}}}
             if(PreplanId=="P08"&&new[]{"1-1","2-6","3-6"}.Contains(id)) DropRewardComponent(id);
-            int floor = id == "1-1" ? 2 : id == "1-2" ? 3 : 0;
+            int floor = id == "1-1" ? 1 : id == "1-2" ? 2 : 0;
             int committed = equipmentGranted + pendingBalls.Sum(drop=>drop.Payout.EquipmentValue) +
                 rewardSelections.Sum(selection=>selection.Options.Min(option=>EquipmentWeight(option.Id)));
             for (int missing = floor-committed; missing>0; missing--) DropRewardComponent(id);
@@ -928,31 +932,30 @@ namespace YesterdayConvoy
             int roll = random.Next(100);
             if(color=="白")
             {
-                if (roll < (early ? 40 : 50)) payout.Gold = 3;
-                else if (roll < (early ? 60 : 75)) { payout.Gold = 2; payout.Refreshes = 1; }
-                else if (roll < (early ? 80 : 87))
+                if (roll < (early ? 45 : 55)) payout.Gold = 2;
+                else if (roll < (early ? 70 : 75)) { payout.Gold = 1; payout.Refreshes = 1; }
+                else if (roll < (early ? 85 : 87))
                 {
-                    payout.Gold = 1;
-                    for(int pick=0;pick<3;pick++) RollBallRecruit(payout,1,1);
+                    for(int pick=0;pick<2;pick++) RollBallRecruit(payout,1,1);
                 }
-                else if (roll < 90) { payout.Gold = 1; RollBallRecruit(payout,1,2); }
+                else if (roll < 90) { RollBallRecruit(payout,1,2); }
                 else payout.items.Add(RandomComponent());
             }
             else if(color=="蓝")
             {
-                if (roll < (early ? 45 : 53)) payout.items.Add(RandomComponent());
-                else if (roll < (early ? 60 : 68)) { payout.items.Add(RandomComponent()); payout.Gold = 2; }
-                else if (roll < (early ? 75 : 88)) payout.Gold = 6;
-                else if (roll < (early ? 90 : 96))
+                if (roll < (early ? 48 : 55)) payout.items.Add(RandomComponent());
+                else if (roll < (early ? 62 : 70)) { payout.items.Add(RandomComponent()); payout.Gold = 1; }
+                else if (roll < (early ? 80 : 88)) payout.Gold = 4;
+                else if (roll < (early ? 94 : 96))
                 {
-                    RollBallRecruit(payout,2,1); RollBallRecruit(payout,2,1); RollBallRecruit(payout,3,1);
+                    RollBallRecruit(payout,2,1); RollBallRecruit(payout,3,1);
                 }
-                else { RollBallRecruit(payout,2,2); RollBallRecruit(payout,2,1); }
+                else { RollBallRecruit(payout,2,2); }
             }
             else if(color=="金")
-            {if(roll<35){payout.items.Add(RandomComponent());payout.items.Add(RandomComponent());}else if(roll<65)payout.items.Add(RandomAdvanced());else if(roll<85){payout.Gold=12;payout.Refreshes=2;}else if(roll<93){payout.Choice="component";payout.Gold=6;}else if(roll<98)payout.items.Add(random.Next(2)==0?"赤宝石":"蓝宝石");else{payout.Choice="badge";payout.Gold=6;}}
+            {if(roll<35){payout.items.Add(RandomComponent());payout.items.Add(RandomComponent());}else if(roll<65)payout.items.Add(RandomAdvanced());else if(roll<85){payout.Gold=8;payout.Refreshes=1;}else if(roll<93){payout.Choice="component";payout.Gold=4;}else if(roll<98)payout.items.Add(random.Next(2)==0?"赤宝石":"蓝宝石");else{payout.Choice="badge";payout.Gold=4;}}
             else if(color=="彩")
-            {if(roll<35){payout.Choice="advanced";payout.items.Add(RandomComponent());payout.items.Add(RandomComponent());}else if(roll<60){payout.items.Add(random.Next(2)==0?"赤宝石":"蓝宝石");payout.Gold=10;}else if(roll<70){payout.items.Add("复制器");payout.Gold=15;}else if(roll<90){payout.items.Add(RandomAdvanced());payout.items.Add(RandomAdvanced());}else{payout.Choice="badge";payout.Gold=10;}}
+            {if(roll<35){payout.Choice="advanced";payout.items.Add(RandomComponent());}else if(roll<60){payout.items.Add(random.Next(2)==0?"赤宝石":"蓝宝石");payout.Gold=8;}else if(roll<70){payout.items.Add("复制器");payout.Gold=10;}else if(roll<90){payout.items.Add(RandomAdvanced());payout.items.Add(RandomAdvanced());}else{payout.Choice="badge";payout.Gold=6;}}
             if (payout.Choice == "badge")
             {
                 payout.BadgeOptions = Shuffle(BadgeTraits).Where(trait=>badgeCounts.GetValueOrDefault(trait)<2).Take(3).ToArray();
@@ -1122,8 +1125,6 @@ namespace YesterdayConvoy
             string badge = BadgeTrait(key);
             if (badge != null && (HasNativeTrait(piece.Id, badge) || equipped.Any(x => BadgeTrait(x.Key) != null)))
                 return Fail("已有该标签或已装备徽章");
-            if (key.Length > 1 && equipped.Any(x => x.Key == key))
-                return Fail("同名进阶装备不可重复装备");
             return Ok("装备已交给" + shop.Definition(piece.Id).Name);
         }
         public ShopTrialModel.Result Unequip(int itemInstance)
@@ -1185,7 +1186,7 @@ namespace YesterdayConvoy
             int owner=x.Owner==y.Owner?x.Owner:0;
             items.Remove(x);items.Remove(y);var next=AddItem(key,false);
             var piece=shop.Bench.FirstOrDefault(p=>p.Instance==owner);
-            if(owner!=0&&piece!=null&&Equipment(owner).Count<3&&!Equipment(owner).Any(i=>i.Key==key)&&
+            if(owner!=0&&piece!=null&&Equipment(owner).Count<3&&
                 (BadgeTrait(key)==null||!HasNativeTrait(piece.Id,BadgeTrait(key))&&!Equipment(owner).Any(i=>BadgeTrait(i.Key)!=null)))next.Owner=owner;
             RefreshV08Economy();
             AchievementTracker?.RecordCombination(next);
@@ -1203,8 +1204,6 @@ namespace YesterdayConvoy
             string badge = BadgeTrait(recipeKey);
             if (badge != null && badgeCounts.GetValueOrDefault(badge) >= 2) return Fail("同类徽章整局最多两枚");
             key = recipeKey;
-            if(x.Owner!=0&&Equipment(x.Owner).Except(new[]{x,y}).Any(i=>i.Key==recipeKey))
-                return Fail("目标已有同名进阶装备，请先使用拆卸器再合成");
             if(x.Owner!=0&&badge!=null&&shop.Bench.FirstOrDefault(p=>p.Instance==x.Owner) is { } wearer&&
                 (HasNativeTrait(wearer.Id,badge)||Equipment(x.Owner).Except(new[]{x,y}).Any(i=>BadgeTrait(i.Key)!=null)))
                 return Fail("该角色不能穿戴此徽章，请先使用拆卸器");
@@ -1222,8 +1221,7 @@ namespace YesterdayConvoy
                 return string.Concat(new[] { first[0], second[0] }.OrderBy(letter => letter));
 
             bool firstGem = first.EndsWith("宝石"), secondGem = second.EndsWith("宝石");
-            if (firstGem && secondGem)
-                return first != second ? "CLOAK" : first == "赤宝石" ? "CROWN" : "AEGIS";
+            if (firstGem && secondGem) return null;
             if (!firstGem && !secondGem) return null;
 
             string gem = firstGem ? first : second;

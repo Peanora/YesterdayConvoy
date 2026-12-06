@@ -276,7 +276,7 @@ namespace YesterdayConvoy
             {
                 FormationPrint.Panel(new Rect(0, offset, panel.width, panel.height));
                 FormationPrint.Text(new Rect(10, offset, 85, MarketHeaderHeight - 4), "招募商店", 17, FormationPrint.Ink, true);
-                EconomyLabel(new Rect(99, offset, Mathf.Min(520,panel.width-200), MarketHeaderHeight - 4), Campaign!=null&&(Campaign.Economy.Count("远见")>0||Campaign.Economy.Count("奇迹")>0)?Campaign.Economy.Summary:"点击卡牌购买", 11, FormationPrint.Muted);
+                EconomyLabel(new Rect(99, offset, Mathf.Min(520,panel.width-200), MarketHeaderHeight - 4), "点击卡牌购买", 11, FormationPrint.Muted);
                 FormationPrint.RuleLine(10, offset + MarketHeaderHeight - 4, panel.width - 20);
                 if (EconomyButton(new Rect(panel.width - 96, offset + 4, 86, 20),
                     "收起  Esc", "关闭招募商店", FormationPreparationPalette.PaperInset, FormationPrint.Blue, 11))

@@ -127,10 +127,10 @@ namespace YesterdayConvoy.Tests
             var model=Fixture("M11",out var run);
             typeof(FormationCampaignRun).GetProperty("NodeIndex").SetValue(run,Array.FindIndex(FormationCampaignRules.Nodes,node=>node.Id=="3-7"));
             model.BindCampaign(run);var boss=model.Defenders.Single();Assert.That(boss.IsSnowBoss,Is.True);
-            Assert.That(boss.MaxHealth,Is.EqualTo(161000).Within(.1));model.StartBattle();
+            Assert.That(boss.MaxHealth,Is.EqualTo(105888.5f).Within(.5));model.StartBattle();
             Call(model,"CombatDamage",model.Units[0],boss,10000000f,2,true,true,false);
             Assert.That(boss.Alive,Is.True);for(int i=0;i<85;i++)model.Advance(.025f);
-            Assert.That(boss.SnowBossPhase,Is.EqualTo(2));Assert.That(boss.MaxHealth,Is.EqualTo(161000).Within(.1));Assert.That(boss.Health,Is.GreaterThan(0));
+            Assert.That(boss.SnowBossPhase,Is.EqualTo(2));Assert.That(boss.MaxHealth,Is.EqualTo(105888.5f).Within(.5));Assert.That(boss.Health,Is.GreaterThan(0));
         }
         [TestCase("1-1")][TestCase("1-2")][TestCase("1-3")][TestCase("1-8")][TestCase("2-6")][TestCase("3-6")]
         public void PressurePreservesOpeningAndRewardFights(string node)
@@ -142,8 +142,8 @@ namespace YesterdayConvoy.Tests
             FormationBalanceV09.SelectDefense(FormationBalanceV09.DefenseProfile.Pressure);model.BindCampaign(run);
             Assert.That(model.Defenders.Select(d=>(d.MaxHealth,d.Attack)),Is.EqualTo(before));
         }
-        [TestCase("1-4",1.12f,1.08f)][TestCase("2-7",1.15f,1.15f)]
-        [TestCase("3-4",1.05f,1.20f)][TestCase("3-5",1.05f,1.20f)][TestCase("3-7",1.15f,1.18f)]
+        [TestCase("1-4",1.12f,1.05f)][TestCase("2-4",1.18f,1.05f)]
+        [TestCase("3-4",1.05f,1.00f)][TestCase("3-5",1.05f,1.00f)]
         public void PressureRebindsOnceAndKeepsPositionsAndClock(string node,float hp,float attack)
         {
             var model=Fixture("M11",out var run);

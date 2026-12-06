@@ -212,6 +212,10 @@ namespace YesterdayConvoy.Tests
         [TestCaseSource(nameof(TrialIds))]
         public void PresetStartsAtHighestTierOnTheSavedBoard(string id)
         {
+            var previousVariant = FormationBalanceV09.Active;
+            FormationBalanceV09.Select(FormationBalanceV09.Variant.B);
+            try
+            {
             var (session, model) = Start(id);
             var trial = session.Run.SynergyTrial;
             var tier = trial.Trait.Levels.Max();
@@ -240,6 +244,11 @@ namespace YesterdayConvoy.Tests
             Assert.That(model.ActiveSynergies[id], Is.EqualTo(tier));
             model.Advance(28f);
             Assert.That(model.EncounterProgress, Is.GreaterThan(0), "The default formation reaches and damages the guards");
+            }
+            finally
+            {
+                FormationBalanceV09.Select(previousVariant);
+            }
         }
 
         [TestCase("整合")]

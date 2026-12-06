@@ -178,7 +178,6 @@ namespace YesterdayConvoy
             }
             if (node.Kind == "首领")
             {
-                if (lineup.UsedCraftedPopulationSlot) achievements.Add(PopulationGear);
                 if (lineup.HasEnhancedTalulah) achievements.Add(TalulahEnhancement);
                 if (lineup.AllCosts) achievements.Add(AllCosts);
             }

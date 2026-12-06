@@ -119,7 +119,7 @@ namespace YesterdayConvoy
         void DrawFormationGuideShopMark(Rect card, string id)
         {
             if (Campaign == null) return;
-            int recommendation = LineupGuides.Recommendation(id);
+            int recommendation = LineupGuides.ShopRecommendation(id, Shop?.Bench);
             if (recommendation == 0) return;
             Color previous = GUI.color;
             GUI.color = new Color32(45, 55, 64, 255);

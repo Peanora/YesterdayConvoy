@@ -42,16 +42,19 @@ namespace YesterdayConvoy
                     float loss=CombatDamage(source,t,saintExtra,Stack(source,"saint_v08")>0?2:type,skill,false);
                     if(Campaign.SynergyTrial?.IsRiftbeastTrial==true)s.TrialSaintDamage+=loss;
                 }
-                if(skill&&HasItem(source,"AF")&&s.MeasuredTargets.Add(t.Id))AddStack(source,"measure",1,8);
+                int afCount = ItemCount(source, "AF");
+                if(skill&&afCount>0&&s.MeasuredTargets.Add(t.Id))AddStack(source,"measure",afCount,8*afCount);
             }
             if((Key(source)=="B23"||Key(source)=="B25")&&Tagged(source,"伊比利亚")&&Level("伊比利亚")>=2)AddStack(source,"evidence",1,24);
-            if(HasItem(source,"AA")&&(int)Stack(source,"native_segments")%3==0)AddStack(source,"saw",1,10);
+            int aaCount = ItemCount(source, "AA");
+            if(aaCount>0&&(int)Stack(source,"native_segments")%3==0)AddStack(source,"saw",aaCount,10*aaCount);
             if (!skill && landed && s.ActionHits == 1 && source.Alive && centurion)
                 HealCenturionOrdinary(source);
             if(Key(source)=="B25")CombatHeal(source,source,total*.15f,skill,false);
             if(skill)
             {
-                if(HasItem(source,"AC")&&s.SkillSPReturned<4){float n=Mathf.Min(.5f,4-s.SkillSPReturned);GainSP(source,n);s.SkillSPReturned+=n;}
+                int acCount = ItemCount(source, "AC");
+                if(acCount>0&&s.SkillSPReturned<4*acCount){float n=Mathf.Min(.5f*acCount,4*acCount-s.SkillSPReturned);GainSP(source,n);s.SkillSPReturned+=n;}
                 PromptDamage(source);
                 var partner=ResonancePartner();
                 if(ResonanceLeader()==source&&partner?.Alive==true&&Key(partner)=="B13"&&s.SkillBeats<6){s.SkillBeats++;Beat(source,1,true);}
@@ -68,7 +71,8 @@ namespace YesterdayConvoy
                     if (riftbeast) s.RiftbeastComboTriggers++;
                     Beat(source, .5f, false);
                     if (combo >= 6) GainSP(source, (combo >= 8 ? 2 : 1) + (riftbeast ? RiftbeastComboSPBonus : 0));
-                    if(HasItem(source,"AC")&&Stack(source,"tape_auto")<1){GainSP(source,.25f);AddStack(source,"tape_auto",.25f,1);}
+                    int acCombo = ItemCount(source, "AC");
+                    if(acCombo>0&&Stack(source,"tape_auto")<acCombo){GainSP(source,.25f*acCombo);AddStack(source,"tape_auto",.25f*acCombo,acCombo);}
                 }
             }
             foreach(var recorder in Units.Where(u=>u.Enabled&&Key(u)=="B09"))
@@ -101,7 +105,7 @@ namespace YesterdayConvoy
             float armor=target.Armor+Buff(target,"mandra_armor")+Buff(target,"blast_armor")+Buff(target,"kingdom_armor");
             if(Buff(target,"armorbreak")>0)armor-=Mathf.Min(5,Stack(target,"armorbreak"))*2;
             armor-=Stack(target,"guard_corrosion_defense");
-            if(source is FormationFighter sf&&HasItem(sf,"AA")&&armor>0)armor*=1-Stack(source,"saw")*.02f;
+            if(source is FormationFighter sf&&HasItem(sf,"AA")&&armor>0)armor*=1-Mathf.Min(.6f,Stack(source,"saw")*.02f);
             float mr=target.MagicResistance+Buff(target,"mandra_mr")+Buff(target,"blast_mr")+Buff(target,"kingdom_mr")+Buff(target,"king_mr")+Buff(target,"burn_mr");
             if(Buff(target,"v08_king_mr")>0)mr=-50;
             if (type == MakotoWeakPointDamage)
@@ -158,8 +162,8 @@ namespace YesterdayConvoy
                 if(target is FormationFighter f&&absorbed>0)
                 {
                     t.ShieldAbsorbed+=absorbed;t.ReflectAbsorbed+=absorbed;
-                    if(HasItem(f,"CD")&&t.ShieldAbsorbed>=f.MaxHealth*.08f&&Clock-t.LastShieldSP>=4){t.ShieldAbsorbed-=f.MaxHealth*.08f;t.LastShieldSP=Clock;GainSP(f,2);}
-                    if(HasItem(f,"BD")&&t.ReflectAbsorbed>=f.MaxHealth*.15f&&Clock-t.LastReflect>=2){t.ReflectAbsorbed-=f.MaxHealth*.15f;t.LastReflect=Clock;CombatDamage(f,source,f.Attack*.8f,0,false,false,true);}
+                    int cdCount = ItemCount(f, "CD"); if(cdCount>0&&t.ShieldAbsorbed>=f.MaxHealth*.08f&&Clock-t.LastShieldSP>=4){t.ShieldAbsorbed-=f.MaxHealth*.08f;t.LastShieldSP=Clock;GainSP(f,2*cdCount);}
+                    int bdCount = ItemCount(f, "BD"); if(bdCount>0&&t.ReflectAbsorbed>=f.MaxHealth*.15f&&Clock-t.LastReflect>=2){t.ReflectAbsorbed-=f.MaxHealth*.15f;t.LastReflect=Clock;CombatDamage(f,source,f.Attack*.8f*bdCount,0,false,false,true);}
                     if(shield.Renewal&&Campaign.HasAugment("CG5")&&Clock-t.LastResShield>=4&&absorbed>0)
                     {float n=AddStack(f,"res_reflect",absorbed);if(n>=f.MaxHealth*.15f){t.Stacks["res_reflect"]=0;t.LastResShield=Clock;CombatDamage(shield.Source??f,source,(shield.Source??f).Attack*.8f,1,false,false,true);}}
                 }
@@ -173,7 +177,8 @@ namespace YesterdayConvoy
             {
                 RecordTaken(fighter,healthLoss,type,originalAmount);
                 if(Key(fighter)=="B04"&&fighter.Health<fighter.MaxHealth*.5f&&t.Stage==0){t.Stage=1;fighter.PhaseStage=1;NativePhasePresentation(fighter);GiveBuff(fighter,"stage_as",.3f,999);GainSP(fighter,6);RelayReturned(fighter);}
-                if(HasItem(fighter,"BE")&&!t.EmergencyUsedThisLife&&fighter.Health<fighter.MaxHealth*.3f&&Stack(fighter,"emergency")<2&&fighter.Health>0){t.EmergencyUsedThisLife=true;AddStack(fighter,"emergency",1,2);Shield(fighter,fighter,fighter.MaxHealth*.2f,6,"emergency");GiveBuff(fighter,"move",.4f,4);}
+                int beCount = ItemCount(fighter, "BE");
+                if(beCount>0&&!t.EmergencyUsedThisLife&&fighter.Health<fighter.MaxHealth*.3f&&Stack(fighter,"emergency")<2*beCount&&fighter.Health>0){t.EmergencyUsedThisLife=true;AddStack(fighter,"emergency",beCount,2*beCount);Shield(fighter,fighter,fighter.MaxHealth*.2f*beCount,6,"emergency");GiveBuff(fighter,"move",.4f,4);}
             }
             if(target is FormationFighter saved)V08PreventLethal(saved);
             if(native&&source is FormationFighter executor&&target is FormationDefender victim&&target.Health>0)V08Execute(executor,victim);
@@ -212,10 +217,10 @@ namespace YesterdayConvoy
         void RecordTaken(FormationFighter f,float loss,int type,float includingShield)
         {
             var s=State(f);s.DamageStored+=loss;s.FurnaceStored+=loss;
-            if(HasItem(f,"AE"))while(s.DamageStored>=f.MaxHealth*.2f){s.DamageStored-=f.MaxHealth*.2f;AddStack(f,"blooddebt",1,6);}
-            if(HasItem(f,"EF"))while(s.FurnaceStored>=f.MaxHealth*.2f){s.FurnaceStored-=f.MaxHealth*.2f;AddStack(f,"furnace",1,6);}
-            if(HasItem(f,"DF")&&type==1){s.ArtsStored+=includingShield;while(s.ArtsStored>=f.MaxHealth*.08f){s.ArtsStored-=f.MaxHealth*.08f;AddStack(f,"prism",1,6);}}
-            if(HasItem(f,"DD")&&includingShield>0&&Clock-s.LastFold>=1){s.LastFold=Clock;AddStack(f,"fold",1,10);}
+            int aeCount = ItemCount(f, "AE"); if(aeCount>0)while(s.DamageStored>=f.MaxHealth*.2f){s.DamageStored-=f.MaxHealth*.2f;AddStack(f,"blooddebt",aeCount,6*aeCount);}
+            int efCount = ItemCount(f, "EF"); if(efCount>0)while(s.FurnaceStored>=f.MaxHealth*.2f){s.FurnaceStored-=f.MaxHealth*.2f;AddStack(f,"furnace",efCount,6*efCount);}
+            int dfCount = ItemCount(f, "DF"); if(dfCount>0&&type==1){s.ArtsStored+=includingShield;while(s.ArtsStored>=f.MaxHealth*.08f){s.ArtsStored-=f.MaxHealth*.08f;AddStack(f,"prism",dfCount,6*dfCount);}}
+            int ddCount = ItemCount(f, "DD"); if(ddCount>0&&includingShield>0&&Clock-s.LastFold>=1){s.LastFold=Clock;AddStack(f,"fold",ddCount,10*ddCount);}
             if(Key(f)=="M33")
             {
                 s.CrawlerStored+=loss;
@@ -244,8 +249,8 @@ namespace YesterdayConvoy
                 bool gained=Shield(source,target,shield,8,"renewal:"+source.Id,true);
                 if(gained&&renewal>=6&&Carry==target)GiveBuff(target,"revival_skill",Mathf.Min(.24f,Buff(target,"revival_skill")+.12f),999);
             }
-            if(native&&source is FormationFighter f&&HasItem(f,"CE"))
-            {var s=State(f);s.HealStored+=actual;if(s.HealStored>=f.MaxHealth*.1f&&Clock-s.LastHealSP>=3){s.LastHealSP=Clock;s.HealStored-=f.MaxHealth*.1f;GainSP(f,3);}}
+            if(native&&source is FormationFighter f&&ItemCount(f,"CE") is int ceCount&&ceCount>0)
+            {var s=State(f);s.HealStored+=actual;if(s.HealStored>=f.MaxHealth*.1f&&Clock-s.LastHealSP>=3){s.LastHealSP=Clock;s.HealStored-=f.MaxHealth*.1f;GainSP(f,3*ceCount);}}
         }
         bool Shield(FormationActor source,FormationFighter target,float amount,double seconds,string key,bool renewal=false)
         {

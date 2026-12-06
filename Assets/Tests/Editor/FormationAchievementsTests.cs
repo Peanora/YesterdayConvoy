@@ -21,10 +21,13 @@ namespace YesterdayConvoy.Tests
         public void CatalogContainsFiftyFourDistinctAchievementsAndPreservesLegacyIds()
         {
             var entries = ((IEnumerable)CatalogType.GetProperty("All", Static).GetValue(null)).Cast<object>().ToArray();
-            Assert.That(entries, Has.Length.EqualTo(54));
+            var removed = new[] { "Foresight", "Miracle", "PopulationGear" }
+                .Select(name => Convert.ToInt32(Enum.Parse(AchievementIdType, name))).ToHashSet();
+            var expectedIds = Enumerable.Range(1, 54).Where(id => !removed.Contains(id)).ToArray();
+            Assert.That(entries, Has.Length.EqualTo(expectedIds.Length));
             Assert.That(entries.Select(item => Convert.ToInt32(State<object>(item, "Id"))).OrderBy(id => id),
-                Is.EqualTo(Enumerable.Range(1, 54)));
-            Assert.That(entries.Select(item => State<string>(item, "Title")).Distinct().Count(), Is.EqualTo(54));
+                Is.EqualTo(expectedIds));
+            Assert.That(entries.Select(item => State<string>(item, "Title")).Distinct().Count(), Is.EqualTo(expectedIds.Length));
             Assert.That(entries.All(item => !string.IsNullOrWhiteSpace(State<string>(item, "Requirement"))), Is.True);
             Assert.That(entries.Select(item => State<string>(item, "Category")).Distinct(),
                 Does.Contain("征程").And.Contain("运营").And.Contain("阵容").And.Contain("招牌打法").And.Contain("挑战"));

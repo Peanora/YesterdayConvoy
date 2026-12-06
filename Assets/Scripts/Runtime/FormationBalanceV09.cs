@@ -57,14 +57,22 @@ namespace YesterdayConvoy
                 case "B08": Set(attack:480); break; case "B12": Set(attack:550); break;
                 case "B21": Set(attack:570); break;
             }
-            unit.Styles=FormationEconomyV09.Tags(raw.Id,unit.Styles);
+            float hpBoost = raw.Cost switch { 1 => 2.10f, 2 => 2.10f, 3 => 2.10f, 4 => 2.15f, _ => 2.20f };
+            unit.Health = Towards(unit.Health, Mathf.Round(unit.Health * hpBoost));
             cache.Add(raw.Id,unit); return unit;
         }
         internal static float Star(int cost,int star,bool health,float original)
         {
-            if (Active == Variant.Baseline || star < 3 || cost > 3) return original;
-            float target = health ? cost == 1 ? star == 4 ? 7 : 3.8f : cost == 2 ? 3.7f : 3.6f
-                : cost == 1 ? star == 4 ? 6.5f : 3.6f : cost == 2 ? 3.5f : 3.35f;
+            if (Active == Variant.Baseline) return original;
+            if (health)
+            {
+                if (star < 2) return original;
+                float hpTarget = star == 2 ? 2.2f : star == 4 ? 8.5f :
+                    cost == 1 ? 4.8f : cost == 2 ? 4.7f : cost == 3 ? 4.6f : 4.5f;
+                return Towards(original, hpTarget);
+            }
+            if (star < 3 || cost > 3) return original;
+            float target = cost == 1 ? star == 4 ? 6.5f : 3.6f : cost == 2 ? 3.5f : 3.35f;
             return Towards(original,target);
         }
         internal static float GuardHealth(string node)
@@ -87,13 +95,13 @@ namespace YesterdayConvoy
             if(Active==Variant.Baseline || Defense==DefenseProfile.Previous)return 1;
             var scale=node switch
             {
-                "1-4" => (1.12f,1.08f),
-                "1-6" or "1-7" or "1-9" => (1.20f,1.10f),
-                "2-1" or "2-2" or "2-4" or "2-5" => (1.18f,1.15f),
-                "2-7" => (1.15f,1.15f),
-                "3-1" or "3-2" => (1.12f,1.20f),
-                "3-4" or "3-5" => (1.05f,1.20f),
-                "3-7" => (1.15f,1.18f),
+                "1-4" => (1.12f,1.05f),
+                "1-6" or "1-7" or "1-9" => (1.20f,1.08f),
+                "2-1" or "2-2" or "2-4" or "2-5" => (1.18f,1.05f),
+                "2-7" => (1.15f,1.05f),
+                "3-1" or "3-2" => (1.12f,1.00f),
+                "3-4" or "3-5" => (1.05f,1.00f),
+                "3-7" => (1.15f,1.00f),
                 _ => (1f,1f)
             };
             float target=attack?scale.Item2:scale.Item1;

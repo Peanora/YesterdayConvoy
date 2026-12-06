@@ -70,23 +70,23 @@ namespace YesterdayConvoy
         // Difficulty 1, encounter tier 1, with all boss phases counted.
         static readonly Dictionary<string, NodeDefense> Nodes = new(StringComparer.Ordinal)
         {
-            ["1-1"] = new(3, Pool(("R1", 60), ("R2", 40))),
-            ["1-2"] = new(4, Pool(("R1", 40), ("R3", 35), ("R4", 25))),
+            ["1-1"] = new(7, Pool(("R1", 60), ("R2", 40))),
+            ["1-2"] = new(13, Pool(("R1", 40), ("R3", 35), ("R4", 25))),
             ["1-3"] = new(4675, Pool(("A", 55), ("B", 30), ("C", 15))),
             ["1-4"] = new(7052, Pool(("E", 45), ("A", 35), ("D", 20)), "D05"),
             ["1-6"] = new(13987, Pool(("I", 55), ("B", 25), ("J", 20)), "D04"),
             ["1-7"] = new(14821, Pool(("H", 35), ("F", 35), ("A", 30)), "D05"),
-            ["1-8"] = new(5, Pool(("R2", 40), ("R3", 35), ("R4", 25))),
+            ["1-8"] = new(48, Pool(("R2", 40), ("R3", 35), ("R4", 25))),
             ["2-1"] = new(27846, Pool(("G", 45), ("F", 30), ("J", 25)), "D05"),
             ["2-2"] = new(43379, Pool(("I", 40), ("J", 35), ("B", 25)), "D03", "D04"),
             ["2-4"] = new(64752, Pool(("K", 50), ("E", 30), ("J", 20)), "D04"),
             ["2-5"] = new(84858, Pool(("L", 45), ("M", 35), ("A", 20)), "D05"),
-            ["2-6"] = new(6, Pool(("R3", 40), ("R2", 30), ("R4", 30))),
+            ["2-6"] = new(219, Pool(("R3", 40), ("R2", 30), ("R4", 30))),
             ["3-1"] = new(198248, Pool(("O", 55), ("J", 25), ("A", 20)), "D05"),
             ["3-2"] = new(257760, Pool(("M", 50), ("E", 25), ("J", 25))),
             ["3-4"] = new(443280, Pool(("N", 35), ("M", 25), ("A", 25), ("I", 15)), "D05"),
             ["3-5"] = new(514500, Pool(("P", 60), ("Q", 40))),
-            ["3-6"] = new(6, Pool(("R3", 40), ("R2", 30), ("R4", 30))),
+            ["3-6"] = new(696, Pool(("R3", 40), ("R2", 30), ("R4", 30))),
         };
 
         internal static IReadOnlyList<FormationDefenseChoice> Choices(string nodeId) =>

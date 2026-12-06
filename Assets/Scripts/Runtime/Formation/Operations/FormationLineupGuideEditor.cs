@@ -318,7 +318,7 @@ namespace YesterdayConvoy
                 string key = LineupEditorEquipment[i];
                 float row = i * rowHeight;
                 string badge = FormationCampaignRun.BadgeTrait(key);
-                bool allowed = loadout.ItemKeys.Length < 3 && !loadout.ItemKeys.Contains(key) &&
+                bool allowed = loadout.ItemKeys.Length < 3 &&
                     (badge == null || !unit.Factions.Contains(badge) && !unit.Styles.Contains(badge) &&
                         !loadout.ItemKeys.Any(item => FormationCampaignRun.BadgeTrait(item) != null));
                 DrawSupplyItem(new Rect(2, row + 2, 27, 27), key);

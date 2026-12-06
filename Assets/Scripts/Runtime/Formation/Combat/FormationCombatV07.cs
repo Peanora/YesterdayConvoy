@@ -152,7 +152,8 @@ namespace YesterdayConvoy
         string Key(FormationActor a) => State(a).Spec?.Id ?? Spec(a)?.Id ?? a.ArtId;
         int Level(string tag) => synergyLevels.TryGetValue(tag,out var n) ? n : 0;
         bool Tagged(FormationActor a,string tag) => State(a).Tags.Contains(tag);
-        bool HasItem(FormationActor a,string key) => a is FormationFighter f && Campaign.Equipment(f.Instance).Any(i => i.Key == key);
+        int ItemCount(FormationActor a,string key) => a is FormationFighter f ? Campaign.Equipment(f.Instance).Count(i => i.Key == key) : 0;
+        bool HasItem(FormationActor a,string key) => ItemCount(a, key) > 0;
         float Stack(FormationActor a,string k) => State(a).Stacks.TryGetValue(k,out var n) ? n : 0;
         float AddStack(FormationActor a,string k,float n,float cap=float.MaxValue) => State(a).Stacks[k] = Mathf.Min(cap,Stack(a,k)+n);
         float Buff(FormationActor a,string k) => State(a).Buffs.TryGetValue(k,out var b) && b.Until > Clock ? b.Value : 0;
@@ -265,7 +266,8 @@ namespace YesterdayConvoy
             {
                 if (difficultyValues.Count > 0) a.MoveSpeed *= DifficultyMoveFactor(f);
                 float baseRequired=s.BaseSP;
-                if(s.Spec?.Recovery!="攻击"&&!(s.Spec?.Id=="WIS"&&Campaign.WisadelSkill==1))baseRequired=Mathf.Max(s.BaseSP*.75f,s.BaseSP-Mathf.Min(5,Stack(a,"manual")));
+                int manualCopies = Math.Max(1, ItemCount(a, "CF"));
+                if(s.Spec?.Recovery!="攻击"&&!(s.Spec?.Id=="WIS"&&Campaign.WisadelSkill==1))baseRequired=Mathf.Max(s.BaseSP*(manualCopies>1?.5f:.75f),s.BaseSP-Mathf.Min(5*manualCopies,Stack(a,"manual")));
                 a.SkillRequired=baseRequired*(1+Stack(a,"reactor")*.05f);
             }
         }
@@ -292,10 +294,11 @@ namespace YesterdayConvoy
                 if(Key(u)=="TAL")u.SkillCharge=Campaign.TalulahCost==5?16:Campaign.TalulahCost==4?12:8;
                 if(Key(u)=="WIS")u.SkillCharge=Campaign.WisadelSkill==1?0:Campaign.WisadelSkill==2?12:16;
                 u.SkillCharge = Mathf.Max(0, u.SkillCharge - DifficultyValue(FormationDifficultyTagId.SuppressedOpening));
-                if(Campaign.HasAugment("CS3"))GainSP(u,u.SkillRequired*.2f,true);if(HasItem(u,"CF"))GainSP(u,u.SkillRequired*.25f,true);
+                if(Campaign.HasAugment("CS3"))GainSP(u,u.SkillRequired*.2f,true);
+                int cfCount = ItemCount(u, "CF"); if(cfCount>0)GainSP(u,u.SkillRequired*.25f*cfCount,true);
                 if(FiveStar(u))u.SkillCharge=u.SkillRequired;
                 if(Key(u)=="M27")Shield(u,u,u.MaxHealth*.25f,999,"native");
-                if(HasItem(u,"CD"))Shield(u,u,u.MaxHealth*.1f,6,"curtain");
+                int cdCount = ItemCount(u, "CD"); if(cdCount>0)Shield(u,u,u.MaxHealth*.1f*cdCount,6,"curtain");
                 if(Campaign.HasAugment("CS6")&&Units.Any(v=>v!=u&&v.Enabled&&Vector2.Distance(v.SpawnCenter,u.SpawnCenter)<=1.5f))Shield(u,u,u.MaxHealth*.08f,6,"mutual");
             }
             SetupPairs();SetupSea();SpawnGolem();SetupV08Battle();
@@ -467,7 +470,7 @@ namespace YesterdayConvoy
                 SupernovaBossPhase = supernova ? 1 : 0,
                 IsMakotoBoss = makoto,
                 MakotoBossPhase = makoto ? 1 : 0,
-                MaxHealth = isBoss ? boss.Health*balanceHealth : campaignLineup && node.Kind == "奖励" ? 1f :
+                MaxHealth = isBoss ? boss.Health*balanceHealth : campaignLineup && node.Kind == "奖励" ? (rolledHealth.HasValue ? rolledHealth.Value : Mathf.Max(1f, Mathf.Round(health * .01f))) :
                     supernova ? encounterHealth / 2 : encounterHealth,
                 Attack = isBoss ? boss.Attack : FormationCampaignRules.RoundedGuardStat(attack, FormationCampaignRules.EncounterAttackScale(tier), 1m),
                 Armor = isBoss ? boss.Armor : role.Armor,
@@ -606,7 +609,8 @@ namespace YesterdayConvoy
             if (!summon && target != null && Key(u) == "M17") TryHeraldTreatment(u);
             if(Clock<u.ActionUntil||s.BusyUntil>Clock)return;
             if(MoveSnowBossInduced(u,dt))return;
-            if(cadejo&&(!entered||target==null||Vector2.Distance(u.Position,target.Position)>u.Range))
+            float engageRange = EffectiveAttackRange(u, target);
+            if(cadejo&&(!entered||target==null||Vector2.Distance(u.Position,target.Position)>engageRange))
             {
                 AdvanceCadejoEngagement(u,target);
                 return;
@@ -615,20 +619,21 @@ namespace YesterdayConvoy
             if(Key(u)=="M03"&&Stack(u,"contact")==0){AddStack(u,"contact",1,1);GainSP(u,2,true);}
             bool healer=s.Spec?.DamageType=="治疗";
             float targetDistance = Vector2.Distance(u.Position, target.Position);
-            if(targetDistance>u.Range&&!healer)
-            {if(s.RidingCarrier==0)Move(u,target.Position,dt,true);return;}
+            if(targetDistance>engageRange&&!healer)
+            {if(s.RidingCarrier==0)Move(u,target.Position,dt,true,engageRange);return;}
             if(TalulahRainEnd(u)+1e-8>=Clock)return;
             Face(u,target.Position);
             if(!summon&&u.SkillRequired>0&&u.SkillCharge+1e-5>=u.SkillRequired&&Buff(u,"silence")==0)
             {
-                if (Key(u) != "B23" || targetDistance <= AnastasioSkillRange)
+                float anastasioRange = Mathf.Min(AnastasioSkillRange, engageRange);
+                if (Key(u) != "B23" || targetDistance <= anastasioRange)
                 {
                     if (CastCampaignSkill(u, target)) return;
                 }
                 else if (s.RidingCarrier == 0 && (Terrain == null ||
-                    Terrain.TryApproach(u.Position, target.Position, AnastasioSkillRange, out _, out _)))
+                    Terrain.TryApproach(u.Position, target.Position, anastasioRange, out _, out _)))
                 {
-                    Move(u, target.Position, dt, true, AnastasioSkillRange);
+                    Move(u, target.Position, dt, true, anastasioRange);
                     return;
                 }
             }
@@ -694,7 +699,7 @@ namespace YesterdayConvoy
                 heal=State(a).Spec?.DamageType=="治疗";
                 target=heal?Units.Where(u=>u.Enabled&&u.Alive).OrderBy(u=>u.Health/u.MaxHealth).FirstOrDefault():FighterTarget(fighter);
             }
-            if(heal&&target!=null)Face(a,target.Position);
+            if(heal&&target!=null&&a is FormationFighter)Face(a,target.Position);
             return BeginPresentation(a,target,skill,heal,duration);
         }
         void CompleteAuto(FormationFighter u,bool attack)
@@ -702,12 +707,12 @@ namespace YesterdayConvoy
             var s=State(u);
             if(attack&&AttackRecovery(u))GainSP(u,LiveFive("B11")?3:1,true);
             if(Key(u)=="B22")GainSP(u,1);
-            if(attack&&HasItem(u,"AB"))AddStack(u,"flywheel",1,15);
-            if(attack&&HasItem(u,"BF"))AddStack(u,"coil",1,8);
-            if(attack&&s.Autos%4==0&&HasItem(u,"BB")){var t=FighterTarget(u);if(t!=null)CombatDamage(u,t,u.Attack*.35f,0,false,false);}
+            int abCount = ItemCount(u, "AB"); if(attack&&abCount>0)AddStack(u,"flywheel",abCount,15*abCount);
+            int bfCount = ItemCount(u, "BF"); if(attack&&bfCount>0)AddStack(u,"coil",bfCount,8*bfCount);
+            int bbCount = ItemCount(u, "BB"); if(attack&&s.Autos%4==0&&bbCount>0){var t=FighterTarget(u);if(t!=null)CombatDamage(u,t,u.Attack*.35f*bbCount,0,false,false);}
             if(attack&&s.Autos%3==0)
             {
-                if(HasItem(u,"BC"))GainSP(u,AttackRecovery(u)?1:2,AttackRecovery(u));
+                int bcCount = ItemCount(u, "BC"); if(bcCount>0)GainSP(u,(AttackRecovery(u)?1:2)*bcCount,AttackRecovery(u));
                 if(Tagged(u,"迅攻")&&Level("迅攻")>=6)GainSP(u,AttackRecovery(u)?1:2,AttackRecovery(u));
                 if(u==Carry&&((HasLive("B11")&&!LiveFive("B11"))||Buff(u,"yi_sp")>0)&&AttackRecovery(u))GainSP(u,1,true);
             }

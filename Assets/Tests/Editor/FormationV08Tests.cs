@@ -90,29 +90,27 @@ namespace YesterdayConvoy.Tests
             Assert.That(FormationCampaignRun.BadgeTraits,Does.Contain(id));
         }
         [Test]
-        public void CrownRecipesCountInInventoryAndTripleCrownNeverPaysTwice()
+        public void GemPairsNoLongerCraftRemovedPopulationEquipment()
         {
             Fixture(out var run,new[]{"B01"});var shop=run.Shop;
-            var crown=run.Combine(run.AddItem("赤宝石").Instance,run.AddItem("赤宝石").Instance);Assert.That(crown.Success,Is.True);
-            Assert.That(run.CrownPopulation,Is.EqualTo(1));Assert.That(shop.PopulationCap,Is.EqualTo(11));
-            Assert.That(run.Combine(run.AddItem("蓝宝石").Instance,run.AddItem("蓝宝石").Instance).Success,Is.True);
-            Assert.That(run.Combine(run.AddItem("赤宝石").Instance,run.AddItem("蓝宝石").Instance).Success,Is.True);
-            int owner=shop.Bench.Single().Instance,before=shop.Gold;
-            foreach(var item in run.AllEquipment.Where(item=>FormationCampaignRun.CrownKeys.Contains(item.Key)).ToArray())Assert.That(run.Equip(item.Instance,owner).Success,Is.True);
-            Assert.That(run.TripleCrownUnlocked,Is.True);Assert.That(shop.Gold,Is.EqualTo(before+300));
-            Assert.That(run.UseRemover(run.AddItem(FormationCampaignRun.RemoverKey).Instance,owner).Success,Is.True);
-            foreach(var item in run.AllEquipment.Where(item=>FormationCampaignRun.CrownKeys.Contains(item.Key)).ToArray())run.Equip(item.Instance,owner);
-            Assert.That(shop.Gold,Is.EqualTo(before+300));Assert.That(shop.PopulationCap,Is.EqualTo(13));
-            run.AddItem("CROWN");run.AddItem("AEGIS");Assert.That(shop.PopulationCap,Is.EqualTo(14));Assert.That(shop.Level,Is.EqualTo(10));
+            Assert.That(FormationCampaignRules.AllPopulationItems,Is.Empty);
+            Assert.That(FormationCampaignRun.CrownKeys,Is.Empty);
+            Assert.That(run.Combine(run.AddItem("赤宝石").Instance,run.AddItem("赤宝石").Instance).Success,Is.False);
+            Assert.That(run.Combine(run.AddItem("蓝宝石").Instance,run.AddItem("蓝宝石").Instance).Success,Is.False);
+            Assert.That(run.Combine(run.AddItem("赤宝石").Instance,run.AddItem("蓝宝石").Instance).Success,Is.False);
+            Assert.That(run.CrownPopulation,Is.Zero);
+            Assert.That(run.TripleCrownUnlocked,Is.False);
+            Assert.That(shop.PopulationCap,Is.EqualTo(10));
             Assert.That(FormationCampaignRules.AllItems.Length,Is.EqualTo(21));
         }
         [Test]
-        public void ThreeIdenticalCrownsCannotUnlockIncome()
+        public void DuplicateAdvancedEquipmentCanBeEquippedMultipleTimes()
         {
             Fixture(out var run,new[]{"B01"});int owner=run.Shop.Bench.Single().Instance;
-            Assert.That(run.Equip(run.AddItem("CROWN").Instance,owner).Success,Is.True);
-            Assert.That(run.Equip(run.AddItem("CROWN").Instance,owner).Success,Is.False);
-            run.AddItem("CROWN");Assert.That(run.TripleCrownUnlocked,Is.False);
+            Assert.That(run.Equip(run.AddItem("AA").Instance,owner).Success,Is.True);
+            Assert.That(run.Equip(run.AddItem("AA").Instance,owner).Success,Is.True);
+            Assert.That(run.Equip(run.AddItem("AA").Instance,owner).Success,Is.True);
+            Assert.That(run.Equip(run.AddItem("AA").Instance,owner).Success,Is.False);
         }
         [Test]
         public void TradeIsOncePerPlaneAndModeSwitchIsLimitedAndLocked()
@@ -252,12 +250,10 @@ namespace YesterdayConvoy.Tests
         public void CrownAndCannottNodeIncomeUsePersistentUniqueNodeKeys()
         {
             Fixture(out var run,new[]{"B10"},3);int owner=run.Shop.Bench.Single().Instance;
-            foreach(string key in FormationCampaignRun.CrownKeys)run.Equip(run.AddItem(key).Instance,owner);
             int gold=run.Shop.Gold;run.NotifyCannottThreeStar(owner);run.NotifyCannottThreeStar(owner);Assert.That(run.Shop.Gold,Is.EqualTo(gold+300));
-            Assert.That(run.UseRemover(run.AddItem(FormationCampaignRun.RemoverKey).Instance,owner).Success,Is.True);
             typeof(FormationCampaignRun).GetProperty("NodeIndex").SetValue(run,1);
             var enter=typeof(FormationCampaignRun).GetMethod("EnterV08Node",BindingFlags.Instance|BindingFlags.NonPublic);enter.Invoke(run,null);enter.Invoke(run,null);
-            Assert.That(run.Shop.Gold,Is.EqualTo(gold+500));
+            Assert.That(run.Shop.Gold,Is.EqualTo(gold+400));
         }
 
         [TestCase("TAL",150f)][TestCase("B08",200f)][TestCase("B12",200f)][TestCase("B21",200f)]

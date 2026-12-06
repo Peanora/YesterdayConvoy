@@ -17,6 +17,7 @@ namespace YesterdayConvoy
         readonly Dictionary<string,ShopIdleUse> formationShopIdleUses=new Dictionary<string,ShopIdleUse>();
         readonly Dictionary<string,Sprite> formationShopLastIdle=new Dictionary<string,Sprite>();
         readonly Dictionary<int,double> formationHarvesterAwakeAt=new Dictionary<int,double>();
+        readonly Dictionary<int,bool> formationFacingLeft=new Dictionary<int,bool>();
         FormationBattleModel formationRegularMotionModel;
         public bool RosterArtReady=>Model!=null&&RequiredFormationArtIds().All(FormationArtAvailable);
 
@@ -407,10 +408,13 @@ namespace YesterdayConvoy
                 double framePosition=Math.Max(0,age)*clip.Fps;
                 int frame=(int)framePosition;
                 bool oneShot=singleFrameSequence||key=="death"||key=="attack"||key=="skill"||key=="skill_begin";
+                bool faceLeft = actor.Facing.x < -.01f ? true : actor.Facing.x > .01f ? false :
+                    formationFacingLeft.TryGetValue(actor.Id, out var prevFaceLeft) ? prevFaceLeft : defender;
+                formationFacingLeft[actor.Id] = faceLeft;
                 if(pramanix)
                 {
                     if(!frozen||body.sprite==null)
-                        PresentPramanixPose(body,clip,framePosition,oneShot,oneShot?actor.LastActionAt:-1,motionNow,actor.Facing.x<-.01f);
+                        PresentPramanixPose(body,clip,framePosition,oneShot,oneShot?actor.LastActionAt:-1,motionNow,faceLeft);
                 }
                 else
                 {
@@ -426,7 +430,10 @@ namespace YesterdayConvoy
                 }
             }
             body.enabled=body.sprite!=null;if(!body.enabled)return;
-            if(!pramanix||!frozen)body.flipX=actor.Facing.x<-.01f;
+            bool bodyFaceLeft = actor.Facing.x < -.01f ? true : actor.Facing.x > .01f ? false :
+                formationFacingLeft.TryGetValue(actor.Id, out var lastFaceLeft) ? lastFaceLeft : defender;
+            formationFacingLeft[actor.Id] = bodyFaceLeft;
+            if(!pramanix||!frozen)body.flipX=bodyFaceLeft;
             body.transform.position=FormationDisplayPoint(actor);body.transform.rotation=battleCamera.transform.rotation;
             float scale = actor is FormationDefender presentedGuard
                 ? FormationGuardBodyScale(presentedGuard, art[bodyArtId])

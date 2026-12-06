@@ -152,7 +152,8 @@ namespace YesterdayConvoy.Tests
                     cell.x < FormationBattleModel.Width - 1 && cell.y >= 0 && cell.y < FormationBattleModel.Height), Is.True, node.Id);
                 if (node.Kind == "奖励")
                 {
-                    Assert.That(model.Defenders.All(defender => defender.MaxHealth == 1 && defender.Health == 1), Is.True, node.Id);
+                    Assert.That(model.Defenders.All(defender => defender.MaxHealth >= 1 && defender.Health == defender.MaxHealth), Is.True, node.Id);
+                    Assert.That(model.Defenders.Any(defender => defender.MaxHealth > 1), Is.True, node.Id);
                     Assert.That(model.Defenders.All(defender => !defender.Healer && FormationCampaignRules.DefenderByArtId(defender.ArtId).Role != 2), Is.True, node.Id);
                 }
 
@@ -340,12 +341,12 @@ namespace YesterdayConvoy.Tests
                 case "1-3":
                     ReportDifficultyOutcome(nodeId, seed, "normal",
                         alternate ? new[] { "M21", "M11", "M17", "B01" } : new[] { "B22", "B01", "M03" },
-                        alternate ? new[] { 1, 2, 1, 1 } : new[] { 1, 1, 1 }, (0, "DD"), (1, "AF"));
+                        alternate ? new[] { 1, 2, 1, 1 } : new[] { 1, 2, 1 }, (0, "DD"), (1, "AF"));
                     break;
                 case "1-4":
                     ReportDifficultyOutcome(nodeId, seed, "normal",
                         alternate ? new[] { "M27", "M11", "M17", "B01" } : new[] { "B22", "B01", "M03", "M21" },
-                        new[] { 1, 2, 1, 1 }, (0, "DD"), (1, "AF"));
+                        alternate ? new[] { 2, 2, 1, 1 } : new[] { 1, 2, 1, 1 }, (0, "DD"), (1, "AF"));
                     break;
                 case "1-6":
                     ReportDifficultyOutcome(nodeId, seed, "normal",
@@ -398,6 +399,12 @@ namespace YesterdayConvoy.Tests
         static FormationBattleModel ReportDifficultyOutcome(string nodeId, int seed, string lineup,
             string[] ids, int[] stars, int encounterTier, params (int Owner, string Item)[] equipment)
         {
+            var previousVariant = FormationBalanceV09.Active;
+            var previousDefense = FormationBalanceV09.Defense;
+            FormationBalanceV09.Select(FormationBalanceV09.Variant.B);
+            FormationBalanceV09.SelectDefense(FormationBalanceV09.DefenseProfile.Pressure);
+            try
+            {
             var run = NewDifficultyRun(seed);
             ReachNode(run, nodeId);
             run.CurrentEncounterTier = encounterTier;
@@ -468,6 +475,12 @@ namespace YesterdayConvoy.Tests
             }
             if (lineup == "normal") Assert.That(model.Phase, Is.EqualTo(FormationPhase.Won), nodeId);
             return model;
+            }
+            finally
+            {
+                FormationBalanceV09.Select(previousVariant);
+                FormationBalanceV09.SelectDefense(previousDefense);
+            }
         }
 
         internal static FormationCampaignRun NewDifficultyRun(int seed)
@@ -1419,6 +1432,8 @@ namespace YesterdayConvoy.Tests
                 fighter.Position = center;
                 fighter.MaxHealth = fighter.Health = 100000;
                 fighter.MoveSpeed = 0;
+                var state = InvokeGuardTestHook<object>(model, "State", fighter);
+                state.GetType().GetField("BaseSpeed").SetValue(state, 0f);
                 int Hits() => model.Hits.Count(hit => hit.FromId == guard.Id && hit.ToId == fighter.Id && hit.Skill);
                 Advance(model, 1.025f);
                 Assert.That(Hits(), Is.Zero);

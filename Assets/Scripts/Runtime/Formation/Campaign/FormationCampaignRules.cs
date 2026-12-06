@@ -79,7 +79,7 @@ namespace YesterdayConvoy
             new DataRecord{Id="P01",Name="分期军费",Effect="进入第一/二/三位面时分别获得6/10/14金币，共30金。",Extra="收益分期到来，前期仍须控制刷新。",Kind="经济",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="P02",Name="刷新返利",Effect="主动刷新累计16次后，获得18金币和1个完美复制器，仅一次；付费与消耗免费券的手动刷新都计数，节点自动刷新不计。",Extra="追星时拿补助；提前升级会延后兑现。",Kind="刷新",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="P03",Name="进阶训练",Effect="首次达到8级后，进入接下来3个新节点时各获得12XP；达到8级的当前节点不发，局终未触发的部分不补发。",Extra="先花钱到8，再争取9/10级；不能把未来经验预支来升8。",Kind="经验",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
-            new DataRecord{Id="P04",Name="起步资金",Effect="开局额外获得18金币，不再附送其它持续奖励。",Extra="可提前升人口或追二星，也可尽早建立利息。",Kind="经济",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
+            new DataRecord{Id="P04",Name="起步资金",Effect="开局额外获得12金币，不再附送其它持续奖励。",Extra="可提前升人口或追二星，也可尽早建立利息。",Kind="经济",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="P05",Name="行军补给",Effect="每个位面首次在普通战获胜，额外获得4金币和4XP；每个位面一次，奖励/遭遇/首领不计。",Extra="用稳健过渡队换成长；失败后可在本位面后续普通战补达成。",Kind="经验",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="P06",Name="主动侦察",Effect="进入第一/二/三位面时分别获得3/4/5次免费手动刷新，共12次；未用次数跨节点保留。",Extra="适合分阶段追星，不能换成升级金币。",Kind="刷新",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="P07",Name="军械预付",Effect="立即从3件不同随机进阶装备中选1；接下来两次补给各扣1件原本会获得的基础件，多选包也只扣1件，缺货补偿照扣。",Extra="提前获得成品，整局组件预算净变化为0；会减少中期散件灵活性。",Kind="装备",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
@@ -89,7 +89,7 @@ namespace YesterdayConvoy
             new DataRecord{Id="P11",Name="精英先遣",Effect="开局额外进行一次4费一星角色三选一，至少各有1名输出和辅助；选中的角色占库存。",Extra="先用一星精英过渡；后续仍要付升星与人口成本。",Kind="人才",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="P12",Name="老兵计划",Effect="额外获得1名随机二星1费输出，含裂兽、排除传令兵；该角色上阵完成战斗后，本局永久攻击+2%，最多10层。",Extra="持续培养一名低费核心；层数跟随角色种类，出售不能重领赠卡或重新刷层。",Kind="培养",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="P13",Name="外聘编制",Effect="立即获得1个徽章匣，从15个可转职羁绊中随机展示3个不同选项并选1；不含三个固定关系。",Extra="先拿转职确定上限，但早期未必能开高档。徽章计入同类最多2枚。",Kind="转职",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
-            new DataRecord{Id="P14",Name="高危演练",Effect="每次遭遇进度严格>25%时，额外获得1个蓝球；若遭遇战失败，本场队伍生命损失再+3，最多21。",Extra="更愿意挑战遭遇档位，代价是失败更伤队伍生命。",Kind="遭遇",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
+            new DataRecord{Id="P14",Name="高危演练",Effect="每次遭遇进度严格>25%时，额外获得1个蓝球；若遭遇战失败，本场队伍生命损失再+6，最多74。",Extra="更愿意挑战遭遇档位，代价是失败更伤队伍生命。",Kind="遭遇",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="P15",Name="整合征募",Effect="额外获得一星传令兵和梅菲斯特；整合角色在同费抽样内的库存权重×1.35，费用档概率不变。",Extra="尽早开整合换希望收益；初始随机三张保持独立。",Kind="羁绊",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="P16",Name="迅攻征募",Effect="额外获得一星猎犬和游击队狙击手；迅攻角色在同费抽样内的库存权重×1.35，费用档概率不变。",Extra="提高低费输出过渡和追星一致性；不额外送转职。",Kind="羁绊",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
         };
@@ -124,7 +124,7 @@ namespace YesterdayConvoy
             new DataRecord{Id="CG4",Name="隔阵齐射",Effect="全队攻击射程+0.4格、原生范围主技半径+15%；不提高目标上限。",Extra="",Kind="战力",Tier="金",Recipe="",Planes=new int[]{1,2,3},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="CG5",Name="医疗反冲",Effect="复苏盾每累计吸收受盾者15%最大生命的敌伤，向攻击者反击治疗者80%攻击力法伤；每受盾者4秒一次，不产生任何羁绊进度。",Extra="",Kind="战力",Tier="金",Recipe="",Planes=new int[]{1,2,3},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="CG6",Name="攻守轮转",Effect="全队生命+10%；每第3名不同的初始守军阵亡，全队主技能获得3SP，攻击回复技能改1SP；召唤杂兵不计。",Extra="",Kind="战力",Tier="金",Recipe="",Planes=new int[]{1,2,3},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
-            new DataRecord{Id="CP1",Name="无人落伍",Effect="上阵人口上限+1，与冠冕共同最高14；全队生命+5%，不提升商店等级或高费概率。",Extra="",Kind="战力",Tier="彩",Recipe="",Planes=new int[]{1,2,3},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
+            new DataRecord{Id="CP1",Name="无人落伍",Effect="上阵人口上限+1，最高11；全队生命+5%，不提升商店等级或高费概率。",Extra="",Kind="战力",Tier="彩",Recipe="",Planes=new int[]{1,2,3},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="CP2",Name="两段人生",Effect="每名本体首次模式复活改为4秒，并补至至少25%主技充能；其后仍按常规8秒。与其他复活缩短不叠。",Extra="",Kind="战力",Tier="彩",Recipe="",Planes=new int[]{1,2,3},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="CP3",Name="不息和声",Effect="获得同频徽章；同频异响触发后领奏者下一次原生主技额外伤害+25%，该次技能结束伴奏者获2自然SP，不产生拍点；不降低同频人数条件。",Extra="",Kind="战力",Tier="彩",Recipe="",Planes=new int[]{1,2,3},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="CP4",Name="袖里乾坤",Effect="获得便车徽章；额外开放一对搭乘，最多3对，所有载具生命+25%，乘客受到的范围伤害×0.75。",Extra="",Kind="战力",Tier="彩",Recipe="",Planes=new int[]{1,2,3},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
@@ -162,11 +162,7 @@ namespace YesterdayConvoy
             new DataRecord{Id="E",Name="生命核心",Effect="最大生命+12%",Extra="",Kind="",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{{"hp_pct",0.12f}}},
             new DataRecord{Id="F",Name="战术终端",Effect="能力强度+10%",Extra="",Kind="",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{{"power",0.1f}}},
         };
-        public static readonly DataRecord[] AllPopulationItems = {
-            new DataRecord{Id="CROWN",Name="冠冕",Effect="上阵人口+1，物品栏或装备均生效；与战备合计最高14。三种同穿首次300金币，后续新节点100金币。",Extra="",Kind="",Tier="",Recipe="赤宝石+赤宝石",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
-            new DataRecord{Id="AEGIS",Name="护盾",Effect="上阵人口+1，物品栏或装备均生效；与战备合计最高14。三种同穿首次300金币，后续新节点100金币。",Extra="",Kind="",Tier="",Recipe="蓝宝石+蓝宝石",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
-            new DataRecord{Id="CLOAK",Name="披风",Effect="上阵人口+1，物品栏或装备均生效；与战备合计最高14。三种同穿首次300金币，后续新节点100金币。",Extra="",Kind="",Tier="",Recipe="赤宝石+蓝宝石",Planes=new int[]{},Levels=new int[]{},Stats=new Dictionary<string,float>{}},
-        };
+        public static readonly DataRecord[] AllPopulationItems = Array.Empty<DataRecord>();
         public static readonly DataRecord[] AllFactions = {
             new DataRecord{Id="整合",Name="整合运动",Effect="按开战档位结算希望。每场胜利额外获得 2 希望，奖励战也计入。希望累计后自动领取门槛奖励。",Extra="希望阶段\n0–29 集结 · 招募、刷新与第一张塔露拉\n30–99 切城 · 蓝球、基础装备与塔露拉\n100+ 新生 · 徽章、复制器与高档奖励\n\n一次性奖励\n10 · 6 金币、2 次免费刷新\n25 · 当前费用的一星塔露拉\n45 · 1 个蓝球、8 金币\n75 · 基础装备自选、当前费用的一星塔露拉\n110 · 1 个金球、1 枚整合徽章\n160 · 当前费用的一星塔露拉、1 个完美复制器\n220 · 2 个金球、18 金币\n300 · 2 个完美复制器、40 金币、1 个彩球",Kind="",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{3,5,7,9},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="雪怪",Name="雪怪小队",Effect="2/4档原效果保留。6档：开战第2秒、此后每8秒全敌施加一次寒冷4秒；两次寒冷冻结2秒，冻结后4秒免再次冻结，首领改为降攻速。",Extra="彩档需两枚对应徽章与足够人口。详情以v0.8实施说明为准。",Kind="",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{2,4,6},Stats=new Dictionary<string,float>{}},
@@ -193,8 +189,7 @@ namespace YesterdayConvoy
             new DataRecord{Id="剧场",Name="无间剧场",Effect="成员战前选一名主角，其余为幕后。主角低于40%生命时，最近存活幕后替其承担接下来4秒的25/40/60%所受伤害，随后主角伤害+15/25/40%持续8秒。每名幕后本场最多替身一次，主角每8秒最多触发一次。",Extra="天然5人：弑君者、汉科、酒神、圣愚、圣徒。6人需徽章；承伤是真实转移，不能免掉双方应付的伤害。",Kind="",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{2,4,6},Stats=new Dictionary<string,float>{}},
             new DataRecord{Id="同频",Name="同频异响",Effect="战前从成员中选一名领奏者和一名伴奏者。双方原生普通行动（攻击或普通治疗）完成各计1拍，双方连击补击各计0.5拍；共享累计4拍触发一次异响，领奏者获1/2/3/5自然SP，其下一次主技动作×0.85/0.75/0.65/0.55，单份不可叠。",Extra="天然5人：梅菲斯特、酒神、蔓德拉、巫王、圣徒。只开放一对；所选伴奏者身份再提供一种额外效果，见专页。异响溢出的SP可存为余响，上限4/6/8/12SP，下次扣技能SP后补入；普通SP不进余响。搭档倒下时暂停售拍和身份效果，模式返场恢复。",Kind="",Tier="",Recipe="",Planes=new int[]{},Levels=new int[]{2,3,4,5},Stats=new Dictionary<string,float>{}},
         };
-        static readonly DataRecord[] EconomicStyles = BaseStyles.Concat(FormationEconomyV09.Traits).ToArray();
-        public static DataRecord[] AllStyles => FormationBalanceV09.Active == FormationBalanceV09.Variant.Baseline ? BaseStyles : EconomicStyles;
+        public static DataRecord[] AllStyles => BaseStyles;
         public static readonly DefenderDefinition[] Defenders = {
             new DefenderDefinition{Name="先锋",Health=650f,Attack=64f,Armor=8f,MagicResistance=5f,Interval=1.4f,Range=1f,DamageType="物",Effect="8/20SP，单体160%攻击力物伤，动作1秒",InitialSP=8f,RequiredSP=20f,ActionSeconds=1f},
             new DefenderDefinition{Name="近卫",Health=900f,Attack=90f,Armor=12f,MagicResistance=10f,Interval=1.8f,Range=1.2f,DamageType="物",Effect="8/22SP，近处最多3人各150%攻击力物伤，动作1.4秒",InitialSP=8f,RequiredSP=22f,ActionSeconds=1.4f},

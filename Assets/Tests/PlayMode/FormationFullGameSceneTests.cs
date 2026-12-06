@@ -31,7 +31,7 @@ namespace YesterdayConvoy.Tests
             double deadline = Time.realtimeSinceStartupAsDouble + 12;
             while (run.OpeningRewardsPending && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
             Assert.That(run.OpeningRewardsPending, Is.False, "The scene lands grants without opening ground rewards.");
-            Assert.That(board.Shop.Gold, Is.EqualTo(8));
+            Assert.That(board.Shop.Gold, Is.EqualTo(4));
             Assert.That(board.Shop.Bench.Select(piece => piece.Id), Is.EquivalentTo(reserved));
             Assert.That(board.Shop.Bench.All(piece => piece.Star == 1 && board.Shop.Definition(piece.Id).Cost is >= 1 and <= 3), Is.True);
             Assert.That(board.Shop.RewardReservations, Is.Empty);
@@ -380,7 +380,7 @@ namespace YesterdayConvoy.Tests
             typeof(FormationBattleController).GetMethod("StartNewFormationChallenge",commands).Invoke(controller,new object[]{true});
             Assert.That(controller.Campaign.CurrentNode.Id,Is.EqualTo("1-1"));
             Assert.That(controller.Shop.UnlimitedGold,Is.False);
-            Assert.That(controller.Shop.Gold,Is.EqualTo(8));
+            Assert.That(controller.Shop.Gold,Is.EqualTo(4));
         }
 
         [UnityTest]
@@ -393,7 +393,7 @@ namespace YesterdayConvoy.Tests
             {controller=UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();if(controller!=null&&controller.Ready)break;yield return null;}
             Assert.That(controller,Is.Not.Null);Assert.That(controller.Ready,Is.True);
             Assert.That(controller.Campaign,Is.Not.Null);Assert.That(controller.Shop.UnlimitedGold,Is.False);
-            Assert.That(controller.Shop.Gold,Is.EqualTo(8));Assert.That(controller.Shop.Level,Is.EqualTo(3));
+            Assert.That(controller.Shop.Gold,Is.EqualTo(4));Assert.That(controller.Shop.Level,Is.EqualTo(3));
             Assert.That(controller.Shop.Roles.Count,Is.EqualTo(47));
             controller.StartBattle();Assert.That(controller.Model.Phase,Is.EqualTo(FormationPhase.Preparation),"Automatic opening delivery must finish before combat.");
             yield return WaitForOpeningDelivery(controller);
@@ -539,8 +539,6 @@ namespace YesterdayConvoy.Tests
             Assert.That(Row("A").Available, Is.True);
             Assert.That(highlights(duplicate.Instance), Is.True);
             Click(red);
-            Assert.That(Row("赤宝石"), Is.EqualTo(("赤宝石", "CROWN", false)));
-            Assert.That(Row("蓝宝石"), Is.EqualTo(("蓝宝石", "CLOAK", true)));
             Assert.That(Row("A").Result, Is.EqualTo("徽章:整合:A"));
             Assert.That(Row("A").Available, Is.True);
 
@@ -549,10 +547,8 @@ namespace YesterdayConvoy.Tests
             Assert.That(Row("A").Available, Is.False, "The badge limit is reflected in an already open preview.");
             Assert.That(highlights(first.Instance), Is.False);
             Assert.That(highlights(duplicate.Instance), Is.False);
-            Assert.That(highlights(blue.Instance), Is.True);
+            Assert.That(highlights(blue.Instance), Is.False);
             Click(blue);
-            Assert.That(Row("蓝宝石"), Is.EqualTo(("蓝宝石", "AEGIS", false)));
-            Assert.That(Row("赤宝石"), Is.EqualTo(("赤宝石", "CLOAK", true)));
             Assert.That(Row("A").Result, Is.EqualTo("徽章:连击:A"));
             Assert.That(Row("A").Available, Is.True, "Capping a red gem badge does not disable a blue gem recipe.");
 
@@ -585,7 +581,7 @@ namespace YesterdayConvoy.Tests
                 .CreateDelegate(typeof(EquippedSlot), controller);
             var traitScroll = type.GetField("formationTraitDetailScroll", nonPublic);
             var dismiss = type.GetMethod("DismissFormationInteraction", nonPublic);
-            Assert.That(controller.InspectFormationTrait("远见"), Is.True);
+            Assert.That(controller.InspectFormationTrait("提词"), Is.True);
             var members = controller.SelectedFormationTrait.Members;
             var deployed = members.First(member => member.State == FormationTraitMemberState.Lineup);
             var missing = members.First(member => member.State == FormationTraitMemberState.Missing);
@@ -598,7 +594,7 @@ namespace YesterdayConvoy.Tests
 
             inspect.Invoke(controller, new object[] { deployed });
             Assert.That(controller.FormationInspectedCardId, Is.EqualTo(deployed.CardId));
-            Assert.That(controller.SelectedFormationTraitId, Is.EqualTo("远见"));
+            Assert.That(controller.SelectedFormationTraitId, Is.EqualTo("提词"));
             Assert.That(traitScroll.GetValue(controller), Is.EqualTo(scrollPosition));
             Assert.That(equippedSlot(gear.Instance, out var slot), Is.True);
             Assert.That(slot.width, Is.GreaterThan(0));
@@ -620,7 +616,7 @@ namespace YesterdayConvoy.Tests
             dismiss.Invoke(controller, null);
             Assert.That(controller.FormationTraitDetailsOpen, Is.False);
 
-            Assert.That(controller.InspectFormationTrait("远见"), Is.True);
+            Assert.That(controller.InspectFormationTrait("提词"), Is.True);
             inspect.Invoke(controller, new object[] { deployed });
             controller.StartBattle();
             Assert.That(controller.Model.Phase, Is.EqualTo(FormationPhase.Fighting));

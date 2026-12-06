@@ -143,7 +143,7 @@ namespace YesterdayConvoy
             int starSum=owners.Sum(u=>u.Star),n=synergyCounts["泥岩"],xp=Campaign.MudrockXP;
             int stage=xp>=80&&starSum>=9&&n>=5&&Campaign.Shop.Level>=9?5:xp>=50&&starSum>=7&&n>=3?4:xp>=24&&starSum>=5&&n>=3?3:xp>=8&&starSum>=3&&n>=2?2:1;
             float baseHealth = owners.Average(u => FormationCampaignRules.BaseHealthAtStar(State(u).Spec, u.Star, Campaign.TalulahCost));
-            var golem=new FormationFighter{Id=nextSummon--,Name="泥岩巨像 "+stage,ArtId="GOLEM",Position=owners[0].Position,Spawn=owners[0].Spawn,Enabled=true,Alive=true,MaxHealth=baseHealth*(stage+1),Attack=owners.Average(u=>State(u).BaseAttack/HeroPromotion(u))*new[]{0,1,1.3f,1.6f,2,2.5f}[stage],Armor=owners.Average(u=>u.Armor),MagicResistance=owners.Average(u=>u.MagicResistance),Interval=3,Range=1.5f,MoveSpeed=.6f};
+            var golem=new FormationFighter{Id=nextSummon--,Name="泥岩巨像 "+stage,ArtId="GOLEM",Position=owners[0].Position,Spawn=owners[0].Spawn,Facing=Vector2.right,Enabled=true,Alive=true,MaxHealth=baseHealth*(stage+1),Attack=owners.Average(u=>State(u).BaseAttack/HeroPromotion(u))*new[]{0,1,1.3f,1.6f,2,2.5f}[stage],Armor=owners.Average(u=>u.Armor),MagicResistance=owners.Average(u=>u.MagicResistance),Interval=3,Range=1.5f,MoveSpeed=.6f};
             if(stage==5&&Level("泥岩")>=5){golem.MaxHealth*=2.5f;golem.Attack*=2;}
             golem.Health=golem.MaxHealth;State(golem).ExpiresAt=double.PositiveInfinity;State(golem).Stage=stage;Summons.Add(golem);
             if(stage>=5)foreach(var u in Units.Where(u=>u.Enabled))GiveBuff(u,"golem_shield",.15f,999);
@@ -151,7 +151,7 @@ namespace YesterdayConvoy
         void SpawnDog(FormationFighter owner)
         {
             if(Summons.Count(d=>State(d).Passenger==owner.Id)>=2)return;
-            var dog=new FormationFighter{Id=nextSummon--,Name="卡德霍猎犬",ArtId="P14H",Enabled=true,Alive=true,Position=owner.Position,Spawn=owner.Position,MaxHealth=owner.MaxHealth*.3f,Attack=owner.Attack*.65f,Armor=owner.Armor,MagicResistance=owner.MagicResistance,Interval=1.3f,MoveSpeed=1.2f,Range=.9f};
+            var dog=new FormationFighter{Id=nextSummon--,Name="卡德霍猎犬",ArtId="P14H",Enabled=true,Alive=true,Position=owner.Position,Spawn=owner.Position,Facing=Vector2.right,MaxHealth=owner.MaxHealth*.3f,Attack=owner.Attack*.65f,Armor=owner.Armor,MagicResistance=owner.MagicResistance,Interval=1.3f,MoveSpeed=1.2f,Range=.9f};
             dog.Health=dog.MaxHealth;var s=State(dog);s.ExpiresAt=Clock+10;s.Passenger=owner.Id;Summons.Add(dog);
         }
         void RelayReturned(FormationFighter source)
@@ -193,7 +193,8 @@ namespace YesterdayConvoy
             {
                 foreach(var medic in Units.Where(u=>u.Enabled&&u.Alive&&HasItem(u,"DE")))
                 {
-                    if(Clock-State(medic).LastHealSP>=5&&Stack(medic,"rescue")<4){State(medic).LastHealSP=Clock;AddStack(medic,"rescue",1,4);foreach(var ally in LowAllies(2))CombatHeal(medic,ally,medic.MaxHealth*.12f,false,false);}
+                    int deCount = ItemCount(medic, "DE");
+                    if(Clock-State(medic).LastHealSP>=5&&Stack(medic,"rescue")<4*deCount){State(medic).LastHealSP=Clock;AddStack(medic,"rescue",deCount,4*deCount);foreach(var ally in LowAllies(2))CombatHeal(medic,ally,medic.MaxHealth*.12f*deCount,false,false);}
                 }
                 if(Level("国度")>=2)
                 {

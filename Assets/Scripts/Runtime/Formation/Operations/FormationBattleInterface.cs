@@ -421,6 +421,16 @@ namespace YesterdayConvoy
                 }
                 Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * fraction, bar.height - 2),
                     isBoss ? BossHealthRed : guard != null ? DefenderHealthRed : Cyan);
+                if (actor.SkillRequired > 0 && !float.IsInfinity(actor.SkillRequired))
+                {
+                    float spHeight = isBoss ? 5 : 3;
+                    var spBar = new Rect(bar.x, bar.yMax + 1, bar.width, spHeight);
+                    float spFraction = Mathf.Clamp01(actor.SkillCharge / actor.SkillRequired);
+                    Fill(spBar, new Color(.02f, .025f, .04f, .86f));
+                    if (spFraction > 0)
+                        Fill(new Rect(spBar.x + 1, spBar.y + 1, (spBar.width - 2) * spFraction, Mathf.Max(1, spBar.height - 2)),
+                            spFraction >= .999f ? new Color(1f, .92f, .35f, .98f) : new Color(.94f, .72f, .16f, .96f));
+                }
                 bool showPhase = guard is { HasBossHealthPhases: true } && !isBoss && CombatViewActive;
                 string name = showPhase ? $"{actor.Name} {guard.BossHealthPhase}/{guard.BossHealthPhaseCount}" : actor.Name;
                 float nameWidth = showPhase ? 164 : 130;
@@ -436,29 +446,34 @@ namespace YesterdayConvoy
                     Label(new Rect(p.x-44,p.y-6,88,22),new string('★',u.Star),11,Gold,TextAnchor.MiddleCenter);
                 }
             if(Event.current.type!=EventType.Repaint)return;
-            foreach(var h in Model.Hits)
+            for(int i=0;i<Model.Hits.Count;i++)
             {
+                var h=Model.Hits[i];
                 double age=Model.Clock-h.At;if(age<0||age>.8)continue;
                 if(!FormationPointVisibleInView(h.To))continue;
-                if(h.ShowDamageNumber||h.Heal)DrawFormationHealthPopup(h,(float)age,labelFrame);
+                if(h.ShowDamageNumber||h.Heal)DrawFormationHealthPopup(h,(float)age,labelFrame,i);
             }
         }
 
-        void DrawFormationHealthPopup(FormationHit hit, float age, Rect labelFrame)
+        void DrawFormationHealthPopup(FormationHit hit, float age, Rect labelFrame, int hitIndex = 0)
         {
             var anchor=FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId),hit.To,.68f);
             var point=TacticalViewport.Current.FromScreen(battleCamera.WorldToScreenPoint(anchor));
             if(!labelFrame.Contains(point))return;
             float remaining=1-age/.8f;
-            float rise=12+48*(1-remaining*remaining);
-            int lane=(int)Mathf.Repeat((int)Math.Round(hit.At*20)+hit.FromId*2,3)-1;
+            float rise=12+48*(1-remaining*remaining)+(hitIndex%3)*8;
+            int lane=(int)Mathf.Repeat(hitIndex+hit.FromId*2,5)-2;
             const float width=208, height=50;
-            float x=Mathf.Clamp(point.x+lane*25-width*.5f,labelFrame.xMin+2,labelFrame.xMax-width-2);
+            float x=Mathf.Clamp(point.x+lane*16-width*.5f,labelFrame.xMin+2,labelFrame.xMax-width-2);
             float y=Mathf.Clamp(point.y-rise-height*.5f,labelFrame.yMin+2,labelFrame.yMax-height-2);
             var rect=new Rect(x,y,width,height);
 
-            float size=age<.10f ? Mathf.SmoothStep(28,39,age/.10f)
-                : Mathf.SmoothStep(39,32,Mathf.InverseLerp(.10f,.24f,age));
+            bool major = hit.Heal || hit.Amount >= Mathf.Max(100f, hit.ExpectedDamage * 1.5f);
+            float baseSize = major ? 32 : 23;
+            float peakSize = major ? 39 : 28;
+            float startSize = major ? 28 : 20;
+            float size=age<.10f ? Mathf.SmoothStep(startSize,peakSize,age/.10f)
+                : Mathf.SmoothStep(peakSize,baseSize,Mathf.InverseLerp(.10f,.24f,age));
             float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.43f,.8f,age));
             formationDamageNumberStyle??=ApprovedUi.Text(null,32,TextAnchor.MiddleCenter,Color.white,650);
             var style=formationDamageNumberStyle;
@@ -468,7 +483,8 @@ namespace YesterdayConvoy
             style.normal.textColor=hit.Heal?new Color(.035f,.13f,.045f,alpha):new Color(.13f,.025f,.035f,alpha);
             foreach(var offset in DamageNumberOutline)
                 GUI.Label(new Rect(rect.position+offset,rect.size),number,style);
-            style.normal.textColor=hit.Heal?new Color(.35f,1f,.43f,alpha):new Color(1f,.30f,.28f,alpha);
+            style.normal.textColor=hit.Heal?new Color(.35f,1f,.43f,alpha)
+                : hit.IsOutgoingDamage ? new Color(1f,.30f,.28f,alpha) : new Color(1f,.64f,.24f,alpha);
             GUI.Label(rect,number,style);
         }
 

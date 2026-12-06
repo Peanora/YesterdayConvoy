@@ -47,8 +47,8 @@ namespace YesterdayConvoy
             if(Campaign.HasAugment("CG1")&&IsResonanceMember(u))skillBonus+=.1f;
             if(Campaign.TalulahEnhanced&&k=="TAL"&&Campaign.TalulahCost==3)skillBonus+=.25f;
             s.Stacks["cast_multiplier"]=skillBonus;s.Buffs.Remove("skill_bonus");s.Buffs.Remove("revival_skill");s.Buffs.Remove("ember");
-            if(HasItem(u,"CF")&&!AttackRecovery(u))AddStack(u,"manual",1,5);
-            if(HasItem(u,"CC")&&!AttackRecovery(u))AddStack(u,"reactor",1,10);
+            int cfCount = ItemCount(u, "CF"); if(cfCount>0&&!AttackRecovery(u))AddStack(u,"manual",cfCount,5*cfCount);
+            int ccCount = ItemCount(u, "CC"); if(ccCount>0&&!AttackRecovery(u))AddStack(u,"reactor",ccCount,10*ccCount);
             if((k=="B23"||k=="B25")&&Tagged(u,"伊比利亚")&&Level("伊比利亚")>=2&&Stack(u,"evidence")>=12){s.Stacks["evidence"]-=12;s.Stacks["cast_multiplier"]+=.35f;}
             var firstSuiStrike = k=="B21" ? PrepareSuiClawStrike(u,presentation,0,target,presentation.ContactAt) : null;
             QueueSkillAction(u,presentation,achievementEvidence,()=>
@@ -110,7 +110,7 @@ namespace YesterdayConvoy
                 case "M30": s.Stacks["fireautos"]=3;break;
                 case "M38":
                     var highest=Defenders.Where(d=>d.Alive).OrderByDescending(d=>d.Attack).FirstOrDefault();
-                    if(highest!=null){if(State(highest).Boss)GiveBuff(highest,"move_slow",.3f,3);else Stun(highest,3);GiveBuff(highest,"vulnerable",.15f,8);SkillSingle(u,highest,.6f,1);}break;
+                    if(highest!=null){Face(u,highest.Position);if(State(highest).Boss)GiveBuff(highest,"move_slow",.3f,3);else Stun(highest,3);GiveBuff(highest,"vulnerable",.15f,8);SkillSingle(u,highest,.6f,1);}break;
                 case "B03": BlinkBehind(u,target,.8f);Shield(u,u,u.MaxHealth*.25f,4,"native");SkillSequence(u,target,3,1.6f,0,action);break;
                 case "B05": SkillArea(u,target,3.3f,0,2,5);break;
                 case "M18":
@@ -298,11 +298,13 @@ namespace YesterdayConvoy
                     CombatHeal(u, ally, amount, true, true);
             }
             if(HasItem(u,"BF"))s.Stacks["coil"]=0;
-            if(HasItem(u,"FF")&&s.Casts%4==0)
+            int ffCount = ItemCount(u, "FF");
+            if(ffCount>0&&s.Casts%4==0)
             {
-                foreach(var hit in s.SkillDamage){var target=Defenders.FirstOrDefault(d=>d.Id==hit.Key&&d.Alive);if(target!=null)CombatDamage(u,target,hit.Value*.4f,2,true,false);}
-                foreach(var heal in s.SkillHealing){var ally=Units.FirstOrDefault(f=>f.Id==heal.Key&&f.Alive);if(ally!=null)CombatHeal(u,ally,heal.Value*.4f,true,false);}
-                foreach(var shield in s.SkillShields){var ally=Units.FirstOrDefault(f=>f.Id==shield.Key&&f.Alive);if(ally!=null)Shield(u,ally,shield.Value*.4f,8,"mirror");}
+                float mirrorScale = .4f * ffCount;
+                foreach(var hit in s.SkillDamage){var target=Defenders.FirstOrDefault(d=>d.Id==hit.Key&&d.Alive);if(target!=null)CombatDamage(u,target,hit.Value*mirrorScale,2,true,false);}
+                foreach(var heal in s.SkillHealing){var ally=Units.FirstOrDefault(f=>f.Id==heal.Key&&f.Alive);if(ally!=null)CombatHeal(u,ally,heal.Value*mirrorScale,true,false);}
+                foreach(var shield in s.SkillShields){var ally=Units.FirstOrDefault(f=>f.Id==shield.Key&&f.Alive);if(ally!=null)Shield(u,ally,shield.Value*mirrorScale,8,"mirror");}
             }
             var partner=ResonancePartner();if(ResonanceLeader()==u&&partner?.Alive==true)
             {
@@ -343,6 +345,7 @@ namespace YesterdayConvoy
             if(SnowBossFreezeRemaining(u)>0)return;
             Vector2 desired=target.Position+new Vector2(distance,0);desired.x=Mathf.Clamp(desired.x,BattleAreaStart,Width-1);desired.y=Mathf.Clamp(desired.y,0,Height-1);
             if(Terrain==null||Terrain.CanTravel(u.Position,desired))u.Position=desired;
+            Face(u, target.Position);
         }
     }
 }

@@ -8,7 +8,7 @@ namespace YesterdayConvoy
     {
         const float PopulationPaintGlyphWidth = .88f, PopulationPaintHeight = .96f;
         const int PopulationHeadGlyph = 11, PopulationSlashGlyph = 10;
-        const string PavingRendererName = "Continuous paving";
+        internal const string PopulationOverlayName = "FormationPopulationMarkerOverlay";
         static readonly Vector3 PopulationPaintCenter = WorldPoint(new Vector2((FormationBattleModel.DeploymentColumns - 1) * .5f, 5.05f));
         static readonly Vector3 PopulationPaintGrid = WorldPoint(new Vector2(-.5f, -.5f));
         static readonly int PopulationPaintAtlas = Shader.PropertyToID("_PopulationPaintAtlas");
@@ -26,12 +26,16 @@ namespace YesterdayConvoy
         // One profile, up to two digits on each side, and the slash.
         readonly float[] populationPaintGlyphs = new float[6];
         readonly float[] oldPopulationPaintGlyphs = new float[6];
-        MeshRenderer[] populationPaintTiles = Array.Empty<MeshRenderer>();
+        MeshRenderer populationOverlayRenderer;
+        Mesh populationOverlayMesh;
+        Material populationOverlayMaterial;
         FormationMapScene populationPaintMap;
         Texture2D populationPaintAtlas;
         MaterialPropertyBlock populationPaintProperties;
         int displayedPopulation = -1, displayedPopulationCap = -1;
         bool populationPaintWasAnimated;
+
+        internal MeshRenderer PopulationOverlayRenderer => populationOverlayRenderer;
 
         void LateUpdate()
         {
@@ -63,33 +67,30 @@ namespace YesterdayConvoy
             var sweep = animated ? PopulationPaintSweepAt(rect, age) : Vector4.zero;
             var arrow = animated && age >= PopulationArrowStart ? PopulationPaintArrowAt(rect, age) : Vector4.zero;
             var grid = new Vector4(PopulationPaintGrid.x, PopulationPaintGrid.z, 0, 0);
-            var pigment = maps.ActiveBoard == FormationBattleMaps.Board.Ice
-                ? new Color(.49f, .495f, .48f) : new Color(.69f, .63f, .54f);
-            var pavingPigment = maps.ActiveBoard switch
+            var pigment = maps.ActiveBoard switch
             {
                 FormationBattleMaps.Board.Ice or FormationBattleMaps.Board.Street or FormationBattleMaps.Board.Saltworks
-                    => new Color(.29f, .32f, .33f),
-                _ => new Color(1f, .96f, .88f)
+                    => new Color(.97f, .95f, .90f, 1f),
+                _ => new Color(1f, .96f, .88f, 1f)
             };
-            foreach (var tile in populationPaintTiles)
+            if (populationOverlayRenderer == null) return;
+            populationOverlayRenderer.enabled = true;
+            populationOverlayRenderer.GetPropertyBlock(populationPaintProperties);
+            populationPaintProperties.SetTexture(PopulationPaintAtlas, populationPaintAtlas);
+            populationPaintProperties.SetVector(PopulationPaintRect, rect);
+            populationPaintProperties.SetColor(PopulationPaintPigment, pigment);
+            populationPaintProperties.SetVector(PopulationPaintGridOrigin, grid);
+            populationPaintProperties.SetFloatArray(PopulationPaintGlyphs, populationPaintGlyphs);
+            populationPaintProperties.SetFloat(PopulationPaintCount, glyphCount);
+            populationPaintProperties.SetVector(PopulationPaintOldRect, oldRect);
+            if (oldCount > 0)
             {
-                tile.GetPropertyBlock(populationPaintProperties);
-                populationPaintProperties.SetTexture(PopulationPaintAtlas, populationPaintAtlas);
-                populationPaintProperties.SetVector(PopulationPaintRect, rect);
-                populationPaintProperties.SetColor(PopulationPaintPigment, tile.name == PavingRendererName ? pavingPigment : pigment);
-                populationPaintProperties.SetVector(PopulationPaintGridOrigin, grid);
-                populationPaintProperties.SetFloatArray(PopulationPaintGlyphs, populationPaintGlyphs);
-                populationPaintProperties.SetFloat(PopulationPaintCount, glyphCount);
-                populationPaintProperties.SetVector(PopulationPaintOldRect, oldRect);
-                if (oldCount > 0)
-                {
-                    populationPaintProperties.SetFloatArray(PopulationPaintOldGlyphs, oldPopulationPaintGlyphs);
-                    populationPaintProperties.SetFloat(PopulationPaintOldCount, oldCount);
-                }
-                populationPaintProperties.SetVector(PopulationPaintSweep, sweep);
-                populationPaintProperties.SetVector(PopulationPaintArrow, arrow);
-                tile.SetPropertyBlock(populationPaintProperties);
+                populationPaintProperties.SetFloatArray(PopulationPaintOldGlyphs, oldPopulationPaintGlyphs);
+                populationPaintProperties.SetFloat(PopulationPaintOldCount, oldCount);
             }
+            populationPaintProperties.SetVector(PopulationPaintSweep, sweep);
+            populationPaintProperties.SetVector(PopulationPaintArrow, arrow);
+            populationOverlayRenderer.SetPropertyBlock(populationPaintProperties);
         }
 
         static Vector4 PopulationPaintLayout(int population, int cap, float[] glyphs, out int count)
@@ -129,19 +130,54 @@ namespace YesterdayConvoy
             populationPaintMap = map;
             populationPaintProperties ??= new MaterialPropertyBlock();
             populationPaintAtlas = Resources.Load<Texture2D>("FormationPopulationPaintAtlas");
-            float maxWidth = populationPaintGlyphs.Length * PopulationPaintGlyphWidth;
-            var footprint = new Rect(PopulationPaintCenter.x - maxWidth * .5f,
-                PopulationPaintCenter.z - .64f, maxWidth + .76f, 1.26f);
-            // The map authoring tools name their saved floor meshes "Tile CC,RR".
-            populationPaintTiles = map.GetComponentsInChildren<MeshRenderer>(true)
-                .Where(tile => (tile.name.StartsWith("Tile ", StringComparison.Ordinal) || tile.name == PavingRendererName) &&
-                    OverlapsPopulationPaint(tile.bounds, footprint))
-                .ToArray();
+            EnsurePopulationOverlay();
         }
 
-        static bool OverlapsPopulationPaint(Bounds bounds, Rect footprint) =>
-            bounds.min.x < footprint.xMax && bounds.max.x > footprint.xMin &&
-            bounds.min.z < footprint.yMax && bounds.max.z > footprint.yMin;
+        void EnsurePopulationOverlay()
+        {
+            if (populationOverlayRenderer != null) return;
+            var shader = Resources.Load<Shader>("FormationPopulationOverlay") ?? Shader.Find("YesterdayConvoy/Formation Population Overlay");
+            if (shader == null) return;
+            populationOverlayMaterial = new Material(shader)
+            {
+                name = "FormationPopulationOverlayRuntime",
+                renderQueue = 4000
+            };
+            float halfW = (populationPaintGlyphs.Length * PopulationPaintGlyphWidth) * .5f + 1.25f;
+            float halfH = .95f;
+            populationOverlayMesh = new Mesh { name = "FormationPopulationOverlayQuad" };
+            populationOverlayMesh.vertices = new[]
+            {
+                new Vector3(-halfW, 0, -halfH),
+                new Vector3(halfW, 0, -halfH),
+                new Vector3(halfW, 0, halfH),
+                new Vector3(-halfW, 0, halfH)
+            };
+            populationOverlayMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            populationOverlayMesh.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
+            populationOverlayMesh.RecalculateBounds();
+
+            var go = new GameObject(PopulationOverlayName);
+            go.transform.SetParent(transform, false);
+            go.transform.position = PopulationPaintCenter;
+            go.AddComponent<MeshFilter>().sharedMesh = populationOverlayMesh;
+            populationOverlayRenderer = go.AddComponent<MeshRenderer>();
+            populationOverlayRenderer.sharedMaterial = populationOverlayMaterial;
+            populationOverlayRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            populationOverlayRenderer.receiveShadows = false;
+            populationOverlayRenderer.sortingOrder = 30000;
+            populationOverlayRenderer.enabled = false;
+        }
+
+        void DisposePopulationOverlay()
+        {
+            if (populationOverlayRenderer != null) Destroy(populationOverlayRenderer.gameObject);
+            if (populationOverlayMesh != null) Destroy(populationOverlayMesh);
+            if (populationOverlayMaterial != null) Destroy(populationOverlayMaterial);
+            populationOverlayRenderer = null;
+            populationOverlayMesh = null;
+            populationOverlayMaterial = null;
+        }
 
         void OnDisable()
         {
@@ -151,18 +187,19 @@ namespace YesterdayConvoy
 
         void HidePopulationPaint()
         {
-            if (displayedPopulation < 0) return;
+            if (displayedPopulation < 0 && (populationOverlayRenderer == null || !populationOverlayRenderer.enabled)) return;
             displayedPopulation = -1;
             populationPaintWasAnimated = false;
-            foreach (var tile in populationPaintTiles)
+            if (populationOverlayRenderer != null)
             {
-                if (tile == null) continue;
-                tile.GetPropertyBlock(populationPaintProperties);
+                populationPaintProperties ??= new MaterialPropertyBlock();
+                populationOverlayRenderer.GetPropertyBlock(populationPaintProperties);
                 populationPaintProperties.SetVector(PopulationPaintRect, Vector4.zero);
                 populationPaintProperties.SetVector(PopulationPaintOldRect, Vector4.zero);
                 populationPaintProperties.SetVector(PopulationPaintSweep, Vector4.zero);
                 populationPaintProperties.SetVector(PopulationPaintArrow, Vector4.zero);
-                tile.SetPropertyBlock(populationPaintProperties);
+                populationOverlayRenderer.SetPropertyBlock(populationPaintProperties);
+                populationOverlayRenderer.enabled = false;
             }
         }
     }

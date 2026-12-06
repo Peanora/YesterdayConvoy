@@ -340,10 +340,10 @@ namespace YesterdayConvoy.Tests
         public void CurrentOwnerDeathPolicyCancelsWisadelReleasedFlightAndAllLaterShells()
         {
             var model=Fixture(out _,"WIS");model.SetAnimationProfile("WIS",WisadelProjectileProfile());Enter(model);
-            var actor=model.Units.Single();actor.Position=new Vector2(13,3);actor.SkillCharge=actor.SkillRequired;Advance(model,.725f);
+            var actor=model.Units.Single();var guard=model.Defenders.Single();guard.Range=4;guard.Interval=.1f;actor.Position=new Vector2(13,3);actor.SkillCharge=actor.SkillRequired;Advance(model,.725f);
             var projectile=model.PresentationActions.Single(action=>action.ProjectileOnly);
             Assert.That(projectile.LaunchedAt,Is.LessThan(model.Clock));Assert.That(projectile.ContactAt,Is.GreaterThan(model.Clock));
-            model.Defenders.Single().Attack=100000;model.Defenders.Single().Range=10;Advance(model,1);
+            guard.Attack=100000;guard.Range=10;Advance(model,1);
             Assert.That(actor.Alive,Is.False);Assert.That(projectile.Cancelled,Is.True);Assert.That(actor.DamageDone,Is.Zero);
             Assert.That(model.PresentationActions.Count(action=>action.ProjectileOnly),Is.EqualTo(1));
             Assert.That(model.SkillCasts.Count,Is.EqualTo(1));

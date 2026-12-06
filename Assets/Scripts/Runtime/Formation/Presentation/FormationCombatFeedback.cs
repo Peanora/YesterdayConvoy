@@ -87,8 +87,9 @@ namespace YesterdayConvoy
                 formationPulsingBodies.Add(actor.Id);
                 float remaining = 1 - (float)(Model.Clock - hit.At) / .15f;
                 bool absorbed = hit.Absorbed && hit.Amount < .001f;
+                bool major = hit.IsOutgoingDamage && hit.Amount >= Mathf.Max(100f, hit.ExpectedDamage * 1.5f);
                 pulse = absorbed ? new Vector4(.56f, .81f, 1f, .18f) : new Vector4(1f, .85f, .72f,
-                    hit.ShowDamageNumber || hit.Killed ? .30f : hit.Skill ? .22f : .13f);
+                    major || hit.Killed ? .30f : hit.Skill ? .22f : .13f);
                 pulse.w *= remaining * remaining;
             }
             formationContactProperties ??= new MaterialPropertyBlock();

@@ -47,10 +47,11 @@ namespace YesterdayConvoy
             Assert(shop.Gold == 8 && shop.Level == 3 && shop.XP == 0 && shop.PopulationCap == 3 &&
                 controller.Model.EnabledCount == 3, "Start with three deployed recruits at 3/3 and enough gold for exactly two XP purchases");
 
-            var tile = controller.maps.ActiveMap.GetComponentsInChildren<MeshRenderer>().Single(renderer => renderer.name == "Tile 04,05");
+            var tile = controller.PopulationOverlayRenderer;
             var paint = new MaterialPropertyBlock();
             tile.GetPropertyBlock(paint);
-            Assert(PopulationGlyphsMatch(paint, "_PopulationPaintGlyphs", 3), "The authored tile carries the original 3/3 floor paint");
+            Assert(tile != null && tile.sharedMaterial.renderQueue >= 4000 &&
+                PopulationGlyphsMatch(paint, "_PopulationPaintGlyphs", 3), "The overlay marker renders above characters with 3/3");
             var listener = FindObjectsByType<AudioListener>(FindObjectsSortMode.None).SingleOrDefault(item => item.isActiveAndEnabled);
             Assert(listener != null, "The Player has one active listener for actual mix capture");
             var audio = listener.gameObject.AddComponent<FormationSnowBossAudioEvidence>();
