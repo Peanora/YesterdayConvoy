@@ -1,5 +1,12 @@
 # 验证证据与回归
 
+## 2026-12-06 十三项棋盘战斗、经济、装备与界面修订
+
+- Unity 6000.6.5f1 EditMode `Formation` 全量测试 **1,448/1,448** 通过（0 失败、0 跳过），含新增 `FormationPolishBatchTests` 10 项，覆盖奖励关 1% 血量、全量伤害跳字判定、三位面战败扣血曲线、攻击目标必须走入敌方射程、竖向朝向保持、20 秒后确定性跳过结算、同名进阶装备三件穿戴与面板叠加、推荐阵容达星隐藏星标、开局/前期经济与奖励球收紧、以及后期我方血量成长。
+- D3D11 PlayMode 定向 **4/4** 通过（图形模式 2/2：`ExperiencePurchaseAndPopulationIncreaseUseSeparateFeedback` 验证 `FormationPopulationOverlay` 着色器零编译错误且 `renderQueue >= 4000`、`ShopShowsHeldAndGroupedUpgradeCues` 验证商店推荐与升星提示；批处理 2/2：`RecipePreviewAndCombination` 与 `TraitMemberInspectionPreservesTraitAndSupportsOwnedAndMissingCards` 验证移除双宝石人口装备与远见羁绊后的配方与羁绊面板）。
+- 源码 `246777e9`（本地分支 `codex/gameplay-polish-20261206`），Unity 6000.6.5f1 Windows x64 Development D3D11 构建 **1,612,222,771 字节、0 错误**，退出码 0；Runtime DLL SHA-256 为 `D45394C1CE4E4ED9352E3B54226CD5E99969B20FA8F1D32DE02FB629390B2BE4`。
+- 未测项：尚未对新构建独立 EXE 进行人工完整三面自然运营试玩与全量实机录像复看（如敌我技力条视觉排布、高频多段伤害跳字密集时的可读性及跳过按钮实机点击体验建议在 EXE 中直接抽检）。
+
 ## 2026-12-04 十图守军与位面首领难度
 
 - 游戏内目录逐条比对确认稿，30 套名单与坐标一致，共 185 个守军席位与四处技能预留。十图校验覆盖落点、接敌射程、蓝门可达。正式流程检查同位面三套顺序、遭遇档位变化、重试、奖励和固定试玩。最终定向 EditMode 48/48，退出码 0。全量运行在早期无结果时结束。
