@@ -1,5 +1,13 @@
 # 验证证据与回归
 
+## 2026-12-06 消耗品装备 UI 图标重绘接入
+
+- 项目外预览经用户确认后，将 3 枚 256×256 RGBA 透明底 PNG（`equipment-remover.png`、`equipment-reforger.png`、`equipment-duplicator.png`，最长边 224px 居中、无压缩 RGBA32、与 `A.png`/`red-gem.png` 导入参数一致）接入 `Assets/Art/UI/FormationSupplies/Resources/UI/FormationSupplies/Items/`，由 `FormationConsumableArt.Icon` 统一通过 `Resources.Load<Texture2D>` 加载，`FormationOpeningDelivery` 取消旧版单独裁剪代码图形路径。
+- Unity 6000.6.5f1 EditMode 定向测试（`FormationConsumableTests;FormationV08Tests;FormationCampaignRunTests`）**127/127** 通过（0 失败、0 跳过），含新增 `ConsumablesLoadPackagedEquipmentStyleTextures` 校验三枚贴图名称、256×256 尺寸及与 `RemoverGlyph()` 一致性。
+- 源码 `9dfa4a02`（本地分支 `codex/gameplay-polish-20261206`），Unity 6000.6.5f1 Windows x64 Development D3D11 全量构建 **1,613,007,183 字节、0 错误**，退出码 0；Runtime DLL SHA-256 为 `BFB61E8B238B2B2F3BFE85561A088AF627F1CB990B3203729CD3942908B663C0`。
+- 1280×720 独立 Windows Player 消耗品专项（`-formationConsumableSmoke`）**94/94** 通过、0 托管异常、退出码 0；逐张核对实机截图：2-1 地面掉落起飞（`00b-tools-in-flight.png`）、右上固定工具栏持有/零数量状态（`00c-plane-two-tool-counts.png`、`08-character-reforged-and-zero-count.png`）、商店展开态（`06-fixed-slots-shop-open.png`）与装备栏完美复制器（`01-original-pacts-and-consumables.png`），三枚新图标在实机中与现有装备风格一致、边缘无白边。
+- 未测项：未单独执行开局补给演出专项截图和图鉴整页人工点击复看（两者均通过同一 `SupplyItemArt` 接口加载，已由 EditMode 与 `FormationOpeningDelivery` 静态接线覆盖）。
+
 ## 2026-12-06 十三项棋盘战斗、经济、装备与界面修订
 
 - Unity 6000.6.5f1 EditMode `Formation` 全量测试 **1,448/1,448** 通过（0 失败、0 跳过），含新增 `FormationPolishBatchTests` 10 项，覆盖奖励关 1% 血量、全量伤害跳字判定、三位面战败扣血曲线、攻击目标必须走入敌方射程、竖向朝向保持、20 秒后确定性跳过结算、同名进阶装备三件穿戴与面板叠加、推荐阵容达星隐藏星标、开局/前期经济与奖励球收紧、以及后期我方血量成长。

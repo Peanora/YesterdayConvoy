@@ -1,5 +1,10 @@
 # 当前工程状态
 
+## 2026-12-06 消耗品装备 UI 图标重绘接入
+
+- 按用户确认的预览稿，将**装备拆卸器、重铸炉（炼金炉）、完美复制器**替换为与现役散件／宝石一致的 256×256 RGBA 透明底贴图（`equipment-remover.png`、`equipment-reforger.png`、`equipment-duplicator.png`），统一用于右上固定工具栏、物品栏、地面掉落起飞、开局补给纸本卡、详情顶栏和图鉴。 [规则说明](design/V09_CONSUMABLES.md#表现来源和验证) · [美术来源](art/source-records/formation-supplies-ui.json)
+- Windows 构建对应 `9dfa4a02`，1,613,007,183 字节、零错误。定向 EditMode **127/127**，独立 Windows Player 消耗品专项 **94/94**（零异常，已逐张核对 1280×720 实机截图）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-06-消耗品装备-ui-图标重绘接入)
+
 ## 2026-12-06 十三项棋盘战斗、经济、装备与界面修订
 
 - **羁绊与装备清理**：移除远见、奇迹两条经济羁绊及其成员标签与成就项，移除冠冕、护盾、披风三件双宝石人口装备（保留宝石+基础件的 12 种羁绊徽章合成），并同步更新内置推荐攻略文案。
