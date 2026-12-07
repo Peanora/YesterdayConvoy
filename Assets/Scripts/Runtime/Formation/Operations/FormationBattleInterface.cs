@@ -249,7 +249,11 @@ namespace YesterdayConvoy
             CancelFormationDrag();
         }
 
-        internal void SetFormationSoundEnabled(bool enabled) => soundEnabled = enabled;
+        internal void SetFormationSoundEnabled(bool enabled)
+        {
+            soundEnabled = enabled;
+            SyncFormationBackgroundMusicMute();
+        }
 
         void DrawFormationMenuControls()
         {

@@ -102,13 +102,20 @@ namespace YesterdayConvoy
             TickFormationDiscovery();
             if (FormationStartOverlayVisible)
             {
+                if (bossPhaseAudioBattle != null) StopBossPhaseAudio();
+                UpdateFormationBackgroundMusic();
                 TickFormationStartInput();
                 return;
             }
-            if(!Ready)return;
+            if(!Ready)
+            {
+                UpdateFormationBackgroundMusic();
+                return;
+            }
             battleCamera.rect=TacticalViewport.Current.CameraRect(BattleRect);
             if (FormationBoardUnfoldActive)
             {
+                UpdateFormationBackgroundMusic();
                 TickFormationBoardUnfold(Time.unscaledDeltaTime);
                 if (FormationBoardUnfoldActive) return;
             }
@@ -139,6 +146,7 @@ namespace YesterdayConvoy
                 UpdateBossPhaseAudio();
                 UpdateSnowBossAudio();
             }
+            UpdateFormationBackgroundMusic();
         }
         void OnApplicationFocus(bool focus)
         {
@@ -271,6 +279,7 @@ namespace YesterdayConvoy
             CancelFormationEquipmentInteraction();CloseFormationEquipmentDetails();SetMarketVisible(false);CancelFormationDrag();RefreshFormationOperatingVisibility();notice="自动攻击与技能已开启；清空守军后前往蓝门。";SyncActors();
             if (playOpening) BeginFormationBattleOpening();
             else SetFormationView(true);
+            UpdateFormationBackgroundMusic();
             return true;
         }
         public void Retry()

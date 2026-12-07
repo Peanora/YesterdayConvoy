@@ -49,7 +49,7 @@ namespace YesterdayConvoy
         static bool started;
         readonly Report result=new Report{scope="Production v0.7 choices, shop, deployments, equipment, ground rewards and the first three battles on the joined board. Left preparation uses the same tile scale as combat. Screenshots come from the Windows Player. Accelerated battles use normal simulation time through the campaign controller."};
         FormationBattleController controller;string directory;bool done;
-        internal static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationCampaignSmokeTest")>=0 || DefenseRequested || SynergyRequested || SnowBossRequested || SupernovaBossRequested || MakotoBossRequested || PlaneBossesRequested || MapVariantsRequested || SupplyRequested || OpeningUnfoldRequested || DecisionDrawerRequested || RiftbeastTrialRequested || PopulationUpgradeRequested || PramanixOpeningRequested || BossOpeningsRequested;
+        internal static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationCampaignSmokeTest")>=0 || DefenseRequested || SynergyRequested || SnowBossRequested || SupernovaBossRequested || MakotoBossRequested || PlaneBossesRequested || MapVariantsRequested || SupplyRequested || OpeningUnfoldRequested || DecisionDrawerRequested || RiftbeastTrialRequested || PopulationUpgradeRequested || PramanixOpeningRequested || BossOpeningsRequested || BackgroundMusicRequested;
         static bool DefenseRequested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationDefenseSmokeTest")>=0;
         static bool DefenseSkillProbe=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationDefenseSkillProbe")>=0;
         static bool SynergyRequested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationSynergySmokeTest")>=0;
@@ -73,7 +73,8 @@ namespace YesterdayConvoy
         IEnumerator Start()
         {
             var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-formationEvidenceDir");
-            var fallback = BossOpeningsRequested ? "artifacts/formation-boss-openings/player" :
+            var fallback = BackgroundMusicRequested ? "artifacts/formation-background-music/player" :
+                BossOpeningsRequested ? "artifacts/formation-boss-openings/player" :
                 PramanixOpeningRequested ? "artifacts/formation-pramanix-opening/player" :
                 PopulationUpgradeRequested ? "artifacts/formation-population-upgrade/player" :
                 PlaneBossesRequested ? "artifacts/formation-plane-bosses/player" :
@@ -203,6 +204,11 @@ namespace YesterdayConvoy
             {controller=FindAnyObjectByType<FormationBattleController>();if(controller!=null&&controller.Ready)break;yield return null;}
             Assert(controller!=null&&controller.Ready,"Full campaign controller became ready");
             Assert(controller.Campaign!=null&&!controller.Shop.UnlimitedGold,"Default formation mode uses finite v0.7 economy");
+            if (BackgroundMusicRequested)
+            {
+                yield return VerifyBackgroundMusic();
+                yield break;
+            }
             if (BossOpeningsRequested)
             {
                 yield return VerifyBossOpenings();
