@@ -49,15 +49,11 @@ namespace YesterdayConvoy
                 case "B22": Set(600,48,1.4f); break; case "M13": Set(attack:120); break;
                 case "M16": Set(660,100); break; case "M27": Set(900); break;
                 case "M38": Set(700,80); break; case "B03": Set(attack:115); break;
-                case "M18": Set(1200); break; case "M24": Set(1020); break;
-                case "M42": Set(880); break; case "M31": Set(900); break;
-                case "M34": Set(1000); break; case "B09": Set(900); break;
-                case "B14": Set(1080); break; case "B23": Set(920,185); break;
-                case "B04": Set(attack:320); break; case "WIS": Set(1200,500); break;
+                case "WIS": Set(1200,500); break;
                 case "B08": Set(attack:480); break; case "B12": Set(attack:550); break;
                 case "B21": Set(attack:530); break;
             }
-            float hpBoost = raw.Cost switch { 1 => 1.75f, 2 => 1.85f, 3 => 1.95f, 4 => 2.15f, _ => 2.20f };
+            float hpBoost = raw.Cost switch { 1 => 1.75f, 2 => 1.85f, 3 => 2.05f, 4 => 2.15f, _ => 2.20f };
             unit.Health = Towards(unit.Health, Mathf.Round(unit.Health * hpBoost));
             cache.Add(raw.Id,unit); return unit;
         }
@@ -72,7 +68,7 @@ namespace YesterdayConvoy
                 return Towards(original, hpTarget);
             }
             if (star < 3 || cost > 3) return original;
-            float target = cost == 1 ? star == 4 ? 6.5f : 3.6f : cost == 2 ? 3.5f : 3.35f;
+            float target = cost == 1 ? star == 4 ? 6.5f : 3.6f : cost == 2 ? 3.5f : 3.45f;
             return Towards(original,target);
         }
         internal static float GuardHealth(string node)
@@ -118,9 +114,9 @@ namespace YesterdayConvoy
             Record("H13","破冰重锤","金","M13","技力3→2；技能450%，消耗冻结时850%，只有寒冷或霜痕时600%。三个倍率互斥。"),
             Record("H16","定点歼灭","金","M16","普攻改为单目标120%，技能五段110%。持续攻击同一目标每次+6%伤害，至多30%；换目标或停攻2秒清空。"),
             Record("H27","盾锋反攻","金","M27","自身原生护盾存在时攻速+25%；其承受敌方伤害的25%存入下一次盾击，至多自身10%最大生命，死亡清空。"),
-            Record("H31","高压喷焰","金","M31","技力20→18，六段各130%法伤；目标上限5→3。保留原动作、灼燃和死亡爆破。"),
-            Record("H42","攻坚装药","金","M42","初始技力8→10；技能对护盾增伤25%→60%，对最终护甲≥35的目标再乘1.18。控制和目标数不变。"),
-            Record("HB23","赎罪终章","金","B23","技能八段80%，每次施放各段+6个百分点，最多8层；每第三次无第二目标时，追加主技能实际生命伤害25%的单体尾击。")
+            Record("H31","高压喷焰","金","M31","技力20→18，六段各135%法伤；目标上限5→3。保留原动作、灼燃和死亡爆破。"),
+            Record("H42","攻坚装药","金","M42","初始技力10→12；技能对护盾增伤25%→60%，对最终护甲≥35的目标再乘1.18。控制和目标数不变。"),
+            Record("HB23","赎罪终章","金","B23","技能八段92%，每次施放各段+6个百分点，最多8层；每第三次无第二目标时，追加主技能实际生命伤害25%的单体尾击。")
         };
         static FormationCampaignRules.DataRecord Record(string id,string name,string tier,string unit,string effect) =>
             new FormationCampaignRules.DataRecord {Id=id,Name=name,Kind="专属",Tier=tier,Planes=new[]{1,2},
@@ -136,9 +132,9 @@ namespace YesterdayConvoy
                 "H13"=>"凿冰人：技力2，破冰850%、寒冷600%。",
                 "H16"=>"狙击手：改为单体射击，持续集火增伤。",
                 "H27"=>"践行者：自身盾吸伤蓄力，下次盾击反攻。",
-                "H31"=>"火焰兵：六段130%、技力18，目标上限降至3。",
-                "H42"=>"掷能者：初始技力10，破盾/重甲技能增伤。",
-                "HB23"=>"酒神：八段斩击，每第三次追加第二轮或尾击。",
+                "H31"=>"火焰兵：六段135%、技力18，目标上限降至3。",
+                "H42"=>"掷能者：初始技力12，破盾/重甲技能增伤。",
+                "HB23"=>"安纳斯塔西奥：八段斩击，每第三次追加第二轮或尾击。",
                 _=>null
             };
             if(skill==null)return record.Effect;

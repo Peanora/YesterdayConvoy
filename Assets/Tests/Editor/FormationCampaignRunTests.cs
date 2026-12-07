@@ -63,7 +63,7 @@ namespace YesterdayConvoy.Tests
                 Assert.That(run.ChoiceTitle, Does.Contain("战略预案"));
                 Assert.That(shop.Bench.Select(piece => piece.Id), Is.EqualTo(ids));
                 Assert.That(shop.Bench.All(piece => piece.Star == 1 && !session.Seats.InLineup(piece.Instance)), Is.True);
-                Assert.That(shop.Gold, Is.EqualTo(4));
+                Assert.That(shop.Gold, Is.EqualTo(8));
                 Assert.That(shop.Level, Is.EqualTo(3));
                 Assert.That(shop.RewardReservations, Is.Empty);
                 Assert.That(run.PendingBalls, Is.Empty);
@@ -104,7 +104,7 @@ namespace YesterdayConvoy.Tests
             var shop = Shop(39); var run = new FormationCampaignRun(shop,39);
             ResolveChoices(run);
             Assert.That(run.SettleBattle(true,1,3,0,false),Is.Not.Null);
-            Assert.That(run.PendingBalls.Count(ball=>ball.Component==null),Is.EqualTo(1));
+            Assert.That(run.PendingBalls.Count(ball=>ball.Component==null),Is.EqualTo(2));
             run.OpenBall("白");
             Assert.That(run.OpenedBalls,Is.Empty);
             var drops = run.PendingBalls.Select(ball=>ball.Id).ToArray();
@@ -137,7 +137,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(run.BeginBall(drop.Id),Is.Null);
             CollectDrops(run);
             Assert.That(run.BallRewards.Count,Is.EqualTo(drops.Length));
-            Assert.That(run.BallRewards.Count(reward=>reward.Color.Length>0),Is.EqualTo(2));
+            Assert.That(run.BallRewards.Count(reward=>reward.Color.Length>0),Is.EqualTo(3));
             while(run.PendingRewardChoices>0) Assert.That(run.ChooseReward(0).Success,Is.True);
             Assert.That(run.Inventory.Sum(item=>item.Key.Length==1?1:item.Key.Length==2?2:0),Is.GreaterThanOrEqualTo(1));
         }
@@ -160,8 +160,8 @@ namespace YesterdayConvoy.Tests
             Assert.That(run.CompleteBall(drop.Id), Is.Not.Null);
         }
 
-        [TestCase(true, 5)]
-        [TestCase(false, 3)]
+        [TestCase(true, 6)]
+        [TestCase(false, 4)]
         public void OpeningRewardBattleGrantsVictoryHopeOnlyOnAWin(bool won, int expected)
         {
             var shop = Shop();
@@ -287,20 +287,20 @@ namespace YesterdayConvoy.Tests
                 int originalLoot=run.BallRewards.Where(reward=>reward.Color.Length>0).Sum(BallValue);
                 int firstLoot=run.BallRewards.Where(reward=>reward.Color.Length>0&&reward.Node=="1-1").Sum(BallValue);
                 int preplanDrop=run.PreplanId=="P08"?1:0;
-                int firstFloor=preplanDrop+Math.Max(0,1-initial-firstLoot-preplanDrop);
+                int firstFloor=preplanDrop+Math.Max(0,2-initial-firstLoot-preplanDrop);
                 string trace = "seed "+seed+" plan "+run.PreplanId+" initial "+initial+" firstLoot "+firstLoot+
                     " first: "+string.Join(" | ",run.BallRewards.Where(reward=>reward.Node=="1-1").Select(reward=>reward.Color+"/"+string.Join(",",reward.Items)+"/"+reward.Choice));
                 Assert.That(drops.Count(drop=>drop.Component!=null&&Value(drop.Component)>0&&drop.Node=="1-1"),Is.EqualTo(firstFloor),trace);
                 Assert.That(drops.Count(drop=>drop.Component!=null&&Value(drop.Component)>0&&drop.Node=="1-2"),
-                    Is.EqualTo(Math.Max(0,2-initial-originalLoot-firstFloor)));
+                    Is.EqualTo(Math.Max(0,3-initial-originalLoot-firstFloor)));
             }
             Assert.That(foundSeparateDrop,Is.True);
         }
         [Test]
         public void FormationEconomyKeepsLegacySeparateAndUsesFullExperienceCurve()
         {
-            var shop=Shop();Assert.That(shop.NextLevelXP,Is.EqualTo(6));shop.AddExperience(128);Assert.That(shop.Level,Is.EqualTo(8));Assert.That(shop.XP,Is.Zero);
-            shop.AddExperience(80);Assert.That(shop.Level,Is.EqualTo(9));shop.AddExperience(100);Assert.That(shop.Level,Is.EqualTo(10));
+            var shop=Shop();Assert.That(shop.NextLevelXP,Is.EqualTo(6));shop.AddExperience(112);Assert.That(shop.Level,Is.EqualTo(8));Assert.That(shop.XP,Is.Zero);
+            shop.AddExperience(68);Assert.That(shop.Level,Is.EqualTo(9));shop.AddExperience(92);Assert.That(shop.Level,Is.EqualTo(10));
             var legacy=new ShopTrialModel(shop.Roles,17);legacy.EnableJourneyEconomy();legacy.Preset(Array.Empty<ShopTrialModel.Piece>(),Array.Empty<string>(),3,0,8);
             Assert.That(legacy.FormationEconomy,Is.False);Assert.That(legacy.NextLevelXP,Is.EqualTo(CampaignJourneyEconomy.RequiredXP(3)));
         }

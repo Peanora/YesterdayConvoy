@@ -77,7 +77,7 @@ namespace YesterdayConvoy.Tests
         public void TalulahThreeStarOnlyFiveFeeUsesFinalRules(int fee,bool final)
         {
             var model=Fixture(out _,new[]{"TAL"},3,fee);Assert.That(model.StartBattle(),Is.True);var unit=model.Units.Single();
-            Assert.That(unit.Attack,Is.EqualTo((fee==5?560:fee==4?310:190)*(final?10:3.24f)).Within(.01));
+            Assert.That(unit.Attack,Is.EqualTo((fee==5?560:fee==4?300:220)*(final?10:3.24f)).Within(.01));
             Assert.That((bool)Call(model,"ControlImmune",unit),Is.EqualTo(final));
             if(final)Assert.That(unit.MaxHealth,Is.EqualTo(2800*18));
         }

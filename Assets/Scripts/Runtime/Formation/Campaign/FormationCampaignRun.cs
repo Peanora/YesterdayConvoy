@@ -127,6 +127,7 @@ namespace YesterdayConvoy
             internal int Threshold { get; }
             internal int Level { get; }
             internal int Gold { get; }
+            internal int Experience { get; }
             internal int Refreshes { get; }
             internal bool Talulah { get; }
             internal string TalulahCardId { get; }
@@ -138,13 +139,14 @@ namespace YesterdayConvoy
             internal IReadOnlyList<int> ItemInstances { get; }
             internal string Summary { get; }
 
-            internal ReunionHopeMilestoneGrant(int threshold, int level, int gold, int refreshes,
+            internal ReunionHopeMilestoneGrant(int threshold, int level, int gold, int experience, int refreshes,
                 bool talulah, string talulahCardId, int talulahCost, bool componentChoice,
                 string[] ballColors, int[] dropIds, string[] itemKeys, int[] itemInstances, string summary)
             {
                 Threshold = threshold;
                 Level = level;
                 Gold = gold;
+                Experience = experience;
                 Refreshes = refreshes;
                 Talulah = talulah;
                 TalulahCardId = talulahCardId;
@@ -220,7 +222,7 @@ namespace YesterdayConvoy
         string openingComponent;
         int ballSequence;
         readonly HashSet<string> settled=new HashSet<string>();
-        static readonly int[] HopeMilestones = { 10, 25, 45, 75, 110, 160, 220, 300 };
+        static readonly int[] HopeMilestones = { 10, 25, 45, 75, 110, 150, 200, 260 };
         readonly HashSet<int> hopeClaims=new HashSet<int>();
         readonly Queue<ReunionHopeFeedbackEvent> pendingReunionFeedback = new Queue<ReunionHopeFeedbackEvent>();
         readonly HashSet<int> suppliedPlanes=new HashSet<int>();
@@ -364,7 +366,7 @@ namespace YesterdayConvoy
         public IReadOnlyList<ChoiceOption> Choices => PendingTalulahChoiceFee switch
         {
             3 => talulahThreeCostChoices ??= CreateTalulahChoices(3, "焚城", "余烬之誓",
-                "攻击 +20% · 技能伤害 +25%\n所需技力 22 → 18 · 本局锁定3费"),
+                "攻击 +20% · 技能伤害 +25%\n所需技力 20 → 16 · 本局锁定3费"),
             4 => talulahFourCostChoices ??= CreateTalulahChoices(4, "火雨", "焚城之心",
                 "主技 3 段 → 4 段 · 本局锁定4费\n施法获得20%最大生命护盾，持续8秒"),
             _ => selections.TryPeek(out var selection) ? selection.Options : Array.Empty<ChoiceOption>()
@@ -558,7 +560,7 @@ namespace YesterdayConvoy
             switch(id)
             {
                 case "P01":shop.AddGold(6);break;
-                case "P04":shop.AddGold(12);break;
+                case "P04":shop.AddGold(16);break;
                 case "P06":shop.FreeRefreshes+=3;break;
                 case "P07":
                     RequestAdvanced("军械预付", 3, afterGrant: item => AchievementTracker?.RecordPrepaidGear(item));
@@ -669,7 +671,7 @@ namespace YesterdayConvoy
             int previousDropSequence = ballSequence;
             bool reward=CurrentNode.Kind=="奖励";
             bool finalNode = NodeIndex == FormationCampaignRules.Nodes.Length - 1;
-            int baseGold = key == "1-1" ? 2 : key == "1-2" ? 3 : key == "1-3" ? 4 : 5;
+            int baseGold = (key == "1-1" ? 4 : CurrentNode.Plane <= 2 ? 5 : 6) + (won && !reward ? 1 : 0);
             int debtPaid = Math.Min(Math.Min(3, baseGold), debt);
             debt -= debtPaid;
             var receipt=shop.SettleRound("formation-v07-"+key,won,baseGold-debtPaid,2,!reward,Training.StreakBonus);
@@ -692,10 +694,13 @@ namespace YesterdayConvoy
                 shop.AddExperience(bonusExperience);
             }
             int hopeClaimsBefore = hopeClaims.Count;
+            int hopeFeedbackBefore = pendingReunionFeedback.Count;
             int gainedHope = AwardReunionHope(won);
             int[] crossedMilestones = hopeClaims.Count > hopeClaimsBefore
                 ? HopeMilestones.Where(milestone => milestone <= Hope && milestone > Hope - gainedHope).ToArray()
                 : Array.Empty<int>();
+            if (pendingReunionFeedback.Count > hopeFeedbackBefore)
+                bonusExperience += pendingReunionFeedback.Last().Milestones.Sum(milestone => milestone.Experience);
             if(reward)RewardNode(key);
             if(EarnedEncounterBalls(progress))
             {foreach(string ball in EncounterBalls(CurrentEncounterTier))OpenBall(ball);if(PreplanId=="P14")OpenBall("蓝");}
@@ -757,7 +762,7 @@ namespace YesterdayConvoy
         int AwardReunionHope(bool won)
         {
             if (lockedReunionCount < 3) return 0;
-            int earned = lockedReunionCount >= 9 ? 30 : lockedReunionCount >= 7 ? 14 : lockedReunionCount >= 5 ? 7 : 3;
+            int earned = lockedReunionCount >= 9 ? 32 : lockedReunionCount >= 7 ? 16 : lockedReunionCount >= 5 ? 8 : 4;
             if (won) earned += 2;
             AddHope(earned);
             return earned;
@@ -931,7 +936,7 @@ namespace YesterdayConvoy
             {
                 int threshold = HopeMilestones[index];
                 if (Hope < threshold || !hopeClaims.Add(threshold)) continue;
-                int gold = 0, refreshes = 0;
+                int gold = 0, experience = 0, refreshes = 0;
                 bool talulah = false, componentChoice = false;
                 string talulahCardId = null;
                 int talulahCost = 0;
@@ -968,54 +973,62 @@ namespace YesterdayConvoy
                         summary = "6 金币 · 2 免费刷新";
                         break;
                     case 25:
+                        gold = 4;
+                        shop.AddGold(gold);
                         GrantTalulah();
-                        summary = $"{talulahCost}费 1★ 塔露拉";
+                        summary = $"4 金币 · {talulahCost}费 1★ 塔露拉";
                         break;
                     case 45:
-                        GrantBall("蓝"); gold = 8;
+                        GrantBall("蓝"); gold = 10;
                         shop.AddGold(gold);
-                        summary = "蓝球 ×1 · 8 金币";
+                        summary = "蓝球 ×1 · 10 金币";
                         break;
                     case 75:
+                        experience = 12;
+                        shop.AddExperience(experience);
                         componentChoice = true;
                         RequestComponents("75希望 · 基础装备自选", 6);
                         GrantTalulah();
-                        summary = $"基础装备自选 · {talulahCost}费 1★ 塔露拉";
+                        summary = $"12 经验 · 基础装备自选 · {talulahCost}费 1★ 塔露拉";
                         break;
                     case 110:
-                        GrantBall("金"); GrantItem("徽章:整合");
-                        summary = "金球 ×1 · 整合徽章";
-                        break;
-                    case 160:
-                        GrantTalulah(); GrantItem("复制器");
-                        summary = $"{talulahCost}费 1★ 塔露拉 · 完美复制器";
-                        break;
-                    case 220:
-                        GrantBall("金"); GrantBall("金"); gold = 18;
+                        gold = 10;
                         shop.AddGold(gold);
-                        summary = "金球 ×2 · 18 金币";
+                        GrantBall("金"); GrantItem("徽章:整合");
+                        summary = "10 金币 · 金球 ×1 · 整合徽章";
                         break;
-                    case 300:
-                        GrantItem("复制器"); GrantItem("复制器"); gold = 40;
+                    case 150:
+                        gold = 10; experience = 12;
+                        shop.AddGold(gold); shop.AddExperience(experience);
+                        GrantTalulah(); GrantItem("复制器");
+                        summary = $"10 金币 · 12 经验 · {talulahCost}费 1★ 塔露拉 · 完美复制器";
+                        break;
+                    case 200:
+                        GrantBall("金"); GrantBall("金"); gold = 16;
+                        shop.AddGold(gold);
+                        summary = "金球 ×2 · 16 金币";
+                        break;
+                    case 260:
+                        GrantItem("复制器"); GrantItem("复制器"); gold = 32;
                         shop.AddGold(gold); GrantBall("彩");
-                        summary = "完美复制器 ×2 · 40 金币 · 彩球";
+                        summary = "完美复制器 ×2 · 32 金币 · 彩球";
                         break;
                 }
-                grants.Add(new ReunionHopeMilestoneGrant(threshold, index + 1, gold, refreshes,
+                grants.Add(new ReunionHopeMilestoneGrant(threshold, index + 1, gold, experience, refreshes,
                     talulah, talulahCardId, talulahCost, componentChoice,
                     balls.ToArray(), dropIds.ToArray(), itemKeys.ToArray(), itemInstances.ToArray(), summary));
             }
             pendingReunionFeedback.Enqueue(new ReunionHopeFeedbackEvent(before, Hope, grants.ToArray()));
         }
-        static int OpeningRewardBallCount(string id) => id switch { "1-1" => 1, "1-2" => 2, _ => 0 };
+        static int OpeningRewardBallCount(string id) => id switch { "1-1" => 2, "1-2" => 3, _ => 0 };
 
         void RewardNode(string id)
         {
-            int[] counts={OpeningRewardBallCount("1-1"),OpeningRewardBallCount("1-2"),4,5,6};string[] ids={"1-1","1-2","1-8","2-6","3-6"};int[][] odds={new[]{80,20,0,0},new[]{70,28,2,0},new[]{50,40,10,0},new[]{35,48,15,2},new[]{25,47,25,3}};
+            int[] counts={OpeningRewardBallCount("1-1"),OpeningRewardBallCount("1-2"),5,6,8};string[] ids={"1-1","1-2","1-8","2-6","3-6"};int[][] odds={new[]{70,28,2,0},new[]{55,40,5,0},new[]{40,46,13,1},new[]{30,48,19,3},new[]{20,46,29,5}};
             int index=Array.IndexOf(ids,id);if(index<0)return;
             for(int i=0;i<counts[index];i++){int roll=random.Next(100),sum=0;for(int k=0;k<4;k++){sum+=odds[index][k];if(roll<sum){OpenBall(new[]{"白","蓝","金","彩"}[k]);break;}}}
             if(PreplanId=="P08"&&new[]{"1-1","2-6","3-6"}.Contains(id)) DropRewardComponent(id);
-            int floor = id == "1-1" ? 1 : id == "1-2" ? 2 : 0;
+            int floor = id == "1-1" ? 2 : id == "1-2" ? 3 : 0;
             int committed = equipmentGranted + pendingBalls.Sum(drop=>drop.Payout.EquipmentValue) +
                 rewardSelections.Sum(selection=>selection.Options.Min(option=>EquipmentWeight(option.Id)));
             for (int missing = floor-committed; missing>0; missing--) DropRewardComponent(id);
@@ -1083,30 +1096,31 @@ namespace YesterdayConvoy
             int roll = random.Next(100);
             if(color=="白")
             {
-                if (roll < (early ? 45 : 55)) payout.Gold = 2;
-                else if (roll < (early ? 70 : 75)) { payout.Gold = 1; payout.Refreshes = 1; }
-                else if (roll < (early ? 85 : 87))
+                if (roll < (early ? 40 : 50)) payout.Gold = 3;
+                else if (roll < (early ? 60 : 75)) { payout.Gold = 2; payout.Refreshes = 1; }
+                else if (roll < (early ? 80 : 87))
                 {
-                    for(int pick=0;pick<2;pick++) RollBallRecruit(payout,1,1);
+                    payout.Gold = 1;
+                    for(int pick=0;pick<3;pick++) RollBallRecruit(payout,1,1);
                 }
-                else if (roll < 90) { RollBallRecruit(payout,1,2); }
+                else if (roll < 90) { payout.Gold = 1; RollBallRecruit(payout,1,2); }
                 else payout.items.Add(RandomComponent());
             }
             else if(color=="蓝")
             {
-                if (roll < (early ? 48 : 55)) payout.items.Add(RandomComponent());
-                else if (roll < (early ? 62 : 70)) { payout.items.Add(RandomComponent()); payout.Gold = 1; }
-                else if (roll < (early ? 80 : 88)) payout.Gold = 4;
-                else if (roll < (early ? 94 : 96))
+                if (roll < (early ? 45 : 53)) payout.items.Add(RandomComponent());
+                else if (roll < (early ? 60 : 68)) { payout.items.Add(RandomComponent()); payout.Gold = 2; }
+                else if (roll < (early ? 75 : 88)) payout.Gold = 6;
+                else if (roll < (early ? 90 : 96))
                 {
-                    RollBallRecruit(payout,2,1); RollBallRecruit(payout,3,1);
+                    RollBallRecruit(payout,2,1); RollBallRecruit(payout,2,1); RollBallRecruit(payout,3,1);
                 }
-                else { RollBallRecruit(payout,2,2); }
+                else { RollBallRecruit(payout,2,2); RollBallRecruit(payout,2,1); }
             }
             else if(color=="金")
-            {if(roll<35){payout.items.Add(RandomComponent());payout.items.Add(RandomComponent());}else if(roll<65)payout.items.Add(RandomAdvanced());else if(roll<85){payout.Gold=8;payout.Refreshes=1;}else if(roll<93){payout.Choice="component";payout.Gold=4;}else if(roll<98)payout.items.Add(random.Next(2)==0?"赤宝石":"蓝宝石");else{payout.Choice="badge";payout.Gold=4;}}
+            {if(roll<35){payout.items.Add(RandomComponent());payout.items.Add(RandomComponent());}else if(roll<65)payout.items.Add(RandomAdvanced());else if(roll<85){payout.Gold=12;payout.Refreshes=2;}else if(roll<93){payout.Choice="component";payout.Gold=6;}else if(roll<98)payout.items.Add(random.Next(2)==0?"赤宝石":"蓝宝石");else{payout.Choice="badge";payout.Gold=6;}}
             else if(color=="彩")
-            {if(roll<35){payout.Choice="advanced";payout.items.Add(RandomComponent());}else if(roll<60){payout.items.Add(random.Next(2)==0?"赤宝石":"蓝宝石");payout.Gold=8;}else if(roll<70){payout.items.Add("复制器");payout.Gold=10;}else if(roll<90){payout.items.Add(RandomAdvanced());payout.items.Add(RandomAdvanced());}else{payout.Choice="badge";payout.Gold=6;}}
+            {if(roll<35){payout.Choice="advanced";payout.items.Add(RandomComponent());payout.items.Add(RandomComponent());}else if(roll<60){payout.items.Add(random.Next(2)==0?"赤宝石":"蓝宝石");payout.Gold=10;}else if(roll<70){payout.items.Add("复制器");payout.Gold=15;}else if(roll<90){payout.items.Add(RandomAdvanced());payout.items.Add(RandomAdvanced());}else{payout.Choice="badge";payout.Gold=10;}}
             if (payout.Choice == "badge")
             {
                 payout.BadgeOptions = Shuffle(BadgeTraits).Where(trait=>badgeCounts.GetValueOrDefault(trait)<2).Take(3).ToArray();

@@ -228,22 +228,22 @@ namespace YesterdayConvoy.Tests
         }
 
         [Test]
-        public void EarlyEconomyAndRewardOrbsAreTightened()
+        public void EarlyEconomyAndRewardOrbsFollowCurrencyWarsPacing()
         {
             var session = new FormationShopSession(17, fullCampaign: true);
             var run = session.Run;
             CompleteOpeningDelivery(session);
             while (run.HasBlockingChoice) run.Choose(0);
-            Assert.That(session.Shop.Gold, Is.InRange(4, 16)); // 4 base + at most 12 from P04
+            Assert.That(session.Shop.Gold, Is.InRange(8, 24)); // 8 base + at most 16 from P04
 
             var first = run.SettleBattle(true, 1, 3, 0, false);
-            Assert.That(first.Base, Is.EqualTo(2));
-            Assert.That(run.PendingBalls.Count(drop => drop.Component == null), Is.EqualTo(1));
+            Assert.That(first.Base, Is.EqualTo(4));
+            Assert.That(run.PendingBalls.Count(drop => drop.Component == null), Is.EqualTo(2));
 
             run.AdvanceNode();
             var second = run.SettleBattle(true, 1, 4, 0, false);
-            Assert.That(second.Base, Is.EqualTo(3));
-            Assert.That(run.PendingBalls.Count(drop => drop.Node == "1-2" && drop.Component == null), Is.EqualTo(2));
+            Assert.That(second.Base, Is.EqualTo(5));
+            Assert.That(run.PendingBalls.Count(drop => drop.Node == "1-2" && drop.Component == null), Is.EqualTo(3));
         }
     }
 }

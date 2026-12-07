@@ -24,7 +24,7 @@ namespace YesterdayConvoy
         static readonly Color ReunionGoldHot = new Color32(255, 244, 198, 255);
         static readonly Color ReunionGoldCore = new Color32(246, 202, 106, 255);
 
-        enum ReunionRewardTokenKind { Coin, Refresh, Talulah, Orb, Item, Choice }
+        enum ReunionRewardTokenKind { Coin, Experience, Refresh, Talulah, Orb, Item, Choice }
 
         sealed class ReunionFeedbackStep
         {
@@ -165,7 +165,7 @@ namespace YesterdayConvoy
             !formationMenuOpen && !FormationDecisionVisible && !FormationDecisionClosing &&
             Campaign.SupplyPicksRemaining == 0;
 
-        static int ReunionHopePerRoundForTier(int tier) => tier >= 9 ? 30 : tier >= 7 ? 14 : tier >= 5 ? 7 : tier >= 3 ? 3 : 0;
+        static int ReunionHopePerRoundForTier(int tier) => tier >= 9 ? 32 : tier >= 7 ? 16 : tier >= 5 ? 8 : tier >= 3 ? 4 : 0;
 
         void ResetReunionFeedbackState()
         {
@@ -444,6 +444,24 @@ namespace YesterdayConvoy
                 }
             }
 
+            if (milestone.Experience > 0)
+            {
+                var expRect = FormationExperienceRect;
+                reunionRewardFlights.Add(new ReunionRewardFlight
+                {
+                    Kind = ReunionRewardTokenKind.Experience,
+                    Origin = origin,
+                    Target = expRect.center,
+                    HighlightRect = expRect,
+                    HasTargetRect = true,
+                    Delay = tokenIndex * stagger,
+                    Fan = -1.4f,
+                    Label = $"经验 +{milestone.Experience}",
+                    Accent = FormationHudChrome.TechCyan
+                });
+                tokenIndex++;
+            }
+
             if (milestone.Refreshes > 0)
             {
                 var targetRect = MarketVisible ? FormationRefreshRect : FormationCoinRect;
@@ -560,7 +578,7 @@ namespace YesterdayConvoy
                 {
                     Origin = origin,
                     Text = flight.Label,
-                    Color = flight.Kind == ReunionRewardTokenKind.Refresh ? (Color)FormationHudChrome.TechCyan : ReunionGoldHot,
+                    Color = flight.Kind is ReunionRewardTokenKind.Refresh or ReunionRewardTokenKind.Experience ? (Color)FormationHudChrome.TechCyan : ReunionGoldHot,
                     Duration = 0.92f
                 });
                 PlayFormationUiSound(flight.Kind == ReunionRewardTokenKind.Coin
@@ -1110,6 +1128,15 @@ namespace YesterdayConvoy
                     FormationHudChrome.DrawTinted(rect, reunionTokenPlate, Color.white);
                     DrawSupplyItem(new Rect(rect.x + 4f, rect.y + 4f, rect.width - 8f, rect.height - 8f), flight.Key);
                     ApprovedUi.Border(rect, flight.Accent, 1.5f);
+                    break;
+                }
+                case ReunionRewardTokenKind.Experience:
+                {
+                    float w = 54f * scale, h = 30f * scale;
+                    var rect = new Rect(pos.x - w * 0.5f, pos.y - h * 0.5f, w, h);
+                    FormationHudChrome.DrawTinted(rect, reunionTokenPlate, new Color(0.42f, 0.90f, 0.78f, 1f));
+                    ApprovedUi.Border(rect, FormationHudChrome.TechCyan, 1.5f);
+                    EconomyLabel(rect, "作战经验", 10, FormationHudChrome.IvoryText, true, TextAnchor.MiddleCenter);
                     break;
                 }
                 case ReunionRewardTokenKind.Refresh:

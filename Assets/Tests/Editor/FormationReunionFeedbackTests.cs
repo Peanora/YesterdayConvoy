@@ -42,9 +42,10 @@ namespace YesterdayConvoy.Tests
             Assert.That(Prop<int>(firstMilestones[0], "Refreshes"), Is.EqualTo(2));
             Assert.That(Prop<int>(firstMilestones[1], "Threshold"), Is.EqualTo(25));
             Assert.That(Prop<int>(firstMilestones[1], "Level"), Is.EqualTo(2));
+            Assert.That(Prop<int>(firstMilestones[1], "Gold"), Is.EqualTo(4));
             Assert.That(Prop<bool>(firstMilestones[1], "Talulah"), Is.True);
 
-            // 32 -> 110 crosses 45 (blue orb + 8 gold), 75 (choice + Talulah), 110 (gold orb + Reunion badge) + stage 新生.
+            // 32 -> 110 crosses 45 (blue orb + 10 gold), 75 (12 XP + choice + Talulah), 110 (12 gold + gold orb + Reunion badge) + stage 新生.
             run.AddHope(78);
             var second = Call(run, "DequeueReunionFeedback");
             Assert.That(Prop<int>(second, "StageBefore"), Is.EqualTo(1));
@@ -53,17 +54,20 @@ namespace YesterdayConvoy.Tests
             Assert.That(secondMilestones.Select(m => Prop<int>(m, "Threshold")).ToArray(), Is.EqualTo(new[] { 45, 75, 110 }));
             Assert.That(((IEnumerable)Prop<object>(secondMilestones[0], "BallColors")).Cast<string>().ToArray(), Is.EqualTo(new[] { "蓝" }));
             Assert.That(((IEnumerable)Prop<object>(secondMilestones[0], "DropIds")).Cast<int>().Count(), Is.EqualTo(1));
+            Assert.That(Prop<int>(secondMilestones[1], "Experience"), Is.EqualTo(12));
             Assert.That(Prop<bool>(secondMilestones[1], "ComponentChoice"), Is.True);
             Assert.That(Prop<bool>(secondMilestones[1], "Talulah"), Is.True);
+            Assert.That(Prop<int>(secondMilestones[2], "Gold"), Is.EqualTo(10));
             Assert.That(((IEnumerable)Prop<object>(secondMilestones[2], "BallColors")).Cast<string>().ToArray(), Is.EqualTo(new[] { "金" }));
             Assert.That(((IEnumerable)Prop<object>(secondMilestones[2], "ItemKeys")).Cast<string>().ToArray(), Is.EqualTo(new[] { "徽章:整合" }));
 
-            // 110 -> 300 crosses 160, 220, 300.
-            run.AddHope(190);
+            // 110 -> 260 crosses 150, 200, 260.
+            run.AddHope(150);
             var third = Call(run, "DequeueReunionFeedback");
             var thirdMilestones = ((IEnumerable)Prop<object>(third, "Milestones")).Cast<object>().ToArray();
-            Assert.That(thirdMilestones.Select(m => Prop<int>(m, "Threshold")).ToArray(), Is.EqualTo(new[] { 160, 220, 300 }));
-            Assert.That(Prop<int>(thirdMilestones[2], "Gold"), Is.EqualTo(40));
+            Assert.That(thirdMilestones.Select(m => Prop<int>(m, "Threshold")).ToArray(), Is.EqualTo(new[] { 150, 200, 260 }));
+            Assert.That(Prop<int>(thirdMilestones[0], "Experience"), Is.EqualTo(12));
+            Assert.That(Prop<int>(thirdMilestones[2], "Gold"), Is.EqualTo(32));
             Assert.That(((IEnumerable)Prop<object>(thirdMilestones[2], "BallColors")).Cast<string>().ToArray(), Is.EqualTo(new[] { "彩" }));
             Assert.That(((IEnumerable)Prop<object>(thirdMilestones[2], "ItemKeys")).Cast<string>().ToArray(), Is.EqualTo(new[] { "复制器", "复制器" }));
             Assert.That(Prop<bool>(run, "HasPendingReunionFeedback"), Is.False);

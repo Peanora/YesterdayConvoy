@@ -240,9 +240,9 @@ namespace YesterdayConvoy
             s.BaseSP=HeroRequired(u,p.RequiredSP);
             if(p.Id=="TAL")
             {
-                int c=Campaign.TalulahCost;s.BaseAttack=(c==5?560:c==4?310:190)*attackMultiplier;s.BaseSP=c==5?28:c==4?24:22;
-                s.BaseArmor=(c==5?26:c==4?18:12)+armor+(FiveStar(u)?50:new[]{0,4,10,18}[star]);s.BaseMR=(c==5?40:c==4?30:25)+mr+(FiveStar(u)?30:new[]{0,5,10,15}[star]);
-                if(Campaign.TalulahEnhanced&&c==3){s.AttackPct+=.2f;s.BaseSP=18;}
+                int c=Campaign.TalulahCost;s.BaseAttack=(c==5?560:c==4?300:220)*attackMultiplier;s.BaseSP=c==5?28:c==4?24:20;
+                s.BaseArmor=(c==5?26:c==4?18:15)+armor+(FiveStar(u)?50:new[]{0,4,10,18}[star]);s.BaseMR=(c==5?40:c==4?30:28)+mr+(FiveStar(u)?30:new[]{0,5,10,15}[star]);
+                if(Campaign.TalulahEnhanced&&c==3){s.AttackPct+=.2f;s.BaseSP=16;}
             }
             float auraAmount=FormationCampaignRules.BaseHealthAtStar(p,star+1,Campaign.TalulahCost)*3;
             bool patriotAura=Units.Any(ally=>ally.Enabled&&Spec(ally)?.Id=="M20"&&ally.Star==3);
@@ -258,7 +258,8 @@ namespace YesterdayConvoy
             int relay=Level("接棒");float per=relay>=6?.12f:relay>=4?.08f:.05f;aspeed+=s.HandoffStacks*per+Buff(a,"stage_as");
             if(Tagged(a,"海嗣")&&Level("海嗣")>=6&&seaBursts.Count>=4)aspeed+=.35f;
             a.Interval=s.BaseInterval<=0?0:s.BaseInterval/Mathf.Clamp(1+aspeed-(Buff(a,"cold")>0?.2f:0)-Buff(a,"nerve_slow"),0.1f,3);
-            a.Attack=s.BaseAttack*(1+s.AttackPct+Buff(a,"attack")+Buff(a,"can_attack")+Buff(a,"patriot_attack")+Stack(a,"stone")*.05f+Stack(a,"blooddebt")*.05f);
+            float shieldGuardAttack = Buff(a,"shieldguard_attack") > 0 && Units.Any(u=>Key(u)=="M18"&&u.Alive&&u.Shield>0) ? Buff(a,"shieldguard_attack") : 0;
+            a.Attack=s.BaseAttack*(1+s.AttackPct+Buff(a,"attack")+Buff(a,"can_attack")+Buff(a,"patriot_attack")+shieldGuardAttack+Stack(a,"stone")*.05f+Stack(a,"blooddebt")*.05f);
             a.Armor=s.BaseArmor+Stack(a,"fold");a.MagicResistance=Mathf.Min(80,s.BaseMR+Stack(a,"fold"));a.Range=s.BaseRange;
             float guardSlow = a is FormationFighter fighter ? GuardMovementSlow(fighter) : 0;
             a.MoveSpeed=s.BaseSpeed*(1+Buff(a,"move"))*(1-guardSlow);
@@ -290,8 +291,8 @@ namespace YesterdayConvoy
             initialGuardHealth=Defenders.Where(d=>State(d).InitialGuard).Sum(d=>d.MaxHealth+GuardFutureHealth(d));
             foreach(var u in Units.Where(u=>u.Enabled))
             {
-                var s=State(u);u.PhaseStage=0;s.NativeLives=0;u.NativePhase=0;u.NativePhaseChangedAt=0;u.NativePhaseReturningUntil=0;s.LastTarget=-1;s.Action=0;u.SkillCharge=Hero(u,"H42")?FormationBalanceV09.Hero(8,10):s.Spec?.InitialSP??0;
-                if(Key(u)=="TAL")u.SkillCharge=Campaign.TalulahCost==5?16:Campaign.TalulahCost==4?12:8;
+                var s=State(u);u.PhaseStage=0;s.NativeLives=0;u.NativePhase=0;u.NativePhaseChangedAt=0;u.NativePhaseReturningUntil=0;s.LastTarget=-1;s.Action=0;u.SkillCharge=Hero(u,"H42")?FormationBalanceV09.Hero(10,12):s.Spec?.InitialSP??0;
+                if(Key(u)=="TAL")u.SkillCharge=Campaign.TalulahCost==5?16:Campaign.TalulahCost==4?12:10;
                 if(Key(u)=="WIS")u.SkillCharge=Campaign.WisadelSkill==1?0:Campaign.WisadelSkill==2?12:16;
                 u.SkillCharge = Mathf.Max(0, u.SkillCharge - DifficultyValue(FormationDifficultyTagId.SuppressedOpening));
                 if(Campaign.HasAugment("CS3"))GainSP(u,u.SkillRequired*.2f,true);
@@ -562,7 +563,7 @@ namespace YesterdayConvoy
                     if(eeCount>0&&a is FormationFighter eeOwner&&eeOwner.Health<eeOwner.MaxHealth)
                         CombatHeal(eeOwner,eeOwner,eeOwner.MaxHealth*.012f*eeCount*dt,false,false,showFeedback:false);
                     if(Key(a)=="M21")CombatHeal(a,(FormationFighter)a,a.MaxHealth*(Hero(a,"H21")?FormationBalanceV09.Hero(.02f,.01f):.02f)*dt,false,false,showFeedback:false);
-                    if(Key(a)=="M34"&&(Clock>=5||a.LastHitAt>=0||a.Health<a.MaxHealth)) { if(Stack(a,"awake")==0)AddStack(a,"awake",1,1);SelfLoss((FormationFighter)a,a.MaxHealth*.02f*dt); }
+                    if(Key(a)=="M34"&&(Clock>=5||a.LastHitAt>=0||a.Health<a.MaxHealth)) { if(Stack(a,"awake")==0)AddStack(a,"awake",1,1);SelfLoss((FormationFighter)a,a.MaxHealth*.012f*dt); }
                 }
                 else if(a is FormationDefender defender && UsesGuardTimeCharge(defender) &&
                     (defender.ArtId is not ("D30" or "D32") && !IsArchivedSignatureGuard(defender.ArtId) || !GuardSkillActive(defender)))

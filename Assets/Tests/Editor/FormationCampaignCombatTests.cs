@@ -561,7 +561,7 @@ namespace YesterdayConvoy.Tests
             for (int tick = 0; tick < 60 && centurion.HealingDone <= 0; tick++) Advance(model, .025f);
             var ordinary = model.Hits.Single(hit => hit.Heal && !hit.Skill && hit.FromId == centurion.Id);
             Assert.That(ordinary.ToId, Is.EqualTo(close.Id));
-            Assert.That(ordinary.Amount, Is.EqualTo(centurion.Attack * .5f + close.MaxHealth * .01f).Within(.01f));
+            Assert.That(ordinary.Amount, Is.EqualTo(centurion.Attack * .55f + close.MaxHealth * .015f).Within(.01f));
             Assert.That(model.Hits.Any(hit => !hit.Heal && hit.FromId == centurion.Id && hit.ToId == guard.Id), Is.True);
 
             close.Health = close.MaxHealth * .1f;
@@ -571,7 +571,8 @@ namespace YesterdayConvoy.Tests
                 Advance(model, .025f);
             var skillHeals = model.Hits.Where(hit => hit.Heal && hit.Skill && hit.FromId == centurion.Id).ToArray();
             Assert.That(skillHeals.Select(hit => hit.ToId), Is.EquivalentTo(new[] { close.Id, second.Id }));
-            Assert.That(skillHeals.Select(hit => hit.Amount), Is.All.EqualTo(centurion.Attack * 1.4f).Within(.01f));
+            Assert.That(skillHeals.Single(hit => hit.ToId == close.Id).Amount, Is.EqualTo(centurion.Attack * 1.7f + close.MaxHealth * .03f).Within(.01f));
+            Assert.That(skillHeals.Single(hit => hit.ToId == second.Id).Amount, Is.EqualTo(centurion.Attack * 1.7f + second.MaxHealth * .03f).Within(.01f));
             Assert.That(distant.Health, Is.EqualTo(farBefore));
         }
         [TestCase(true)]

@@ -284,7 +284,7 @@ namespace YesterdayConvoy.Tests
             snake.Position=new Vector2(13,3);medic.Position=new Vector2(12,3);
             snake.SkillCharge=snake.SkillRequired;Call(model,"CastCampaignSkill",snake,guard,false);
             for(int i=0;i<50;i++)model.Advance(.025f);
-            Assert.That(guard.MaxHealth-guard.Health,Is.GreaterThanOrEqualTo(snake.Attack*2.3f),"Center row integer target should take double trench.");
+            Assert.That(guard.MaxHealth-guard.Health,Is.GreaterThanOrEqualTo(snake.Attack*2.15f),"Center row integer target should take double trench.");
 
             float beforeCharge=medic.SkillCharge;
             snake.Health=snake.MaxHealth*.5f;

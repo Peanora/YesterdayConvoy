@@ -65,8 +65,9 @@ namespace YesterdayConvoy.Tests
             Assert.That(actions.Length, Is.GreaterThanOrEqualTo(3));
             Assert.That(actions[0].Rate, Is.EqualTo(2 * 1.20f).Within(.001));
             Assert.That(actions[0].EndAt - actions[0].At, Is.EqualTo(3 / (2 * 1.20f)).Within(.001));
+            double expectedGap = FormationCampaignRules.Find("B09").Interval / 1.20;
             foreach (var gap in actions.Skip(1).Zip(actions, (later, earlier) => later.At - earlier.At))
-                Assert.That(gap, Is.InRange(2.4 / 1.20 - .001, 2.4 / 1.20 + .026));
+                Assert.That(gap, Is.InRange(expectedGap - .001, expectedGap + .026));
         }
 
         [Test]

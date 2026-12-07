@@ -151,7 +151,7 @@ namespace YesterdayConvoy
         void SpawnDog(FormationFighter owner)
         {
             if(Summons.Count(d=>State(d).Passenger==owner.Id)>=2)return;
-            var dog=new FormationFighter{Id=nextSummon--,Name="卡德霍猎犬",ArtId="P14H",Enabled=true,Alive=true,Position=owner.Position,Spawn=owner.Position,Facing=Vector2.right,MaxHealth=owner.MaxHealth*.3f,Attack=owner.Attack*.65f,Armor=owner.Armor,MagicResistance=owner.MagicResistance,Interval=1.3f,MoveSpeed=1.2f,Range=.9f};
+            var dog=new FormationFighter{Id=nextSummon--,Name="卡德霍猎犬",ArtId="P14H",Enabled=true,Alive=true,Position=owner.Position,Spawn=owner.Position,Facing=Vector2.right,MaxHealth=owner.MaxHealth*.35f,Attack=owner.Attack*.75f,Armor=owner.Armor,MagicResistance=owner.MagicResistance,Interval=1.3f,MoveSpeed=1.2f,Range=.9f};
             dog.Health=dog.MaxHealth;var s=State(dog);s.ExpiresAt=Clock+10;s.Passenger=owner.Id;Summons.Add(dog);
         }
         void RelayReturned(FormationFighter source)
@@ -172,7 +172,7 @@ namespace YesterdayConvoy
             int nativeMax=Key(f)=="B13"?2:new[]{"M30","M14","M32","B24","M20","B08"}.Contains(Key(f))?1:0;
             if(s.NativeLives<nativeMax)
             {
-                s.NativeLives++;s.NativePending=true;s.NativeReturnAt=Clock+4;s.NativeReturnHealth=Key(f)=="M30"?.5:Key(f)=="M14"||Key(f)=="M32"?1:Key(f)=="B08"?.6:Key(f)=="B13"?.75:.7;
+                s.NativeLives++;s.NativePending=true;s.NativeReturnAt=Clock+4;s.NativeReturnHealth=Key(f)=="M30"?.5:Key(f)=="M14"||Key(f)=="M32"?.8:Key(f)=="B08"?.6:Key(f)=="B13"?.75:.7;
                 f.RespawnRemaining=4;f.NativePhaseChangedAt=Clock;f.NativePhaseReturningUntil=Clock+4;
                 f.PresentationAction="phase";f.PresentationStartedAt=Clock;f.PresentationDuration=4;return;
             }
@@ -188,7 +188,7 @@ namespace YesterdayConvoy
             if(Level("接棒")>=6&&s.HandoffStacks>=3&&!s.RelayQuickUsed){wait=Math.Min(wait,2);s.RelayQuickUsed=true;}
             f.RebornAt=Clock+wait;f.RespawnRemaining=(float)wait;s.BusyUntil=0;
             foreach(string key in new[]{"stun","freeze","silence","cold","heal_down","eblana_fire","wisadel"})s.Buffs.Remove(key);
-            if(Key(f)=="M31")foreach(var d in Nearby(f.Position,2,100))CombatDamage(f,d,f.Attack*3*Power(f),1,true,false);
+            if(Key(f)=="M31")foreach(var d in Nearby(f.Position,2,100))CombatDamage(f,d,f.Attack*3.2f*Power(f),1,true,false);
             if(finalDeaths.Add(f.Id))
             {
                 TriggerRescueMedic(f);

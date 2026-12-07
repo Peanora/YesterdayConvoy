@@ -52,6 +52,7 @@ namespace YesterdayConvoy
             if (!skill && landed && s.ActionHits == 1 && source.Alive && centurion)
                 HealCenturionOrdinary(source);
             if(Key(source)=="B25")CombatHeal(source,source,total*.15f,skill,false);
+            if(Key(source)=="M34"&&skill)CombatHeal(source,source,total*.15f,true,false);
             if(skill)
             {
                 int acCount = ItemCount(source, "AC");
@@ -77,7 +78,7 @@ namespace YesterdayConvoy
                 }
             }
             foreach(var recorder in Units.Where(u=>u.Enabled&&Key(u)=="B09"))
-            {var r=State(recorder);if(r.RecordOwner==source&&r.RecordUntil>Clock)r.RecordDamage=Mathf.Min(recorder.Attack*24,r.RecordDamage+total*.25f);}
+            {var r=State(recorder);if(r.RecordOwner==source&&r.RecordUntil>Clock)r.RecordDamage=Mathf.Min(recorder.Attack*32,r.RecordDamage+total*.30f);}
             if (skill && total > 0) AchievementBattleEvidence |= ActiveAchievementSkillEvidence(source);
             return total;
         }
@@ -134,7 +135,7 @@ namespace YesterdayConvoy
             if(target is FormationFighter && Units.Any(owner=>owner.Enabled&&owner.Alive&&Key(owner)=="B21"&&State(owner).BusyUntil>Clock&&Vector2.Distance(owner.Position,target.Position)<=3))reduction+=.1f;
             if (type != 2 && target is FormationDefender recoveringBoss && MakotoBossRecovering(recoveringBoss))
                 reduction += MakotoRecoveryReduction;
-            if(Buff(target,"shieldguard")>0&&Units.Any(u=>Key(u)=="M18"&&u.Alive&&u.Shield>0))reduction+=.15f;
+            if(Buff(target,"shieldguard")>0&&Units.Any(u=>Key(u)=="M18"&&u.Alive&&u.Shield>0))reduction+=Buff(target,"shieldguard");
             if(Tagged(target,"海嗣")&&Level("海嗣")>=2&&seaCells.Any(c=>(target.Position-c).sqrMagnitude<=.36f))reduction+=Level("海嗣")>=6?.2f:Level("海嗣")>=4?.15f:.1f;
             if(t.RidingCarrier!=0&&source is FormationDefender&&skill&&Campaign.HasAugment("CP4"))reduction+=.25f;
             float amount=baseDamage*(1+amp)*(1-Mathf.Min(.85f,reduction));
