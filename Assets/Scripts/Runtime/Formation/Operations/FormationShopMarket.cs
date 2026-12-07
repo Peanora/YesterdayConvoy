@@ -628,11 +628,17 @@ namespace YesterdayConvoy
                     GUI.enabled ? (Color)FormationPreparationPalette.PaperLight : new Color(0.72f, 0.75f, 0.80f, 0.65f));
                 FormationPrint.Image(new Rect(iconWell.x + 2, iconWell.y + 2, 21, 21), "ink-start");
             }
+            string ctaLabel = PvpModeActive
+                ? (pvpSession.LocalReady ? "取消就绪" : pvpSession.HasBlockingPvpChoice ? "先选强化" : "准备就绪 ›")
+                : (overflowBlocked ? "清空溢出" : RosterArtReady ? "开始进攻 ›" : "加载中…");
             EconomyLabel(new Rect(start.x + 37, start.y - 1, start.width - 42, start.height),
-                overflowBlocked ? "清空溢出" : RosterArtReady ? "开始进攻 ›" : "加载中…", 14,
+                ctaLabel, 14,
                 GUI.enabled ? FormationHudChrome.IvoryText : FormationHudChrome.MutedText, true, TextAnchor.MiddleCenter);
-            if (GUI.Button(start, new GUIContent(string.Empty, overflowBlocked ? "需先处理溢出角色" : "开始进攻"), GUIStyle.none))
-                StartFormationBattleOpening();
+            if (GUI.Button(start, new GUIContent(string.Empty, overflowBlocked ? "需先处理溢出角色" : ctaLabel), GUIStyle.none))
+            {
+                if (PvpModeActive) TogglePvpReady();
+                else StartFormationBattleOpening();
+            }
             GUI.enabled=enabled;
         }
         void DrawFormationDropTarget()

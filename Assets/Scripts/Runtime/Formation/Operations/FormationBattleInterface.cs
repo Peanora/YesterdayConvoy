@@ -77,6 +77,16 @@ namespace YesterdayConvoy
                 }
                 if(CombatViewActive)
                 {
+                    if (PvpModeActive)
+                    {
+                        DrawPvpCombatWorldLabels();
+                        GUI.enabled = enabled && !formationMenuOpen;
+                        DrawPvpCombatHudAndRanking();
+                        DrawPvpOverlays();
+                        GUI.enabled = enabled;
+                        DrawFormationMenuControls();
+                        return;
+                    }
                     if (FormationBattleOpeningActive)
                     {
                         if (FormationOpeningReachedDefenders) DrawWorldLabels();
@@ -111,7 +121,7 @@ namespace YesterdayConvoy
                 approvedShop.DrawShopFlows();
                 if (preparing && Campaign?.HasBlockingChoice != true && !FormationDecisionClosing)
                     DrawFormationMarket();
-                if(!FormationStrategyHistoryOpen)DrawFormationStrategyHistoryToggle();
+                if(!PvpModeActive&&!FormationStrategyHistoryOpen)DrawFormationStrategyHistoryToggle();
                 DrawTrialLineupGuideButton();
                 if(pointerHeld&&shopDragInstance>0&&Vector2.Distance(formationShopPointer,pointerStart)>6)DrawFormationSaleTargets();
                 if(Model.Phase==FormationPhase.Won||Model.Phase==FormationPhase.Lost)
@@ -141,6 +151,7 @@ namespace YesterdayConvoy
                 DrawFormationReunionFeedbackOverlay();
                 DrawFormationExitConfirmation();
                 GUI.enabled=enabled;
+                if (PvpModeActive) DrawPvpOverlays();
                 if (!formationExitOpen && !CampaignFinishedSummaryVisible) DrawFormationMenuControls();
                 DrawFormationAchievementToast();
                 if (StartupLoadingFadeAlpha > 0f) DrawFormationStartupLoading(StartupLoadingFadeAlpha);
@@ -156,6 +167,7 @@ namespace YesterdayConvoy
         }
         void DrawFormationHeader()
         {
+            if (PvpModeActive) { DrawPvpTopHeader(); return; }
             if (Campaign != null) { DrawFormationOperationsHeader(); return; }
             bool prep=Model.Phase==FormationPhase.Preparation;
             string phase=prep?"整备阶段":Model.Paused?"已暂停":Model.Phase==FormationPhase.Fighting?"战斗进行中":Model.Phase==FormationPhase.Exiting?"前往蓝门":"本关结束";

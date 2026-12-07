@@ -28,7 +28,7 @@ namespace YesterdayConvoy
         internal double NextAttackAt, ActionUntil, BuffUntil;
     }
 
-    public sealed class FormationFighter : FormationActor
+    public class FormationFighter : FormationActor
     {
         public int Slot, Instance, Star = 1, Deaths;
         public bool Enabled;

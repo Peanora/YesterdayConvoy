@@ -46,6 +46,10 @@ namespace YesterdayConvoy
 
         IEnumerable<string> RequiredFormationArtIds()
         {
+            if (PvpModeActive)
+            {
+                foreach (var id in RequiredPvpArtIds().Distinct()) yield return id;
+            }
             if(Model==null)yield break;
             foreach(var id in Model.Units.Where(u=>u.Enabled).Select(u=>u.ArtId).Concat(Model.Defenders.Select(FormationBodyArtId)).Distinct())yield return id;
             if(UsesSupernovaBossArt("D31"))
@@ -277,7 +281,8 @@ namespace YesterdayConvoy
                 ActorGrounding.Attach(body,ActorPresentationHeight(actor));
             }
             if(PresentFormationSuiBody(actor,body))return;
-            double now=Model.Clock,deathAge=now-actor.LastDeathAt;
+            double now = PvpCombatViewActive && pvpSession?.ActiveBattle != null ? pvpSession.ActiveBattle.Clock : Model.Clock;
+            double deathAge = now - actor.LastDeathAt;
             bool returning=actor is FormationFighter returningFighter&&returningFighter.NativePhaseReturningUntil>now;
             float deathDuration=defender?GuardDeathDuration(actor):
                 (formationMonsterArt.TryGetValue(actor.ArtId,out var deathSource)?deathSource.Duration("death"):.65f)/FormationVisualRate;
@@ -305,7 +310,7 @@ namespace YesterdayConvoy
             string key=!actor.Alive?"death":casting&&actor.ArtId=="B21"?"cast":actor.IsMoving?"walk":casting?"cast":acting?"attack":"idle";
             float actionRate=actor.PresentationDuration>0&&actor.PresentationRate>0?actor.PresentationRate:FormationVisualRate;
             double age=key=="death"?(motionNow-actor.LastDeathAt)*FormationVisualRate:key=="attack"||key=="cast"?(motionNow-visualStarted)*actionRate:
-                (Model.Phase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:motionNow*FormationVisualRate);
+                (!PvpCombatViewActive&&Model.Phase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:motionNow*FormationVisualRate);
             float sourceHeight,labelTop=0,actionScale=1;
             bool frozen = actor is FormationDefender frozenGuard
                 ? Model.SnowBossTransitionActive(frozenGuard)

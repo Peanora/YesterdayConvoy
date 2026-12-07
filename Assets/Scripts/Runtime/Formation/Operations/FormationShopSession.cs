@@ -89,11 +89,21 @@ namespace YesterdayConvoy
             return Current;
         }
 
+        internal static FormationShopSession StartPvpLocal(int seed, int startingGold, FormationBattleMaps.Board board)
+        {
+            var session = new FormationShopSession(seed, fullCampaign: true, practiceNode: null,
+                trial: null, bossTrial: FormationBossTrial.None, difficultyProgress: null, difficulty: 1,
+                pvpMode: true, pvpStartingGold: startingGold, pvpBoard: board);
+            Current = session;
+            return session;
+        }
+
         public FormationShopSession(int seed,bool fullCampaign=false) : this(seed,fullCampaign,null) {}
 
         FormationShopSession(int seed,bool fullCampaign,int? practiceNode,FormationSynergyTrial trial=null,
             FormationBossTrial bossTrial = FormationBossTrial.None,
-            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1)
+            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1,
+            bool pvpMode = false, int pvpStartingGold = 6, FormationBattleMaps.Board pvpBoard = FormationBattleMaps.Board.Canyon)
         {
             Seed = seed;
             Shop = new ShopTrialModel((fullCampaign?FormationCampaignRules.AllUnits.Select(role=>new ShopTrialModel.Role{Id=role.CardId,Name=role.Name,Cost=role.Cost}):FormationUnitCatalog.All.Where(role => role.ShopEligible).Select(role =>
@@ -102,24 +112,34 @@ namespace YesterdayConvoy
             {
                 Shop.EnableFormationEconomy(unlimited:practiceNode.HasValue);
                 var random=new System.Random(seed^0x317a9);
-                var starting = trial?.Roster ?? (practiceNode.HasValue
-                    ? FormationCampaignRules.AllUnits.Where(role => role.Cost == 1)
-                        .OrderBy(_ => random.Next()).Take(3).Select(role => role.CardId).ToArray()
-                    : Array.Empty<string>());
+                var starting = pvpMode
+                    ? DrawOpeningRoster(Shop, random)
+                    : trial?.Roster ?? (practiceNode.HasValue
+                        ? FormationCampaignRules.AllUnits.Where(role => role.Cost == 1)
+                            .OrderBy(_ => random.Next()).Take(3).Select(role => role.CardId).ToArray()
+                        : Array.Empty<string>());
                 var pieces = bossTrial != FormationBossTrial.None
                     ? BossTrialPieces()
                     : starting.Select(id => new ShopTrialModel.Piece { Id = id,
                         Star = trial?.IsRiftbeastTrial == true && id == FormationSynergyTrial.RiftbeastCardId ? 4 :
                             trial?.Trait.Id == "泥岩" && FormationCampaignRun.HasNativeTrait(id, "泥岩") ? 3 : 1 }).ToArray();
-                Shop.Preset(pieces, Array.Empty<string>(), level: trial?.Trait.Id == "泥岩" ? 9 : Math.Max(3, pieces.Length), xp: 0, gold: 8);
+                Shop.Preset(pieces, Array.Empty<string>(), level: pvpMode ? FormationPvpRules.DefaultStartingLevel : (trial?.Trait.Id == "泥岩" ? 9 : Math.Max(3, pieces.Length)),
+                    xp: 0, gold: pvpMode ? pvpStartingGold : 8);
                 if (trial?.IsRiftbeastTrial == true)
                 {
                     var riftbeast = Shop.Bench.Single(piece => piece.Id == FormationSynergyTrial.RiftbeastCardId);
                     instancePositions.Add(riftbeast.Instance, DefaultPosition(riftbeast.Id));
                 }
                 Run=new FormationCampaignRun(Shop,seed,practiceNode,trial,
-                    practiceNode.HasValue ? null : DrawOpeningRoster(Shop, random), bossTrial,
-                    difficultyProgress: difficultyProgress, difficulty: difficulty);
+                    pvpMode || practiceNode.HasValue ? null : DrawOpeningRoster(Shop, random), bossTrial,
+                    difficultyProgress: difficultyProgress, difficulty: difficulty, pvpMode: pvpMode);
+                if (pvpMode)
+                {
+                    Run.SetMapPracticeBoard(pvpBoard);
+                    string[] components = { "A", "B", "C", "D", "E", "F" };
+                    Run.AddItem(components[random.Next(components.Length)], countBudget: false);
+                    Run.AddItem(FormationCampaignRun.RemoverKey, countBudget: false);
+                }
                 if (Run.IsBossTrial) EquipBossTrialRoster();
                 Round=Run.NodeIndex+1;
             }
@@ -531,7 +551,7 @@ namespace YesterdayConvoy
             ApplyTo(model);return true;
         }
 
-        void Synchronize()
+        internal void Synchronize()
         {
             Seats.Synchronize(Shop.Bench, lineup, Shop.PopulationCap);
             var selected = Seats.Lineup(Shop.Bench).ToArray();

@@ -255,7 +255,9 @@ namespace YesterdayConvoy
         readonly FormationBattleMaps.Board[] campaignBoards;
         FormationBattleMaps.Board? practiceBoard;
         internal bool IsMapTrial => practiceBoard.HasValue;
-        public FormationBattleMaps.Board CurrentBoard => !IsPractice ? campaignBoards[CurrentNode.Plane - 1]
+        public FormationBattleMaps.Board CurrentBoard => IsPvpMode
+            ? (practiceBoard ?? FormationBattleMaps.Board.Canyon)
+            : !IsPractice ? campaignBoards[CurrentNode.Plane - 1]
             : practiceBoard ?? (GuardTrialArt != null || IsStandaloneBossTrial || SynergyTrial != null
                 ? FormationBattleMaps.Board.Canyon
                 : FormationBattleMaps.ForNode(CurrentNode.Id, CurrentNode.Plane));
@@ -278,6 +280,7 @@ namespace YesterdayConvoy
         };
         internal bool IsBossTrial => bossTrial != FormationBossTrial.None;
         internal bool IsDifficultyTrial => IsPractice && !IsMapTrial && !IsBossTrial && GuardTrialArt == null && SynergyTrial == null;
+        public bool IsPvpMode { get; private set; }
         internal string GuardTrialArt { get; set; }
         public FormationSynergyTrial SynergyTrial { get; }
         public string LastTrialProgress { get; private set; }
@@ -411,7 +414,7 @@ namespace YesterdayConvoy
 
         internal FormationCampaignRun(ShopTrialModel shop,int seed,int? practiceNode,FormationSynergyTrial trial=null,
             IReadOnlyList<string> openingStarters = null, FormationBossTrial bossTrial = FormationBossTrial.None,
-            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1)
+            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1, bool pvpMode = false)
         {
             this.shop=shop??throw new ArgumentNullException(nameof(shop));random=new Random(seed^0x51f09);
             reforgeRandom = new Random(seed ^ 0x5ca91);
@@ -419,9 +422,10 @@ namespace YesterdayConvoy
             Economy=new FormationEconomyV09(shop,seed);
             SynergyTrial=trial;
             this.bossTrial = bossTrial;
+            IsPvpMode = pvpMode;
             IsPractice=practiceNode.HasValue;
-            if (!IsPractice) campaignBoards = FormationBattleMaps.RollCampaignBoards(seed);
-            if (!IsPractice && !IsBossTrial && trial == null)
+            if (!IsPractice && !IsPvpMode) campaignBoards = FormationBattleMaps.RollCampaignBoards(seed);
+            if (!IsPractice && !IsBossTrial && !IsPvpMode && trial == null)
             {
                 if (difficultyProgress == null ? difficulty != 1 : !difficultyProgress.CanPlay(difficulty))
                     throw new ArgumentOutOfRangeException(nameof(difficulty));
@@ -454,7 +458,7 @@ namespace YesterdayConvoy
                 if (trial.Trait.Id == "萨卡兹") { SarkazPact = 2; SarkazBloodPact = true; }
                 return;
             }
-            if (IsBossTrial) return;
+            if (IsBossTrial || IsPvpMode) return;
             if (openingStarters != null)
             {
                 PrepareOpeningDelivery(openingStarters);

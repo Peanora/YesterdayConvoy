@@ -15,7 +15,7 @@ namespace YesterdayConvoy
         public FormationShopSession Session {get;private set;}
         public ShopTrialModel Shop=>Session?.Shop;
         public bool Ready {get;private set;}
-        public bool CombatViewActive=>Ready&&Model!=null&&(Model.Phase==FormationPhase.Fighting||Model.Phase==FormationPhase.Exiting);
+        public bool CombatViewActive=>Ready&&(PvpCombatViewActive||Model!=null&&(Model.Phase==FormationPhase.Fighting||Model.Phase==FormationPhase.Exiting));
         public bool FormationPreparationUiVisible=>Ready&&!FormationStartOverlayVisible&&!FormationBoardUnfoldActive&&!CombatViewActive&&!CampaignSettlementKeepsBattleView;
         public int SelectedSlot {get;private set;}=0;
         public static Rect BattleRect=>new Rect(0,0,1280,720);
@@ -99,6 +99,7 @@ namespace YesterdayConvoy
             lineMaterial.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             lineMaterial.SetInt("_Cull",0);lineMaterial.SetInt("_ZWrite",0);
             // Metadata covers the roster; only current actors warm their actual action pages.
+            if (PvpModeActive) RebuildPvpScoutPreview();
             var requiredArt = RequiredFormationArtIds().ToArray();
             for (int i = 0; i < requiredArt.Length; i++)
             {
@@ -126,6 +127,7 @@ namespace YesterdayConvoy
         void Update()
         {
             TickFormationDiscovery();
+            TickPvpSession(Time.unscaledDeltaTime);
             if (FormationStartOverlayVisible)
             {
                 if (bossPhaseAudioBattle != null) StopBossPhaseAudio();
@@ -150,7 +152,7 @@ namespace YesterdayConvoy
             RefreshFormationAnimationProfiles();
             bool showcaseDrives = FormationShowcaseRecorder.Drives(this) || FormationBalanceEvidence.Drives || FormationEconomyEvidence.Drives;
             bool opening = FormationBattleOpeningActive;
-            if(!showcaseDrives)
+            if(!showcaseDrives && !PvpModeActive)
             {
                 if(!opening)Model.Advance(Time.unscaledDeltaTime);
                 TickCampaignSettlement();TickCampaignSupplyAdvance();
@@ -166,7 +168,13 @@ namespace YesterdayConvoy
             if(Input.GetKeyDown(KeyCode.Tab)&&Model.Phase==FormationPhase.Preparation&&!CampaignInteractionBlocked&&!formationMenuOpen)ToggleFormationMarket();
             if(Input.GetKeyDown(KeyCode.D)&&marketVisible&&!ShopPanelTransitioning&&CanTrade&&!CampaignInteractionBlocked&&!formationMenuOpen&&!shopOddsVisible&&!formationExitOpen)RefreshMarket();
             if(!formationMenuOpen&&!CampaignInteractionBlocked&&Input.GetKeyDown(KeyCode.V))ToggleFormationView();
-            if(!formationMenuOpen&&!formationExitOpen&&Input.GetKeyDown(KeyCode.Space)&&Model.Phase!=FormationPhase.Preparation)Model.Paused=!Model.Paused;
+            if(!formationMenuOpen&&!formationExitOpen&&Input.GetKeyDown(KeyCode.Space))
+            {
+                if (PvpCombatViewActive && pvpSession?.Mode == PvpMatchMode.LocalVsAi && pvpSession.ActiveBattle != null)
+                    pvpSession.ActiveBattle.Paused = !pvpSession.ActiveBattle.Paused;
+                else if (!PvpModeActive && Model.Phase != FormationPhase.Preparation)
+                    Model.Paused = !Model.Paused;
+            }
             if(Input.GetKeyDown(KeyCode.Escape))
                 DismissFormationInteraction();
             EnsureFormationArt();UpdateDeploymentPreview();SyncActors();TickBattleRewardDrops();
@@ -463,6 +471,7 @@ namespace YesterdayConvoy
         internal void SyncActors()
         {
             if(!Ready)return;
+            if(PvpModeActive){SyncPvpActors();return;}
             CollectFormationContactReactions();
             var current=new HashSet<int>();
             foreach(var unit in Model.Units){if(!unit.Enabled)continue;current.Add(unit.Id);Present(unit,false);}
@@ -488,6 +497,7 @@ namespace YesterdayConvoy
         }
         void OnDestroy()
         {
+            pvpSession?.Dispose();
             DisposeBossOpening();
             DisposePopulationOverlay();
             CaptureFormationDiscoveryBeforeLeavingPreparation();
