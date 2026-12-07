@@ -63,10 +63,10 @@ namespace YesterdayConvoy.Tests
             Advance(model, 6);
             var actions = model.PresentationActions.Where(a => a.ActorId == actor.Id && !a.Skill && !a.ProjectileOnly).ToArray();
             Assert.That(actions.Length, Is.GreaterThanOrEqualTo(3));
-            Assert.That(actions[0].Rate, Is.EqualTo(2 * 1.15f).Within(.001));
-            Assert.That(actions[0].EndAt - actions[0].At, Is.EqualTo(3 / (2 * 1.15f)).Within(.001));
+            Assert.That(actions[0].Rate, Is.EqualTo(2 * 1.20f).Within(.001));
+            Assert.That(actions[0].EndAt - actions[0].At, Is.EqualTo(3 / (2 * 1.20f)).Within(.001));
             foreach (var gap in actions.Skip(1).Zip(actions, (later, earlier) => later.At - earlier.At))
-                Assert.That(gap, Is.InRange(2.4 / 1.15 - .001, 2.4 / 1.15 + .026));
+                Assert.That(gap, Is.InRange(2.4 / 1.20 - .001, 2.4 / 1.20 + .026));
         }
 
         [Test]

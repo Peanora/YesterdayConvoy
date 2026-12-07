@@ -262,11 +262,11 @@ namespace YesterdayConvoy.Tests
         public void IberiaExecutionUsesStrictSeparateBossThresholdAndExcludesSummons()
         {
             var model=Fixture(out var run,new[]{"B23","B25"});run.SelectIberia(2,0);var enemy=Dummy(model,100);model.StartBattle();var owner=model.Units[0];
-            enemy.Health=12;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);
-            enemy.Health=11.99f;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.True);
+            enemy.Health=10;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);
+            enemy.Health=9.99f;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.True);
             var state=Call(model,"State",enemy);state.GetType().GetField("Boss").SetValue(state,true);
-            enemy.Health=5;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);
-            enemy.Health=4.99f;model.Summons.Add(owner);Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);model.Summons.Remove(owner);
+            enemy.Health=4;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);
+            enemy.Health=3.99f;model.Summons.Add(owner);Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);model.Summons.Remove(owner);
             Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.True);
         }
         [Test]

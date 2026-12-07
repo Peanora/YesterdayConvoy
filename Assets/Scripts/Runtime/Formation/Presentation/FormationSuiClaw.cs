@@ -30,7 +30,7 @@ namespace YesterdayConvoy
         // Verified OnAttack events in the retained A/B Skill_Loop clips, in source seconds.
         static readonly double[] SuiStompContacts = {44d/60, 68d/60, 116d/60};
         const double SuiStompSourceSeconds = 3;
-        const float SuiPeriodicMultiplier = 6;
+        const float SuiPeriodicMultiplier = 4.8f;
         readonly List<FormationSuiClawStrike> suiClawStrikes = new List<FormationSuiClawStrike>();
 
         double SuiClawEnd(FormationSuiClawStrike strike) => strike.LiftAt + SuiClawLiftSourceSeconds / strike.Cast.Rate;

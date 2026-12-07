@@ -56,9 +56,9 @@ namespace YesterdayConvoy.Tests
             }
         }
 
-        [TestCase("1-9", 9634)]
-        [TestCase("2-7", 55158)]
-        [TestCase("3-7", 288132)]
+        [TestCase("1-9", 13339)]
+        [TestCase("2-7", 76372)]
+        [TestCase("3-7", 398952)]
         public void FormalSoloBossPreservesAllScaledBarsUntilTheActualFinalDefeat(string node, int baseHealth)
         {
             const int seed = 71;

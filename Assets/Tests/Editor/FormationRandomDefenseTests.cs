@@ -193,9 +193,9 @@ namespace YesterdayConvoy.Tests
             var bosses = new[] { "D27", "D31", "D36" };
             var nodes = new[]
             {
-                (Id: "1-9", Health: 9634, Seconds: 120, Attack: new[] { 50, 41, 45 }),
-                (Id: "2-7", Health: 55158, Seconds: 120, Attack: new[] { 81, 66, 73 }),
-                (Id: "3-7", Health: 288132, Seconds: 150, Attack: new[] { 118, 97, 108 })
+                (Id: "1-9", Health: 13339, Seconds: 120, Attack: new[] { 63, 52, 59 }),
+                (Id: "2-7", Health: 76372, Seconds: 120, Attack: new[] { 102, 84, 95 }),
+                (Id: "3-7", Health: 398952, Seconds: 150, Attack: new[] { 151, 124, 140 })
             };
             var layouts = Enum.GetValues(typeof(FormationBattleMaps.Board)).Cast<FormationBattleMaps.Board>()
                 .ToDictionary(board => board, FormationCampaignCombatTests.SavedTerrain);

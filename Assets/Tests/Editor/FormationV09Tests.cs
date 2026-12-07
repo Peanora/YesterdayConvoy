@@ -127,12 +127,12 @@ namespace YesterdayConvoy.Tests
             var model=Fixture("M11",out var run);
             typeof(FormationCampaignRun).GetProperty("NodeIndex").SetValue(run,Array.FindIndex(FormationCampaignRules.Nodes,node=>node.Id=="3-7"));
             model.BindCampaign(run);var boss=model.Defenders.Single();Assert.That(boss.IsSnowBoss,Is.True);
-            Assert.That(boss.MaxHealth,Is.EqualTo(105888.5f).Within(.5));model.StartBattle();
+            Assert.That(boss.MaxHealth,Is.EqualTo(146615f).Within(.5));model.StartBattle();
             Call(model,"CombatDamage",model.Units[0],boss,10000000f,2,true,true,false);
             Assert.That(boss.Alive,Is.True);for(int i=0;i<85;i++)model.Advance(.025f);
-            Assert.That(boss.SnowBossPhase,Is.EqualTo(2));Assert.That(boss.MaxHealth,Is.EqualTo(105888.5f).Within(.5));Assert.That(boss.Health,Is.GreaterThan(0));
+            Assert.That(boss.SnowBossPhase,Is.EqualTo(2));Assert.That(boss.MaxHealth,Is.EqualTo(146615f).Within(.5));Assert.That(boss.Health,Is.GreaterThan(0));
         }
-        [TestCase("1-1")][TestCase("1-2")][TestCase("1-3")][TestCase("1-8")][TestCase("2-6")][TestCase("3-6")]
+        [TestCase("1-1")][TestCase("1-2")][TestCase("1-8")][TestCase("2-6")][TestCase("3-6")]
         public void PressurePreservesOpeningAndRewardFights(string node)
         {
             var model=Fixture("M11",out var run);
@@ -142,7 +142,7 @@ namespace YesterdayConvoy.Tests
             FormationBalanceV09.SelectDefense(FormationBalanceV09.DefenseProfile.Pressure);model.BindCampaign(run);
             Assert.That(model.Defenders.Select(d=>(d.MaxHealth,d.Attack)),Is.EqualTo(before));
         }
-        [TestCase("1-4",1.12f,1.05f)][TestCase("2-4",1.18f,1.05f)]
+        [TestCase("1-3",1.15f,1.10f)][TestCase("1-4",1.24f,1.15f)][TestCase("2-4",1.18f,1.05f)]
         [TestCase("3-4",1.05f,1.00f)][TestCase("3-5",1.05f,1.00f)]
         public void PressureRebindsOnceAndKeepsPositionsAndClock(string node,float hp,float attack)
         {
@@ -218,6 +218,97 @@ namespace YesterdayConvoy.Tests
             float other=FormationCampaignRules.Find("M28").Attack*1.8f;
             Assert.That(golem.Attack,Is.EqualTo((original+other)/2).Within(.01));
             Assert.That(model.Units[0].Attack,Is.GreaterThan(original));
+        }
+
+        [Test]public void SuiFourSpPerSecondAppliesOnlyAtThreeStarNotOneStar()
+        {
+            var shop=Shop(91);var run=new FormationCampaignRun(shop,91);while(run.HasBlockingChoice)run.Choose(0);
+            string card=FormationCampaignRules.Find("B21").CardId;
+            shop.Preset(new[]{new ShopTrialModel.Piece{Id=card,Star=1}},Array.Empty<string>(),10,0,100);
+            var model=new FormationBattleModel(91);model.BindCampaign(run);
+            model.ApplyRoster(new[]{new FormationRosterEntry{Instance=shop.Bench[0].Instance,ArtId=card,Star=1,Spawn=new Vector2(6,3)}},10);
+            model.StartBattle();var sui=model.Units.Single();float start=sui.SkillCharge;
+            for(int i=0;i<40;i++)model.Advance(.025f);
+            Assert.That(sui.SkillCharge-start,Is.EqualTo(1f).Within(.06f),"One-star Sui must charge at 1 SP/s, not 4 SP/s.");
+        }
+
+        [Test]public void ReactorDoesNotInflateRequiredSpAndManualFloorsAtSeventyPercentEvenWhenStacked()
+        {
+            var shop=Shop(92);var run=new FormationCampaignRun(shop,92);while(run.HasBlockingChoice)run.Choose(0);
+            string card=FormationCampaignRules.Find("M14").CardId;
+            shop.Preset(new[]{new ShopTrialModel.Piece{Id=card,Star=2}},Array.Empty<string>(),10,0,100);
+            var piece=shop.Bench.Single();
+            Assert.That(run.Equip(run.AddItem("CC").Instance,piece.Instance).Success,Is.True);
+            Assert.That(run.Equip(run.AddItem("CF").Instance,piece.Instance).Success,Is.True);
+            Assert.That(run.Equip(run.AddItem("CF").Instance,piece.Instance).Success,Is.True);
+            var model=new FormationBattleModel(92);model.BindCampaign(run);
+            model.ApplyRoster(new[]{new FormationRosterEntry{Instance=piece.Instance,ArtId=card,Star=2,Spawn=new Vector2(6,3)}},10);
+            var guard=model.Defenders[0];model.Defenders.RemoveRange(1,model.Defenders.Count-1);
+            guard.MaxHealth=guard.Health=1000000;guard.Attack=0;guard.Range=0;guard.Position=new Vector2(15,3);
+            model.StartBattle();var unit=model.Units.Single();unit.Position=new Vector2(13,3);
+            for(int cast=0;cast<6;cast++){unit.SkillCharge=unit.SkillRequired;Call(model,"CastCampaignSkill",unit,guard,false);model.Advance(.025f);}
+            float baseSp=FormationCampaignRules.Find("M14").RequiredSP;
+            Assert.That(unit.SkillRequired,Is.EqualTo(baseSp*.7f).Within(.05f));
+            Assert.That((float)Call(model,"Power",unit),Is.GreaterThan(1f+.32f+.1f));
+        }
+
+        [Test]public void RangefinderStacksAtLeastTwicePerCastEvenAgainstSoloBoss()
+        {
+            var shop=Shop(93);var run=new FormationCampaignRun(shop,93);while(run.HasBlockingChoice)run.Choose(0);
+            string card=FormationCampaignRules.Find("M14").CardId;
+            shop.Preset(new[]{new ShopTrialModel.Piece{Id=card,Star=2}},Array.Empty<string>(),10,0,100);
+            var piece=shop.Bench.Single();
+            Assert.That(run.Equip(run.AddItem("AF").Instance,piece.Instance).Success,Is.True);
+            var model=new FormationBattleModel(93);model.BindCampaign(run);
+            model.ApplyRoster(new[]{new FormationRosterEntry{Instance=piece.Instance,ArtId=card,Star=2,Spawn=new Vector2(6,3)}},10);
+            var guard=model.Defenders[0];model.Defenders.RemoveRange(1,model.Defenders.Count-1);
+            guard.MaxHealth=guard.Health=1000000;guard.Attack=0;guard.Range=0;guard.Position=new Vector2(15,3);
+            model.StartBattle();var unit=model.Units.Single();unit.Position=new Vector2(13,3);
+            unit.SkillCharge=unit.SkillRequired;Call(model,"CastCampaignSkill",unit,guard,false);
+            for(int i=0;i<70;i++)model.Advance(.025f);
+            Assert.That((float)Call(model,"Stack",unit,"measure"),Is.GreaterThanOrEqualTo(2f));
+        }
+
+        [Test]public void BlackSnakeCenterTrenchHitsTwiceOnIntegerGridRowAndRescueHasIndependentCooldown()
+        {
+            var shop=Shop(94);var run=new FormationCampaignRun(shop,94);while(run.HasBlockingChoice)run.Choose(0);
+            shop.Preset(new[]{new ShopTrialModel.Piece{Id=FormationCampaignRules.Find("B24").CardId,Star=2},
+                new ShopTrialModel.Piece{Id=FormationCampaignRules.Find("M25").CardId,Star=2}},Array.Empty<string>(),10,0,100);
+            Assert.That(run.Equip(run.AddItem("CE").Instance,shop.Bench[1].Instance).Success,Is.True);
+            Assert.That(run.Equip(run.AddItem("DE").Instance,shop.Bench[1].Instance).Success,Is.True);
+            var model=new FormationBattleModel(94);model.BindCampaign(run);
+            model.ApplyRoster(shop.Bench.Select((p,i)=>new FormationRosterEntry{Instance=p.Instance,ArtId=p.Id,Star=p.Star,Spawn=new Vector2(6+i,3)}),10);
+            var guard=model.Defenders[0];model.Defenders.RemoveRange(1,model.Defenders.Count-1);
+            guard.MaxHealth=guard.Health=1000000;guard.Attack=0;guard.Range=0;guard.MagicResistance=0;guard.Position=new Vector2(15,3);
+            model.StartBattle();var snake=model.Units[0];var medic=model.Units[1];
+            snake.Position=new Vector2(13,3);medic.Position=new Vector2(12,3);
+            snake.SkillCharge=snake.SkillRequired;Call(model,"CastCampaignSkill",snake,guard,false);
+            for(int i=0;i<50;i++)model.Advance(.025f);
+            Assert.That(guard.MaxHealth-guard.Health,Is.GreaterThanOrEqualTo(snake.Attack*2.3f),"Center row integer target should take double trench.");
+
+            float beforeCharge=medic.SkillCharge;
+            snake.Health=snake.MaxHealth*.5f;
+            Call(model,"CombatHeal",medic,snake,medic.MaxHealth*.2f,false,true,false);
+            Assert.That(medic.SkillCharge,Is.GreaterThan(beforeCharge),"CE triggered and set LastHealSP.");
+            snake.Health=snake.MaxHealth*.4f;
+            Call(model,"CombatDamage",guard,snake,snake.MaxHealth*.2f,2,false,false,false);
+            Assert.That((float)Call(model,"Stack",medic,"rescue"),Is.EqualTo(1f),"DE must fire immediately without sharing CE cooldown.");
+        }
+
+        [Test]public void FireChenSkillHitMultiplierIsRebalancedBelowOriginalSixTimesSpike()
+        {
+            var shop=Shop(95);var run=new FormationCampaignRun(shop,95);while(run.HasBlockingChoice)run.Choose(0);
+            shop.Preset(new[]{new ShopTrialModel.Piece{Id=FormationCampaignRules.Find("M20").CardId,Star=2}},Array.Empty<string>(),10,0,100);
+            var model=new FormationBattleModel(95);model.BindCampaign(run);
+            model.ApplyRoster(new[]{new FormationRosterEntry{Instance=shop.Bench[0].Instance,ArtId=shop.Bench[0].Id,Star=2,Spawn=new Vector2(13,3)}},10);
+            model.StartBattle();
+            typeof(FormationBattleModel).GetMethod("BeginShowcaseGuard",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(model,new object[]{"D32"});
+            var chen=model.Defenders.Single(d=>d.ArtId=="D32");chen.Attack=200;chen.SkillCharge=chen.SkillRequired;
+            var tank=model.Units.First(u=>u.Enabled&&u.Alive);tank.Position=chen.Position+Vector2.left;tank.Armor=0;tank.MagicResistance=0;tank.MaxHealth=tank.Health=8000;
+            for(int i=0;i<80;i++)model.Advance(.025f);
+            var skillHits=model.Hits.Where(h=>h.FromId==chen.Id&&h.Skill&&h.Amount>0).Select(h=>h.Amount).ToArray();
+            Assert.That(skillHits,Is.Not.Empty);
+            Assert.That(skillHits.Max(),Is.LessThanOrEqualTo(chen.Attack*2.3f),"Fire Chen single hit/wave should no longer spike to 5.5x-6.2x ATK.");
         }
     }
 }

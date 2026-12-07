@@ -196,7 +196,7 @@ namespace YesterdayConvoy.Tests
             model.ApplyRoster(new[] { new FormationRosterEntry { Instance = piece.Instance, ArtId = "M17", Star = 1, Spawn = new Vector2(5, 3) } }, 3);
             var unit = model.Units.Single();
             float baseAtk = FormationCampaignRules.Find("M17").Attack;
-            Assert.That(unit.Attack, Is.EqualTo(baseAtk * (1 + .24f * 3)).Within(.1f));
+            Assert.That(unit.Attack, Is.EqualTo(baseAtk * (1 + .36f * 3)).Within(.1f));
         }
 
         [Test]

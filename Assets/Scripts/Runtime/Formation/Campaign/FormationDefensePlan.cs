@@ -111,7 +111,7 @@ namespace YesterdayConvoy
         public static readonly BossDefinition SupernovaBoss = new BossDefinition
         {
             NodeId = SupernovaBossNodeId, ArtId = "D31", Name = "维什戴尔 · 超新星",
-            Health = 220000, Attack = 145, Armor = 30, MagicResistance = 25,
+            Health = 300000, Attack = 145, Armor = 30, MagicResistance = 25,
             Interval = 1.05f, Range = 5.5f,
             Effect = "第一阶段「饱和复仇」同时攻击最多三名目标，随后切入过载四连射。击破首段生命后切换至第二阶段「爆裂黎明」，每轮发射六枚范围炮弹。击倒首领后进入蓝门。"
         };
@@ -179,7 +179,7 @@ namespace YesterdayConvoy
                 "接敌后10秒首次开技，随后每25秒一次。4轮连射，每轮5发，每发55%攻击力物伤并独立结算护甲。", 15, 25),
             new GuardDefinition("D25", "斩业星熊", 2, 6),
             new GuardDefinition("D26", "凛御银灰", 1, 6,
-                "接敌后12秒首次开技，持续48秒。期间连续向目标挥出冰刃，每次贯穿最多3人，各造成240%攻击力物伤。技能结束后24秒回转。", 12, 24),
+                "接敌后12秒首次开技，持续48秒。期间连续向目标挥出冰刃，每次贯穿最多3人，各造成175%攻击力物伤。技能结束后24秒回转。", 12, 24),
             new GuardDefinition("D27", "圣聆初雪", 6, 6,
                 "接敌后10秒生成半径2格、持续8秒的雪区。每秒造成60%攻击力法伤并减速25%，同时至多存在一片雪区。", 14, 24),
             new GuardDefinition("D28", "望", 6, 6,
@@ -192,7 +192,7 @@ namespace YesterdayConvoy
             new GuardDefinition("D32", "赤刃明霄陈", 1, 6,
                 "赤霄·天喟持续20秒。向固定方向对最多3个地面目标连续斩击，每轮3段。龙形剑气贴地移动并沿障碍转向。", 15, 28),
             new GuardDefinition("D33", "予愿安洁莉娜", 1, 6,
-                "第三技能进入飞行姿态，在原19格范围内最多索敌三人，31发结束。", 22, 36),
+                "第三技能进入飞行姿态，在原19格范围内最多索敌三人，20发结束。", 22, 36),
             new GuardDefinition("D34", "克莱门莎", 1, 6,
                 "第三技能攻击正前方四格内最多三人。腐蚀累积触发十字爆发，爆发消耗弹药。", 28, 45),
             new GuardDefinition("D35", "凯尔希·思衡托", 5, 6,

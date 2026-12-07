@@ -17,7 +17,7 @@ namespace YesterdayConvoy
                 ScheduleOwned(unit,presentation.ContactAt+index*.2/rate,()=>
                 {
                     var victim=target?.Alive==true?target:FighterTarget(unit);
-                    if(victim!=null)SkillArea(unit,victim,1.2f,0,1.8f,3);
+                    if(victim!=null)SkillArea(unit,victim,2.2f,0,1.8f,3);
                 });
             }
             if(SteamTier<3)return;

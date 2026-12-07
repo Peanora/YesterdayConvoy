@@ -8,7 +8,7 @@ namespace YesterdayConvoy
     internal static class FormationPlaneBossPlan
     {
         const int BossSeedSalt = 0x536f6c6f;
-        const decimal OrdinaryHealthShare = .65m;
+        const decimal OrdinaryHealthShare = .90m;
         const int MeleeRole = 1;
 
         readonly struct AuthoredBoss
@@ -27,9 +27,9 @@ namespace YesterdayConvoy
 
         static readonly AuthoredBoss[] Pool =
         {
-            new AuthoredBoss(FormationCampaignRules.Bosses.Single(boss => boss.ArtId == "D27"), .5f, .44m),
-            new AuthoredBoss(FormationCampaignRules.SupernovaBoss, .5f, .36m),
-            new AuthoredBoss(FormationCampaignRules.MakotoBoss, MakotoFirstPhaseFraction, .40m),
+            new AuthoredBoss(FormationCampaignRules.Bosses.Single(boss => boss.ArtId == "D27"), .5f, .56m),
+            new AuthoredBoss(FormationCampaignRules.SupernovaBoss, .5f, .46m),
+            new AuthoredBoss(FormationCampaignRules.MakotoBoss, MakotoFirstPhaseFraction, .52m),
         };
 
         static float MakotoFirstPhaseFraction => FormationCampaignRules.MakotoBoss.Health /

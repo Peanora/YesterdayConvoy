@@ -191,15 +191,24 @@ namespace YesterdayConvoy
             if(Key(f)=="M31")foreach(var d in Nearby(f.Position,2,100))CombatDamage(f,d,f.Attack*3*Power(f),1,true,false);
             if(finalDeaths.Add(f.Id))
             {
-                foreach(var medic in Units.Where(u=>u.Enabled&&u.Alive&&HasItem(u,"DE")))
-                {
-                    int deCount = ItemCount(medic, "DE");
-                    if(Clock-State(medic).LastHealSP>=5&&Stack(medic,"rescue")<4*deCount){State(medic).LastHealSP=Clock;AddStack(medic,"rescue",deCount,4*deCount);foreach(var ally in LowAllies(2))CombatHeal(medic,ally,medic.MaxHealth*.12f*deCount,false,false);}
-                }
+                TriggerRescueMedic(f);
                 if(Level("国度")>=2)
                 {
                     var partner=Key(f)=="B24"?Named("B15"):Key(f)=="B15"?Named("B24"):null;
                     if(partner?.Alive==true){Shield(f,partner,partner.MaxHealth*.25f,8,"kingdom_death");if(Key(f)=="B24")GainSP(partner,6);}
+                }
+            }
+        }
+        void TriggerRescueMedic(FormationFighter subject)
+        {
+            foreach(var medic in Units.Where(u=>u.Enabled&&u.Alive&&u!=subject&&HasItem(u,"DE")))
+            {
+                int deCount = ItemCount(medic, "DE");
+                if(Clock-State(medic).LastRescueHeal>=4&&Stack(medic,"rescue")<5*deCount)
+                {
+                    State(medic).LastRescueHeal=Clock;
+                    AddStack(medic,"rescue",deCount,5*deCount);
+                    foreach(var ally in LowAllies(2))CombatHeal(medic,ally,medic.MaxHealth*.16f*deCount,false,false);
                 }
             }
         }

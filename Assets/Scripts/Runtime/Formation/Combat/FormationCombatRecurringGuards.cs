@@ -227,7 +227,7 @@ namespace YesterdayConvoy
                     {
                         hit.Add(victim.Id);
                         action.ContactAt = Clock;
-                        RunInPresentationContext(guard, context, () => CombatDamage(guard, victim, guard.Attack * 2.4f, 0, true, false,
+                        RunInPresentationContext(guard, context, () => CombatDamage(guard, victim, guard.Attack * 1.75f, 0, true, false,
                             guardArea:true));
                     }
                 });

@@ -53,11 +53,11 @@ namespace YesterdayConvoy
                 case "M42": Set(880); break; case "M31": Set(900); break;
                 case "M34": Set(1000); break; case "B09": Set(900); break;
                 case "B14": Set(1080); break; case "B23": Set(920,185); break;
-                case "B04": Set(attack:290); break; case "WIS": Set(1200,500); break;
+                case "B04": Set(attack:320); break; case "WIS": Set(1200,500); break;
                 case "B08": Set(attack:480); break; case "B12": Set(attack:550); break;
-                case "B21": Set(attack:570); break;
+                case "B21": Set(attack:530); break;
             }
-            float hpBoost = raw.Cost switch { 1 => 2.10f, 2 => 2.10f, 3 => 2.10f, 4 => 2.15f, _ => 2.20f };
+            float hpBoost = raw.Cost switch { 1 => 1.75f, 2 => 1.85f, 3 => 1.95f, 4 => 2.15f, _ => 2.20f };
             unit.Health = Towards(unit.Health, Mathf.Round(unit.Health * hpBoost));
             cache.Add(raw.Id,unit); return unit;
         }
@@ -95,9 +95,12 @@ namespace YesterdayConvoy
             if(Active==Variant.Baseline || Defense==DefenseProfile.Previous)return 1;
             var scale=node switch
             {
-                "1-4" => (1.12f,1.05f),
-                "1-6" or "1-7" or "1-9" => (1.20f,1.08f),
-                "2-1" or "2-2" or "2-4" or "2-5" => (1.18f,1.05f),
+                "1-3" => (1.15f,1.10f),
+                "1-4" => (1.24f,1.15f),
+                "1-6" => (1.20f,1.10f),
+                "1-7" or "1-9" => (1.25f,1.14f),
+                "2-1" or "2-2" => (1.20f,1.08f),
+                "2-4" or "2-5" => (1.18f,1.05f),
                 "2-7" => (1.15f,1.05f),
                 "3-1" or "3-2" => (1.12f,1.00f),
                 "3-4" or "3-5" => (1.05f,1.00f),
