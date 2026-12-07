@@ -57,18 +57,31 @@ namespace YesterdayConvoy
             Session = Session ?? FormationShopSession.Current ?? FormationShopSession.StartNew(
                 fullCampaign&&!FormationCampaignEvidence.Requested ? Guid.NewGuid().GetHashCode() : seed,fullCampaign:fullCampaign);
             seed=Session.Seed;
+            BeginFormationStartupLoading();
             if(Session.Run?.OpeningRewardsPending==true)notice=Session.Run.LastSummary;
             if (maps != null)
             {
                 // Keep the loading view while Unity activates the authored additive scenes.
                 bool cameraWasEnabled = battleCamera != null && battleCamera.enabled;
                 if (cameraWasEnabled) battleCamera.enabled = false;
-                try { yield return maps.LoadScenes(); }
+                try
+                {
+                    yield return maps.LoadScenes((loaded, total, board) =>
+                    {
+                        float p = .06f + .54f * (total > 0 ? (float)loaded / total : 1f);
+                        string mapName = FormationBattleMaps.DisplayName(board);
+                        int shown = Math.Min(loaded + 1, total);
+                        SetFormationStartupLoading(p, "地形场景",
+                            loaded < total ? $"正在载入战场地形 · {mapName} ({shown}/{total})" : $"战场地形载入完成 ({total}/{total})",
+                            $"已载入十图场景 {loaded}/{total}");
+                    });
+                }
                 finally { if (cameraWasEnabled && battleCamera != null) battleCamera.enabled = true; }
                 terrain = maps.Canyon.terrain;
                 foreach (var water in maps.Canyon.GetComponentsInChildren<FormationCanyonWater>(true))
                     water.Bind(this);
             }
+            SetFormationStartupLoading(.63f, "战场构建", "正在配置棋盘地势与战术材质…", "地形场景就绪 · 初始化渲染管线");
             Model=new FormationBattleModel(seed,SelectFormationTerrain(Session.Run));Session.ApplyTo(Model);
             if(Session.Run!=null)Model.BindCampaign(Session.Run);
             else {Model.LimitSeconds=roundSeconds;Model.ReviveSeconds=reviveSeconds;}
@@ -86,9 +99,21 @@ namespace YesterdayConvoy
             lineMaterial.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             lineMaterial.SetInt("_Cull",0);lineMaterial.SetInt("_ZWrite",0);
             // Metadata covers the roster; only current actors warm their actual action pages.
-            foreach(string id in RequiredFormationArtIds().ToArray())yield return WarmFormationArt(id);
+            var requiredArt = RequiredFormationArtIds().ToArray();
+            for (int i = 0; i < requiredArt.Length; i++)
+            {
+                string id = requiredArt[i];
+                string unitName = ResolveFormationArtDisplayName(id);
+                float p = .66f + .30f * (requiredArt.Length > 0 ? (float)i / requiredArt.Length : 1f);
+                SetFormationStartupLoading(p, "作战整备",
+                    $"正在整备作战单位 · {unitName} ({i + 1}/{requiredArt.Length})",
+                    $"动作与特效预热 {i + 1}/{requiredArt.Length}");
+                yield return WarmFormationArt(id);
+            }
+            SetFormationStartupLoading(.98f, "部署完成", "正在展开战术棋盘与备战席…", "即将进入部署视图");
             Ready=true;EnsureOriginalShop();SelectFirstLineup();SyncActors();approvedShop.SyncShopBenchModels();
             InitializeFormationCamera();
+            CompleteFormationStartupLoading();
             BeginFormationBoardUnfold();
             Debug.Log(Session.Run!=null?"FORMATION_CAMPAIGN_READY: approved v0.8 full challenge, finite economy and authored board":"FORMATION_DEMO_READY: legacy formation test");
         }
@@ -110,9 +135,11 @@ namespace YesterdayConvoy
             }
             if(!Ready)
             {
+                TickFormationStartupLoading(Time.unscaledDeltaTime);
                 UpdateFormationBackgroundMusic();
                 return;
             }
+            TickFormationStartupLoading(Time.unscaledDeltaTime);
             battleCamera.rect=TacticalViewport.Current.CameraRect(BattleRect);
             if (FormationBoardUnfoldActive)
             {

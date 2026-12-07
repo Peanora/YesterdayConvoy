@@ -182,26 +182,92 @@ namespace YesterdayConvoy
         }
         void DrawCampaignFinished()
         {
-            var r=CampaignWindow(Campaign.Won?"挑战通关":"挑战结束", null, AwaitingOptionalRewards);
+            bool won = Campaign.Won;
+            var r=CampaignWindow(won ? "全线突破 · 挑战通关" : "挑战结束",
+                won ? "OPERATION COMPLETE  ·  THREE PLANES CLEARED" : "CAMPAIGN CONCLUDED", AwaitingOptionalRewards);
+            if (Event.current.type == EventType.Repaint)
+            {
+                if (won)
+                {
+                    FormationHudChrome.DrawTinted(new Rect(r.center.x - 420, r.y - 40, 840, 220),
+                        SettlementVictoryAura(), new Color(1f, 1f, 1f, .65f));
+                }
+                Fill(new Rect(r.x + 2, r.y + 1, r.width - 4, 3),
+                    won ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.CrimsonAccent);
+            }
             if (Campaign.DifficultyResult is { } result)
             {
-                string grade = result.Won ? $"评级 {result.Grade}" : "未通关";
-                FormationHudChrome.DrawDivider(r.x+25,r.y+95,r.width-50);
-                OperationsLabel(new Rect(r.x+25,r.y+110,131,49),$"难度 {result.Difficulty:00}",24,FormationHudChrome.IvoryText,true);
-                OperationsLabel(new Rect(r.x+170,r.y+110,180,49),grade,24,result.Won ? FormationHudChrome.WarmGold : FormationHudChrome.CrimsonAccent,true);
-                OperationsLabel(new Rect(r.x+354,r.y+110,r.width-379,49),$"生命 {result.SquadHP}/100",24,FormationHudChrome.TechCyan,true);
+                float x = r.x + 28f, w = r.width - 56f;
+                // Hero summary cards row
+                var summaryWell = new Rect(x, r.y + 82, w, 148);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    FormationHudChrome.DrawTinted(summaryWell,
+                        FormationHudChrome.RecessedWell("campaign-finish-well", 880, 148, 6f, 14f, 6f, 14f,
+                            won ? (Color)FormationHudChrome.WarmGold : FormationHudChrome.CrimsonAccent), Color.white);
+                    Fill(new Rect(summaryWell.x + 1, summaryWell.y + 10, 3, summaryWell.height - 20),
+                        won ? (Color)FormationHudChrome.WarmGold : FormationHudChrome.CrimsonAccent);
+                }
+
+                // Grade emblem on left
+                var emblem = new Rect(summaryWell.x + 22, summaryWell.y + 20, 108, 108);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    Fill(emblem, won ? new Color(.22f, .17f, .06f, .92f) : new Color(.20f, .07f, .09f, .90f));
+                    ApprovedUi.Border(emblem, won ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.CrimsonAccent, 2f);
+                    ApprovedUi.Border(new Rect(emblem.x + 4, emblem.y + 4, emblem.width - 8, emblem.height - 8),
+                        won ? (Color)FormationHudChrome.MutedGold : FormationHudChrome.CrimsonLip, 1f);
+                }
+                OperationsLabel(new Rect(emblem.x, emblem.y + 8, emblem.width, 20), won ? "综合评级" : "结算状态",
+                    11, FormationHudChrome.MutedText, true, TextAnchor.MiddleCenter);
+                OperationsLabel(new Rect(emblem.x, emblem.y + 26, emblem.width, 72),
+                    result.Won ? result.Grade : "—", result.Won ? 48 : 34,
+                    result.Won ? FormationHudChrome.WarmGoldLight : FormationHudChrome.CrimsonAccent, true, TextAnchor.MiddleCenter);
+
+                float mx = emblem.xMax + 26f;
+                OperationsLabel(new Rect(mx, summaryWell.y + 20, 180, 22), "挑战难度", 12, FormationHudChrome.MutedText, true);
+                OperationsLabel(new Rect(mx, summaryWell.y + 44, 180, 40), $"难度 {result.Difficulty:00}", 28, FormationHudChrome.IvoryText, true);
+
+                OperationsLabel(new Rect(mx + 200, summaryWell.y + 20, 200, 22), "剩余队伍生命", 12, FormationHudChrome.MutedText, true);
+                OperationsLabel(new Rect(mx + 200, summaryWell.y + 44, 220, 40), $"{result.SquadHP} / 100", 28,
+                    result.SquadHP >= 80 ? SettlementEmerald : FormationHudChrome.TechCyan, true);
+
+                OperationsLabel(new Rect(mx + 440, summaryWell.y + 20, 240, 22), "本局收获", 12, FormationHudChrome.MutedText, true);
                 string reward = $"属性点 +{result.PointsAwarded}";
-                if (result.UnlockedDifficulty is int unlocked) reward += $"  ·  解锁难度 {unlocked:00}";
-                OperationsLabel(new Rect(r.x+25,r.y+174,r.width-50,37),reward,18,FormationHudChrome.WarmGoldLight,true);
-                CampaignLabel(new Rect(r.x+25,r.y+234,r.width-50,77), result.Tags.Count == 0 ? "无负面标签" :
-                    "标签：" + string.Join("、", result.Tags.Select(tag => tag.Name)), 15);
+                OperationsLabel(new Rect(mx + 440, summaryWell.y + 44, 240, 40), reward, 26, FormationHudChrome.WarmGoldLight, true);
+
+                if (result.UnlockedDifficulty is int unlocked)
+                {
+                    var unlockPill = new Rect(mx, summaryWell.y + 98, 232, 28);
+                    if (Event.current.type == EventType.Repaint)
+                    {
+                        Fill(unlockPill, new Color(.22f, .17f, .06f, .92f));
+                        ApprovedUi.Border(unlockPill, FormationHudChrome.WarmGold, 1.4f);
+                    }
+                    OperationsLabel(unlockPill, $"◆ 已解锁新难度 · 难度 {unlocked:00}", 13,
+                        FormationHudChrome.WarmGoldLight, true, TextAnchor.MiddleCenter);
+                }
+
+                // Tags & build summary card
+                var detailWell = new Rect(x, summaryWell.yMax + 16, w, 152);
+                if (Event.current.type == EventType.Repaint)
+                    FormationHudChrome.DrawTinted(detailWell,
+                        FormationHudChrome.RecessedWell("campaign-finish-detail", 880, 152, 4f, 12f, 4f, 12f), Color.white);
+                OperationsLabel(new Rect(detailWell.x + 18, detailWell.y + 12, 200, 22), "本局作战档案", 14,
+                    FormationHudChrome.WarmGold, true);
+                string preplan = FormationCampaignRules.FindRecord(Campaign.PreplanId)?.Name ?? "无";
+                CampaignLabel(new Rect(detailWell.x + 18, detailWell.y + 40, detailWell.width - 36, 30),
+                    $"最终节点 {Campaign.CurrentNode.Id}  ·  军团等级 {Shop.Level} 级  ·  结余 {Shop.Gold} 金  ·  战略预案：{preplan}", 14, true);
+                CampaignLabel(new Rect(detailWell.x + 18, detailWell.y + 76, detailWell.width - 36, 62),
+                    result.Tags.Count == 0 ? "环境标签：无负面标签" : "环境标签：" + string.Join("、", result.Tags.Select(tag => tag.Name)), 14);
+
                 int next = result.Difficulty + 1;
                 bool canAdvance = result.Won && FormationProgress.CanPlay(next);
-                FormationHudChrome.DrawDivider(r.x+25,r.yMax-103,r.width-50);
-                if (Button(new Rect(r.x + 25, r.yMax - 80, 204, 45), "返回主页"))
+                FormationHudChrome.DrawDivider(x, r.yMax - 94, w);
+                if (Button(new Rect(x, r.yMax - 74, 210, 46), "返回主页"))
                 { OpenFormationStart(canAdvance ? next : result.Difficulty); return; }
-                if (Button(new Rect(r.xMax - 255, r.yMax - 80, 230, 45),
-                    canAdvance ? $"挑战难度 {next:00}" : "再来一局", true, true))
+                if (Button(new Rect(r.xMax - 266, r.yMax - 74, 238, 46),
+                    canAdvance ? $"挑战难度 {next:00}  ›" : "再来一局  ›", true, true))
                     LaunchFormationDifficulty(canAdvance ? next : result.Difficulty);
                 return;
             }
@@ -213,6 +279,7 @@ namespace YesterdayConvoy
         {
             var trial=Campaign.SynergyTrial;
             bool riftbeastTrial=trial?.IsRiftbeastTrial==true;
+            bool won = Model.Phase == FormationPhase.Won;
             string progress=Campaign.LastTrialProgress;
             if(riftbeastTrial)
             {
@@ -222,25 +289,90 @@ namespace YesterdayConvoy
                     $"狂躁切割 {stats.SkillCasts} 次  ·  连击 {stats.ComboTriggers} 次  ·  重斩 {stats.HeavyStrikes} 次";
             }
             bool showProgress=!string.IsNullOrEmpty(progress);
-            var r=new Rect(350,198,580,showProgress?270:234);
+            var rows = FormationDamageRankingRows();
+            float totalDamage = rows.Sum(row => row.Damage);
+            var mvp = rows.FirstOrDefault(row => row.Damage > 0);
+            bool showMvp = mvp != null && !riftbeastTrial;
+            float panelH = 236f + (showMvp ? 92f : 0f) + (showProgress ? 62f : 0f);
+            var r=new Rect(330, Mathf.Round((720f - panelH) * .5f), 620, panelH);
+
             if (Event.current.type == EventType.Repaint)
+            {
+                FormationHudChrome.DrawTinted(BattleRect, SettlementBackdropVignette(), new Color(1f, 1f, 1f, .78f));
+                if (won)
+                    FormationHudChrome.DrawTinted(new Rect(r.center.x - 380, r.y - 72, 760, 240),
+                        SettlementVictoryAura(), new Color(1f, 1f, 1f, .75f));
+                Fill(new Rect(r.x + 4, r.y + 8, r.width, r.height), new Color(.01f, .02f, .05f, .62f));
                 FormationHudChrome.DrawTinted(r,
-                    FormationHudChrome.NavyConsoleBezel("practice-result-bezel", 580, 270, 6f, 16f, 6f, 16f), Color.white);
-            string outcome=riftbeastTrial?"测伤完成":Model.Phase==FormationPhase.Won?"蓝门突破":"挑战失利";
+                    FormationHudChrome.NavyConsoleBezel("practice-result-bezel-v2", 620, 390, 6f, 16f, 6f, 16f), Color.white);
+                FormationHudChrome.DrawTinted(new Rect(r.x + 2, r.y + 2, r.width - 4, 88),
+                    SettlementHeaderBanner(won || riftbeastTrial), Color.white);
+            }
+
+            string outcome=riftbeastTrial?"测伤完成":won?"蓝门突破":"挑战失利";
             string title=Campaign.GuardTrialArt is { } guardArt ? FormationCampaignRules.DefenderByArtId(guardArt).Name :
                 Campaign.IsMapTrial ? FormationBattleMaps.DisplayName(Campaign.CurrentBoard) :
                 Campaign.BossTrialName ?? trial?.Title ?? Campaign.CurrentNode.Id;
-            OperationsLabel(new Rect(r.x+25,r.y+20,r.width-50,40),$"{title} · {outcome}",23,
-                Model.Phase==FormationPhase.Won ? FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText, true);
-            string summary=riftbeastTrial ? $"用时 {Model.Clock:0.0}秒 · 成长 {Campaign.RiftbeastGrowthLayers}/12" :
-                $"用时 {Model.Clock:0.0}秒 · 剩余守军 {Model.RemainingDefenders}/{Model.InitialDefenderCount} · 削减 {Model.EncounterProgress:P0}";
-            OperationsLabel(new Rect(r.x+25,r.y+78,r.width-50,32),summary,14,FormationHudChrome.TechCyan);
-            if(showProgress)CampaignLabel(new Rect(r.x+25,r.y+118,r.width-50,67),progress,14,true);
-            if(Button(new Rect(r.x+25,r.yMax-72,254,46),"重试本关",true,true)){ResetDemo();return;}
+
+            OperationsLabel(new Rect(r.x+24,r.y+12,r.width-160,18),
+                won || riftbeastTrial ? "TRIAL CLEARED  ·  演练结算" : "TRIAL FAILED  ·  演练结算",
+                11, won || riftbeastTrial ? FormationHudChrome.WarmGold : FormationHudChrome.CrimsonAccent, true);
+            OperationsLabel(new Rect(r.x+24,r.y+32,r.width-160,40),$"{title} · {outcome}",25,
+                won || riftbeastTrial ? FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText, true);
+
+            if (won && Event.current.type == EventType.Repaint)
+            {
+                var stamp = new Rect(r.xMax - 120, r.y + 26, 94, 34);
+                var prevMatrix = GUI.matrix;
+                GUIUtility.RotateAroundPivot(-5f, stamp.center);
+                Fill(stamp, new Color(.14f, .09f, .06f, .86f));
+                ApprovedUi.Border(stamp, FormationHudChrome.WarmGold, 1.8f);
+                OperationsLabel(stamp, "作战胜利", 14, FormationHudChrome.WarmGoldLight, true, TextAnchor.MiddleCenter);
+                GUI.matrix = prevMatrix;
+            }
+
+            float cy = r.y + 100f;
+            string summary=riftbeastTrial ? $"用时 {Model.Clock:0.0}秒  ·  成长 {Campaign.RiftbeastGrowthLayers}/12" :
+                $"用时 {Model.Clock:0.0}秒  ·  剩余守军 {Model.RemainingDefenders}/{Model.InitialDefenderCount}  ·  削减 {Model.EncounterProgress:P0}";
+            OperationsLabel(new Rect(r.x+24,cy,r.width-48,26),summary,14,FormationHudChrome.TechCyan,true);
+            cy += 34f;
+
+            if (showMvp)
+            {
+                var mvpCard = new Rect(r.x + 24, cy, r.width - 48, 78);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    FormationHudChrome.DrawTinted(mvpCard,
+                        FormationHudChrome.RecessedWell("practice-mvp-well", 572, 78, 4f, 10f, 4f, 10f, FormationHudChrome.MutedGold), Color.white);
+                    Fill(new Rect(mvpCard.x + 1, mvpCard.y + 8, 3, mvpCard.height - 16), FormationHudChrome.WarmGold);
+                    var portraitRect = new Rect(mvpCard.x + 14, mvpCard.y + 11, 56, 56);
+                    int cost = Shop?.Definition(mvp.CardId)?.Cost ?? 1;
+                    FormationHudChrome.DrawTinted(portraitRect, FormationHudChrome.BenchOccupiedBackdrop(cost, 56, 56), Color.white);
+                    ApprovedShopPresentation.DrawTestPortrait(new Rect(portraitRect.x + 2, portraitRect.y + 2, 52, 52), mvp.Portrait);
+                    ApprovedUi.Border(portraitRect, FormationHudChrome.WarmGold, 1.5f);
+                }
+                float share = totalDamage > .01f ? mvp.Damage / totalDamage : 0f;
+                int deaths = Model.Units.Sum(u => u.Deaths);
+                OperationsLabel(new Rect(mvpCard.x + 82, mvpCard.y + 10, 260, 22), $"◆ 本场 MVP  ·  {mvp.Name}", 15,
+                    FormationHudChrome.WarmGoldLight, true);
+                OperationsLabel(new Rect(mvpCard.x + 82, mvpCard.y + 38, 280, 24),
+                    $"总伤害 {mvp.Damage:N0}（占比 {share:P0}）", 14, FormationHudChrome.IvoryText, true);
+                OperationsLabel(new Rect(mvpCard.xMax - 154, mvpCard.y + 26, 140, 26),
+                    deaths == 0 ? "◆ 零阵亡" : $"全队阵亡 {deaths} 次", 13,
+                    deaths == 0 ? SettlementEmerald : FormationHudChrome.MutedText, true, TextAnchor.MiddleRight);
+                cy += 90f;
+            }
+
+            if(showProgress)
+            {
+                CampaignLabel(new Rect(r.x+24,cy,r.width-48,54),progress,14,true);
+            }
+
+            if(Button(new Rect(r.x+24,r.yMax-68,274,46),"重试本关",true,true)){ResetDemo();return;}
             bool guardTrial = Campaign.GuardTrialArt != null;
             string back = Campaign.IsMapTrial ? "换地图" : guardTrial ? "换守军" :
                 Campaign.IsBossTrial ? "返回菜单" : trial == null ? "换关卡" : "换羁绊";
-            if (Button(new Rect(r.x+296,r.yMax-72,259,46), back))
+            if (Button(new Rect(r.x+314,r.yMax-68,282,46), back))
                 OpenFormationTrialPicker(Campaign.IsMapTrial ? FormationMenuPage.MapTrials : guardTrial ? FormationMenuPage.GuardTrials :
                     Campaign.IsBossTrial ? FormationMenuPage.Actions :
                     trial == null ? FormationMenuPage.DifficultyTrials : FormationMenuPage.SynergyTrials);

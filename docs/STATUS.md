@@ -1,5 +1,11 @@
 # 当前工程状态
 
+## 2026-12-07 开始场景加载界面重构与关卡胜利结算视觉升级
+
+- **开始场景加载优化**：新增 [FormationStartupLoadingPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationStartupLoadingPresentation.cs) 并改造 [FormationBattleMaps.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleMaps.cs)、[FormationBattleController.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs)、[FormationActorPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationActorPresentation.cs) 与 [FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs)，以复用既有封面插画、十图缩略图与金蓝战术框体的「战场部署档案」替代原先的纯暗底青字加载页；接通十张独立地图加载与初始角色动作预热的真实单调进度条、百分比与旋转菱形指示符，将 `B01`/`D04` 等内部编号统一映射为可读中文单位与地图名，补充首战地形预览卡与可轮播「战术备忘」，并在就绪切入 3D 棋盘展开时加入 `0.42s` 平滑淡出过渡。
+- **关卡胜利结算升级**：重绘 [FormationCampaignSettlementPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCampaignSettlementPresentation.cs) 并同步升级 [FormationCampaignInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCampaignInterface.cs) 与 [FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs) 中的正式战役、演练试玩、全三面通关及旧模式胜利结算；在保留原三拍渐进揭示契约（`0.30s` / `2.00s` / `2.90s`）前提下，为胜利态引入暗金放射光晕、开场金光扫束、漂浮微光粒子、金属斜扫高光与弹落盖章式「无损完胜 / 作战胜利」印记；首拍左右分栏展示本场 MVP 头像/星级/伤害占比与用时/阵亡统计，以及翠绿防线生命条与连胜/首领击破徽章；二拍升级为三张带数字滚动计数动画的切角收益卡、实收总金徽章、彩色经济/评级芯片及按白/蓝/金/彩分色描边的战利品筹码，底栏配金色渐变高光主按钮与点击音效。
+- Windows D3D11 增量构建（`FormationBalanceBuildTools.BuildCodeOnly`）**1,653,441,099 字节、0 错误**。全量 EditMode **1,511/1,511**（含新增 `FormationStartupAndSettlementUiTests` 3 项），Unity Editor D3D11 PlayMode **8/8**（含新增 `FormationStartupAndSettlementPlayModeTests` 实机多态 1280×720 截图逐张复核）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-开始场景加载界面重构与关卡胜利结算视觉升级)
+
 ## 2026-12-07 战斗打击感（P1）、防重叠接敌（P2）与起手预警动势（P3.1）
 
 - **P1 打击感与受击表现**：在正式战役中启用分级 `_ContactPulse` 受击闪白（按普攻/技能与高额爆发/护盾吸收/法伤/真伤/击杀分级染色）并放开缺失原生命中特效时的通用斩击与火花反馈；以全局衰减创伤震屏 `CameraTrauma` 统一替代仅蒸汽骑士专属震屏（普攻不震、技能/重击微震、精英首领击杀与转段强震，系统菜单新增「关闭/开启震屏」开关，暂停与准备态严格归零）；在 `FormationDisplayPoint` 与角色缩放接入纯表现受击微退、挤压回弹与高权重局部视觉顿帧（不改逻辑坐标与时间倍率）；血条新增暖白延迟缓冲掉血条与护盾条，伤害跳字按刮痧/常规/技能爆发与击杀三档分级弹出，重击瞬间联动 BGM 轻闪避。

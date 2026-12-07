@@ -92,7 +92,7 @@ namespace YesterdayConvoy
         IEnumerator WarmFormationArt(string id)
         {
             if(FormationArtAvailable(id)||!warmingFormationArt.Add(id))yield break;
-            loading="准备原有动作  "+id;
+            if (!Ready) loading = "正在整备作战单位 · " + ResolveFormationArtDisplayName(id);
             WarmFormationCombatAudio(id);
             if(id.StartsWith("D",StringComparison.Ordinal))
             {

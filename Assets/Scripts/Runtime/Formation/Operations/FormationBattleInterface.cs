@@ -51,8 +51,12 @@ namespace YesterdayConvoy
             try
             {
                 if (FormationStartOverlayVisible) { DrawFormationStartOverlay(); return; }
-                if(!Ready){Fill(new Rect(0,0,1280,720),Dark);Label(new Rect(150,250,980,80),loading,23,Cyan,TextAnchor.MiddleCenter);return;}
-                if (FormationBoardUnfoldActive) return;
+                if(!Ready){DrawFormationStartupLoading(1f);return;}
+                if (FormationBoardUnfoldActive)
+                {
+                    if (StartupLoadingFadeAlpha > 0f) DrawFormationStartupLoading(StartupLoadingFadeAlpha);
+                    return;
+                }
                 if (formationLineupGuideOpen)
                 {
                     DrawFormationLineupGuide(outsideRun: false);
@@ -139,6 +143,7 @@ namespace YesterdayConvoy
                 GUI.enabled=enabled;
                 if (!formationExitOpen) DrawFormationMenuControls();
                 DrawFormationAchievementToast();
+                if (StartupLoadingFadeAlpha > 0f) DrawFormationStartupLoading(StartupLoadingFadeAlpha);
             }
             finally
             {
@@ -680,14 +685,50 @@ namespace YesterdayConvoy
         {
             if(Campaign?.IsPractice==true){DrawPracticeResult();return;}
             if(Campaign!=null){if(CampaignSettlementResultVisible)DrawCampaignResult();return;}
-            bool won=Model.Phase==FormationPhase.Won;Fill(new Rect(380,172,520,324),Dark);ApprovedUi.Border(new Rect(380,172,520,324),won?Cyan:Gold,2);
-            Label(new Rect(405,191,470,45),won?"防线肃清 · 蓝门突破":"进攻未完成",29,won?Cyan:Gold,TextAnchor.MiddleCenter);
-            Label(new Rect(410,245,460,32),won?$"剩余 {Model.TimeRemaining:0.0} 秒":$"仍有 {Model.Defenders.Count(d=>d.Alive)} 名守军，或未及时进门",16,White,TextAnchor.MiddleCenter);
+            bool won=Model.Phase==FormationPhase.Won;
+            var r = new Rect(340, 152, 600, 386);
+            if (Event.current.type == EventType.Repaint)
+            {
+                FormationHudChrome.DrawTinted(BattleRect, SettlementBackdropVignette(), new Color(1f, 1f, 1f, .76f));
+                if (won)
+                    FormationHudChrome.DrawTinted(new Rect(r.center.x - 360, r.y - 70, 720, 230),
+                        SettlementVictoryAura(), new Color(1f, 1f, 1f, .72f));
+                Fill(new Rect(r.x + 4, r.y + 8, r.width, r.height), new Color(.01f, .02f, .05f, .62f));
+                FormationHudChrome.DrawTinted(r,
+                    FormationHudChrome.NavyConsoleBezel("legacy-settle-bezel", 600, 386, 6f, 16f, 6f, 16f), Color.white);
+                FormationHudChrome.DrawTinted(new Rect(r.x + 2, r.y + 2, r.width - 4, 88),
+                    SettlementHeaderBanner(won), Color.white);
+            }
+            Label(new Rect(r.x + 28, r.y + 14, r.width - 56, 18),
+                won ? "OPERATION CLEARED  ·  蓝门突破" : "OPERATION FAILED", 11,
+                won ? (Color)FormationHudChrome.WarmGold : FormationHudChrome.CrimsonAccent, TextAnchor.MiddleLeft);
+            Label(new Rect(r.x + 28, r.y + 34, r.width - 56, 44),
+                won ? "防线肃清 · 蓝门突破" : "进攻未完成", 30,
+                won ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText, TextAnchor.MiddleLeft);
+            Label(new Rect(r.x + 28, r.y + 104, r.width - 56, 28),
+                won ? $"用时 {Model.Clock:0.0} 秒  ·  剩余 {Model.TimeRemaining:0.0} 秒"
+                    : $"仍有 {Model.Defenders.Count(d=>d.Alive)} 名守军，或未及时进门",
+                15, FormationHudChrome.TechCyan, TextAnchor.MiddleLeft);
             var top=Model.Units.OrderByDescending(u=>u.DamageDone).FirstOrDefault();
-            if(top!=null)Label(new Rect(410,287,460,25),$"本关输出：{top.Name} {top.DamageDone:0}  ·  全队阵亡 {Model.Units.Sum(u=>u.Deaths)} 次",15,Muted,TextAnchor.MiddleCenter);
-            Label(new Rect(410,327,460,43),won?"领取通关金币与经验，带着已有军阵继续整备。":"返回同关调整军阵；重试保留购买成果，不重复发奖。",14,Muted,TextAnchor.MiddleCenter);
-            if(Button(new Rect(410,400,220,47),"同关整备重试"))Retry();
-            if(Button(new Rect(650,400,220,47),Model.Round<5?"领取奖励 · 下一关":finalRewardClaimed?"开始新挑战":"领取奖励 · 完成挑战",won,true))
+            if(top!=null)
+            {
+                var card = new Rect(r.x + 28, r.y + 144, r.width - 56, 80);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    FormationHudChrome.DrawTinted(card,
+                        FormationHudChrome.RecessedWell("legacy-mvp-well", 544, 80, 4f, 10f, 4f, 10f, FormationHudChrome.MutedGold), Color.white);
+                    Fill(new Rect(card.x + 1, card.y + 8, 3, card.height - 16), FormationHudChrome.WarmGold);
+                }
+                DrawFormationPortrait(new Rect(card.x + 14, card.y + 12, 56, 56), top.ArtId);
+                Label(new Rect(card.x + 82, card.y + 12, 300, 24), $"◆ 本场 MVP  ·  {top.Name}", 16, FormationHudChrome.WarmGoldLight);
+                Label(new Rect(card.x + 82, card.y + 42, 340, 24),
+                    $"输出 {top.DamageDone:N0}  ·  全队阵亡 {Model.Units.Sum(u=>u.Deaths)} 次", 14, FormationHudChrome.IvoryText);
+            }
+            Label(new Rect(r.x + 28, r.y + 242, r.width - 56, 42),
+                won ? "领取通关金币与经验，带着已有军阵继续整备。" : "返回同关调整军阵；重试保留购买成果，不重复发奖。",
+                14, FormationHudChrome.MutedText, TextAnchor.MiddleLeft);
+            if(Button(new Rect(r.x + 28, r.yMax - 68, 258, 46),"同关整备重试"))Retry();
+            if(Button(new Rect(r.x + 306, r.yMax - 68, 266, 46),Model.Round<5?"领取奖励 · 下一关":finalRewardClaimed?"开始新挑战":"领取奖励 · 完成挑战",won,true))
             {
                 if(Model.Round<5)NextRound();else if(finalRewardClaimed)ResetDemo();
                 else {var reward=Session.SettleWin(Model.Round);finalRewardClaimed=reward!=null;notice=reward!=null?$"最终奖励 +{reward.Total}金币、+{reward.Experience}经验；新挑战前保留购买记录。":"奖励尚未结算。";}
