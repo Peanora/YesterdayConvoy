@@ -95,21 +95,39 @@ namespace YesterdayConvoy
             var coin = FormationCoinRect;
             var interest = FormationInterestRect;
             var wallet = Rect.MinMaxRect(coin.xMin, interest.yMin, coin.xMax, coin.yMax);
+            EnsureFormationShopRedesignTextures();
             TrackFormationUiHover("shop-wallet", wallet, GUI.enabled);
             bool hovered = GUI.enabled && wallet.Contains(Event.current.mousePosition);
             Color walletInk = hovered || marketVisible ? FormationPrint.Red : FormationPrint.Blue;
+            float refreshAge = ShopRefreshElapsedSeconds;
+            float coinJump = refreshAge < 0.18f ? Mathf.Sin(refreshAge / 0.18f * Mathf.PI) * 3.2f : 0f;
+
+            if (Event.current.type == EventType.Repaint)
+            {
+                DrawTintedTexture(wallet, shopWalletBezelTexture, Color.white);
+            }
+
             EconomyLabel(new Rect(interest.x + 7, interest.y + 4, interest.width - 14, interest.height - 4),
-                Shop.UnlimitedGold ? "无限金币" : $"预计利息 +{FormationDisplayedInterest}", 11, FormationPrint.Muted);
-            DrawFormationCoin(new Rect(coin.x + 8, coin.y + 11, 19, 19));
-            EconomyLabel(new Rect(coin.x + 33, coin.y + 5, coin.width - 40, 32),
-                Shop.UnlimitedGold ? "∞" : Shop.Gold.ToString(), 26, walletInk, true);
-            FormationPrint.RuleLine(coin.x + 7, coin.y + 37, coin.width - 14);
-            FormationPrint.Text(new Rect(coin.x + 8, coin.y + 38, coin.width - 24, 20),
-                marketVisible ? "收起商店" : "招募商店", 13, walletInk, true);
-            EconomyLabel(new Rect(coin.xMax - 20, coin.y + 38, 12, 20), marketVisible ? "‹" : "›", 15, walletInk, true, TextAnchor.MiddleRight);
+                Shop.UnlimitedGold ? "无限金币" : $"预计利息 +{FormationDisplayedInterest}", 10, FormationPrint.Muted);
+            DrawFormationCoin(new Rect(coin.x + 8, coin.y + 10, 18, 18));
+            EconomyLabel(new Rect(coin.x + 31, coin.y + 4 - coinJump, coin.width - 37, 30),
+                Shop.UnlimitedGold ? "∞" : Shop.Gold.ToString(), 24, walletInk, true);
+
+            var togglePill = new Rect(coin.x + 6, coin.y + 39, coin.width - 12, 21);
+            if (Event.current.type == EventType.Repaint)
+            {
+                DrawTintedTexture(togglePill, shopPillTexture, hovered || marketVisible
+                    ? new Color(0.62f, 0.22f, 0.16f, 0.16f)
+                    : new Color(0.20f, 0.28f, 0.37f, 0.13f));
+            }
+            FormationPrint.Text(new Rect(togglePill.x + 6, togglePill.y, togglePill.width - 18, togglePill.height),
+                marketVisible ? "收起商店" : "招募商店", 12, walletInk, true);
+            EconomyLabel(new Rect(togglePill.xMax - 15, togglePill.y, 11, togglePill.height),
+                marketVisible ? "‹" : "›", 14, walletInk, true, TextAnchor.MiddleRight);
             if (GUI.Button(wallet, new GUIContent(string.Empty,
                 "招募商店 · 点击或按 Tab 切换"), GUIStyle.none))
                 ToggleFormationMarket();
+            DrawFormationShopWalletFloaters();
             GUI.enabled = enabled;
         }
 

@@ -593,6 +593,74 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.SelectedFormationTraitId, Is.Null);
         }
 
+        [UnityTest]
+        public IEnumerator ShopRefreshSlideAnimationPreservesLayoutAudioAndRendersFiveCost()
+        {
+            yield return OpenFinitePreparation(CanyonOpeningSeed);
+            typeof(FormationBattleController).GetMethod("SelectPracticeBattle",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                .Invoke(controller, new object[] { 20 });
+            yield return new WaitUntil(() => controller.Ready);
+            while (controller.Campaign.HasBlockingChoice)
+            {
+                Assert.That(controller.ChooseCampaignOption(0).Success, Is.True);
+                yield return null;
+            }
+            yield return new WaitUntil(() => !(bool)typeof(FormationBattleController)
+                .GetProperty("FormationBoardUnfoldActive", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                .GetValue(controller));
+
+            var animatingProp = typeof(FormationBattleController).GetProperty("ShopRefreshAnimating",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            var clearAudioLog = typeof(FormationBattleController).GetMethod("ClearFormationUiPlayLog",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            var audioLogProp = typeof(FormationBattleController).GetProperty("FormationUiPlayLog",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+
+            controller.SetMarketVisible(true);
+            yield return Market(true);
+            yield return Capture("shop-redesign-01-open");
+
+            clearAudioLog?.Invoke(controller, null);
+            Assert.That(controller.RefreshMarket().Success, Is.True);
+            Assert.That((bool)animatingProp.GetValue(controller), Is.True, "Refresh starts Preset C slide animation.");
+            var played = audioLogProp?.GetValue(controller) as System.Collections.IEnumerable;
+            Assert.That(played != null && played.Cast<object>().Any(e => e.ToString() == "ShopRefresh"), Is.True,
+                "Refresh keeps original ShopRefresh audio cue untouched.");
+
+            yield return new WaitForSecondsRealtime(0.055f);
+            yield return Capture("shop-redesign-02-slide-early");
+            yield return new WaitForSecondsRealtime(0.065f);
+            yield return Capture("shop-redesign-03-slide-mid");
+            yield return new WaitForSecondsRealtime(0.095f);
+            yield return Capture("shop-redesign-04-slide-landing");
+
+            // Test rapid spam-interrupt double refresh
+            Assert.That(controller.RefreshMarket().Success, Is.True);
+            yield return new WaitForSecondsRealtime(0.07f);
+            Assert.That(controller.RefreshMarket().Success, Is.True);
+            Assert.That((bool)animatingProp.GetValue(controller), Is.True);
+
+            for (int lv = 0; lv < 80 && controller.Shop.Level < 9; lv++)
+                controller.BuyExperience();
+            bool sawFiveCost = false;
+            for (int tries = 0; tries < 40; tries++)
+            {
+                if (controller.Shop.Offers.Any(id => id != null && controller.Shop.Definition(id).Cost >= 5))
+                {
+                    sawFiveCost = true;
+                    break;
+                }
+                controller.RefreshMarket();
+            }
+            Assert.That(sawFiveCost, Is.True, "Level 9 shop naturally rolls a 5-cost card.");
+            yield return new WaitUntil(() => !(bool)animatingProp.GetValue(controller));
+            yield return Capture("shop-redesign-05-five-cost-steady");
+            controller.Session.SetLocked(true);
+            yield return Capture("shop-redesign-06-locked");
+            controller.Session.SetLocked(false);
+        }
+
         IEnumerator Capture(string name)
         {
             yield return new WaitForEndOfFrame();

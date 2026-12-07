@@ -51,19 +51,19 @@ namespace YesterdayConvoy
         }
         Rect FormationReserveOrOverflowRect(int index) => index < ShopSeatLayout.ReserveCapacity
             ? FormationReserveRect(index) : FormationOverflowRect(index);
-        const float MarketHeaderHeight = 32, MarketCardHeight = 120, MarketInset = 10, MarketOddsHeight = 26;
-        public static Rect FormationMarketRect => new Rect(188, 77, 1012, MarketHeaderHeight + MarketCardHeight + MarketOddsHeight);
+        const float MarketHeaderHeight = 34, MarketCardTopPad = 8, MarketCardHeight = 120, MarketBottomPad = 10, MarketInset = 12;
+        public static Rect FormationMarketRect => new Rect(188, 77, 1012, MarketHeaderHeight + MarketCardTopPad + MarketCardHeight + MarketBottomPad);
         public static Rect FormationOfferRect(int index)
         {
             var market = FormationMarketRect;
-            return new Rect(market.x + MarketInset + 174 * index, market.y + MarketHeaderHeight, 166, MarketCardHeight);
+            return new Rect(market.x + MarketInset + 172 * index, market.y + MarketHeaderHeight + MarketCardTopPad, 164, MarketCardHeight);
         }
         static Rect FormationRefreshRect
         {
             get
             {
                 var market = FormationMarketRect;
-                return new Rect(market.xMax - 132, market.y + MarketHeaderHeight, 122, 29);
+                return new Rect(market.xMax - 140, market.y + MarketHeaderHeight + MarketCardTopPad, 128, 70);
             }
         }
         public static Rect FormationExperienceRect => new Rect(8, 627, 104, 86);
@@ -114,6 +114,7 @@ namespace YesterdayConvoy
             formationCoin.LoadImage(File.ReadAllBytes(ArtSourcePaths.Resolve("ShopTrial/originium.png")));
             formationStar=ApprovedShopPresentation.CreateShopStar();
             CreateFormationShopCardTextures();
+            EnsureFormationShopRedesignTextures();
             approvedShop=new ApprovedShopPresentation(new ApprovedShopPresentation.Host
             {
                 Parent=transform,Shop=()=>Shop,Font=()=>ApprovedUi.Font(null),Preparing=()=>CanTrade,
@@ -185,7 +186,12 @@ namespace YesterdayConvoy
         public ShopTrialModel.Result BuyOffer(int index)=>BuyOfferAt(index,FormationOfferRect(index).center);
         public ShopTrialModel.Result RefreshMarket()
         {
+            var previousOffers = Shop != null ? CaptureVisibleOfferSnapshotsForRefresh() : null;
+            bool usedFreeCoupon = Shop != null && !Shop.UnlimitedGold && Shop.FreeRefreshes > 0;
+            int paidPrice = Shop != null && !Shop.UnlimitedGold && !usedFreeCoupon ? Shop.RefreshPrice : 0;
             var result = ShopAction(()=>Session.Refresh());
+            if (result.Success)
+                BeginFormationShopRefreshAnimation(previousOffers, usedFreeCoupon, paidPrice);
             PlayFormationUiSound(result.Success ? FormationUiSound.ShopRefresh : FormationUiSound.Reject);
             return result;
         }
@@ -299,6 +305,7 @@ namespace YesterdayConvoy
         void DrawFormationMarket()
         {
             if (!marketVisible && !ShopPanelTransitioning) return;
+            EnsureFormationShopRedesignTextures();
             var panel = FormationMarketRect;
             float offset = -(1 - ShopPanelVisibility) * panel.height;
             bool enabled = GUI.enabled;
@@ -306,13 +313,10 @@ namespace YesterdayConvoy
             GUI.BeginGroup(panel);
             try
             {
-                FormationPrint.Panel(new Rect(0, offset, panel.width, panel.height));
-                FormationPrint.Text(new Rect(10, offset, 85, MarketHeaderHeight - 4), "招募商店", 17, FormationPrint.Ink, true);
-                EconomyLabel(new Rect(99, offset, Mathf.Min(520,panel.width-200), MarketHeaderHeight - 4), "点击卡牌购买", 11, FormationPrint.Muted);
-                FormationPrint.RuleLine(10, offset + MarketHeaderHeight - 4, panel.width - 20);
-                if (EconomyButton(new Rect(panel.width - 96, offset + 4, 86, 20),
-                    "收起  Esc", "关闭招募商店", FormationPreparationPalette.PaperInset, FormationPrint.Blue, 11))
-                    SetMarketVisible(false);
+                var panelBody = new Rect(0, offset, panel.width, panel.height);
+                DrawTintedTexture(panelBody, shopPanelBezelTexture, Color.white);
+                DrawTintedTexture(new Rect(8, offset + 38, 860, MarketCardHeight + 8), shopDeckWellTexture, Color.white);
+                DrawFormationShopHeaderBar(new Rect(0, offset, panel.width, MarketHeaderHeight));
 
                 if (Event.current.type == EventType.Repaint)
                 {
@@ -322,32 +326,19 @@ namespace YesterdayConvoy
                         card.position -= panel.position;
                         card.y += offset;
                         if (GUI.enabled) SeeFormationDiscoveryCharacter(Shop.Offers[slot]);
-                        DrawFormationOffer(slot, card);
+                        DrawFormationAnimatedOfferSlot(slot, card);
                     }
+
+                    if (Shop.Locked)
+                    {
+                        var lockOutline = new Rect(9, offset + MarketHeaderHeight + MarketCardTopPad - 3, 858, MarketCardHeight + 6);
+                        ApprovedUi.Border(lockOutline, new Color(0.48f, 0.77f, 1f, 0.65f), 1.6f);
+                    }
+
+                    DrawFormationShopRefreshOverlays(offset);
                 }
 
-                var control = FormationRefreshRect;
-                control.position += new Vector2(-panel.x, offset - panel.y);
-                string refresh = Shop.UnlimitedGold ? "免费刷新" : Shop.FreeRefreshes > 0
-                    ? $"免费刷新  {Shop.FreeRefreshes}" : $"刷新  {Shop.RefreshPrice}金";
-                bool trayEnabled = GUI.enabled;
-                GUI.enabled = trayEnabled && CanTrade && !Shop.Locked &&
-                    (Shop.UnlimitedGold || Shop.FreeRefreshes > 0 || Shop.CanAfford(Shop.RefreshPrice));
-                if (EconomyButton(control, refresh, "返还未购买商品，再按当前牌库刷新", FormationPrint.Red, FormationPreparationPalette.PaperLight, 13))
-                    RefreshMarket();
-                control.y += 35;
-                GUI.enabled = trayEnabled && CanTrade;
-                if (EconomyButton(control, Shop.Locked ? "已锁定 / 解锁" : "锁定商店", "锁定后过节点不自动刷新商店",
-                    Shop.Locked ? FormationPrint.Blue : FormationPreparationPalette.PaperInset,
-                    Shop.Locked ? FormationPreparationPalette.PaperLight : FormationPrint.Blue, 12))
-                {
-                    bool nextLocked = !Shop.Locked;
-                    Session.SetLocked(nextLocked);
-                    PlayFormationUiSound(nextLocked ? FormationUiSound.ShopLock : FormationUiSound.ShopUnlock);
-                }
-                GUI.enabled = trayEnabled;
-                DrawFormationRecruitmentOdds(new Rect(0, offset + MarketHeaderHeight + MarketCardHeight,
-                    panel.width, MarketOddsHeight));
+                DrawFormationShopActionConsole(panel, offset);
             }
             finally
             {
