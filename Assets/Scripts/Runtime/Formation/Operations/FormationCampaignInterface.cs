@@ -36,6 +36,8 @@ namespace YesterdayConvoy
             campaignResultSettled=true;
             var receipt = Session.SettleBattle(Model.Phase==FormationPhase.Won,Model.EncounterProgress,
                 Model.InitialDefenderCount,Model.RemainingDefenders,Model.BossAlive);
+            if (Campaign.Finished)
+                CaptureFinishedRunRecord(persist: true);
             if (Campaign.LastBattleSettlement is { } result && result.NodeId == Campaign.CurrentNode.Id)
             {
                 int battleGold = receipt == null ? 0 : Shop.Gold - receipt.GoldBefore - result.Gold;
@@ -99,6 +101,7 @@ namespace YesterdayConvoy
             CloseFormationLineupGuide();
             campaignInventoryRecommendedCraft = null;
             campaignInventoryOpen=campaignRouteOpen=campaignScoutingOpen=campaignRewardChoiceOpen=campaignResultSummaryOpen=false;
+            campaignRunSummaryWasOpen = false;
             CloseFormationTacticalDecisions();
             FormationStrategyHistoryOpen=false;
             rewardHistoryOpen=false;formationExitOpen=false;
@@ -146,6 +149,8 @@ namespace YesterdayConvoy
                 11, new Color(0.02f, 0.04f, 0.08f, 0.85f), true);
             OperationsLabel(barRect, barText, 11, FormationHudChrome.TechCyan, true);
         }
+        bool CampaignFinishedSummaryVisible => Campaign != null && Campaign.Finished &&
+            (campaignResultSummaryOpen || !CampaignSettlementResultVisible && !AwaitingOptionalRewards);
         void DrawCampaignOverlays()
         {
             if(Campaign==null || CampaignSettlementKeepsBattleView)return;
@@ -155,7 +160,7 @@ namespace YesterdayConvoy
                 return;
             }
             if (DrawFormationDecision()) return;
-            if(Campaign.Finished&&(campaignResultSummaryOpen||!CampaignSettlementResultVisible&&!AwaitingOptionalRewards))
+            if(CampaignFinishedSummaryVisible)
             {DrawCampaignFinished();return;}
             if(FormationStrategyHistoryOpen)DrawFormationStrategyHistory();
             else if(campaignInventoryOpen)DrawCampaignInventory();
@@ -182,98 +187,7 @@ namespace YesterdayConvoy
         }
         void DrawCampaignFinished()
         {
-            bool won = Campaign.Won;
-            var r=CampaignWindow(won ? "全线突破 · 挑战通关" : "挑战结束",
-                won ? "OPERATION COMPLETE  ·  THREE PLANES CLEARED" : "CAMPAIGN CONCLUDED", AwaitingOptionalRewards);
-            if (Event.current.type == EventType.Repaint)
-            {
-                if (won)
-                {
-                    FormationHudChrome.DrawTinted(new Rect(r.center.x - 420, r.y - 40, 840, 220),
-                        SettlementVictoryAura(), new Color(1f, 1f, 1f, .65f));
-                }
-                Fill(new Rect(r.x + 2, r.y + 1, r.width - 4, 3),
-                    won ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.CrimsonAccent);
-            }
-            if (Campaign.DifficultyResult is { } result)
-            {
-                float x = r.x + 28f, w = r.width - 56f;
-                // Hero summary cards row
-                var summaryWell = new Rect(x, r.y + 82, w, 148);
-                if (Event.current.type == EventType.Repaint)
-                {
-                    FormationHudChrome.DrawTinted(summaryWell,
-                        FormationHudChrome.RecessedWell("campaign-finish-well", 880, 148, 6f, 14f, 6f, 14f,
-                            won ? (Color)FormationHudChrome.WarmGold : FormationHudChrome.CrimsonAccent), Color.white);
-                    Fill(new Rect(summaryWell.x + 1, summaryWell.y + 10, 3, summaryWell.height - 20),
-                        won ? (Color)FormationHudChrome.WarmGold : FormationHudChrome.CrimsonAccent);
-                }
-
-                // Grade emblem on left
-                var emblem = new Rect(summaryWell.x + 22, summaryWell.y + 20, 108, 108);
-                if (Event.current.type == EventType.Repaint)
-                {
-                    Fill(emblem, won ? new Color(.22f, .17f, .06f, .92f) : new Color(.20f, .07f, .09f, .90f));
-                    ApprovedUi.Border(emblem, won ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.CrimsonAccent, 2f);
-                    ApprovedUi.Border(new Rect(emblem.x + 4, emblem.y + 4, emblem.width - 8, emblem.height - 8),
-                        won ? (Color)FormationHudChrome.MutedGold : FormationHudChrome.CrimsonLip, 1f);
-                }
-                OperationsLabel(new Rect(emblem.x, emblem.y + 8, emblem.width, 20), won ? "综合评级" : "结算状态",
-                    11, FormationHudChrome.MutedText, true, TextAnchor.MiddleCenter);
-                OperationsLabel(new Rect(emblem.x, emblem.y + 26, emblem.width, 72),
-                    result.Won ? result.Grade : "—", result.Won ? 48 : 34,
-                    result.Won ? FormationHudChrome.WarmGoldLight : FormationHudChrome.CrimsonAccent, true, TextAnchor.MiddleCenter);
-
-                float mx = emblem.xMax + 26f;
-                OperationsLabel(new Rect(mx, summaryWell.y + 20, 180, 22), "挑战难度", 12, FormationHudChrome.MutedText, true);
-                OperationsLabel(new Rect(mx, summaryWell.y + 44, 180, 40), $"难度 {result.Difficulty:00}", 28, FormationHudChrome.IvoryText, true);
-
-                OperationsLabel(new Rect(mx + 200, summaryWell.y + 20, 200, 22), "剩余队伍生命", 12, FormationHudChrome.MutedText, true);
-                OperationsLabel(new Rect(mx + 200, summaryWell.y + 44, 220, 40), $"{result.SquadHP} / 100", 28,
-                    result.SquadHP >= 80 ? SettlementEmerald : FormationHudChrome.TechCyan, true);
-
-                OperationsLabel(new Rect(mx + 440, summaryWell.y + 20, 240, 22), "本局收获", 12, FormationHudChrome.MutedText, true);
-                string reward = $"属性点 +{result.PointsAwarded}";
-                OperationsLabel(new Rect(mx + 440, summaryWell.y + 44, 240, 40), reward, 26, FormationHudChrome.WarmGoldLight, true);
-
-                if (result.UnlockedDifficulty is int unlocked)
-                {
-                    var unlockPill = new Rect(mx, summaryWell.y + 98, 232, 28);
-                    if (Event.current.type == EventType.Repaint)
-                    {
-                        Fill(unlockPill, new Color(.22f, .17f, .06f, .92f));
-                        ApprovedUi.Border(unlockPill, FormationHudChrome.WarmGold, 1.4f);
-                    }
-                    OperationsLabel(unlockPill, $"◆ 已解锁新难度 · 难度 {unlocked:00}", 13,
-                        FormationHudChrome.WarmGoldLight, true, TextAnchor.MiddleCenter);
-                }
-
-                // Tags & build summary card
-                var detailWell = new Rect(x, summaryWell.yMax + 16, w, 152);
-                if (Event.current.type == EventType.Repaint)
-                    FormationHudChrome.DrawTinted(detailWell,
-                        FormationHudChrome.RecessedWell("campaign-finish-detail", 880, 152, 4f, 12f, 4f, 12f), Color.white);
-                OperationsLabel(new Rect(detailWell.x + 18, detailWell.y + 12, 200, 22), "本局作战档案", 14,
-                    FormationHudChrome.WarmGold, true);
-                string preplan = FormationCampaignRules.FindRecord(Campaign.PreplanId)?.Name ?? "无";
-                CampaignLabel(new Rect(detailWell.x + 18, detailWell.y + 40, detailWell.width - 36, 30),
-                    $"最终节点 {Campaign.CurrentNode.Id}  ·  军团等级 {Shop.Level} 级  ·  结余 {Shop.Gold} 金  ·  战略预案：{preplan}", 14, true);
-                CampaignLabel(new Rect(detailWell.x + 18, detailWell.y + 76, detailWell.width - 36, 62),
-                    result.Tags.Count == 0 ? "环境标签：无负面标签" : "环境标签：" + string.Join("、", result.Tags.Select(tag => tag.Name)), 14);
-
-                int next = result.Difficulty + 1;
-                bool canAdvance = result.Won && FormationProgress.CanPlay(next);
-                FormationHudChrome.DrawDivider(x, r.yMax - 94, w);
-                if (Button(new Rect(x, r.yMax - 74, 210, 46), "返回主页"))
-                { OpenFormationStart(canAdvance ? next : result.Difficulty); return; }
-                if (Button(new Rect(r.xMax - 266, r.yMax - 74, 238, 46),
-                    canAdvance ? $"挑战难度 {next:00}  ›" : "再来一局  ›", true, true))
-                    LaunchFormationDifficulty(canAdvance ? next : result.Difficulty);
-                return;
-            }
-            CampaignLabel(new Rect(r.x+25,r.y+110,r.width-50,90),$"进度 {Campaign.CurrentNode.Id}  ·  {Shop.Level}级  ·  {Shop.Gold}金  ·  希望 {Campaign.Hope}\n预案：{FormationCampaignRules.FindRecord(Campaign.PreplanId)?.Name??"无"}",17,true);
-            CampaignLabel(new Rect(r.x+25,r.y+210,r.width-50,110),"战备：\n"+string.Join("、",Campaign.AugmentIds.Select(id=>FormationCampaignRules.FindRecord(id)?.Name??id)),15);
-            if(Button(new Rect(r.center.x-137.5f,r.yMax-80,275,45),"重新开始",true,true))ResetDemo();
+            DrawCampaignFinishedSummary();
         }
         void DrawPracticeResult()
         {

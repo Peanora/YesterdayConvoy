@@ -141,7 +141,7 @@ namespace YesterdayConvoy
                 DrawFormationReunionFeedbackOverlay();
                 DrawFormationExitConfirmation();
                 GUI.enabled=enabled;
-                if (!formationExitOpen) DrawFormationMenuControls();
+                if (!formationExitOpen && !CampaignFinishedSummaryVisible) DrawFormationMenuControls();
                 DrawFormationAchievementToast();
                 if (StartupLoadingFadeAlpha > 0f) DrawFormationStartupLoading(StartupLoadingFadeAlpha);
             }

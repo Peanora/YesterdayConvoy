@@ -455,6 +455,7 @@ namespace YesterdayConvoy
             ResetFormationDecisionPresentation();
             finalRewardClaimed=false;selectedPiece=0;formationInspectedTag=null;lastSoundAt=-10;
             campaignResultSettled=false;campaignSeaPainting=false;
+            campaignRunSummaryWasOpen=false;activeFinishedMatchRecord=null;activeRecordedCampaignRun=null;
             SetMarketVisible(false);approvedShop?.ResetShopPresentation();approvedShop?.SyncShopBenchModels();
             SelectFirstLineup();notice=message;SyncActors();
             SetFormationView(false);

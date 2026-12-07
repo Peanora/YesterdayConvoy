@@ -217,5 +217,215 @@ namespace YesterdayConvoy.Tests
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "05-practice-victory.png"));
             }
         }
+
+        [UnityTest]
+        public IEnumerator ThreePlaneCampaignFinishShowsCurrencyWarsSummaryAndOutOfRunMatchHistory()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("Requires GPU D3D11 rendering.");
+
+            string shotDir = Environment.GetEnvironmentVariable("FORMATION_FINALE_SHOT_DIR");
+            if (!string.IsNullOrEmpty(shotDir)) Directory.CreateDirectory(shotDir);
+
+            // Launch a formal campaign session into FormationBattle with an isolated in-memory match history archive.
+            var startChallenge = typeof(FormationShopSession).GetMethod("StartChallenge",
+                BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.That(startChallenge, Is.Not.Null);
+            startChallenge.Invoke(null, new object[] { 20261207, new FormationDifficultyProgress(), 1 });
+
+            yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+            double deadline = Time.realtimeSinceStartupAsDouble + 180;
+            while (Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                controller = Object.FindAnyObjectByType<FormationBattleController>();
+                if (controller != null && controller.Ready && controller.Model != null) break;
+                yield return null;
+            }
+            Assert.That(controller, Is.Not.Null);
+            Assert.That(controller.Ready, Is.True);
+
+            FormationMatchUnitRecord MakeUnit(string name, int star, params string[] equip)
+            {
+                var def = FormationUnitCatalog.All.FirstOrDefault(u => u.Name == name)
+                    ?? FormationUnitCatalog.All.First(u => u.Name.Contains(name));
+                return new FormationMatchUnitRecord
+                {
+                    CardId = def.CardId,
+                    ArtId = def.ArtId,
+                    Name = def.Name,
+                    Cost = def.Cost,
+                    Star = star,
+                    EquipmentKeys = equip
+                };
+            }
+
+            FormationMatchDamageRecord MakeDmg(string name, int star, float damage)
+            {
+                var def = FormationUnitCatalog.All.FirstOrDefault(u => u.Name == name)
+                    ?? FormationUnitCatalog.All.First(u => u.Name.Contains(name));
+                return new FormationMatchDamageRecord
+                {
+                    CardId = def.CardId,
+                    ArtId = def.ArtId,
+                    Name = def.Name,
+                    Cost = def.Cost,
+                    Star = star,
+                    Damage = damage
+                };
+            }
+
+            var archive = new FormationMatchHistoryArchive();
+            // Seed one older historical defeat record so the out-of-run browser shows multi-run filtering & selection.
+            archive.Record(new FormationMatchRecord
+            {
+                Id = "history-earlier-defeat",
+                FinishedAt = "2026-12-06 20:15",
+                Won = false,
+                Difficulty = 2,
+                Grade = "",
+                SquadHP = 0,
+                PointsAwarded = 0,
+                FinalNodeId = "2-7",
+                FinalNodeKind = "位面首领",
+                FinalBoardName = "叙拉古街庭",
+                FinalBossName = "结城理·见证荣光",
+                FinalBattleSeconds = 90f,
+                Level = 7,
+                Gold = 14,
+                Hope = 32,
+                PreplanName = "整合动员",
+                AugmentNames = new[] { "前线整备", "战术速递" },
+                DifficultyTags = new[] { "守军狂暴" },
+                Lineup = new[]
+                {
+                    MakeUnit("塔露拉", 2, "AA", "BB"),
+                    MakeUnit("爱国者", 1, "CC"),
+                    MakeUnit("霜星", 2, "DD"),
+                    MakeUnit("W", 2, "AB"),
+                },
+                Traits = new[]
+                {
+                    new FormationMatchTraitRecord { Id = "整合", Name = "整合运动", Count = 4, ActiveLevel = 3, Grade = 2 },
+                    new FormationMatchTraitRecord { Id = "爆破", Name = "爆破", Count = 2, ActiveLevel = 2, Grade = 1 },
+                },
+                FinalDamageRanking = new[]
+                {
+                    MakeDmg("塔露拉", 2, 96420f),
+                    MakeDmg("霜星", 2, 61280f),
+                    MakeDmg("W", 2, 42150f),
+                    MakeDmg("爱国者", 1, 28900f),
+                }
+            });
+            Invoke(controller, "AttachMatchHistoryArchive", archive);
+
+            Invoke(controller, "EndFormationBoardUnfold");
+            SetField(controller, "startupLoadingFadeRemaining", 0f);
+            if (controller.Campaign.OpeningRewardsPending)
+            {
+                Invoke(controller.Session, "CompleteOpeningDelivery");
+                Invoke(controller, "RefreshCampaignPreparation");
+            }
+            if (controller.Campaign.Choices.Count > 0) controller.ChooseCampaignOption(0);
+
+            // Simulate a finished 3-plane Victory record captured on final boss node 3-7 with a rich 8-unit squad.
+            var finaleRecord = new FormationMatchRecord
+            {
+                Id = "history-finale-win",
+                FinishedAt = "2026-12-07 22:05",
+                Seed = 20261207,
+                Won = true,
+                Difficulty = 1,
+                Grade = "S",
+                SquadHP = 94,
+                PointsAwarded = 10,
+                UnlockedDifficulty = 2,
+                FinalNodeId = "3-7",
+                FinalNodeKind = "位面首领",
+                FinalBoardName = "蓝冰雪谷",
+                FinalBossName = "圣聆初雪",
+                FinalBattleSeconds = 42.6f,
+                Level = 9,
+                Gold = 38,
+                Hope = 108,
+                WinStreak = 7,
+                PreplanName = "后勤补给",
+                AugmentNames = new[] { "全线强攻", "重装整备", "精英特训" },
+                DifficultyTags = Array.Empty<string>(),
+                Lineup = new[]
+                {
+                    MakeUnit("塔露拉", 2, "AA", "AB", "BB"),
+                    MakeUnit("爱国者", 2, "CC", "CD", "DD"),
+                    MakeUnit("霜星", 2, "AE", "BE"),
+                    MakeUnit("蒸汽骑士", 2, "CE", "DE"),
+                    MakeUnit("W", 3, "AF", "BF"),
+                    MakeUnit("泥岩", 2, "CF"),
+                    MakeUnit("雪怪狙击手", 3, "AD"),
+                    MakeUnit("梅菲斯特", 2),
+                },
+                Traits = new[]
+                {
+                    new FormationMatchTraitRecord { Id = "整合", Name = "整合运动", Count = 6, ActiveLevel = 6, Grade = 4 },
+                    new FormationMatchTraitRecord { Id = "萨卡兹", Name = "萨卡兹", Count = 4, ActiveLevel = 4, Grade = 3 },
+                    new FormationMatchTraitRecord { Id = "爆破", Name = "爆破", Count = 2, ActiveLevel = 2, Grade = 2 },
+                    new FormationMatchTraitRecord { Id = "雪怪", Name = "雪怪小队", Count = 2, ActiveLevel = 2, Grade = 1 },
+                },
+                FinalDamageRanking = new[]
+                {
+                    MakeDmg("塔露拉", 2, 168420f),
+                    MakeDmg("W", 3, 124850f),
+                    MakeDmg("霜星", 2, 92140f),
+                    MakeDmg("蒸汽骑士", 2, 64320f),
+                    MakeDmg("爱国者", 2, 41900f),
+                    MakeDmg("泥岩", 2, 28560f),
+                    MakeDmg("雪怪狙击手", 3, 22110f),
+                    MakeDmg("梅菲斯特", 2, 4200f),
+                }
+            };
+            Assert.That(archive.Record(finaleRecord), Is.True);
+            Assert.That(archive.Count, Is.EqualTo(2));
+            Assert.That(archive.VictoryCount, Is.EqualTo(1));
+
+            // Mark campaign finished with difficulty result & open the Currency-Wars Grand Finale summary screen.
+            typeof(FormationCampaignRun).GetProperty("Finished", AnyInstance).SetValue(controller.Campaign, true);
+            typeof(FormationCampaignRun).GetProperty("Won", AnyInstance).SetValue(controller.Campaign, true);
+            var progressObj = new FormationDifficultyProgress();
+            var diffResult = Invoke(progressObj, "Finish", 1, true, 94, (System.Collections.Generic.IReadOnlyList<FormationDifficultyTag>)Array.Empty<FormationDifficultyTag>());
+            typeof(FormationCampaignRun).GetProperty("DifficultyResult", AnyInstance).SetValue(controller.Campaign, diffResult);
+            SetField(controller, "activeRecordedCampaignRun", controller.Campaign);
+            SetField(controller, "activeFinishedMatchRecord", finaleRecord);
+            SetField(controller, "campaignResultSummaryOpen", true);
+            SetField(controller, "campaignRunSummaryWasOpen", true);
+            SetField(controller, "campaignRunSummaryElapsed", 1.6f);
+
+            yield return null;
+            if (!string.IsNullOrEmpty(shotDir))
+            {
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "01-finale-victory-summary.png"));
+            }
+
+            // Open Title page and verify the out-of-run Match History button & browser page.
+            Invoke(controller, "OpenFormationStart", (int?)2);
+            yield return null;
+            if (!string.IsNullOrEmpty(shotDir))
+            {
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "02-title-with-history-entry.png"));
+            }
+
+            Invoke(controller, "OpenFormationMatchHistory");
+            Assert.That(ReadProp<bool>(controller, "FormationMatchHistoryVisible"), Is.True);
+            yield return null;
+            if (!string.IsNullOrEmpty(shotDir))
+            {
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "03-match-history-browser.png"));
+            }
+
+            // Close back to Title cleanly.
+            Invoke(controller, "CloseFormationMatchHistory");
+            Assert.That(ReadProp<bool>(controller, "FormationMatchHistoryVisible"), Is.False);
+            Assert.That(ReadProp<bool>(controller, "FormationStartOverlayVisible"), Is.True);
+        }
     }
 }

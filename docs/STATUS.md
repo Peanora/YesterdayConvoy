@@ -1,5 +1,11 @@
 # 当前工程状态
 
+## 2026-12-07 货币战争风三面通关终局胜利页与局外「对局记录」
+
+- **三面通关终局结算重绘**：新增 [FormationRunSummaryPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationRunSummaryPresentation.cs) 并接入 [FormationCampaignInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCampaignInterface.cs)，将整局三个位面完结后的「挑战通关 / 挑战结束」页面升级为全屏 `1280×720` 货币战争风终局展板：顶部含金框综合评级徽章（`S`/`A`/`B`）、难度/终局节点/首领名与用时、剩余队伍生命/属性点/新难度解锁徽章、放射金光与扫光动效；左侧为**最终关输出排行榜**（MVP 冠军焦点卡 + 可滚动伤害条与占比排行）；右侧为**本局完整上阵阵容与配装**（2×5 费用色头像卡 + 星级 + 3 槽实景装备图标）、实景四档位**激活羁绊**徽章栏与战略预案/战备/负面标签档案。
+- **持久化对局记录与局外浏览器**：新增 [FormationMatchHistory.cs](../Assets/Scripts/Runtime/Formation/Campaign/FormationMatchHistory.cs)（`PlayerPrefs` JSON 持久化，按最新优先去重保存最多 40 局正式挑战，完整留存阵容、装备、激活羁绊与最终关输出排行榜），并在 [FormationStartInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationStartInterface.cs) 标题页新增「对局记录」入口与全屏局外历史浏览器（支持 `全部 / 仅通关 / 未通关` 筛选、左侧带缩略头像条的对局列表与右侧完整货币战争战报回看）。
+- Windows D3D11 增量构建（`FormationBalanceBuildTools.BuildCodeOnly`）**1,653,475,747 字节、0 错误**。全量 EditMode **1,512/1,512**（含新增 `MatchHistoryArchivePersistsDeduplicatesCapsAndRoundTripsJson`），Unity Editor D3D11 PlayMode **9/9**（含新增 `ThreePlaneCampaignFinishShowsCurrencyWarsSummaryAndOutOfRunMatchHistory` 实机截图与 1280×720 30fps 视频核验）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-货币战争风三面通关终局胜利页与局外对局记录)
+
 ## 2026-12-07 开始场景加载界面重构与关卡胜利结算视觉升级
 
 - **开始场景加载优化**：新增 [FormationStartupLoadingPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationStartupLoadingPresentation.cs) 并改造 [FormationBattleMaps.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleMaps.cs)、[FormationBattleController.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs)、[FormationActorPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationActorPresentation.cs) 与 [FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs)，以复用既有封面插画、十图缩略图与金蓝战术框体的「战场部署档案」替代原先的纯暗底青字加载页；接通十张独立地图加载与初始角色动作预热的真实单调进度条、百分比与旋转菱形指示符，将 `B01`/`D04` 等内部编号统一映射为可读中文单位与地图名，补充首战地形预览卡与可轮播「战术备忘」，并在就绪切入 3D 棋盘展开时加入 `0.42s` 平滑淡出过渡。

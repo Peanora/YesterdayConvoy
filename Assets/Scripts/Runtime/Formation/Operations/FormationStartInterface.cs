@@ -15,7 +15,7 @@ namespace YesterdayConvoy
         static readonly string[] StartStrengthNames = { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ" };
         static readonly Dictionary<(int, Color32, int, TextAnchor, bool), GUIStyle> StartLabelStyles = new();
 
-        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides, Compendium, Achievements }
+        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides, Compendium, Achievements, MatchHistory }
 
         FormationDifficultyProgress formationProgress;
         FormationAchievementArchive formationAchievementArchive;
@@ -79,6 +79,9 @@ namespace YesterdayConvoy
                     break;
                 case FormationStartPage.Achievements:
                     if (cancel) CloseFormationAchievements();
+                    break;
+                case FormationStartPage.MatchHistory:
+                    if (cancel) CloseFormationMatchHistory();
                     break;
                 case FormationStartPage.Training:
                     TickFormationHandbookTrainingInput();
@@ -161,6 +164,9 @@ namespace YesterdayConvoy
                 case FormationStartPage.Achievements:
                     DrawFormationAchievements();
                     return;
+                case FormationStartPage.MatchHistory:
+                    DrawFormationMatchHistory();
+                    return;
                 case FormationStartPage.Brief:
                     DrawFormationDifficultyBrief();
                     return;
@@ -207,6 +213,12 @@ namespace YesterdayConvoy
             if (TitleEntry(FormationTitleAchievementButtonRect, "battle-order-seal", "成就",
                 $"已获得 {AchievementArchive.Count} / {FormationAchievements.All.Count} 枚印章"))
                 OpenFormationAchievements();
+
+            if (TitleEntry(FormationTitleMatchHistoryButtonRect, "ink-guide", "对局记录",
+                MatchHistoryArchive.Count > 0
+                    ? $"已记录 {MatchHistoryArchive.Count} 局 · 通关 {MatchHistoryArchive.VictoryCount} 局"
+                    : "阵容、配装与输出排行榜"))
+                OpenFormationMatchHistory();
 
             if (CanContinueFormation && FormationPrint.Action(new Rect(55, 652, 132, 40), "继续本局  ›", 19, FormationPrint.Blue))
                 formationStartPage = FormationStartPage.Closed;
