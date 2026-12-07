@@ -366,8 +366,8 @@ namespace YesterdayConvoy
 
             controller.SelectSynergyTrial("伊比利亚");
             yield return WaitForScoutingView(false);run=controller.Campaign;
-            yield return ClickTacticalMenuOption(12);yield return SelectDecisionCard(4);yield return ConfirmDrawerEvidence();
-            Assert(run.IberiaFirst==2&&run.IberiaSecond==0,"v0.8 Iberia drawer confirms execution plus healing as two distinct choices");
+            yield return ClickTacticalMenuOption(12);yield return SelectDecisionCard(2);yield return ConfirmDrawerEvidence();
+            Assert(run.IberiaFirst==2,"v0.8 Iberia drawer confirms single oath selection");
             yield return Frame("13-v08-iberia-confirmed");
 
             controller.SelectSynergyTrial("行商");yield return WaitForScoutingView(false);run=controller.Campaign;
@@ -386,8 +386,8 @@ namespace YesterdayConvoy
 
             controller.SelectSynergyTrial("蒸汽");yield return WaitForScoutingView(false);run=controller.Campaign;
             var drivers=controller.Session.Seats.Lineup(controller.Shop.Bench).Where(piece=>run.HasTrait(piece,"蒸汽")).ToArray();
-            yield return ClickTacticalMenuOption(15);yield return SelectDecisionCard(2);yield return ConfirmDrawerEvidence();
-            Assert(run.SteamMainDriver==drivers[1].Instance,"v0.8 steam drawer stores the actual chosen driver instance");
+            yield return ClickTacticalMenuOption(15);yield return SelectDecisionCard(1);yield return ConfirmDrawerEvidence();
+            Assert(run.SteamMainDriver==drivers[0].Instance,"v0.8 steam drawer stores the actual chosen driver instance");
             yield return Frame("16-v08-steam-driver");
         }
     }

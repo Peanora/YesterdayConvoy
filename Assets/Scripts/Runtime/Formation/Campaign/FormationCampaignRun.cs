@@ -795,7 +795,7 @@ namespace YesterdayConvoy
             }
             Request("战略战备 · "+tier+"档三选一",Draw(),Draw);
         }
-        public static bool IsBadgeAugment(string id)=>new[]{"CG1","CG2","CP3","CP4","CP5"}.Contains(id);
+        public static bool IsBadgeAugment(string id)=>new[]{"CG1","CG2","CP3","CP5"}.Contains(id);
         void ApplyAugment(string id)
         {
             if(FormationBalanceV09.Heroes.Any(hero=>hero.Id==id)){ApplyHero(id);return;}
@@ -828,7 +828,6 @@ namespace YesterdayConvoy
                 case "CG2":AddItem("徽章:整合");Give("M25");AddHope(10);break;
                 case "CP1":shop.ExtraPopulation=1;break;
                 case "CP3":AddItem("徽章:同频");break;
-                case "CP4":AddItem("徽章:便车");break;
                 case "CP5":AddItem("徽章:接棒");break;
                 case "CP6":Request("满载军械 · 第一件",Shuffle(FormationCampaignRules.AllItems).Take(3).Select(x=>Option(x.Id,x.Name,x.Effect,()=>{AddItem(x.Id);Request("满载军械 · 第二件",Shuffle(FormationCampaignRules.AllItems.Where(y=>y.Id!=x.Id)).Take(3).Select(y=>Option(y.Id,y.Name,y.Effect,()=>AddItem(y.Id))));})));break;
             }
@@ -1067,7 +1066,7 @@ namespace YesterdayConvoy
         }
         void RequestBadge()
         {Request("徽章匣 · 三选一",Shuffle(BadgeTraits).Where(t=>items.Count(x=>BadgeTrait(x.Key)==t)<2).Take(3).Select(t=>Option("徽章:"+t,t+"徽章","添加羁绊标签，占一格装备；无额外基础属性。",()=>AddItem("徽章:"+t))));}
-        public static readonly string[] BadgeTraits={"整合","雪怪","泥岩","深池","萨卡兹","海嗣","连击","迅攻","复苏","爆破","提词","便车","剧场","接棒","同频","伊比利亚","蒸汽"};
+        public static readonly string[] BadgeTraits={"整合","雪怪","泥岩","深池","萨卡兹","海嗣","连击","迅攻","复苏","接棒","同频","提词"};
         public ItemInstance AddItem(string key,bool countBudget=true)
             => AddItemWithOwner(key, countBudget, 0);
 
@@ -1123,6 +1122,8 @@ namespace YesterdayConvoy
             var equipped = Equipment(piece.Instance);
             if (equipped.Count >= 3) return Fail("每名角色最多三件装备");
             string badge = BadgeTrait(key);
+            if (badge != null && !BadgeTraits.Contains(badge))
+                return Fail("该羁绊不提供转职徽章");
             if (badge != null && (HasNativeTrait(piece.Id, badge) || equipped.Any(x => BadgeTrait(x.Key) != null)))
                 return Fail("已有该标签或已装备徽章");
             return Ok("装备已交给" + shop.Definition(piece.Id).Name);

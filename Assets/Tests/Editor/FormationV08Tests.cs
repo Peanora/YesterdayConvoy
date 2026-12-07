@@ -29,11 +29,10 @@ namespace YesterdayConvoy.Tests
         }
         static void Badge(FormationCampaignRun run,string trait,int instance) => Assert.That(run.Equip(run.AddItem("徽章:"+trait).Instance,instance).Success,Is.True);
 
-        [TestCase(1)][TestCase(3)]
+        [TestCase(1)]
         public void SteamNativeContactDelaysDamageAndLocksTheWholeApprovedSequence(int tier)
         {
-            var model=Fixture(out var run,tier==3?new[]{"STEAM","B01","M03"}:new[]{"STEAM"});
-            if(tier==3){Badge(run,"蒸汽",run.Shop.Bench[1].Instance);Badge(run,"蒸汽",run.Shop.Bench[2].Instance);model.BindCampaign(run);}
+            var model=Fixture(out _,new[]{"STEAM"});
             var guard=Dummy(model);Assert.That(model.StartBattle(),Is.True);
             var machine=model.Units.First();machine.Position=new Vector2(14.5f,3);machine.SkillCharge=machine.SkillRequired;
             var hits=new System.Collections.Generic.HashSet<FormationHit>();
@@ -82,12 +81,37 @@ namespace YesterdayConvoy.Tests
             Assert.That((bool)Call(model,"ControlImmune",unit),Is.EqualTo(final));
             if(final)Assert.That(unit.MaxHealth,Is.EqualTo(2800*18));
         }
-        [TestCase("整合")][TestCase("雪怪")][TestCase("泥岩")][TestCase("深池")][TestCase("萨卡兹")][TestCase("海嗣")][TestCase("伊比利亚")][TestCase("蒸汽")]
+        [TestCase("整合")][TestCase("雪怪")][TestCase("泥岩")][TestCase("深池")][TestCase("萨卡兹")][TestCase("海嗣")]
         public void TransferableFactionsRequireExactlyTwoBadgesForHighestTier(string id)
         {
             int natural=FormationCampaignRules.AllUnits.Count(unit=>unit.Factions.Contains(id));
             Assert.That(FormationCampaignRules.FindRecord(id).Levels.Last(),Is.EqualTo(natural+2));
             Assert.That(FormationCampaignRun.BadgeTraits,Does.Contain(id));
+        }
+
+        [Test]
+        public void OnlyCraftableBadgesExistAndRemovedTraitsOfferNoTransfer()
+        {
+            Assert.That(FormationCampaignRun.BadgeTraits.Length,Is.EqualTo(12));
+            foreach(string removed in new[]{"爆破","便车","剧场","伊比利亚","蒸汽"})
+                Assert.That(FormationCampaignRun.BadgeTraits,Does.Not.Contain(removed));
+            Assert.That(FormationCampaignRules.FindRecord("伊比利亚").Levels,Is.EqualTo(new[]{2}));
+            Assert.That(FormationCampaignRules.FindRecord("蒸汽").Levels,Is.EqualTo(new[]{1}));
+            Assert.That(FormationCampaignRules.FindRecord("剧场").Levels,Is.EqualTo(new[]{2,4}));
+            Assert.That(FormationCampaignRun.IsBadgeAugment("CP4"),Is.False);
+
+            Fixture(out var run,new[]{"B01"});
+            int owner=run.Shop.Bench.Single().Instance;
+            Assert.That(run.Equip(run.AddItem("徽章:蒸汽").Instance,owner).Success,Is.False);
+            Assert.That(run.Equip(run.AddItem("徽章:便车").Instance,owner).Success,Is.False);
+
+            var runtime=typeof(FormationCampaignRules).Assembly;
+            var catalog=runtime.GetType("YesterdayConvoy.FormationCompendiumCatalog",true);
+            var section=runtime.GetType("YesterdayConvoy.FormationCompendiumSection",true);
+            var equipment=(System.Collections.IEnumerable)catalog.GetMethod("For",BindingFlags.Static|BindingFlags.Public).Invoke(null,new[]{Enum.Parse(section,"Equipment")});
+            var compendiumBadges=equipment.Cast<object>().Where(entry=>(string)entry.GetType().GetProperty("Filter").GetValue(entry)=="徽章").ToArray();
+            Assert.That(compendiumBadges.Length,Is.EqualTo(12));
+            Assert.That(compendiumBadges.All(entry=>((System.Collections.ICollection)entry.GetType().GetProperty("Ingredients").GetValue(entry)).Count==2),Is.True);
         }
         [Test]
         public void GemPairsNoLongerCraftRemovedPopulationEquipment()
@@ -134,15 +158,14 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void SteamDriversProduceOneBodyAndNoHiddenDriverDeathOrReturn()
         {
-            var model=Fixture(out var run,new[]{"STEAM","B01","M03"});var enemy=Dummy(model);
-            Badge(run,"蒸汽",run.Shop.Bench[1].Instance);Badge(run,"蒸汽",run.Shop.Bench[2].Instance);model.BindCampaign(run);
-            float hp=model.Units.Sum(unit=>unit.MaxHealth),attack=model.Units.Max(unit=>unit.Attack)+(model.Units.Sum(unit=>unit.Attack)-model.Units.Max(unit=>unit.Attack))*.5f;
+            var model=Fixture(out _,new[]{"STEAM"});var enemy=Dummy(model);
+            float hp=model.Units.Single().MaxHealth,attack=model.Units.Single().Attack;
             Assert.That(model.StartBattle(),Is.True);var machine=model.Units.Single(unit=>unit.Alive);
-            Assert.That(machine.ArtId,Is.EqualTo("STEAM"));Assert.That(machine.MaxHealth,Is.EqualTo(hp*1.6f*2).Within(.1));Assert.That(machine.Attack,Is.EqualTo(attack*2).Within(.1));
-            Step(model,1);Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(1));Assert.That(model.Units.Skip(1).All(unit=>unit.Deaths==0&&unit.RespawnRemaining==0),Is.True);
+            Assert.That(machine.ArtId,Is.EqualTo("STEAM"));Assert.That(machine.MaxHealth,Is.EqualTo(hp*1.6f).Within(.1));Assert.That(machine.Attack,Is.EqualTo(attack).Within(.1));
+            Step(model,1);Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(1));
             Call(model,"CombatDamage",enemy,machine,100000000f,2,false,false,false);Step(model,8.1f);
             Assert.That(machine.Alive,Is.True);Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(1));
-            model.Retry();Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(3));
+            model.Retry();Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(1));
         }
         [Test]
         public void SeaSixCoversInitialBodyCellsWithDeterministicPaths()
@@ -284,9 +307,8 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void HiddenMainCarryRedirectsToMechBeforeAnyUnrelatedHighAttackBody()
         {
-            var model=Fixture(out var run,new[]{"STEAM","B01","M03","B12"});
-            Badge(run,"蒸汽",run.Shop.Bench[1].Instance);Badge(run,"蒸汽",run.Shop.Bench[2].Instance);model.BindCampaign(run);
-            run.MainCarryInstance=run.Shop.Bench[1].Instance;model.StartBattle();var outsider=model.Units.Last();outsider.Attack=1000000;
+            var model=Fixture(out var run,new[]{"STEAM","B12"});
+            run.MainCarryInstance=run.Shop.Bench[0].Instance;model.StartBattle();var outsider=model.Units.Last();outsider.Attack=1000000;
             var carry=(FormationFighter)typeof(FormationBattleModel).GetProperty("Carry",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(model);
             Assert.That(carry,Is.SameAs(model.Units.First()));Assert.That(carry.ArtId,Is.EqualTo("STEAM"));
         }

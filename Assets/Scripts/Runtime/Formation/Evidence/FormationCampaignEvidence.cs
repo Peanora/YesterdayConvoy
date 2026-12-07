@@ -1233,12 +1233,6 @@ namespace YesterdayConvoy
                 string name = FormationCampaignRules.FindRecord(trait).Name;
                 string id = SynergyBadgePresentation.IconId(name);
                 var art = FormationBattleController.SupplyItemArt("徽章:" + trait);
-                if (trait is "伊比利亚" or "蒸汽")
-                {
-                    Assert(art != null && art == SynergyBadgePresentation.IconFor(name),
-                        "v0.8 badge equipment reuses its approved trait texture: " + name);
-                    continue;
-                }
                 Assert(art != null && art == Resources.Load<Texture2D>("UI/FormationSupplies/Badges/" + id) &&
                     art != SynergyBadgePresentation.IconFor(name) && art.width == 256 && art.height == 256,
                     "Badge equipment loads its own approved texture: " + name);
