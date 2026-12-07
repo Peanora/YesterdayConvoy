@@ -108,15 +108,22 @@ namespace YesterdayConvoy
             GUI.enabled = enabled && openingGroundBall == null;
             TrackFormationUiHover("scout-toggle", rect, GUI.enabled);
             bool hovered = GUI.enabled && rect.Contains(Event.current.mousePosition);
-            Fill(rect, hovered ? FormationPrint.Blue : FormationPreparationPalette.ScoutFace);
-            ApprovedUi.Border(rect, hovered ? FormationPreparationPalette.PaperLight : FormationPrint.Rule);
-            FormationPrint.RuleLine(rect.x + 7, rect.y + 5, rect.width - 14);
-            FormationPrint.RuleLine(rect.x + 8, rect.y + 38, rect.width - 16);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var bezel = FormationHudChrome.NavyConsoleBezel("scout-bezel", 112, 116, 6f, 14f, 6f, 14f, goldCorners: false, topGoldFilament: false);
+                FormationHudChrome.DrawTinted(rect, bezel, hovered ? new Color(1.18f, 1.24f, 1.32f, 1f) : Color.white);
+                var border = FormationHudChrome.ChamferBorder("scout-border", 112, 116, 6f, 14f, 6f, 14f, 2.6f);
+                FormationHudChrome.DrawTinted(rect, border, hovered ? FormationHudChrome.WarmGold : FormationHudChrome.TechCyan);
+                var keyRect = new Rect(rect.xMax - 17, rect.y + 4, 13, 12);
+                Fill(keyRect, new Color(0.41f, 0.79f, 1f, 0.22f));
+                OperationsLabel(keyRect, "V", 8, FormationHudChrome.TechCyan, true, TextAnchor.MiddleCenter);
+                Fill(new Rect(rect.x + 8, rect.y + 38, rect.width - 16, 1), new Color(0.41f, 0.79f, 1f, 0.35f));
+            }
             var label = ViewingDefenders ? "返回布阵" : "查看守军";
-            OperationsLabel(new Rect(rect.x, rect.y + 2, rect.width, 33), ViewingDefenders ? "←" : "→", 23,
-                FormationPreparationPalette.PaperLight, true, TextAnchor.MiddleCenter);
-            FormationPrint.Text(new Rect(rect.x, rect.y + 38, rect.width, 17), label, 11,
-                FormationPreparationPalette.PaperLight, true, TextAnchor.MiddleCenter);
+            OperationsLabel(new Rect(rect.x, rect.y + 3, rect.width, 33), ViewingDefenders ? "←" : "→", 22,
+                hovered ? FormationHudChrome.WarmGoldLight : FormationHudChrome.TechCyan, true, TextAnchor.MiddleCenter);
+            OperationsLabel(new Rect(rect.x, rect.y + 39, rect.width, 16), label, 10,
+                FormationHudChrome.IvoryText, true, TextAnchor.MiddleCenter);
             if (GUI.Button(rect, new GUIContent(string.Empty, label + " [V]"), GUIStyle.none))
             {
                 PlayFormationUiSound(FormationUiSound.Click);

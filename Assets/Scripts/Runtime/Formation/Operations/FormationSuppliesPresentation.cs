@@ -561,8 +561,17 @@ namespace YesterdayConvoy
 
         void DrawEquippedItemSlot(Rect slot, FormationCampaignRun.ItemInstance item, bool active = false, bool onPaper = false)
         {
-            Fill(slot, onPaper ? new Color32(229, 214, 183, 255) : OperationsRail);
-            ApprovedUi.Border(slot, active ? FormationPrint.Red : onPaper ? FormationPrint.Rule : OperationsEdge);
+            if (onPaper)
+            {
+                Fill(slot, new Color32(229, 214, 183, 255));
+                ApprovedUi.Border(slot, active ? FormationPrint.Red : FormationPrint.Rule);
+            }
+            else if (Event.current.type == EventType.Repaint)
+            {
+                var well = FormationHudChrome.RecessedWell("equip-mini-well", 36, 36, 2f, 5f, 2f, 5f,
+                    active ? (Color)FormationHudChrome.WarmGold : new Color(0.45f, 0.56f, 0.74f, 0.75f));
+                FormationHudChrome.DrawTinted(slot, well, Color.white);
+            }
             if (item != null)
                 DrawSupplyItem(new Rect(slot.x + 2, slot.y + 2, slot.width - 4, slot.height - 4), item.Key);
         }
@@ -612,6 +621,17 @@ namespace YesterdayConvoy
             return string.Join(" · ", rewards);
         }
 
+        static Color SupplySlotRimColor(string key)
+        {
+            if (FormationCampaignRun.BadgeTrait(key) != null || key == "赤宝石" || key == "蓝宝石")
+                return new Color32(158, 120, 232, 255);
+            if (FormationCampaignRun.IsConsumable(key) || FormationCampaignRun.IsEquipmentTool(key))
+                return FormationHudChrome.TechCyan;
+            if (key != null && key.Length == 2)
+                return FormationHudChrome.WarmGold;
+            return FormationHudChrome.SlateEdge;
+        }
+
         void DrawFormationSupplies()
         {
             if (Campaign == null) return;
@@ -626,32 +646,53 @@ namespace YesterdayConvoy
             if (EquipmentPageCount > 1)
             {
                 var page = EquipmentPageRect;
-                if (Button(new Rect(page.x, page.y, 25, page.height), "‹", equipmentPage > 0)) equipmentPage--;
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = prevEnabled && equipmentPage > 0;
+                if (EconomyButton(new Rect(page.x, page.y, 25, page.height), "‹", "上一页",
+                    new Color32(24, 34, 54, 240), FormationHudChrome.IvoryText, 12))
+                    equipmentPage = Mathf.Max(0, equipmentPage - 1);
+                GUI.enabled = prevEnabled;
                 OperationsLabel(page, $"{equipmentPage + 1}/{EquipmentPageCount}", 11,
-                    OperationsInk, false, TextAnchor.MiddleCenter);
-                if (Button(new Rect(page.xMax - 25, page.y, 25, page.height), "›", equipmentPage + 1 < EquipmentPageCount))
-                    equipmentPage++;
+                    FormationHudChrome.IvoryText, true, TextAnchor.MiddleCenter);
+                GUI.enabled = prevEnabled && equipmentPage + 1 < EquipmentPageCount;
+                if (EconomyButton(new Rect(page.xMax - 25, page.y, 25, page.height), "›", "下一页",
+                    new Color32(24, 34, 54, 240), FormationHudChrome.IvoryText, 12))
+                    equipmentPage = Mathf.Min(EquipmentPageCount - 1, equipmentPage + 1);
+                GUI.enabled = prevEnabled;
             }
             int first = EquipmentFirst;
             int selected = FormationInspectedItemId;
+            var slotWell = FormationHudChrome.RecessedWell("equip-tile-well", 94, 88, 3f, 10f, 3f, 10f);
+            var slotBorder = FormationHudChrome.ChamferBorder("equip-tile-border", 94, 88, 3f, 10f, 3f, 10f, 2.8f);
             for (int i = first; i < inventory.Count && i < first + EquipmentPageCapacity; i++)
             {
                 var slot = EquipmentTileOnScreen(i);
                 var item = inventory[i];
+                bool hovered = GUI.enabled && slot.Contains(Event.current.mousePosition);
                 bool highlight = item.Instance == equipmentPressedItem || item.Instance == equipmentCombinationFirst ||
                     item.Instance == equipmentCombinationSecond || item.Instance == selected;
                 bool compatible = FormationEquipmentRecipeHighlights(item.Instance);
-                Fill(slot, FormationPrint.Paper);
-                ApprovedUi.Border(slot, highlight ? FormationPrint.Red : compatible ? FormationPrint.Ink : FormationPrint.Rule, highlight ? 2 : 1);
-                if (compatible)
-                    ApprovedUi.Border(new Rect(slot.x + 1, slot.y + 1, slot.width - 2, slot.height - 2), Color.white, 2.5f);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    FormationHudChrome.DrawTinted(slot, slotWell, hovered ? new Color(1.15f, 1.22f, 1.35f, 1f) : Color.white);
+                    Color rim = highlight ? (Color)FormationHudChrome.CrimsonAccent
+                        : compatible ? FormationHudChrome.TechCyan
+                        : hovered ? FormationHudChrome.WarmGoldLight
+                        : SupplySlotRimColor(item.Key);
+                    FormationHudChrome.DrawTinted(slot, slotBorder, rim);
+                    if (compatible)
+                    {
+                        float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 5.2f);
+                        FormationHudChrome.DrawTinted(slot, slotBorder, new Color(0.45f, 0.88f, 1f, pulse));
+                    }
+                }
                 Color previous = GUI.color;
                 if ((equipmentDragging && item.Instance == equipmentPressedItem) || equipmentTransfer is { Equipped: false } returning &&
                     returning.Item == item && returning.Age < EquipmentReturnSeconds)
                     GUI.color *= new Color(1, 1, 1, .28f);
-                DrawSupplyItem(new Rect(slot.x+4,slot.y+3,39,38),item.Key);
+                DrawSupplyItem(new Rect(slot.x + 4, slot.y + 3, 39, 38), item.Key);
                 GUI.color = previous;
-                GUI.Label(slot,new GUIContent(string.Empty,item.Name),GUIStyle.none);
+                GUI.Label(slot, new GUIContent(string.Empty, item.Name), GUIStyle.none);
             }
             DrawFormationGuideCraftHint();
         }
@@ -664,8 +705,16 @@ namespace YesterdayConvoy
             var selected = InspectedEquipment;
             bool highlight = pressed?.Key == key || selected?.Key == key;
             bool hovered = GUI.enabled && slot.Contains(Event.current.mousePosition);
-            Fill(slot, hovered ? FormationPreparationPalette.PaperInset : FormationPrint.Paper);
-            ApprovedUi.Border(slot, highlight ? FormationPrint.Red : FormationPrint.Rule, highlight ? 2 : 1);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var well = FormationHudChrome.RecessedWell("equip-tool-well", 64, 72, 3f, 8f, 3f, 8f);
+                var border = FormationHudChrome.ChamferBorder("equip-tool-border", 64, 72, 3f, 8f, 3f, 8f, 2.5f);
+                FormationHudChrome.DrawTinted(slot, well, hovered ? new Color(1.16f, 1.22f, 1.34f, 1f) : Color.white);
+                Color rim = highlight ? (Color)FormationHudChrome.CrimsonAccent
+                    : hovered ? FormationHudChrome.WarmGoldLight
+                    : count > 0 ? FormationHudChrome.TechCyan : FormationHudChrome.SlateEdge;
+                FormationHudChrome.DrawTinted(slot, border, rim);
+            }
             Color previous = GUI.color;
             if (count == 0 || equipmentDragging && pressed?.Key == key && count == 1)
                 GUI.color *= new Color(1, 1, 1, .36f);
@@ -673,8 +722,11 @@ namespace YesterdayConvoy
             GUI.color = previous;
 
             var badge = new Rect(slot.x + 11, slot.yMax - 15, 19, 13);
-            Fill(badge, count == 0 ? OperationsRail : FormationPrint.Blue);
-            TraitLabel(badge, count.ToString(), 11, count == 0 ? OperationsInk : FormationPrint.Paper,
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(badge, FormationHudChrome.Pill("tool-count-pill", 38, 26, 4f),
+                    count == 0 ? new Color(0.08f, 0.11f, 0.18f, 0.90f) : new Color(0.14f, 0.42f, 0.72f, 0.96f));
+            TraitLabel(badge, count.ToString(), 10,
+                count == 0 ? FormationHudChrome.DimText : FormationHudChrome.IvoryText,
                 true, TextAnchor.MiddleCenter);
             GUI.Label(slot, new GUIContent(string.Empty, FormationCampaignRun.ItemName(key)), GUIStyle.none);
         }
@@ -802,8 +854,11 @@ namespace YesterdayConvoy
         void DrawEquipmentToken(Vector2 point, float size, string key, Color color)
         {
             var rect = new Rect(point.x - size / 2, point.y - size / 2, size, size);
-            Fill(rect, OperationsRail);
-            ApprovedUi.Border(rect, color);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var well = FormationHudChrome.RecessedWell("equip-token-well", 84, 84, 4f, 10f, 4f, 10f, color);
+                FormationHudChrome.DrawTinted(rect, well, Color.white);
+            }
             DrawSupplyItem(new Rect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4), key);
         }
 
@@ -1043,15 +1098,30 @@ namespace YesterdayConvoy
 
         void DrawRewardControls()
         {
-            if (Campaign.PendingRewardChoices>0 && Button(RewardChoiceRect,"待选 "+Campaign.PendingRewardChoices,openingGroundBall==null))
-                OpenGroundRewardChoices();
-            if (GroundRewardPages>1)
+            bool prevEnabled = GUI.enabled;
+            if (Campaign.PendingRewardChoices > 0)
+            {
+                GUI.enabled = prevEnabled && openingGroundBall == null;
+                if (EconomyButton(RewardChoiceRect, "待选 " + Campaign.PendingRewardChoices,
+                    "开启待选奖励球", new Color32(158, 92, 32, 245), FormationHudChrome.WarmGoldLight, 11))
+                    OpenGroundRewardChoices();
+                GUI.enabled = prevEnabled;
+            }
+            if (GroundRewardPages > 1)
             {
                 var page = RewardPageRect;
-                if (Button(new Rect(page.x,page.y,24,page.height),"‹",groundRewardPage>0)) groundRewardPage--;
-                TraitLabel(new Rect(page.x+26,page.y,42,page.height),(groundRewardPage+1)+"/"+GroundRewardPages,11,
-                    OperationsInk,false,TextAnchor.MiddleCenter);
-                if (Button(new Rect(page.xMax-24,page.y,24,page.height),"›",groundRewardPage+1<GroundRewardPages)) groundRewardPage++;
+                GUI.enabled = prevEnabled && groundRewardPage > 0;
+                if (EconomyButton(new Rect(page.x, page.y, 24, page.height), "‹", "上一页",
+                    new Color32(24, 34, 54, 240), FormationHudChrome.IvoryText, 11))
+                    groundRewardPage = Mathf.Max(0, groundRewardPage - 1);
+                GUI.enabled = prevEnabled;
+                TraitLabel(new Rect(page.x + 26, page.y, 42, page.height), (groundRewardPage + 1) + "/" + GroundRewardPages, 11,
+                    FormationHudChrome.IvoryText, true, TextAnchor.MiddleCenter);
+                GUI.enabled = prevEnabled && groundRewardPage + 1 < GroundRewardPages;
+                if (EconomyButton(new Rect(page.xMax - 24, page.y, 24, page.height), "›", "下一页",
+                    new Color32(24, 34, 54, 240), FormationHudChrome.IvoryText, 11))
+                    groundRewardPage = Mathf.Min(GroundRewardPages - 1, groundRewardPage + 1);
+                GUI.enabled = prevEnabled;
             }
             if (rewardHistoryOpen) DrawRewardHistory();
         }

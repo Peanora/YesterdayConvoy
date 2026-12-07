@@ -139,9 +139,11 @@ namespace YesterdayConvoy
             if(!string.IsNullOrEmpty(notice)&&notice!=Campaign.SynergyTrial?.Hint&&
                 !(Campaign.ShowsHopeRewards&&notice==Campaign.LastTrialProgress))resources+="  ·  "+notice;
             float left = showHope ? ReunionHopePanelRect.xMax + 8 : 117;
-            OperationsLabel(new Rect(left,FormationExperienceRect.yMin-20,1131-left,17),
-                resources+(Campaign.PendingDeliveries>0?"  ·  库存待领 "+Campaign.PendingDeliveries+" 份":""),
-                10,OperationsMuted);
+            string barText = resources + (Campaign.PendingDeliveries > 0 ? "  ·  库存待领 " + Campaign.PendingDeliveries + " 份" : "");
+            var barRect = new Rect(left, FormationExperienceRect.yMin - 20, 1131 - left, 17);
+            OperationsLabel(new Rect(barRect.x, barRect.y + 1, barRect.width, barRect.height), barText,
+                10, new Color(0.02f, 0.04f, 0.08f, 0.85f));
+            OperationsLabel(barRect, barText, 10, new Color(0.86f, 0.90f, 0.96f, 0.95f));
         }
         void DrawCampaignOverlays()
         {

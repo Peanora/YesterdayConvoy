@@ -54,19 +54,29 @@ namespace YesterdayConvoy
             bool interactive = GUI.enabled && !(pointerHeld && shopDragInstance > 0);
             TrackFormationUiHover("reunion-hope", panel, interactive);
             bool hovered = interactive && panel.Contains(Event.current.mousePosition);
-            var accent = FormationPrint.Red;
-            FormationPrint.Panel(panel);
-            if (selected || hovered) ApprovedUi.Border(panel, accent);
-            Fill(new Rect(panel.x, panel.y, 3, panel.height), accent);
-            FormationPrint.Text(new Rect(panel.x + 11, panel.y + 5, 114, 21), "整合运动", 14, FormationPrint.Ink, true);
-            EconomyLabel(new Rect(panel.xMax - 32, panel.y + 5, 21, 21), selected ? "−" : "›",
-                17, accent, false, TextAnchor.MiddleRight);
-            EconomyLabel(new Rect(panel.x + 11, panel.y + 27, 37, 28), "希望", 13, FormationPrint.Muted, true);
-            EconomyLabel(new Rect(panel.x + 45, panel.y + 24, 61, 32), hope.ToString(), 25, accent, true);
+            var accent = FormationHudChrome.CrimsonAccent;
+
+            if (Event.current.type == EventType.Repaint)
+            {
+                var bezel = FormationHudChrome.NavyConsoleBezel("hope-panel", 318, 144, 4f, 12f, 4f, 12f, goldCorners: false, topGoldFilament: false);
+                FormationHudChrome.DrawTinted(panel, bezel, Color.white);
+                Fill(new Rect(panel.x + 1, panel.y + 4, 3, panel.height - 8), accent);
+                if (selected || hovered)
+                {
+                    var border = FormationHudChrome.ChamferBorder("hope-border", 318, 144, 4f, 12f, 4f, 12f, 3f);
+                    FormationHudChrome.DrawTinted(panel, border, selected ? FormationHudChrome.WarmGold : accent);
+                }
+            }
+
+            EconomyLabel(new Rect(panel.x + 11, panel.y + 5, 114, 21), "整合运动", 14, FormationHudChrome.IvoryText, true);
+            EconomyLabel(new Rect(panel.xMax - 30, panel.y + 5, 20, 21), selected ? "−" : "›",
+                17, selected ? FormationHudChrome.WarmGold : accent, true, TextAnchor.MiddleRight);
+            EconomyLabel(new Rect(panel.x + 11, panel.y + 27, 37, 28), "希望", 12, FormationHudChrome.MutedText, true);
+            EconomyLabel(new Rect(panel.x + 45, panel.y + 24, 61, 32), hope.ToString(), 25, FormationHudChrome.WarmGold, true);
             EconomyLabel(new Rect(panel.x + 106, panel.y + 28, panel.width - 117, 27),
-                milestone == 0 ? "已达成" : $"/ {milestone}", 13, FormationPrint.Blue, false, TextAnchor.MiddleRight);
-            var track = new Rect(panel.x + 11, panel.yMax - 13, panel.width - 22, 5);
-            Fill(track, FormationPreparationPalette.PaperInset);
+                milestone == 0 ? "已达成" : $"/ {milestone}", 13, FormationHudChrome.TechCyan, false, TextAnchor.MiddleRight);
+            var track = new Rect(panel.x + 11, panel.yMax - 12, panel.width - 22, 5);
+            Fill(track, new Color(0.05f, 0.07f, 0.12f, 0.92f));
             float progress = milestone == 0 ? 1f : Mathf.Clamp01((float)hope / milestone);
             Fill(new Rect(track.x, track.y, track.width * progress, track.height), accent);
             if (interactive && TraitHit(panel, "查看整合运动的希望奖励"))
@@ -98,32 +108,46 @@ namespace YesterdayConvoy
             EnsureFormationShopRedesignTextures();
             TrackFormationUiHover("shop-wallet", wallet, GUI.enabled);
             bool hovered = GUI.enabled && wallet.Contains(Event.current.mousePosition);
-            Color walletInk = hovered || marketVisible ? FormationPrint.Red : FormationPrint.Blue;
             float refreshAge = ShopRefreshElapsedSeconds;
             float coinJump = refreshAge < 0.18f ? Mathf.Sin(refreshAge / 0.18f * Mathf.PI) * 3.2f : 0f;
 
             if (Event.current.type == EventType.Repaint)
             {
-                DrawTintedTexture(wallet, shopWalletBezelTexture, Color.white);
+                var bezel = FormationHudChrome.NavyConsoleBezel("wallet-navy-bezel", 208, 172, 4f, 14f, 4f, 14f);
+                FormationHudChrome.DrawTinted(wallet, bezel, Color.white);
+                if (hovered || marketVisible)
+                {
+                    var border = FormationHudChrome.ChamferBorder("wallet-navy-border", 208, 172, 4f, 14f, 4f, 14f, 3f);
+                    FormationHudChrome.DrawTinted(wallet, border,
+                        marketVisible ? FormationHudChrome.WarmGold : FormationHudChrome.TechCyan);
+                }
             }
 
-            EconomyLabel(new Rect(interest.x + 7, interest.y + 4, interest.width - 14, interest.height - 4),
-                Shop.UnlimitedGold ? "无限金币" : $"预计利息 +{FormationDisplayedInterest}", 10, FormationPrint.Muted);
-            DrawFormationCoin(new Rect(coin.x + 8, coin.y + 10, 18, 18));
-            EconomyLabel(new Rect(coin.x + 31, coin.y + 4 - coinJump, coin.width - 37, 30),
-                Shop.UnlimitedGold ? "∞" : Shop.Gold.ToString(), 24, walletInk, true);
+            EconomyLabel(new Rect(interest.x + 8, interest.y + 4, interest.width - 16, interest.height - 3),
+                Shop.UnlimitedGold ? "无限金币" : $"预计利息 +{FormationDisplayedInterest}", 10, FormationHudChrome.MutedText);
+            DrawFormationCoin(new Rect(coin.x + 8, coin.y + 9, 18, 18));
+            EconomyLabel(new Rect(coin.x + 31, coin.y + 3 - coinJump, coin.width - 38, 30),
+                Shop.UnlimitedGold ? "∞" : Shop.Gold.ToString(), 24,
+                hovered || marketVisible ? FormationHudChrome.WarmGoldLight : FormationHudChrome.WarmGold, true);
 
-            var togglePill = new Rect(coin.x + 6, coin.y + 39, coin.width - 12, 21);
+            var togglePill = new Rect(coin.x + 6, coin.y + 38, coin.width - 12, 23);
             if (Event.current.type == EventType.Repaint)
             {
-                DrawTintedTexture(togglePill, shopPillTexture, hovered || marketVisible
-                    ? new Color(0.62f, 0.22f, 0.16f, 0.16f)
-                    : new Color(0.20f, 0.28f, 0.37f, 0.13f));
+                var ctaMask = FormationHudChrome.Pill("wallet-cta-pill", 184, 46, 8f);
+                var ctaFace = FormationHudChrome.CtaFace("wallet-cta-face", 184, 46, 2.4f, 8f, 2.4f, 8f);
+                var lipRect = new Rect(togglePill.x, togglePill.y + 2f, togglePill.width, togglePill.height);
+                FormationHudChrome.DrawTinted(lipRect, ctaMask, marketVisible
+                    ? FormationHudChrome.CrimsonLip
+                    : hovered ? new Color32(24, 62, 102, 255) : new Color32(14, 24, 44, 255));
+                FormationHudChrome.DrawTinted(togglePill, ctaFace, marketVisible
+                    ? (hovered ? FormationHudChrome.CrimsonHoverTop : FormationHudChrome.CrimsonTop)
+                    : hovered ? new Color32(58, 130, 204, 255) : new Color32(36, 76, 126, 255));
             }
-            FormationPrint.Text(new Rect(togglePill.x + 6, togglePill.y, togglePill.width - 18, togglePill.height),
-                marketVisible ? "收起商店" : "招募商店", 12, walletInk, true);
+            EconomyLabel(new Rect(togglePill.x + 7, togglePill.y, togglePill.width - 19, togglePill.height),
+                marketVisible ? "收起商店" : "招募商店", 12, FormationHudChrome.IvoryText, true);
             EconomyLabel(new Rect(togglePill.xMax - 15, togglePill.y, 11, togglePill.height),
-                marketVisible ? "‹" : "›", 14, walletInk, true, TextAnchor.MiddleRight);
+                marketVisible ? "‹" : "›", 14,
+                marketVisible ? FormationHudChrome.WarmGoldLight : FormationHudChrome.TechCyan, true, TextAnchor.MiddleRight);
             if (GUI.Button(wallet, new GUIContent(string.Empty,
                 "招募商店 · 点击或按 Tab 切换"), GUIStyle.none))
                 ToggleFormationMarket();
@@ -143,48 +167,83 @@ namespace YesterdayConvoy
             bool canBuyExperience = enabled && preparing && CanTrade && !actual.MaxLevel && Shop.CanAfford(4);
             TrackFormationUiHover("buy-xp", xp, canBuyExperience);
             bool xpHovered = canBuyExperience && xp.Contains(Event.current.mousePosition);
-            var idleAccent = display.MaxLevel ? FormationPrint.Red : FormationPrint.Blue;
-            var xpAccent = Color.Lerp(idleAccent, FormationPrint.Red, flash);
-            FormationPrint.Panel(xp);
-            if (xpHovered) ApprovedUi.Border(xp, FormationPrint.Blue);
-            Fill(new Rect(xp.x, xp.y, xp.width, 2), xpAccent);
+
+            if (Event.current.type == EventType.Repaint)
+            {
+                var bezel = FormationHudChrome.NavyConsoleBezel("xp-navy-bezel", 208, 172, 14f, 4f, 14f, 4f);
+                FormationHudChrome.DrawTinted(xp, bezel, Color.white);
+                if (xpHovered || levelFlash > 0.05f)
+                {
+                    var border = FormationHudChrome.ChamferBorder("xp-navy-border", 208, 172, 14f, 4f, 14f, 4f, 3f);
+                    Color borderColor = levelFlash > 0.05f
+                        ? Color.Lerp(FormationHudChrome.TechCyan, FormationHudChrome.WarmGold, levelFlash)
+                        : FormationHudChrome.TechCyan;
+                    FormationHudChrome.DrawTinted(xp, border, borderColor);
+                }
+            }
+
             DrawExperienceScan(xp, levelAge - ExperienceLevelBeat);
-            EconomyLabel(new Rect(xp.x + 7, xp.y + 6, xp.width - 14, 14), "团队等级", 11, FormationPrint.Muted);
-            DrawExperienceLevelNumber(new Rect(xp.x + 7, xp.y + 20, 47, 27), display.Level, levelAge, levelFlash);
+            EconomyLabel(new Rect(xp.x + 8, xp.y + 5, xp.width - 16, 14), "团队等级", 10, FormationHudChrome.MutedText);
+            DrawExperienceLevelNumber(new Rect(xp.x + 8, xp.y + 18, 47, 26), display.Level, levelAge, levelFlash);
             string experienceText = display.ExperienceText;
             if (levelAge >= ExperienceFillSeconds && levelAge < ExperienceLevelBeat)
                 experienceText = $"{display.RequiredXP}/{display.RequiredXP}";
-            EconomyLabel(new Rect(xp.x + 44, xp.y + 23, xp.width - 51, 22), experienceText,
-                11, xpAccent, false, TextAnchor.MiddleRight);
-            var track = new Rect(xp.x + 7, xp.y + 51, xp.width - 14, 2);
-            Fill(track, FormationPreparationPalette.PaperInset);
+            Color ratioColor = Color.Lerp(display.MaxLevel ? FormationHudChrome.WarmGold : FormationHudChrome.TechCyan,
+                FormationHudChrome.WarmGoldLight, flash);
+            EconomyLabel(new Rect(xp.x + 44, xp.y + 21, xp.width - 52, 22), experienceText,
+                11, ratioColor, true, TextAnchor.MiddleRight);
+
+            var track = new Rect(xp.x + 8, xp.y + 47, xp.width - 16, 5);
+            Fill(track, new Color(0.04f, 0.06f, 0.11f, 0.94f));
             float progress = FormationExperienceProgress(actual, levelAge, purchaseAge);
-            var trackColor = purchaseAge < ExperienceFillSeconds && levelAge < ExperienceLevelBeat
-                ? FormationPrint.Red : xpAccent;
+            Color trackColor = purchaseAge < ExperienceFillSeconds && levelAge < ExperienceLevelBeat
+                ? (Color)FormationHudChrome.WarmGold
+                : Color.Lerp(FormationHudChrome.TechCyan, FormationHudChrome.WarmGold, flash);
             Fill(new Rect(track.x, track.y, track.width * progress, track.height), trackColor);
+
             if (populationIncrease > 0 && levelAge >= ExperienceLevelBeat && levelAge < 1.24f)
             {
                 float up = levelAge - ExperienceLevelBeat;
-                var color = FormationPreparationPalette.Amber;
+                Color color = FormationHudChrome.WarmGold;
                 color.a = FeedbackEaseOut(up / .10f) * (1 - FeedbackEase((up - .50f) / .43f));
                 EconomyLabel(new Rect(xp.x, xp.y - 21 - 15 * FeedbackEaseOut(up / .58f), xp.width, 20),
                     $"人口上限 +{populationIncrease}", 14, color, true, TextAnchor.MiddleCenter);
             }
+
             if (!display.MaxLevel)
             {
                 string xpPrice = Shop.UnlimitedGold ? "免费" : "4金";
-                FormationPrint.Text(new Rect(xp.x + 5, xp.y + 58 + 1.5f * press, xp.width - 10, 22),
-                    $"经验 +{Shop.PurchasedXP}  {xpPrice}", 12,
-                    canBuyExperience ? FormationPrint.Blue : FormationPrint.Muted,
+                var btn = new Rect(xp.x + 6, xp.y + 57 + 1.5f * press, xp.width - 12, 23);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    var ctaMask = FormationHudChrome.Pill("xp-cta-pill", 184, 46, 8f);
+                    var ctaFace = FormationHudChrome.CtaFace("xp-cta-face", 184, 46, 2.4f, 8f, 2.4f, 8f);
+                    var lip = new Rect(btn.x, btn.y + 2f, btn.width, btn.height);
+                    FormationHudChrome.DrawTinted(lip, ctaMask,
+                        canBuyExperience ? new Color32(22, 56, 94, 255) : new Color32(16, 21, 32, 255));
+                    FormationHudChrome.DrawTinted(btn, ctaFace, canBuyExperience
+                        ? (xpHovered ? new Color32(60, 134, 210, 255) : new Color32(38, 82, 134, 255))
+                        : new Color32(34, 40, 54, 255));
+                }
+                EconomyLabel(btn, $"经验 +{Shop.PurchasedXP}  {xpPrice}", 11,
+                    canBuyExperience ? FormationHudChrome.IvoryText : FormationHudChrome.DimText,
                     true, TextAnchor.MiddleCenter);
                 GUI.enabled = canBuyExperience;
                 if (TraitHit(xp, "购买团队经验")) BuyExperience();
+            }
+            else
+            {
+                var maxPill = new Rect(xp.x + 6, xp.y + 58, xp.width - 12, 21);
+                if (Event.current.type == EventType.Repaint)
+                    FormationHudChrome.DrawTinted(maxPill, FormationHudChrome.Pill("xp-cta-pill", 184, 46, 8f),
+                        new Color(0.96f, 0.79f, 0.41f, 0.14f));
+                EconomyLabel(maxPill, "已达满级", 11, FormationHudChrome.WarmGold, true, TextAnchor.MiddleCenter);
             }
         }
 
         void DrawExperienceLevelNumber(Rect area, int level, float age, float flash)
         {
-            var color = Color.Lerp(FormationPrint.Blue, FormationPrint.Red, flash);
+            var color = Color.Lerp(FormationHudChrome.IvoryText, FormationHudChrome.WarmGold, flash);
             float t = (age - ExperienceLevelBeat) / ExperienceRollSeconds;
             if (t < 0 || t >= 1)
             {
@@ -192,7 +251,7 @@ namespace YesterdayConvoy
                 return;
             }
             float roll = FeedbackEase(t);
-            var old = FormationPrint.Blue;
+            Color old = FormationHudChrome.IvoryText;
             old.a = 1 - roll;
             color.a = roll;
             GUI.BeginGroup(area);
