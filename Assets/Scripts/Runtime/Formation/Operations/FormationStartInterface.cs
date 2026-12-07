@@ -127,10 +127,11 @@ namespace YesterdayConvoy
             GUI.Label(rect, text, style);
         }
 
-        static bool StartButton(Rect rect, string text, bool available = true, bool accent = false)
+        bool StartButton(Rect rect, string text, bool available = true, bool accent = false)
         {
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && available;
+            TrackFormationUiHover(rect, GUI.enabled);
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
             var surface = accent && available ? StartGold : StartSurface;
             if (hover) surface = Color.Lerp(surface, StartInk, .12f);
@@ -139,6 +140,7 @@ namespace YesterdayConvoy
             StartLabel(rect, text, 17, !available ? StartMuted :
                 accent ? StartBackground : StartInk, 650, TextAnchor.MiddleCenter);
             bool pressed = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (pressed) PlayFormationPrintActionSound(text);
             GUI.enabled = enabled;
             return pressed;
         }
@@ -210,8 +212,9 @@ namespace YesterdayConvoy
                 formationStartPage = FormationStartPage.Closed;
         }
 
-        static bool TitleEntry(Rect row, string stamp, string label, string note, bool primary = false)
+        bool TitleEntry(Rect row, string stamp, string label, string note, bool primary = false)
         {
+            TrackFormationUiHover("title:" + label, row, GUI.enabled);
             bool hover = row.Contains(Event.current.mousePosition);
             float size = primary ? 81 : 43;
             float textX = row.x + (primary ? 96 : 58);
@@ -220,7 +223,9 @@ namespace YesterdayConvoy
                 label, primary ? 33 : 23, hover ? FormationPrint.Red : FormationPrint.Ink, true);
             FormationPrint.Text(new Rect(textX, row.y + (primary ? 52 : 29), row.xMax - textX, 19),
                 note, 13, FormationPrint.Ink);
-            return GUI.Button(row, GUIContent.none, GUIStyle.none);
+            bool pressed = GUI.Button(row, GUIContent.none, GUIStyle.none);
+            if (pressed) PlayFormationUiSound(FormationUiSound.Click);
+            return pressed;
         }
 
         void DrawFormationDifficultyBrief()

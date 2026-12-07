@@ -61,6 +61,7 @@ namespace YesterdayConvoy
             campaignSettlementElapsed = 0;
             campaignSettlementBattleGold = battleGold;
             campaignSettlementHasLootRow = Campaign.LastBattleSettlement.Drops.Count > 0;
+            PlayFormationUiSound(Campaign.LastBattleSettlement.Won ? FormationUiSound.BattleVictory : FormationUiSound.BattleDefeat);
         }
 
         void TickCampaignSettlementPresentation()

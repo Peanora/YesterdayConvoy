@@ -399,6 +399,7 @@ namespace YesterdayConvoy
                         {
                             var result = Campaign.Equip(source, owner);
                             CampaignAction(result);
+                            PlayFormationUiSound(result.Success ? FormationUiSound.EquipBase : FormationUiSound.Reject);
                             StartEquipmentTransfer(item, owner, result.Success, result.Success ? null : result.Message);
                         }
                     }
@@ -443,6 +444,7 @@ namespace YesterdayConvoy
                 : Campaign.Combine(equipmentCombinationFirst, equipmentCombinationSecond);
             CancelFormationEquipmentInteraction();
             CampaignAction(result);
+            PlayFormationUiSound(result.Success ? FormationUiSound.EquipCraft : FormationUiSound.Reject);
             guideCraftFrame = -1;
 
             if (result.Success && recommended is { } worn)

@@ -47,11 +47,16 @@ namespace YesterdayConvoy
             bool skipUnlocked = !FormationBattleOpeningActive && Model.Clock + 1e-6 >= SkipBattleUnlockSeconds;
             if (skipUnlocked)
             {
+                TrackFormationUiHover("combat-skip", skip, GUI.enabled);
                 Color skipColor = FormationPrint.Blue;
                 if (GUI.enabled && skip.Contains(Event.current.mousePosition)) skipColor = Color.Lerp(skipColor, FormationPrint.Ink, .2f);
                 Fill(skip, skipColor);
                 GUI.Label(skip, "跳过战斗", approvedShop.LoopText(13, TextAnchor.MiddleCenter, Color.white, 700));
-                if (GUI.Button(skip, GUIContent.none, GUIStyle.none)) SkipFormationBattle();
+                if (GUI.Button(skip, GUIContent.none, GUIStyle.none))
+                {
+                    PlayFormationUiSound(FormationUiSound.Click);
+                    SkipFormationBattle();
+                }
             }
             else
             {
@@ -70,11 +75,16 @@ namespace YesterdayConvoy
             DrawFormationCombatValue(new Rect(status.x + 65, status.y, 80, status.height), "剩余时间",
                 timed ? Model.TimeRemaining.ToString("0.0") : "不限时", timed);
             var pause = new Rect(1174, 12, 42, 36);
+            TrackFormationUiHover("combat-pause", pause, GUI.enabled);
             Color pauseColor = Model.Paused ? FormationPrint.Red : FormationPrint.Blue;
             if (GUI.enabled && pause.Contains(Event.current.mousePosition)) pauseColor = Color.Lerp(pauseColor, FormationPrint.Ink, .2f);
             Fill(pause, pauseColor);
             GUI.Label(pause, Model.Paused ? "继续" : "暂停", approvedShop.LoopText(14, TextAnchor.MiddleCenter, Color.white, 700));
-            if (GUI.Button(pause, GUIContent.none, GUIStyle.none)) Model.Paused = !Model.Paused;
+            if (GUI.Button(pause, GUIContent.none, GUIStyle.none))
+            {
+                PlayFormationUiSound(FormationUiSound.Click);
+                Model.Paused = !Model.Paused;
+            }
 
             DrawFormationRespawnCountdowns(new Color(.055f, .085f, .11f, .91f), new Color(.29f, .38f, .43f, .8f));
         }

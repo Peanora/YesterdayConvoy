@@ -160,19 +160,20 @@ namespace YesterdayConvoy
         void DismissFormationInteraction()
         {
             CancelFormationDrag();
-            if (formationLineupGuideOpen) { BackFromFormationLineupGuide(); return; }
-            if (formationMenuOpen) { CloseFormationMenu(); return; }
-            if (TryDismissFormationDecision()) return;
+            if (formationLineupGuideOpen) { PlayFormationUiSound(FormationUiSound.Cancel); BackFromFormationLineupGuide(); return; }
+            if (formationMenuOpen) { PlayFormationUiSound(FormationUiSound.Cancel); CloseFormationMenu(); return; }
+            if (TryDismissFormationDecision()) { PlayFormationUiSound(FormationUiSound.Cancel); return; }
             if (formationExitOpen || campaignInventoryOpen || campaignFormationOpen || campaignRouteOpen ||
                 campaignScoutingOpen || campaignRewardChoiceOpen || campaignResultSummaryOpen || FormationStrategyHistoryOpen)
-            { CloseCampaignPanels(); return; }
-            if (rewardHistoryOpen) { rewardHistoryOpen = false; return; }
-            if (shopOddsVisible) { shopOddsVisible = false; return; }
+            { PlayFormationUiSound(FormationUiSound.Cancel); CloseCampaignPanels(); return; }
+            if (rewardHistoryOpen) { PlayFormationUiSound(FormationUiSound.Cancel); rewardHistoryOpen = false; return; }
+            if (shopOddsVisible) { PlayFormationUiSound(FormationUiSound.Cancel); shopOddsVisible = false; return; }
             if (CancelFormationEquipmentDrag() || CancelFormationEquipmentInteraction() || CloseFormationRecipeItem() ||
                 CloseFormationEquipmentDetails() || CloseFormationRouteDetails() ||
-                CloseFormationInspection() || CloseFormationTraitDetails()) return;
+                CloseFormationInspection() || CloseFormationTraitDetails())
+            { PlayFormationUiSound(FormationUiSound.Cancel); return; }
             if (MarketVisible) SetMarketVisible(false);
-            else if (CombatViewActive) Model.Paused = true;
+            else if (CombatViewActive) { PlayFormationUiSound(FormationUiSound.Click); Model.Paused = true; }
         }
         public static Vector3 WorldPoint(Vector2 cell)=>new Vector3(cell.x-(FormationBattleModel.Width-1)*.5f,.12f,cell.y-(FormationBattleModel.Height-1)*.5f);
         public Vector3 ActorWorldPoint(Vector2 cell)=>WorldPoint(cell)+Vector3.up*(Model?.Terrain?.HeightAt(cell)??0);
@@ -246,6 +247,7 @@ namespace YesterdayConvoy
                 {
                     SelectedSlot=picked.Slot;selectedPiece=picked.Instance;shopDragInstance=picked.Instance;
                     PrepareFieldDeploymentGrab(picked,point);
+                    PlayFormationUiSound(FormationUiSound.BoardPickup);
                 }
             }
             if(type==EventType.MouseDrag)UpdateDeploymentPreview();
@@ -269,17 +271,19 @@ namespace YesterdayConvoy
         bool TryStartFormationBattle(bool playOpening)
         {
             if(!Ready||FormationStartOverlayVisible||Model.Phase!=FormationPhase.Preparation||CampaignInteractionBlocked||openingGroundBall!=null||Campaign!=null&&(!Session.CanShop||Campaign.CurrentNode.Kind=="补给"))return false;
-            if(OverflowCount>0){notice="备战席还有溢出角色，请先上阵或出售。";return false;}
-            if(!RosterArtReady){notice="正在准备上阵角色动作，请稍候。";return false;}
-            if(Campaign!=null&&!Model.ValidateSeaPlacement(out var seaReason)){notice=seaReason;return false;}
+            if(OverflowCount>0){notice="备战席还有溢出角色，请先上阵或出售。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
+            if(!RosterArtReady){notice="正在准备上阵角色动作，请稍候。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
+            if(Campaign!=null&&!Model.ValidateSeaPlacement(out var seaReason)){notice=seaReason;PlayFormationUiSound(FormationUiSound.Reject);return false;}
             Session.SavePositions(Model);Session.ApplyTo(Model);
-            if(!Model.StartBattle()){notice="请先将至少一名已购买角色加入上阵席位。";return false;}
+            if(!Model.StartBattle()){notice="请先将至少一名已购买角色加入上阵席位。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
             CaptureFormationDiscoveryBeforeLeavingPreparation();
             campaignSeaPainting=false;rewardHistoryOpen=false;CloseFormationTraitDetails();CloseFormationInspection();CloseFormationRouteDetails();
             CancelFormationEquipmentInteraction();CloseFormationEquipmentDetails();SetMarketVisible(false);CancelFormationDrag();RefreshFormationOperatingVisibility();notice="自动攻击与技能已开启；清空守军后前往蓝门。";SyncActors();
             if (playOpening) BeginFormationBattleOpening();
             else SetFormationView(true);
             UpdateFormationBackgroundMusic();
+            if (!FormationBossOpeningActive && !HasDedicatedBossMusic())
+                PlayFormationUiSound(FormationUiSound.BattleStart);
             return true;
         }
         public void Retry()

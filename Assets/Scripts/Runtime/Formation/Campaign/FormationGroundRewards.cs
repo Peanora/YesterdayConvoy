@@ -143,10 +143,12 @@ namespace YesterdayConvoy
             if (Session.Seats.ReserveFull && !FormationCampaignRun.IsEquipmentTool(ball.Drop.Component))
             {
                 notice = "腾出一个备战席空位后再开启奖励球。";
+                PlayFormationUiSound(FormationUiSound.Reject);
                 return false;
             }
             var payout = Campaign.BeginBall(id);
             if (payout == null) return false;
+            PlayFormationUiSound(FormationUiSound.RewardBall);
             var targets = ReserveRewardTargets(payout.Recruits.Count);
             ball.Flight = new GroundRewardFlight
             {

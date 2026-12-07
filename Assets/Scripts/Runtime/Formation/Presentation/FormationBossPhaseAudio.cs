@@ -7,9 +7,9 @@ namespace YesterdayConvoy
     public sealed partial class FormationBattleController
     {
         const int BossPhaseVoiceCount = 4;
-        const float BossMusicVolume = .42f;
-        const float SnowBossMusicUnderVoice = .23f;
-        const float SupernovaMusicUnderVoice = .12f;
+        const float BossMusicVolume = .20f;
+        const float SnowBossMusicUnderVoice = .11f;
+        const float SupernovaMusicUnderVoice = .08f;
         const string MakotoMusicRoot = "MakotoBoss/";
 
         readonly System.Random bossPhaseVoiceRandom = new System.Random();

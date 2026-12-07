@@ -231,6 +231,7 @@ namespace YesterdayConvoy
             var closeButton = new Rect(panel.xMax - 44, 34, 29, 28);
             if (request.Close != null)
             {
+                TrackFormationUiHover("decision-close", closeButton, canInteract);
                 if (repaint) DrawDecisionAction(closeButton, request.Back ? "‹" : "×", canInteract, false);
                 if (canInteract) close = GUI.Button(closeButton, GUIContent.none, GUIStyle.none);
             }
@@ -257,6 +258,7 @@ namespace YesterdayConvoy
                 if (repaint && visible)
                 {
                     if (canInteract) SeeFormationDiscoveryChoice(option.CampaignChoice);
+                    TrackFormationUiHover("decision-card-" + index, rect, interactive);
                     DrawDecisionCard(rect, option, request.Navigation, index == selectedFormationDecision,
                         interactive && rect.Contains(input.mousePosition));
                 }
@@ -271,6 +273,7 @@ namespace YesterdayConvoy
                 selectedFormationDecision < request.Options.Count && !request.Options[selectedFormationDecision].Disabled;
             if (!request.Navigation)
             {
+                TrackFormationUiHover("decision-confirm", confirmButton, canConfirm);
                 if (repaint)
                 {
                     string footer = formationDecisionError ?? request.Footer;
@@ -288,6 +291,7 @@ namespace YesterdayConvoy
 
             if (close)
             {
+                PlayFormationUiSound(FormationUiSound.Cancel);
                 TryDismissFormationDecision();
                 return;
             }
@@ -316,8 +320,10 @@ namespace YesterdayConvoy
         {
             if (request == null || (uint)index >= (uint)request.Options.Count || request.Options[index].Disabled)
                 return false;
+            bool changed = selectedFormationDecision != index;
             selectedFormationDecision = index;
             formationDecisionError = null;
+            if (!request.Navigation && changed) PlayFormationUiSound(FormationUiSound.Click);
             return !request.Navigation || ApplyDecisionCard(request);
         }
 
@@ -328,9 +334,11 @@ namespace YesterdayConvoy
             if (!request.Confirm(selectedFormationDecision))
             {
                 formationDecisionError = notice;
+                PlayFormationUiSound(FormationUiSound.Reject);
                 return false;
             }
 
+            PlayFormationUiSound(request.Navigation ? FormationUiSound.Click : FormationUiSound.DecisionConfirm);
             selectedFormationDecision = -1;
             formationDecisionError = null;
             formationDecisionScroll = Vector2.zero;

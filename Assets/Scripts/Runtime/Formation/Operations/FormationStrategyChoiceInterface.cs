@@ -113,6 +113,7 @@ namespace YesterdayConvoy
             for (int i = 0; i < options.Count; i++)
             {
                 var rect = new Rect(start + i * (StrategyCardWidth + StrategyCardGap), 217, StrategyCardWidth, StrategyCardHeight);
+                TrackFormationUiHover("strategy-card-" + i, rect, enabled && acceptingInput);
                 if (StrategyCardHit(rect, enabled && acceptingInput, out bool hovered, out bool pressed)) SelectStrategyCard(i, now);
                 bool selected = i == selectedStrategyCard;
                 double cardElapsed = dealElapsed - strategyDealLead - i * StrategyDealGap;
@@ -125,13 +126,18 @@ namespace YesterdayConvoy
             float actionsAlpha = StrategyProgress(dealElapsed - dealEnd + .14f, .14f)
                 * (1 - StrategyProgress(confirmElapsed, .15f)) * (1 - StrategyProgress(rerollElapsed, .16f));
             GUI.color *= new Color(1, 1, 1, actionsAlpha);
-            bool reroll = DrawStrategyAction(new Rect(468, 606, 160, 44),
+            var rerollRect = new Rect(468, 606, 160, 44);
+            var confirmRect = new Rect(638, 606, 174, 44);
+            TrackFormationUiHover("strategy-reroll", rerollRect, run.CanRerollChoice && acceptingInput);
+            TrackFormationUiHover("strategy-confirm", confirmRect, selectedStrategyCard >= 0 && acceptingInput);
+            bool reroll = DrawStrategyAction(rerollRect,
                 "免费重抽   " + (run.CanRerollChoice ? "1 / 1" : "0 / 1"), run.CanRerollChoice && acceptingInput);
-            bool confirm = DrawStrategyAction(new Rect(638, 606, 174, 44), preplan ? "确认预案" : "确认战备",
+            bool confirm = DrawStrategyAction(confirmRect, preplan ? "确认预案" : "确认战备",
                 selectedStrategyCard >= 0 && acceptingInput, true) || confirmFromKey;
             GUI.color = color;
             if (reroll)
             {
+                PlayFormationUiSound(FormationUiSound.ShopRefresh);
                 strategyRerolledAt = now;
                 return true;
             }
@@ -142,6 +148,7 @@ namespace YesterdayConvoy
             }
             if (confirm)
             {
+                PlayFormationUiSound(FormationUiSound.DecisionConfirm);
                 strategyConfirmedAt = now;
                 strategyConfirmToHistory = FormationStrategyHistoryAvailable;
             }
@@ -159,6 +166,7 @@ namespace YesterdayConvoy
             if (selectedStrategyCard == index) return;
             selectedStrategyCard = index;
             strategyPickedAt = now;
+            PlayFormationUiSound(FormationUiSound.Click);
         }
 
         static bool StrategyCardHit(Rect rect, bool enable, out bool hovered, out bool pressed)

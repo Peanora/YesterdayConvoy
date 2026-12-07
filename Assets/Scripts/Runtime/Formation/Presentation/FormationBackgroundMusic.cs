@@ -15,9 +15,9 @@ namespace YesterdayConvoy
         internal const string FormationRewardBattleMusicKey = "meow";
         internal const string FormationHighTensionBattleMusicKey = "four-armed-sword";
 
-        const float LobbyMusicVolume = .36f;
-        const float PreparationMusicVolume = .36f;
-        const float BattleMusicVolume = .42f;
+        const float LobbyMusicVolume = .16f;
+        const float PreparationMusicVolume = .16f;
+        const float BattleMusicVolume = .18f;
         const float BackgroundMusicFadeInRate = 1.6f;
 
         readonly Dictionary<string, AudioClip> formationMusicClips = new Dictionary<string, AudioClip>();
@@ -155,6 +155,7 @@ namespace YesterdayConvoy
             if (formationBackgroundMusic != null) formationBackgroundMusic.mute = !soundEnabled;
             if (bossPhaseMusic != null) bossPhaseMusic.mute = !soundEnabled;
             if (bossPhaseVoice != null) bossPhaseVoice.mute = !soundEnabled;
+            SyncFormationUiAudioMute();
         }
 
         void StopFormationBackgroundMusic()

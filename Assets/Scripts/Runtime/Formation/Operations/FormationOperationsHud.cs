@@ -74,15 +74,19 @@ namespace YesterdayConvoy
 
         bool OperationsButton(Rect rect, string text, bool active = false)
         {
+            TrackFormationUiHover(rect, GUI.enabled);
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
             if (hover || active)
                 Fill(rect, active ? FormationPreparationPalette.Selected : FormationPreparationPalette.Hover);
             OperationsLabel(rect, text, 13, GUI.enabled ? OperationsInk : OperationsMuted, false, TextAnchor.MiddleCenter);
-            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            bool pressed = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (pressed) PlayFormationPrintActionSound(text);
+            return pressed;
         }
 
         bool PrintedOperationsButton(Rect rect, string text, bool active = false)
         {
+            TrackFormationUiHover(rect, GUI.enabled);
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
             if (hover || active)
             {
@@ -91,7 +95,9 @@ namespace YesterdayConvoy
             }
             FormationPrint.Text(rect, text, 13, GUI.enabled ? FormationPrint.Blue : FormationPrint.Muted,
                 true, TextAnchor.MiddleCenter);
-            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            bool pressed = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (pressed) PlayFormationPrintActionSound(text);
+            return pressed;
         }
 
         void DrawFormationScoutControl()
@@ -100,6 +106,7 @@ namespace YesterdayConvoy
             var rect = FormationScoutRect;
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && openingGroundBall == null;
+            TrackFormationUiHover("scout-toggle", rect, GUI.enabled);
             bool hovered = GUI.enabled && rect.Contains(Event.current.mousePosition);
             Fill(rect, hovered ? FormationPrint.Blue : FormationPreparationPalette.ScoutFace);
             ApprovedUi.Border(rect, hovered ? FormationPreparationPalette.PaperLight : FormationPrint.Rule);
@@ -110,7 +117,11 @@ namespace YesterdayConvoy
                 FormationPreparationPalette.PaperLight, true, TextAnchor.MiddleCenter);
             FormationPrint.Text(new Rect(rect.x, rect.y + 38, rect.width, 17), label, 11,
                 FormationPreparationPalette.PaperLight, true, TextAnchor.MiddleCenter);
-            if (GUI.Button(rect, new GUIContent(string.Empty, label + " [V]"), GUIStyle.none)) ToggleFormationView();
+            if (GUI.Button(rect, new GUIContent(string.Empty, label + " [V]"), GUIStyle.none))
+            {
+                PlayFormationUiSound(FormationUiSound.Click);
+                ToggleFormationView();
+            }
             GUI.enabled = enabled;
         }
 
@@ -129,6 +140,7 @@ namespace YesterdayConvoy
             }
 
             var scout = OperationsScoutRect;
+            TrackFormationUiHover("monster-info", scout, GUI.enabled);
             bool scoutHover = GUI.enabled && scout.Contains(Event.current.mousePosition);
             if (scoutHover) Fill(scout, FormationPreparationPalette.PaperInset);
             FormationPrint.RuleLine(scout.x, scout.y, 1, 35);
@@ -137,6 +149,7 @@ namespace YesterdayConvoy
                 Model.RemainingDefenders.ToString(), 23, FormationPrint.Ink, true, TextAnchor.MiddleRight);
             if (GUI.Button(scout, GUIContent.none, GUIStyle.none))
             {
+                PlayFormationUiSound(FormationUiSound.Click);
                 OpenFormationOperationsPanel();
                 campaignScoutOwn = false;
                 campaignScoutScroll = Vector2.zero;

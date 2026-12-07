@@ -102,7 +102,11 @@ namespace YesterdayConvoy
         static void TraitLabel(Rect rect, string text, int size = 12, Color? color = null, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
             => GUI.Label(rect, text, TraitText(size, color ?? TraitInk, bold, align));
 
-        static bool TraitHit(Rect rect, string tooltip = null) => GUI.Button(rect, new GUIContent(string.Empty, tooltip), GUIStyle.none);
+        static bool TraitHit(Rect rect, string tooltip = null)
+        {
+            FormationPrint.OnActionHover?.Invoke(rect, GUI.enabled);
+            return GUI.Button(rect, new GUIContent(string.Empty, tooltip), GUIStyle.none);
+        }
 
         static Color TraitTint(Color color)
         {
@@ -137,10 +141,12 @@ namespace YesterdayConvoy
                 var bounds = new Rect(0, i * TraitRowHeight, width, TraitRowHeight - 3);
                 bool selected = formationInspectedTag == row.Id;
                 bool hovered = GUI.enabled && pointerInList && bounds.Contains(Event.current.mousePosition);
+                TrackFormationUiHover("trait-" + row.Id, bounds, GUI.enabled && pointerInList);
                 int control = GUIUtility.GetControlID(row.Id.GetHashCode(), FocusType.Passive, bounds);
                 bool clicked = HandleTraitRowClick(control, hovered);
                 if (clicked && (selected ? CloseFormationTraitDetails() : InspectFormationTrait(row.Id)))
                 {
+                    PlayFormationUiSound(selected ? FormationUiSound.DrawerClose : FormationUiSound.DrawerOpen);
                     formationTraitPulsedId = row.Id;
                     formationTraitPulsedAt = Time.unscaledTimeAsDouble;
                     selected = !selected;

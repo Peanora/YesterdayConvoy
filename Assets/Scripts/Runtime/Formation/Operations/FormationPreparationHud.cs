@@ -52,6 +52,7 @@ namespace YesterdayConvoy
             int milestone = Campaign.NextHopeMilestone;
             bool selected = formationInspectedTag == "整合";
             bool interactive = GUI.enabled && !(pointerHeld && shopDragInstance > 0);
+            TrackFormationUiHover("reunion-hope", panel, interactive);
             bool hovered = interactive && panel.Contains(Event.current.mousePosition);
             var accent = FormationPrint.Red;
             FormationPrint.Panel(panel);
@@ -70,6 +71,7 @@ namespace YesterdayConvoy
             Fill(new Rect(track.x, track.y, track.width * progress, track.height), accent);
             if (interactive && TraitHit(panel, "查看整合运动的希望奖励"))
             {
+                PlayFormationUiSound(selected ? FormationUiSound.DrawerClose : FormationUiSound.DrawerOpen);
                 if (selected) CloseFormationTraitDetails();
                 else InspectFormationTrait("整合");
             }
@@ -93,6 +95,7 @@ namespace YesterdayConvoy
             var coin = FormationCoinRect;
             var interest = FormationInterestRect;
             var wallet = Rect.MinMaxRect(coin.xMin, interest.yMin, coin.xMax, coin.yMax);
+            TrackFormationUiHover("shop-wallet", wallet, GUI.enabled);
             bool hovered = GUI.enabled && wallet.Contains(Event.current.mousePosition);
             Color walletInk = hovered || marketVisible ? FormationPrint.Red : FormationPrint.Blue;
             EconomyLabel(new Rect(interest.x + 7, interest.y + 4, interest.width - 14, interest.height - 4),
@@ -120,6 +123,7 @@ namespace YesterdayConvoy
             float levelFlash = levelAge >= ExperienceLevelBeat ? Mathf.Exp(-(levelAge - ExperienceLevelBeat) * 4.7f) : 0;
             float flash = Mathf.Max(press * .63f, levelFlash);
             bool canBuyExperience = enabled && preparing && CanTrade && !actual.MaxLevel && Shop.CanAfford(4);
+            TrackFormationUiHover("buy-xp", xp, canBuyExperience);
             bool xpHovered = canBuyExperience && xp.Contains(Event.current.mousePosition);
             var idleAccent = display.MaxLevel ? FormationPrint.Red : FormationPrint.Blue;
             var xpAccent = Color.Lerp(idleAccent, FormationPrint.Red, flash);
@@ -201,12 +205,15 @@ namespace YesterdayConvoy
                 GUI.DrawTexture(rect, formationCoin, ScaleMode.ScaleToFit, true);
         }
 
-        bool EconomyButton(Rect rect, string text, string tooltip, Color face, Color ink, int size = 12)
+        bool EconomyButton(Rect rect, string text, string tooltip, Color face, Color ink, int size = 12, bool playDefaultClick = false)
         {
+            TrackFormationUiHover(rect, GUI.enabled);
             bool hovered = GUI.enabled && Event.current != null && rect.Contains(Event.current.mousePosition);
             Fill(rect, hovered ? Color.Lerp(face, Color.white, .17f) : GUI.enabled ? face : Color.Lerp(face, EconomyPanel, .45f));
             EconomyLabel(rect, text, size, GUI.enabled ? ink : Color.Lerp(ink, EconomyMuted, .54f), true, TextAnchor.MiddleCenter);
-            return GUI.Button(rect, new GUIContent(string.Empty, tooltip), GUIStyle.none);
+            bool pressed = GUI.Button(rect, new GUIContent(string.Empty, tooltip), GUIStyle.none);
+            if (pressed && playDefaultClick) PlayFormationPrintActionSound(text);
+            return pressed;
         }
 
         void EconomyLabel(Rect rect, string value, int size, Color color, bool bold = false, TextAnchor alignment = TextAnchor.MiddleLeft)

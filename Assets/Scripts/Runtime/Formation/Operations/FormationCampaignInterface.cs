@@ -306,8 +306,13 @@ namespace YesterdayConvoy
                     UseFormationReforger(furnaceFirst ? first.Instance : second.Instance,
                         furnaceFirst ? second.Instance : first.Instance, apply.center);
                 }
-                else CampaignAction(recommended is { } chosen ? ApplyFormationGuideCraft(chosen, out _) :
-                    Campaign.Combine(first.Instance, second.Instance));
+                else
+                {
+                    var combineResult = recommended is { } chosen ? ApplyFormationGuideCraft(chosen, out _) :
+                        Campaign.Combine(first.Instance, second.Instance);
+                    CampaignAction(combineResult);
+                    PlayFormationUiSound(combineResult.Success ? FormationUiSound.EquipCraft : FormationUiSound.Reject);
+                }
                 campaignSelectedItem = campaignCombineItem = 0;
                 campaignInventoryRecommendedCraft = null;
                 guideCraftFrame = -1;

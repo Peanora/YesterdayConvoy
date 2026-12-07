@@ -45,6 +45,9 @@ namespace YesterdayConvoy
                 }
             }
             var previous=GUI.matrix;bool enabled=GUI.enabled;GUI.matrix=TacticalViewport.Current.Matrix;
+            BeginFormationUiHoverFrame();
+            FormationPrint.OnActionHover = TrackFormationUiHover;
+            FormationPrint.OnActionClicked = PlayFormationPrintActionSound;
             try
             {
                 if (FormationStartOverlayVisible) { DrawFormationStartOverlay(); return; }
@@ -138,6 +141,9 @@ namespace YesterdayConvoy
             }
             finally
             {
+                CommitFormationUiHoverFrame();
+                FormationPrint.OnActionHover = null;
+                FormationPrint.OnActionClicked = null;
                 if (input?.rawType == EventType.MouseUp && input.button == 0) ApprovedUi.ReleaseScrollDrag();
                 GUI.enabled=enabled;GUI.matrix=previous;TacticalViewport.Current.DrawBars();
             }

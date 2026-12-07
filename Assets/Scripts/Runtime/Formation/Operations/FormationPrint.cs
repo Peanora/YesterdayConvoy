@@ -18,6 +18,8 @@ namespace YesterdayConvoy
         static readonly Dictionary<(int, Color32, bool, TextAnchor, bool), GUIStyle> Styles = new();
         static Font serif;
         static bool checkedSerif;
+        internal static System.Action<Rect, bool> OnActionHover;
+        internal static System.Action<string> OnActionClicked;
 
         internal static Texture2D Asset(string name)
         {
@@ -64,6 +66,7 @@ namespace YesterdayConvoy
         {
             bool previous = GUI.enabled;
             GUI.enabled = previous && active;
+            OnActionHover?.Invoke(rect, GUI.enabled);
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
             bool strong = active && accent;
             if (Event.current.type == EventType.Repaint)
@@ -75,6 +78,7 @@ namespace YesterdayConvoy
                 Text(rect, text, 13, strong ? PanelPaper : active ? Ink : Muted, true, TextAnchor.MiddleCenter);
             }
             bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (clicked) OnActionClicked?.Invoke(text);
             GUI.enabled = previous;
             return clicked;
         }
@@ -128,9 +132,11 @@ namespace YesterdayConvoy
         {
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && enabled;
+            OnActionHover?.Invoke(r, GUI.enabled);
             bool hover = GUI.enabled && r.Contains(Event.current.mousePosition);
             Text(r, text, size, !enabled ? Muted : hover ? Red : color, true, align);
             bool pressed = GUI.Button(r, GUIContent.none, GUIStyle.none);
+            if (pressed) OnActionClicked?.Invoke(text);
             GUI.enabled = wasEnabled;
             return pressed;
         }

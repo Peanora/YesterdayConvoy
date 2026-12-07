@@ -45,10 +45,17 @@ namespace YesterdayConvoy
             var oldInventory = key == FormationCampaignRun.ReforgerKey
                 ? EquipmentRailInventory.Select(gear => gear.Instance).ToHashSet() : null;
             var result=ShopAction(()=>Session.UseItem(itemInstance,pieceInstance),key==FormationCampaignRun.CopierKey,origin);
-            if(result.Success&&FormationCampaignRun.IsConsumable(key))
+            if(!result.Success)
+                PlayFormationUiSound(FormationUiSound.Reject);
+            else if(FormationCampaignRun.IsConsumable(key))
             {
                 BeginConsumableFeedback(key, snapshot.Bounds.TryGetValue(pieceInstance, out var bounds)
                     ? bounds : new Rect(origin - Vector2.one * 24, Vector2.one * 48));
+                if (key == FormationCampaignRun.CopierKey)
+                {
+                    if (result.FinalStar >= 3) PlayFormationUiSound(FormationUiSound.StarUp3);
+                    else if (result.FinalStar == 2) PlayFormationUiSound(FormationUiSound.StarUp2);
+                }
                 if (removed != null || oldInventory != null)
                 {
                     var inventory = EquipmentRailInventory;
@@ -69,7 +76,11 @@ namespace YesterdayConvoy
         {
             var result = Session.UseReforger(toolInstance, targetInstance);
             CampaignAction(result);
-            if (!result.Success) return result;
+            if (!result.Success)
+            {
+                PlayFormationUiSound(FormationUiSound.Reject);
+                return result;
+            }
 
             BeginConsumableFeedback(FormationCampaignRun.ReforgerKey, new Rect(origin - Vector2.one * 20, Vector2.one * 40));
             var inventory = EquipmentRailInventory;
@@ -90,6 +101,9 @@ namespace YesterdayConvoy
             consumableUsedKey = key;
             consumableTarget = target;
             consumableFlights.Clear();
+            if (key == FormationCampaignRun.RemoverKey) PlayFormationUiSound(FormationUiSound.ConsumableRemover);
+            else if (key == FormationCampaignRun.ReforgerKey) PlayFormationUiSound(FormationUiSound.ConsumableReforger);
+            else if (key == FormationCampaignRun.CopierKey) PlayFormationUiSound(FormationUiSound.ConsumableDuplicator);
         }
 
         void DrawConsumableFeedback()

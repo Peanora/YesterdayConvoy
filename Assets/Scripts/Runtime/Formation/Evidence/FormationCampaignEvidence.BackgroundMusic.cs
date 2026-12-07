@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace YesterdayConvoy
@@ -28,6 +29,27 @@ namespace YesterdayConvoy
             yield return WaitForBackgroundMusicTrack(FormationBattleController.FormationPreparationMusicKey, "Preparation switches to 60% Daily - Freedom");
             Assert(controller.BossPhaseMusic?.isPlaying != true, "No boss phase music plays in preparation");
             yield return WaitForStrategyUi(() => !controller.FormationBoardUnfoldActive, "Board unfold settles before switching practice nodes", 6);
+            yield return new WaitForSecondsRealtime(.20f);
+            Assert(controller.BackgroundMusic.volume <= .17f, "Preparation BGM settles at confirmed 0.16 volume");
+
+            // 2b. Verify interactive UI SFX (drawer open/close, shop refresh, buy, sell, hover/click) in Player.
+            controller.SelectPracticeBattle(0);
+            yield return ResolveChoices();
+            controller.ClearFormationUiPlayLog();
+            controller.SetMarketVisible(true);
+            Assert(controller.FormationUiPlayLog.Contains(FormationUiSound.DrawerOpen), "Opening shop drawer plays DrawerOpen SFX");
+            var refresh = controller.RefreshMarket();
+            Assert(refresh.Success && controller.FormationUiPlayLog.Contains(FormationUiSound.ShopRefresh), "Refreshing shop plays ShopRefresh SFX");
+            var bought = controller.BuyOffer(0);
+            Assert(bought.Success && controller.FormationUiPlayLog.Contains(FormationUiSound.ShopBuy), "Buying a card plays ShopBuy SFX");
+            var sold = controller.SellPiece(bought.Instance);
+            Assert(sold.Success && controller.FormationUiPlayLog.Contains(FormationUiSound.ShopSell), "Selling a card plays ShopSell SFX");
+            controller.SetMarketVisible(false);
+            Assert(controller.FormationUiPlayLog.Contains(FormationUiSound.DrawerClose), "Closing shop drawer plays DrawerClose SFX");
+            controller.PlayFormationUiSound(FormationUiSound.Hover);
+            controller.PlayFormationUiSound(FormationUiSound.Click);
+            Assert(controller.FormationUiPlayLog.Contains(FormationUiSound.Hover) &&
+                controller.FormationUiPlayLog.Contains(FormationUiSound.Click), "Hover and Click UI sounds play cleanly");
 
             // 3. Reward node (1-1, 奖励) plays Meow~, supports pause/resume and mute/unmute.
             int rewardNodeIndex = Array.FindIndex(FormationCampaignRules.Nodes, n => n.Kind == "奖励");
@@ -73,8 +95,9 @@ namespace YesterdayConvoy
             yield return WaitForStrategyUi(() =>
                 controller.BossPhaseMusic is { isPlaying: true } boss &&
                 boss.clip?.name == "master-of-shadow-reload" &&
+                boss.volume <= .21f &&
                 controller.BackgroundMusic?.isPlaying != true,
-                "Dedicated Makoto boss battle stops general BGM and hands off to BossPhaseMusic", 3);
+                "Dedicated Makoto boss battle stops general BGM and hands off to BossPhaseMusic at 0.20 volume", 3);
 
             // 7. Returning to start screen stops BossPhaseMusic and resumes 60% Daily.
             controller.OpenFormationStart();

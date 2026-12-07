@@ -138,6 +138,7 @@ namespace YesterdayConvoy
         }
         public void SetMarketVisible(bool visible)
         {
+            bool wasVisible = marketVisible;
             visible=visible&&Model!=null&&Model.Phase==FormationPhase.Preparation&&Campaign?.OpeningRewardsPending!=true;
             if(visible)
             {
@@ -149,6 +150,8 @@ namespace YesterdayConvoy
                 rewardHistoryOpen=false;
             }
             if(approvedShop==null)marketVisible=visible;else approvedShop.AnimateShopVisibility(visible);
+            if (visible != wasVisible && Ready && !FormationStartOverlayVisible && Model?.Phase == FormationPhase.Preparation)
+                PlayFormationUiSound(visible ? FormationUiSound.DrawerOpen : FormationUiSound.DrawerClose);
             shopOddsVisible=false;CancelFormationDrag();
         }
         public void ToggleFormationMarket()=>SetMarketVisible(!MarketVisible);
@@ -167,19 +170,46 @@ namespace YesterdayConvoy
             }
             return result;
         }
-        ShopTrialModel.Result BuyOfferAt(int index,Vector2 origin)=>ShopAction(()=>Session.Purchase(index),true,origin);
+        ShopTrialModel.Result BuyOfferAt(int index,Vector2 origin)
+        {
+            var result = ShopAction(()=>Session.Purchase(index),true,origin);
+            if (result.Success)
+            {
+                PlayFormationUiSound(FormationUiSound.ShopBuy);
+                if (result.FinalStar >= 3) PlayFormationUiSound(FormationUiSound.StarUp3);
+                else if (result.FinalStar == 2) PlayFormationUiSound(FormationUiSound.StarUp2);
+            }
+            else PlayFormationUiSound(FormationUiSound.Reject);
+            return result;
+        }
         public ShopTrialModel.Result BuyOffer(int index)=>BuyOfferAt(index,FormationOfferRect(index).center);
-        public ShopTrialModel.Result RefreshMarket()=>ShopAction(()=>Session.Refresh());
+        public ShopTrialModel.Result RefreshMarket()
+        {
+            var result = ShopAction(()=>Session.Refresh());
+            PlayFormationUiSound(result.Success ? FormationUiSound.ShopRefresh : FormationUiSound.Reject);
+            return result;
+        }
         public ShopTrialModel.Result BuyExperience() => ShopAction(() =>
         {
             var before = new ExperienceReadout(Shop);
             float drawnProgress = FormationExperienceProgress(before, ExperienceLevelAge, ExperiencePurchaseAge);
             var result = Session.BuyExperience();
             if (result.Success) BeginFormationExperienceFeedback(before, drawnProgress);
+            else PlayFormationUiSound(FormationUiSound.Reject);
             return result;
         });
-        public ShopTrialModel.Result SellPiece(int instance)=>ShopAction(()=>Session.Sell(instance));
-        public ShopTrialModel.Result MovePiece(int instance,bool lineup,int seat)=>ShopAction(()=>Session.Move(instance,lineup,seat));
+        public ShopTrialModel.Result SellPiece(int instance)
+        {
+            var result = ShopAction(()=>Session.Sell(instance));
+            if (result.Success) PlayFormationUiSound(FormationUiSound.ShopSell);
+            return result;
+        }
+        public ShopTrialModel.Result MovePiece(int instance,bool lineup,int seat)
+        {
+            var result = ShopAction(()=>Session.Move(instance,lineup,seat));
+            if (result.Success && !lineup) PlayFormationUiSound(FormationUiSound.BoardBench);
+            return result;
+        }
         bool FormationShopBlocksPoint(Vector2 point)=>CampaignInteractionBlocked||shopOddsVisible||formationMenuOpen||
             FormationTraitBlocksPoint(point)||FormationSupplyBlocksPoint(point)||FormationInspectionBlocksPoint(point)||
             OperationsBlocksPoint(point)||FormationOverflowPanel.Contains(point)||!BoardInputRect.Contains(point)||
@@ -233,7 +263,7 @@ namespace YesterdayConvoy
                 seat = FormationOverflowSeatAt(point);
             }
             int instance=Session.Seats.At(false,seat);
-            if(instance>0){SelectShopPiece(instance);shopDragInstance=instance;PrepareDeploymentGrab(instance);}else CancelFormationDrag();
+            if(instance>0){SelectShopPiece(instance);shopDragInstance=instance;PrepareDeploymentGrab(instance);PlayFormationUiSound(FormationUiSound.BoardPickup);}else CancelFormationDrag();
             return true;
         }
         bool FormationShopPointerUp(Vector2 point)
@@ -250,12 +280,14 @@ namespace YesterdayConvoy
             if (!marketVisible || ShopPanelTransitioning || shopOddsVisible || !CanTrade ||
                 !FormationOfferRect(slot).Contains(point) || Vector2.Distance(point, pointerStart) > 6) return;
             var preview = Shop.PreviewPurchase(slot);
-            if (!preview.Success) notice = preview.Message;
+            if (!preview.Success) { notice = preview.Message; PlayFormationUiSound(FormationUiSound.Reject); }
             else if (Shop.CanAfford(preview.Value)) BuyOffer(slot);
+            else PlayFormationUiSound(FormationUiSound.Reject);
         }
         void PlaceFormationPiece(int instance,Vector2Int cell)
         {
-            ShopAction(()=>Session.TryDeploy(instance,cell));
+            var result = ShopAction(()=>Session.TryDeploy(instance,cell));
+            PlayFormationUiSound(result.Success ? FormationUiSound.BoardDeploy : FormationUiSound.Reject);
         }
         void DrawFormationPortrait(Rect rect,string id)=>ApprovedShopPresentation.DrawTestPortrait(rect,FormationUnitArt.For(id)?.Portrait);
         void OpenFormationOdds()
@@ -308,7 +340,11 @@ namespace YesterdayConvoy
                 if (EconomyButton(control, Shop.Locked ? "已锁定 / 解锁" : "锁定商店", "锁定后过节点不自动刷新商店",
                     Shop.Locked ? FormationPrint.Blue : FormationPreparationPalette.PaperInset,
                     Shop.Locked ? FormationPreparationPalette.PaperLight : FormationPrint.Blue, 12))
-                    Session.SetLocked(!Shop.Locked);
+                {
+                    bool nextLocked = !Shop.Locked;
+                    Session.SetLocked(nextLocked);
+                    PlayFormationUiSound(nextLocked ? FormationUiSound.ShopLock : FormationUiSound.ShopUnlock);
+                }
                 GUI.enabled = trayEnabled;
                 DrawFormationRecruitmentOdds(new Rect(0, offset + MarketHeaderHeight + MarketCardHeight,
                     panel.width, MarketOddsHeight));
@@ -322,6 +358,7 @@ namespace YesterdayConvoy
 
         void DrawFormationRecruitmentOdds(Rect bounds)
         {
+            TrackFormationUiHover("odds-bar", bounds, GUI.enabled);
             bool hovered = GUI.enabled && bounds.Contains(Event.current.mousePosition);
             Fill(bounds, hovered ? FormationPreparationPalette.ScoutFace : FormationPrint.Blue);
             FormationPrint.RuleLine(bounds.x, bounds.y, bounds.width);
@@ -337,7 +374,11 @@ namespace YesterdayConvoy
             }
             EconomyLabel(new Rect(bounds.xMax - 94, bounds.y, 83, bounds.height), "详情 ›", 12,
                 FormationPreparationPalette.PaperLight, true, TextAnchor.MiddleRight);
-            if (TraitHit(bounds, "查看各等级招募概率及当前库存影响")) OpenFormationOdds();
+            if (TraitHit(bounds, "查看各等级招募概率及当前库存影响"))
+            {
+                PlayFormationUiSound(FormationUiSound.Click);
+                OpenFormationOdds();
+            }
         }
 
         void DrawFormationOffer(int slot, Rect card)
@@ -355,6 +396,7 @@ namespace YesterdayConvoy
             var preview = Shop.PreviewPurchase(slot);
             bool affordable = Shop.CanAfford(Shop.Price(id));
             bool canBuy = CanTrade && affordable && preview.Success;
+            TrackFormationUiHover("shop-offer-" + slot, card, GUI.enabled && canBuy);
             bool hovered = GUI.enabled && canBuy && card.Contains(Event.current.mousePosition);
             int upgrade = canBuy ? Shop.PreviewOfferUpgrade(id) : 0;
             approvedShop.DrawLoopCostBackground(card, role.Cost);
@@ -553,6 +595,7 @@ namespace YesterdayConvoy
             var start = FormationStartRect;
             bool overflowBlocked = OverflowCount > 0;
             GUI.enabled = GUI.enabled && openingGroundBall == null && !overflowBlocked;
+            TrackFormationUiHover("start-battle", start, GUI.enabled);
             bool hovered = GUI.enabled && start.Contains(Event.current.mousePosition);
             Fill(start, GUI.enabled ? (hovered ? FormationPrint.Blue : FormationPrint.Red) : FormationPrint.Muted);
             ApprovedUi.Border(new Rect(start.x + 3, start.y + 3, start.width - 6, start.height - 6), FormationPrint.Rule);
