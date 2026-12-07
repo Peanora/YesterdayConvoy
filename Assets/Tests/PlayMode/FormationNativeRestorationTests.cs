@@ -335,7 +335,7 @@ namespace YesterdayConvoy.Tests
                 node.name.StartsWith("Original Native FX / defender/" + guard + "/" + nativeClip + " /", StringComparison.Ordinal) &&
                 node.GetComponentsInChildren<Renderer>().Any(renderer => renderer.enabled));
 
-        [UnityTest] public IEnumerator OriginalCampaignContactDoesNotAddAGenericBodyFlash()
+        [UnityTest] public IEnumerator CampaignContactAppliesGradedHitPulseToRecipientOnly()
         {
             RequireGpu();
             yield return Fixture(new[] { "B22" });
@@ -350,7 +350,7 @@ namespace YesterdayConvoy.Tests
                 Body(body).GetPropertyBlock(block);
                 return block.GetVector("_ContactPulse").w;
             }
-            Assert.That(Pulse(recipient), Is.Zero);
+            Assert.That(Pulse(recipient), Is.GreaterThan(0f), "Campaign contact should drive graded recipient hit flash.");
             Assert.That(Pulse(actor), Is.Zero);
         }
 

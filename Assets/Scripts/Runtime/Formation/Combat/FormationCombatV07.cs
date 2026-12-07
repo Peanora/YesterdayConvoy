@@ -583,11 +583,13 @@ namespace YesterdayConvoy
             if(Phase==FormationPhase.Fighting)
             {
                 foreach(var u in Units.Where(u=>u.Enabled&&u.Alive).ToArray())TickCampaignFighter(u,dt,false);
+                ApplyCombatSeparation(dt, true);
                 foreach(var d in Defenders.Where(d=>d.Alive).ToArray())TickCampaignDefender(d);
                 if(RemainingDefenders==0)
                 {
                     ReleaseSuiClawsOnClear();
                     Phase=FormationPhase.Exiting;
+                    engagementSlots.Clear();
                     foreach(var u in Units)
                     {
                         u.TargetId=-1;
@@ -623,7 +625,8 @@ namespace YesterdayConvoy
             bool healer=s.Spec?.DamageType=="治疗";
             float targetDistance = Vector2.Distance(u.Position, target.Position);
             if(targetDistance>engageRange&&!healer)
-            {if(s.RidingCarrier==0)Move(u,target.Position,dt,true,engageRange);return;}
+            {if(s.RidingCarrier==0)MoveTowardDefender(u,target,dt,engageRange);return;}
+            engagementSlots[u.Id]=u.Position;
             if(TalulahRainEnd(u)+1e-8>=Clock)return;
             Face(u,target.Position);
             if(!summon&&u.SkillRequired>0&&u.SkillCharge+1e-5>=u.SkillRequired&&Buff(u,"silence")==0)

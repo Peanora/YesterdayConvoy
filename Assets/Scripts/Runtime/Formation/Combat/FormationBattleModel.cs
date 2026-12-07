@@ -100,7 +100,20 @@ namespace YesterdayConvoy
         public const int Width = 22, Height = 8, DeploymentColumns = 10;
         public const float BattleAreaStart = DeploymentColumns + .5f;
         const double StepSeconds = .025;
-        const float PersonalSpace = .48f;
+        const float PersonalSpace = .95f;
+        static readonly Vector2[] EngagementRingDirections =
+        {
+            new Vector2(-1f, 0f),
+            new Vector2(-.70710678f, .70710678f),
+            new Vector2(-.70710678f, -.70710678f),
+            new Vector2(0f, 1f),
+            new Vector2(0f, -1f),
+            new Vector2(.70710678f, .70710678f),
+            new Vector2(.70710678f, -.70710678f),
+            new Vector2(1f, 0f)
+        };
+        readonly Dictionary<int, Vector2> engagementSlots = new Dictionary<int, Vector2>();
+        readonly List<FormationFighter> separationScratch = new List<FormationFighter>(16);
         static readonly string[] FighterNames = { "重装防御者", "猎狗", "士兵", "弩手", "术师", "游击队传令兵" };
         static readonly string[] FighterArt = { "M10", "M02", "M07", "M08", "M09", "M17" };
         static readonly string[] DefenderNames = { "米格鲁", "卡缇", "斑点", "玫兰莎", "月见夜", "翎羽", "克洛丝", "史都华德", "炎熔", "芙蓉", "安赛尔", "梓兰" };
@@ -263,7 +276,7 @@ namespace YesterdayConvoy
                  Campaign.Shop.ReserveOverflowCount > 0)) return false;
             if(Campaign!=null&&(Campaign.CurrentNode.Kind=="补给"||!ValidateSeaPlacement(out _)))return false;
             AchievementBattleEvidence = FormationAchievementBattleEvidence.None;
-            Clock = 0; accumulator = 0; Hits.Clear(); ResetAnimationPresentation(); ResetCadejoBlinks(); Paused = false;
+            Clock = 0; accumulator = 0; Hits.Clear(); engagementSlots.Clear(); ResetAnimationPresentation(); ResetCadejoBlinks(); Paused = false;
             foreach (var unit in Units) ResetFighter(unit);
             foreach (var defender in Defenders) ResetActor(defender, true, Vector2.left);
             if (Campaign != null) { Campaign.LockBattleLineup(); BeginCampaignBattle(); }
@@ -347,7 +360,7 @@ namespace YesterdayConvoy
         void PrepareRound()
         {
             AchievementBattleEvidence = FormationAchievementBattleEvidence.None;
-            Clock = 0; accumulator = 0; Hits.Clear(); ResetAnimationPresentation(); ResetCadejoBlinks(); Paused = false;
+            Clock = 0; accumulator = 0; Hits.Clear(); engagementSlots.Clear(); ResetAnimationPresentation(); ResetCadejoBlinks(); Paused = false;
             foreach (var unit in Units) { ConfigureFighter(unit); ResetFighter(unit); }
             if (Campaign == null) BuildDefenders(); else { ConfigureCampaignTeam(); BuildCampaignDefenders(); }
             Phase = FormationPhase.Preparation;
@@ -474,10 +487,12 @@ namespace YesterdayConvoy
             if (Phase == FormationPhase.Fighting)
             {
                 foreach (var unit in Units) if (unit.Enabled && unit.Alive) TickFighter(unit, dt);
+                ApplyCombatSeparation(dt, false);
                 foreach (var defender in Defenders) if (defender.Alive) TickDefender(defender, dt);
                 if (RemainingDefenders == 0)
                 {
                     Phase = FormationPhase.Exiting;
+                    engagementSlots.Clear();
                     foreach (var unit in Units) unit.TargetId = -1;
                 }
             }
@@ -510,8 +525,9 @@ namespace YesterdayConvoy
             float distance = Vector2.Distance(unit.Position, target.Position);
             if (distance > engageRange)
             {
-                Move(unit, target.Position, dt, true, engageRange); return;
+                MoveTowardDefender(unit, target, dt, engageRange); return;
             }
+            engagementSlots[unit.Id] = unit.Position;
             Face(unit, target.Position);
             if (unit.SkillCharge + 1e-5f >= unit.SkillRequired && TryFighterSkill(unit, target)) return;
             if (Clock + 1e-8 < unit.NextAttackAt) return;
@@ -523,17 +539,30 @@ namespace YesterdayConvoy
 
         FormationDefender FighterTarget(FormationFighter unit)
         {
-            FormationDefender nearest = null; float best = float.MaxValue;
+            FormationDefender bestGuard = null;
+            float bestScore = float.MaxValue;
             foreach (var defender in Defenders)
             {
                 if (!defender.Alive) continue;
-                float d = (defender.Position - unit.Position).sqrMagnitude;
-                if (Terrain != null && d > unit.Range * unit.Range &&
+                float dSqr = (defender.Position - unit.Position).sqrMagnitude;
+                if (Terrain != null && dSqr > unit.Range * unit.Range &&
                     !Terrain.TryApproach(unit.Position, defender.Position, unit.Range, out _, out _)) continue;
                 if (defender.Id == unit.TargetId) return defender;
-                if (d < best - 1e-5f || Mathf.Abs(d - best) < 1e-5f && (nearest == null || defender.Id < nearest.Id)) { nearest = defender; best = d; }
+                float distance = Mathf.Sqrt(dSqr);
+                int assignedAllies = 0;
+                foreach (var other in ActiveAlliedBodies())
+                    if (other != unit && other.TargetId == defender.Id && !IsMountedOnCarrier(other))
+                        assignedAllies++;
+                // Spread new melee/frontline acquisitions across nearby defenders instead of dogpiling one guard.
+                float crowdBias = assignedAllies * 1.45f;
+                float score = distance + crowdBias;
+                if (score < bestScore - 1e-4f || Mathf.Abs(score - bestScore) < 1e-4f && (bestGuard == null || defender.Id < bestGuard.Id))
+                {
+                    bestGuard = defender;
+                    bestScore = score;
+                }
             }
-            return nearest;
+            return bestGuard;
         }
 
         bool TryFighterSkill(FormationFighter unit, FormationDefender target)
@@ -666,6 +695,258 @@ namespace YesterdayConvoy
             Hits.Add(new FormationHit { At = Clock, From = source.Position, To = target.Position, FromId = source.Id, ToId = target.Id, Amount = amount, Heal = true, Skill = skill });
         }
 
+        static float EffectivePersonalSpace(FormationFighter a, FormationFighter b)
+        {
+            float extraA = a != null && (a.Footprint.x > 1 || a.Footprint.y > 1) ? .24f : 0f;
+            float extraB = b != null && (b.Footprint.x > 1 || b.Footprint.y > 1) ? .24f : 0f;
+            return PersonalSpace + extraA + extraB;
+        }
+
+        IEnumerable<FormationFighter> ActiveAlliedBodies()
+        {
+            foreach (var u in Units)
+                if (u.Enabled && u.Alive) yield return u;
+            if (Campaign != null)
+                foreach (var summon in Summons)
+                    if (summon.Enabled && summon.Alive) yield return summon;
+        }
+
+        bool IsMountedOnCarrier(FormationFighter unit) =>
+            Campaign != null && combat.TryGetValue(unit.Id, out var state) && state.RidingCarrier != 0;
+
+        float EngagementCrowdPenalty(FormationFighter unit, Vector2 candidate)
+        {
+            float penalty = 0f;
+            foreach (var other in ActiveAlliedBodies())
+            {
+                if (other == unit || IsMountedOnCarrier(other)) continue;
+                float minSpace = EffectivePersonalSpace(unit, other);
+                float bodyDist = Vector2.Distance(candidate, other.Position);
+                if (bodyDist < minSpace)
+                {
+                    float r = 1f - bodyDist / minSpace;
+                    penalty += 5.5f * r * r;
+                }
+                if (engagementSlots.TryGetValue(other.Id, out var slot))
+                {
+                    float slotDist = Vector2.Distance(candidate, slot);
+                    if (slotDist < minSpace)
+                    {
+                        float r = 1f - slotDist / minSpace;
+                        penalty += 7.5f * r * r;
+                    }
+                }
+            }
+            return penalty;
+        }
+
+        bool IsLegalEngagementSlot(FormationFighter unit, FormationDefender target, Vector2 candidate, float engageRange)
+        {
+            if (float.IsNaN(candidate.x) || float.IsNaN(candidate.y)) return false;
+            float minX = HasEnteredBattleArea(unit) ? BattleAreaStart : 0f;
+            if (candidate.x < minX || candidate.x > Width - 1f || candidate.y < 0f || candidate.y > Height - 1f) return false;
+            if (Vector2.Distance(candidate, target.Position) > engageRange - .01f) return false;
+            foreach (var defender in Defenders)
+                if (defender.Alive && (candidate - defender.Position).sqrMagnitude < .39f * .39f) return false;
+            if (Terrain == null) return true;
+            return Terrain.IsWalkable(candidate) && Terrain.TryApproach(unit.Position, candidate, .05f, out _, out _);
+        }
+
+        void MoveTowardDefender(FormationFighter unit, FormationDefender target, float dt, float engageRange)
+        {
+            if (TryResolveEngagementSlot(unit, target, engageRange, out var slot))
+            {
+                engagementSlots[unit.Id] = slot;
+                Move(unit, slot, dt, true, .05f);
+                return;
+            }
+            engagementSlots.Remove(unit.Id);
+            Move(unit, target.Position, dt, true, engageRange);
+        }
+
+        bool TryResolveEngagementSlot(FormationFighter unit, FormationDefender target, float engageRange, out Vector2 bestSlot)
+        {
+            bestSlot = default;
+            if (target == null || engageRange <= .42f) return false;
+            bool hasPrev = engagementSlots.TryGetValue(unit.Id, out var prevSlot);
+            float bestScore = float.PositiveInfinity;
+            Vector2 chosen = default;
+            bool found = false;
+
+            void EvaluateCandidate(Vector2 candidate, float extraCost)
+            {
+                if (!IsLegalEngagementSlot(unit, target, candidate, engageRange)) return;
+                float score = Vector2.Distance(unit.Position, candidate) + extraCost + EngagementCrowdPenalty(unit, candidate);
+                if (hasPrev && Vector2.Distance(prevSlot, candidate) < .18f) score -= .35f;
+                if (score < bestScore - 1e-4f)
+                {
+                    bestScore = score;
+                    chosen = candidate;
+                    found = true;
+                }
+            }
+
+            if (engageRange > 1.55f)
+            {
+                // Ranged bodies preserve their deployment row whenever possible instead of clumping on the guard's centerline.
+                float desiredRadius = Mathf.Max(1.05f, engageRange - .14f);
+                float side = unit.Position.x <= target.Position.x ? -1f : 1f;
+                float[] laneOffsets = { 0f, .78f, -.78f, 1.52f, -1.52f };
+                foreach (float offset in laneOffsets)
+                {
+                    float candY = Mathf.Clamp(unit.Position.y + offset, 0f, Height - 1f);
+                    float dy = candY - target.Position.y;
+                    if (Mathf.Abs(dy) > desiredRadius - .05f) continue;
+                    float dx = Mathf.Sqrt(Mathf.Max(0f, desiredRadius * desiredRadius - dy * dy));
+                    var candidate = new Vector2(Mathf.Clamp(target.Position.x + side * dx, BattleAreaStart + .04f, Width - 1f), candY);
+                    EvaluateCandidate(candidate, Mathf.Abs(offset) * .35f);
+                }
+                if (found) { bestSlot = chosen; return true; }
+            }
+
+            bool targetOnGround = Terrain == null || Terrain.IsWalkable(target.Position);
+            if (targetOnGround)
+            {
+                float ringRadius = Mathf.Clamp(engageRange - .03f, .54f, engageRange > 1.55f ? engageRange - .12f : 1.05f);
+                for (int i = 0; i < EngagementRingDirections.Length; i++)
+                    EvaluateCandidate(target.Position + EngagementRingDirections[i] * ringRadius, 0f);
+                bestSlot = chosen;
+                return found;
+            }
+
+            // Target stands on a high platform: fan out along reachable platform perimeter edges using exact geometric span.
+            foreach (var region in Terrain.Regions)
+            {
+                if (!region.allowDefender) continue;
+                var cells = region.cells;
+                if (target.Position.x < cells.xMin - .5f || target.Position.x > cells.xMax - .5f ||
+                    target.Position.y < cells.yMin - .5f || target.Position.y > cells.yMax - .5f) continue;
+                float xMin = cells.xMin - .5f - FormationBattleTerrainLayout.BodyClearance;
+                float xMax = cells.xMax - .5f + FormationBattleTerrainLayout.BodyClearance;
+                float yMin = cells.yMin - .5f - FormationBattleTerrainLayout.BodyClearance;
+                float yMax = cells.yMax - .5f + FormationBattleTerrainLayout.BodyClearance;
+                float reach = engageRange - .02f;
+
+                void SampleVerticalEdge(float edgeX)
+                {
+                    float dx = Mathf.Abs(target.Position.x - edgeX);
+                    if (dx >= reach) return;
+                    float span = Mathf.Sqrt(Mathf.Max(0f, reach * reach - dx * dx));
+                    float[] fracs = { 0f, -1f, 1f, -.5f, .5f };
+                    foreach (float f in fracs)
+                        EvaluateCandidate(new Vector2(edgeX, Mathf.Clamp(target.Position.y + span * f, yMin, yMax)), 0f);
+                }
+
+                void SampleHorizontalEdge(float edgeY)
+                {
+                    float dy = Mathf.Abs(target.Position.y - edgeY);
+                    if (dy >= reach) return;
+                    float span = Mathf.Sqrt(Mathf.Max(0f, reach * reach - dy * dy));
+                    float[] fracs = { 0f, -1f, 1f, -.5f, .5f };
+                    foreach (float f in fracs)
+                        EvaluateCandidate(new Vector2(Mathf.Clamp(target.Position.x + span * f, xMin, xMax), edgeY), 0f);
+                }
+
+                SampleVerticalEdge(xMin);
+                SampleVerticalEdge(xMax);
+                SampleHorizontalEdge(yMin);
+                SampleHorizontalEdge(yMax);
+                break;
+            }
+            bestSlot = chosen;
+            return found;
+        }
+
+        void ApplyCombatSeparation(float dt, bool campaignMode)
+        {
+            if (Phase != FormationPhase.Fighting || dt <= 0) return;
+            separationScratch.Clear();
+            foreach (var body in ActiveAlliedBodies()) separationScratch.Add(body);
+            if (separationScratch.Count < 2) return;
+            for (int i = 0; i < separationScratch.Count; i++)
+            {
+                var unit = separationScratch[i];
+                if (unit.IsMoving || unit.MoveSpeed <= 0 || !HasEnteredBattleArea(unit)) continue;
+                if (SnowBossFreezeRemaining(unit) > 0) continue;
+                if (campaignMode)
+                {
+                    if (unit.ArtId == "B21" || IsMountedOnCarrier(unit)) continue;
+                    if (Buff(unit, "stun") > 0 || Buff(unit, "freeze") > 0 || TalulahRainEnd(unit) + 1e-8 >= Clock) continue;
+                }
+                Vector2 push = Vector2.zero;
+                float maxOverlap = 0f;
+                for (int j = 0; j < separationScratch.Count; j++)
+                {
+                    if (i == j) continue;
+                    var other = separationScratch[j];
+                    if (!HasEnteredBattleArea(other) || IsMountedOnCarrier(other)) continue;
+                    float minSpace = EffectivePersonalSpace(unit, other) * .94f;
+                    Vector2 apart = unit.Position - other.Position;
+                    float dist = apart.magnitude;
+                    if (dist >= minSpace) continue;
+                    if (dist < .001f)
+                    {
+                        float angle = (unit.Id * 1.6180339f + other.Id * .7548776f) * Mathf.PI * 2f;
+                        apart = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    }
+                    else apart /= dist;
+                    float overlap = minSpace - dist;
+                    maxOverlap = Mathf.Max(maxOverlap, overlap);
+                    push += apart * (overlap / minSpace);
+                }
+                if (push.sqrMagnitude < 1e-6f) continue;
+
+                float step = Mathf.Min(maxOverlap * .55f, unit.MoveSpeed * dt * 1.15f);
+                if (step <= 1e-5f) continue;
+                Vector2 before = unit.Position;
+                Vector2 next = before + push.normalized * step;
+                next.x = Mathf.Clamp(next.x, BattleAreaStart + .02f, Width - 1f);
+                next.y = Mathf.Clamp(next.y, 0f, Height - 1f);
+
+                // Keep engaged fighters strictly inside their target's attack range by orbiting tangentially around the target.
+                FormationDefender target = null;
+                if (unit.TargetId >= 0)
+                    foreach (var d in Defenders) if (d.Id == unit.TargetId && d.Alive) { target = d; break; }
+                if (target != null)
+                {
+                    float engageRange = EffectiveAttackRange(unit, target);
+                    float currentDist = Vector2.Distance(before, target.Position);
+                    if (currentDist <= engageRange + 1e-4f)
+                    {
+                        float maxAllowed = Mathf.Min(engageRange - .015f, Mathf.Max(currentDist, .45f));
+                        Vector2 fromTarget = next - target.Position;
+                        if (fromTarget.magnitude > maxAllowed && fromTarget.sqrMagnitude > 1e-6f)
+                        {
+                            next = target.Position + fromTarget.normalized * maxAllowed;
+                            next.x = Mathf.Clamp(next.x, BattleAreaStart + .02f, Width - 1f);
+                            next.y = Mathf.Clamp(next.y, 0f, Height - 1f);
+                        }
+                    }
+                }
+
+                bool blockedByDefender = false;
+                foreach (var defender in Defenders)
+                    if (defender.Alive && (next - defender.Position).sqrMagnitude < .36f * .36f)
+                    { blockedByDefender = true; break; }
+                if (blockedByDefender) continue;
+                if (Terrain != null && !Terrain.CanTravel(before, next))
+                {
+                    // Slide cleanly along platform or cover walls if diagonal separation clips a wall.
+                    var slideY = new Vector2(before.x, next.y);
+                    var slideX = new Vector2(next.x, before.y);
+                    bool canY = Mathf.Abs(next.y - before.y) > 1e-4f && Terrain.CanTravel(before, slideY) &&
+                        (target == null || Vector2.Distance(slideY, target.Position) <= EffectiveAttackRange(unit, target) - .01f);
+                    bool canX = Mathf.Abs(next.x - before.x) > 1e-4f && Terrain.CanTravel(before, slideX) &&
+                        (target == null || Vector2.Distance(slideX, target.Position) <= EffectiveAttackRange(unit, target) - .01f);
+                    if (canY) next = slideY;
+                    else if (canX) next = slideX;
+                    else continue;
+                }
+                unit.Position = next;
+                engagementSlots[unit.Id] = next;
+            }
+        }
+
         void Move(FormationFighter unit, Vector2 goal, float dt, bool avoid, float? approachRange = null)
         {
             if (SnowBossFreezeRemaining(unit) > 0) return;
@@ -692,18 +973,19 @@ namespace YesterdayConvoy
             if (avoid && travel < delta.magnitude)
             {
                 Vector2 separation = Vector2.zero;
-                foreach (var other in Units)
+                foreach (var other in ActiveAlliedBodies())
                 {
-                    if (other == unit || !other.Enabled || !other.Alive) continue;
+                    if (other == unit || IsMountedOnCarrier(other)) continue;
+                    float space = EffectivePersonalSpace(unit, other);
                     Vector2 apart = unit.Position - other.Position; float distance = apart.magnitude;
-                    if (distance >= PersonalSpace) continue;
+                    if (distance >= space) continue;
                     if (distance < .001f) apart = new Vector2(0, unit.Id < other.Id ? -1 : 1);
                     else apart /= distance;
-                    separation += apart * ((PersonalSpace - distance) / PersonalSpace);
+                    separation += apart * ((space - distance) / space);
                 }
                 // Steer sideways around friends without reversing the route when crowded.
                 Vector2 sideways = Vector2.Perpendicular(routeHeading);
-                float slide = Mathf.Clamp(Vector2.Dot(separation, sideways) * 1.6f, -1, 1);
+                float slide = Mathf.Clamp(Vector2.Dot(separation, sideways) * 1.85f, -1, 1);
                 direction = (routeHeading + sideways * slide).normalized;
             }
             Vector2 before = unit.Position;

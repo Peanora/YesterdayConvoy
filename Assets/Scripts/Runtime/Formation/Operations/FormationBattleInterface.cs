@@ -262,6 +262,11 @@ namespace YesterdayConvoy
             SyncFormationBackgroundMusicMute();
         }
 
+        internal void SetFormationScreenShakeEnabled(bool enabled)
+        {
+            screenShakeEnabled = enabled;
+        }
+
         void DrawFormationMenuControls()
         {
             bool operations = Ready && Campaign != null && !CombatViewActive;
@@ -296,7 +301,11 @@ namespace YesterdayConvoy
             OperationsLabel(new Rect(r.x+14,r.y+9,r.width-60,27),"菜单",18,FormationHudChrome.IvoryText,true);
             FormationHudChrome.DrawDivider(r.x+12,r.y+38,r.width-24);
             if(Button(new Rect(r.xMax-36,r.y+9,24,24),"×"))CloseFormationMenu();
-            if(Button(new Rect(r.x+12,r.y+44,r.width-24,30),soundEnabled?"关闭音效":"开启音效"))SetFormationSoundEnabled(!soundEnabled);
+            float halfMenuButton = (r.width - 30) * .5f;
+            if (Button(new Rect(r.x + 12, r.y + 44, halfMenuButton, 30), soundEnabled ? "关闭音效" : "开启音效"))
+                SetFormationSoundEnabled(!soundEnabled);
+            if (Button(new Rect(r.x + 18 + halfMenuButton, r.y + 44, halfMenuButton, 30), screenShakeEnabled ? "关闭震屏" : "开启震屏"))
+                SetFormationScreenShakeEnabled(!screenShakeEnabled);
             if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试本关":"重新开始")) { ResetDemo(); return; }
             if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"关卡试玩"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
             if(Button(new Rect(r.x+12,r.y+155,r.width-24,30),"羁绊试玩"))OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);
@@ -402,6 +411,69 @@ namespace YesterdayConvoy
                 i++;
             }
         }
+        struct HealthGhostState
+        {
+            public float Fraction;
+            public double HoldUntil;
+            public double UpdatedAt;
+            public double LastRefillAt;
+        }
+
+        struct WorldLabelEntry
+        {
+            public FormationActor Actor;
+            public FormationDefender Guard;
+            public bool IsBoss;
+            public Vector2 Anchor;
+            public Vector2 Point;
+            public bool Crowded;
+        }
+
+        readonly Dictionary<int, HealthGhostState> formationHealthGhost = new Dictionary<int, HealthGhostState>();
+        readonly List<WorldLabelEntry> formationWorldLabels = new List<WorldLabelEntry>(32);
+        FormationBattleModel formationHealthGhostModel;
+
+        float ResolveDelayedHealthGhost(FormationActor actor, FormationDefender guard, float currentFraction)
+        {
+            if (Model == null || Model.Phase == FormationPhase.Preparation) return currentFraction;
+            if (formationHealthGhostModel != Model)
+            {
+                formationHealthGhostModel = Model;
+                formationHealthGhost.Clear();
+            }
+            double now = Model.Clock;
+            double refillAt = guard != null ? guard.BossHealthRefillAt : double.NegativeInfinity;
+            if (!formationHealthGhost.TryGetValue(actor.Id, out var state) || state.UpdatedAt > now + 1e-4 ||
+                state.LastRefillAt != refillAt || currentFraction > state.Fraction + .001f)
+            {
+                state = new HealthGhostState
+                {
+                    Fraction = currentFraction,
+                    HoldUntil = now,
+                    UpdatedAt = now,
+                    LastRefillAt = refillAt
+                };
+            }
+            else if (currentFraction < state.Fraction - .001f)
+            {
+                if (state.Fraction - currentFraction >= .015f && now >= state.HoldUntil)
+                    state.HoldUntil = now + .16;
+                if (now >= state.HoldUntil)
+                {
+                    float dt = Mathf.Clamp((float)(now - state.UpdatedAt), 0f, .1f);
+                    state.Fraction = Mathf.MoveTowards(state.Fraction, currentFraction, dt * 1.35f);
+                }
+                state.UpdatedAt = now;
+            }
+            else
+            {
+                state.Fraction = currentFraction;
+                state.UpdatedAt = now;
+            }
+            formationHealthGhost[actor.Id] = state;
+            return Mathf.Max(currentFraction, state.Fraction);
+        }
+
         Vector2 FormationWorldLabelPoint(FormationActor actor)
         {
             float top = formationLabelHeights.TryGetValue(actor.Id, out var labelTop) ? labelTop : ActorPresentationHeight(actor);
@@ -412,6 +484,8 @@ namespace YesterdayConvoy
         void DrawWorldLabels()
         {
             var labelFrame=CombatViewActive?new Rect(0,64,1280,656):BoardInputRect;
+            if (Model.Phase == FormationPhase.Preparation) formationHealthGhost.Clear();
+            formationWorldLabels.Clear();
             foreach(var actor in Model.Units.Where(u=>u.Enabled).Cast<FormationActor>().Concat(Model.Defenders).Concat(Model.Summons))
             {
                 if(!actor.Alive||!FormationActorVisibleInView(actor))continue;
@@ -419,6 +493,58 @@ namespace YesterdayConvoy
                 bool isBoss = guard != null && Model.IsBossDefender(guard);
                 var p = FormationWorldLabelPoint(actor);
                 if(p.y<labelFrame.yMin+5||p.y>labelFrame.yMax-3)continue;
+                formationWorldLabels.Add(new WorldLabelEntry
+                {
+                    Actor = actor,
+                    Guard = guard,
+                    IsBoss = isBoss,
+                    Anchor = p,
+                    Point = p
+                });
+            }
+            if (CombatViewActive && formationWorldLabels.Count > 1)
+            {
+                // Anti-overlap pass for combat health bars: keep Boss bars pinned, gently spread crowded regular bars vertically.
+                formationWorldLabels.Sort((a, b) => a.Point.y.CompareTo(b.Point.y));
+                const float barHorizontalSpan = 50f;
+                const float barVerticalMinSep = 13f;
+                const float maxVerticalDrift = 28f;
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    for (int i = 0; i < formationWorldLabels.Count; i++)
+                    {
+                        var a = formationWorldLabels[i];
+                        if (a.IsBoss) continue;
+                        for (int j = i + 1; j < formationWorldLabels.Count; j++)
+                        {
+                            var b = formationWorldLabels[j];
+                            if (b.IsBoss) continue;
+                            float dx = Mathf.Abs(a.Point.x - b.Point.x);
+                            if (dx >= barHorizontalSpan) continue;
+                            float dy = b.Point.y - a.Point.y;
+                            if (dy >= barVerticalMinSep) continue;
+                            a.Crowded = true;
+                            b.Crowded = true;
+                            float push = (barVerticalMinSep - dy) * .52f;
+                            a.Point.y = Mathf.Clamp(a.Point.y - push,
+                                Mathf.Max(labelFrame.yMin + 8f, a.Anchor.y - maxVerticalDrift),
+                                Mathf.Min(labelFrame.yMax - 12f, a.Anchor.y + maxVerticalDrift));
+                            b.Point.y = Mathf.Clamp(b.Point.y + push,
+                                Mathf.Max(labelFrame.yMin + 8f, b.Anchor.y - maxVerticalDrift),
+                                Mathf.Min(labelFrame.yMax - 12f, b.Anchor.y + maxVerticalDrift));
+                            formationWorldLabels[j] = b;
+                        }
+                        formationWorldLabels[i] = a;
+                    }
+                }
+            }
+            for (int index = 0; index < formationWorldLabels.Count; index++)
+            {
+                var entry = formationWorldLabels[index];
+                var actor = entry.Actor;
+                var guard = entry.Guard;
+                bool isBoss = entry.IsBoss;
+                var p = entry.Point;
                 float width = isBoss ? 260 : 46;
                 float height = isBoss ? 12 : 5;
                 var bar = new Rect(p.x - width * .5f, p.y, width, height);
@@ -430,8 +556,19 @@ namespace YesterdayConvoy
                     fraction = Mathf.Min(fraction, Mathf.SmoothStep(0, 1, refill));
                     Fill(new Rect(bar.x + 1, bar.y + 1, bar.width - 2, bar.height - 2), new Color32(54, 17, 21, 255));
                 }
+                float ghostFraction = ResolveDelayedHealthGhost(actor, guard, fraction);
+                if (ghostFraction > fraction + .004f)
+                    Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * ghostFraction, bar.height - 2),
+                        new Color(1f, .94f, .78f, .92f));
                 Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * fraction, bar.height - 2),
                     isBoss ? BossHealthRed : guard != null ? DefenderHealthRed : Cyan);
+                if (actor.Shield > .5f)
+                {
+                    float shieldFraction = Mathf.Clamp01(actor.Shield / actor.MaxHealth);
+                    float shieldWidth = Mathf.Min(bar.width - 2, (bar.width - 2) * shieldFraction);
+                    Fill(new Rect(bar.x + 1, bar.y + 1, shieldWidth, Mathf.Max(2f, (bar.height - 2) * .45f)),
+                        new Color(.68f, .92f, 1f, .88f));
+                }
                 if (actor.SkillRequired > 0 && !float.IsInfinity(actor.SkillRequired))
                 {
                     float spHeight = isBoss ? 5 : 3;
@@ -443,13 +580,21 @@ namespace YesterdayConvoy
                             spFraction >= .999f ? new Color(1f, .92f, .35f, .98f) : new Color(.94f, .72f, .16f, .96f));
                 }
                 bool showPhase = guard is { HasBossHealthPhases: true } && !isBoss && CombatViewActive;
-                string name = showPhase ? $"{actor.Name} {guard.BossHealthPhase}/{guard.BossHealthPhaseCount}" : actor.Name;
-                float nameWidth = showPhase ? 164 : 130;
-                var nameRect = new Rect(p.x - nameWidth * .5f, p.y - 18, nameWidth, 18);
-                int nameSize = isBoss ? 13 : 11;
-                Label(new Rect(nameRect.x + 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.92f), TextAnchor.MiddleCenter);
-                Label(new Rect(nameRect.x - 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.72f), TextAnchor.MiddleCenter);
-                Label(nameRect, name, nameSize, isBoss ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText, TextAnchor.MiddleCenter);
+                bool recentlyCasting = CombatViewActive && actor.LastSkillAt >= 0 && Model.Clock - actor.LastSkillAt < .65;
+                bool showName = !CombatViewActive || isBoss || showPhase || recentlyCasting || !entry.Crowded;
+                if (showName)
+                {
+                    string name = showPhase ? $"{actor.Name} {guard.BossHealthPhase}/{guard.BossHealthPhaseCount}" : actor.Name;
+                    float nameWidth = showPhase ? 164 : 130;
+                    var nameRect = new Rect(p.x - nameWidth * .5f, p.y - 18, nameWidth, 18);
+                    int nameSize = isBoss ? 13 : 11;
+                    float nameAlpha = CombatViewActive && !isBoss && !showPhase && !recentlyCasting ? .74f : 1f;
+                    Label(new Rect(nameRect.x + 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.92f * nameAlpha), TextAnchor.MiddleCenter);
+                    Label(new Rect(nameRect.x - 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.72f * nameAlpha), TextAnchor.MiddleCenter);
+                    Color ink = isBoss ? (Color)FormationHudChrome.WarmGoldLight : recentlyCasting ? new Color(1f, .93f, .62f, 1f) : FormationHudChrome.IvoryText;
+                    ink.a *= nameAlpha;
+                    Label(nameRect, name, nameSize, ink, TextAnchor.MiddleCenter);
+                }
                 if (Model.Phase == FormationPhase.Preparation && actor is FormationFighter fighter)
                     DrawEquippedItemStrip(fighter.Instance, BoardEquipmentStrip(p));
             }
@@ -464,7 +609,7 @@ namespace YesterdayConvoy
             for(int i=0;i<Model.Hits.Count;i++)
             {
                 var h=Model.Hits[i];
-                double age=Model.Clock-h.At;if(age<0||age>.8)continue;
+                double age=Model.Clock-h.At;if(age<0||age>.82)continue;
                 if(!FormationPointVisibleInView(h.To))continue;
                 if(h.ShowDamageNumber||h.Heal)DrawFormationHealthPopup(h,(float)age,labelFrame,i);
             }
@@ -472,34 +617,62 @@ namespace YesterdayConvoy
 
         void DrawFormationHealthPopup(FormationHit hit, float age, Rect labelFrame, int hitIndex = 0)
         {
+            int tier = hit.Heal ? 1 : FormationImpactTier(hit);
+            float lifetime = tier >= 2 ? .82f : tier == 1 ? .70f : .56f;
+            if (age >= lifetime) return;
             var anchor=FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId),hit.To,.68f);
             var point=TacticalViewport.Current.FromScreen(battleCamera.WorldToScreenPoint(anchor));
             if(!labelFrame.Contains(point))return;
-            float remaining=1-age/.8f;
-            float rise=12+48*(1-remaining*remaining)+(hitIndex%3)*8;
+
+            float norm = Mathf.Clamp01(age / lifetime);
             int lane=(int)Mathf.Repeat(hitIndex+hit.FromId*2,5)-2;
-            const float width=208, height=50;
-            float x=Mathf.Clamp(point.x+lane*16-width*.5f,labelFrame.xMin+2,labelFrame.xMax-width-2);
+            float spreadX = lane * (tier >= 2 ? 22f : 14f) * (.55f + .65f * norm);
+            float launchV = tier >= 3 ? 128f : tier >= 2 ? 108f : tier == 1 ? 82f : 56f;
+            float gravity = tier >= 2 ? 135f : 105f;
+            float rise = 10f + launchV * age - .5f * gravity * age * age + (hitIndex % 3) * 6f;
+            const float width=216, height=56;
+            float x=Mathf.Clamp(point.x+spreadX-width*.5f,labelFrame.xMin+2,labelFrame.xMax-width-2);
             float y=Mathf.Clamp(point.y-rise-height*.5f,labelFrame.yMin+2,labelFrame.yMax-height-2);
             var rect=new Rect(x,y,width,height);
 
-            bool major = hit.Heal || hit.Amount >= Mathf.Max(100f, hit.ExpectedDamage * 1.5f);
-            float baseSize = major ? 32 : 23;
-            float peakSize = major ? 39 : 28;
-            float startSize = major ? 28 : 20;
-            float size=age<.10f ? Mathf.SmoothStep(startSize,peakSize,age/.10f)
-                : Mathf.SmoothStep(peakSize,baseSize,Mathf.InverseLerp(.10f,.24f,age));
-            float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.43f,.8f,age));
+            float startSize = tier >= 3 ? 30 : tier >= 2 ? 26 : tier == 1 ? 18 : 14;
+            float peakSize = tier >= 3 ? 44 : tier >= 2 ? 37 : tier == 1 ? 25 : 18;
+            float settleSize = tier >= 3 ? 33 : tier >= 2 ? 29 : tier == 1 ? 20 : 15;
+            float size;
+            if (age < .085f)
+            {
+                float t = age / .085f;
+                float overshoot = 1f + 1.35f * Mathf.Pow(t - 1f, 3) + 1.35f * Mathf.Pow(t - 1f, 2);
+                size = Mathf.LerpUnclamped(startSize, peakSize, overshoot);
+            }
+            else
+            {
+                size = Mathf.SmoothStep(peakSize, settleSize, Mathf.InverseLerp(.085f, .22f, age));
+            }
+            float baseAlpha = tier == 0 && !hit.Heal ? .76f : 1f;
+            float alpha = baseAlpha * (1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(lifetime * .52f, lifetime, age)));
             formationDamageNumberStyle??=ApprovedUi.Text(null,32,TextAnchor.MiddleCenter,Color.white,650);
             var style=formationDamageNumberStyle;
-            style.fontSize=Mathf.RoundToInt(size);
+            style.fontSize=Mathf.Clamp(Mathf.RoundToInt(size), 12, 52);
             string amount=hit.Amount is > 0 and < 1 ? hit.Amount.ToString("0.0#") : hit.Amount.ToString("0");
-            string number=hit.Heal?"+"+amount:amount;
-            style.normal.textColor=hit.Heal?new Color(.035f,.13f,.045f,alpha):new Color(.13f,.025f,.035f,alpha);
+            string number=hit.Heal?"+"+amount : hit.Killed && hit.IsOutgoingDamage ? amount + "!" : amount;
+            style.normal.textColor=hit.Heal?new Color(.035f,.13f,.045f,alpha):new Color(.11f,.02f,.03f,alpha);
             foreach(var offset in DamageNumberOutline)
                 GUI.Label(new Rect(rect.position+offset,rect.size),number,style);
-            style.normal.textColor=hit.Heal?new Color(.35f,1f,.43f,alpha)
-                : hit.IsOutgoingDamage ? new Color(1f,.30f,.28f,alpha) : new Color(1f,.64f,.24f,alpha);
+            Color fillColor;
+            if (hit.Heal)
+                fillColor = new Color(.35f, 1f, .43f, alpha);
+            else if (!hit.IsOutgoingDamage)
+                fillColor = tier >= 2 ? new Color(1f, .52f, .20f, alpha) : new Color(1f, .68f, .32f, alpha);
+            else if (hit.Killed)
+                fillColor = new Color(1f, .90f, .34f, alpha);
+            else if (hit.DamageType == 2)
+                fillColor = new Color(1f, .98f, .92f, alpha);
+            else if (hit.DamageType == 1)
+                fillColor = tier >= 2 ? new Color(.86f, .66f, 1f, alpha) : new Color(.78f, .62f, .96f, alpha);
+            else
+                fillColor = tier >= 2 ? new Color(1f, .78f, .28f, alpha) : new Color(1f, .34f, .28f, alpha);
+            style.normal.textColor = fillColor;
             GUI.Label(rect,number,style);
         }
 

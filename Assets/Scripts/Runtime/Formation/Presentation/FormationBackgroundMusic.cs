@@ -136,10 +136,11 @@ namespace YesterdayConvoy
             if (!formationBackgroundMusic.isPlaying && formationBackgroundMusic.clip != null)
                 formationBackgroundMusic.Play();
 
+            float effectiveTarget = targetVolume * FormationImpactAudioDuckFactor();
             formationBackgroundMusic.volume = Mathf.MoveTowards(
                 formationBackgroundMusic.volume,
-                targetVolume,
-                Time.unscaledDeltaTime * BackgroundMusicFadeInRate);
+                effectiveTarget,
+                Time.unscaledDeltaTime * (effectiveTarget < formationBackgroundMusic.volume ? BackgroundMusicFadeInRate * 2.4f : BackgroundMusicFadeInRate));
         }
 
         AudioClip LoadFormationMusicClip(string key)

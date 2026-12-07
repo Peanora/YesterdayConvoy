@@ -35,6 +35,7 @@ namespace YesterdayConvoy
         string loading="正在准备战斗动作…";
         double lastSoundAt=-10;
         bool soundEnabled=true;
+        bool screenShakeEnabled=true;
         bool pointerHeld;
         Vector2 pointerStart;
         string notice="";
@@ -455,7 +456,7 @@ namespace YesterdayConvoy
             if(!Ready||FormationStartOverlayVisible||FormationBoardUnfoldActive||Camera.current!=battleCamera)return;
             DrawDeploymentGrid();
             DrawCampaignSeaCells();
-            if (Campaign == null) DrawFormationContactFeedback();
+            DrawFormationContactFeedback();
         }
         void OnDestroy()
         {

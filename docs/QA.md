@@ -1,5 +1,14 @@
 # 验证证据与回归
 
+## 2026-12-07 战斗打击感（P1）、防重叠接敌（P2）与起手预警动势（P3.1）
+
+- **P1/P3.1 表现与音频联动**：修改 [FormationCombatFeedback.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatFeedback.cs)、[FormationBattleCamera.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleCamera.cs)、[FormationBattleController.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs)、[FormationActorPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationActorPresentation.cs)、[FormationAnimationPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationAnimationPresentation.cs)、[FormationBackgroundMusic.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationBackgroundMusic.cs) 与 [FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs)，接入正式战役分级 `_ContactPulse` 受击闪白与缺失原生命中特效时的克制通用受击火花、全局衰减式创伤震屏 `CameraTrauma`（及系统菜单震屏开关）、纯表现受击微退与挤压回弹、高权重命中局部视觉顿帧、血条延迟缓冲白条与防重叠排版、三档抛物线伤害跳字、重击 BGM 轻闪避、技能起手地面预警环与目标锁定环、接敌转火扬尘及击杀/破阵冲击波。
+- **P2 防重叠定位**：修改 [FormationBattleModel.cs](../Assets/Scripts/Runtime/Formation/Combat/FormationBattleModel.cs) 与 [FormationCombatV07.cs](../Assets/Scripts/Runtime/Formation/Combat/FormationCombatV07.cs)，实现防扎堆目标分摊权重、地面守军八向环绕接敌槽位、高台守军按几何弦长多点分槽、二次方拥挤惩罚、`PersonalSpace` 扩大至 `0.95`（大体型 `+0.24`）、远程保行高推进以及站定攻击期间严格受 `Terrain.CanTravel` 与 `EffectiveAttackRange` 约束的切向软分离。
+- Unity 6000.6.5f1 全量 EditMode 测试 **1,508/1,508** 通过（0 失败、0 跳过），含新增 [FormationCombatImpactAndSpacingTests.cs](../Assets/Tests/Editor/FormationCombatImpactAndSpacingTests.cs) 6 项（近战环绕包夹、站定叠点软分离不掉射程、远程分路保行高、高台边缘近战分槽不穿墙、多前排防扎堆分摊、伤害/击杀分层判定）。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationCombatImpactPlayModeTests;FormationBattleCameraTests;FormationNativeRestorationTests.CampaignContactAppliesGradedHitPulseToRecipientOnly;FormationBattleSceneTests`）**9/9** 通过（0 失败、0 跳过）；两轮实拍 2-1 萨卡兹 8 人军阵 1280×720 实机截图对比确认：首轮暴露的 6 近战扎堆单前排与窄高台边线性惩罚逆转已修正，二轮截图中全队自然分流至上/中/下三路守军（W 绕至米格鲁背身侧翼），受击闪白、血条防叠与延迟白条、三档伤害跳字均清晰可读，暂停与关闭震屏时震屏严格归零。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 纯代码构建（`FormationBalanceBuildTools.BuildCodeOnly`）**1,653,400,619 字节、0 错误、退出码 0**（已回退 `ProjectSettings/ProjectSettings.asset` 临时改动）；Runtime DLL SHA-256 为 `AF877FBBCF101EFF63CED1190466FE6F8C2C5DD054491BD09E5B9E8F2447AD7A`，EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`。
+- 未测项与既有说明：未对独立窗口化 EXE 执行人工连续游玩试玩（桌面窗口震屏手感、高频技能密集爆发时的地面预警环密度与音画听感建议直接双击 `Builds/Windows/YesterdayConvoy.exe` 抽检）；另 `FormationSteamSceneTests` 存在自 `246777e9` 射程规则变更遗留的 `1.1f > 1.0f` 固定站位预期，本轮未改动该历史测试。
+
 ## 2026-12-07 十图真三维围景与手绘 UV 贴图集精修
 
 - 经项目外真 3D 定标预览（盐蚀采掘场 + 高架换乘站，含 60° 侦察、51°/14° 开场展开斜视角与 1:1 UV 贴图集样张）获用户确认并授权全部十图直接接入实机。全十图均切换为全彩手绘切片贴图 + Scharr 法线贴图（`*_N.png`，Trilinear + Aniso 8），并由 `PaintedSurroundings.shader`（顶/侧双贴图、抗平铺、垂直接触 AO、高度大气雾、雨后积水反射）与 `PaintedArchitecture.shader`（UV 映射 + 法线 + 暖窗自发光 + 高度雾）统一渲染。

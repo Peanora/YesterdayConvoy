@@ -291,7 +291,7 @@ namespace YesterdayConvoy
                 SetPramanixPoseBlend(body,null,false,0);
                 pramanixPoseRenderer=null;
             }
-            double motionNow=pramanix?Model.MotionPresentationClock:now;
+            double motionNow = FormationImpactHitStopTime(actor, pramanix ? Model.MotionPresentationClock : now);
             double visualStarted=actor.PresentationDuration>0?actor.PresentationStartedAt:actor.LastActionAt;
             double visualDuration=actor.PresentationDuration>0?actor.PresentationDuration:Math.Max(0,actor.ActionUntil-actor.LastActionAt);
             bool acting=actor.Alive&&now<visualStarted+visualDuration&&actor.LastActionAt>=0;
@@ -438,7 +438,9 @@ namespace YesterdayConvoy
             float scale = actor is FormationDefender presentedGuard
                 ? FormationGuardBodyScale(presentedGuard, art[bodyArtId])
                 : ActorPresentationHeight(actor) / Mathf.Max(.5f, sourceHeight > 0 ? sourceHeight : 1.4f);
-            body.transform.localScale=Vector3.one*(scale*actionScale);
+            var impactScale = FormationImpactScaleMultiplier(actor);
+            float uniformScale = scale * actionScale;
+            body.transform.localScale = new Vector3(uniformScale * impactScale.x, uniformScale * impactScale.y, uniformScale);
             // The grounding component and its shadow use renderer-local height.
             if (defender && !pramanix) ActorGrounding.Attach(body, labelTop);
             formationLabelHeights[actor.Id]=(labelTop>0?labelTop:sourceHeight)*scale;
