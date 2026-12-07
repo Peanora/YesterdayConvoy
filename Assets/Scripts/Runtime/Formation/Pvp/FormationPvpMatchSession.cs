@@ -304,10 +304,10 @@ namespace YesterdayConvoy
 
             var sched = CurrentSchedule;
             StatusBanner = sched.Kind == PvpRoundKind.Creep
-                ? $"{sched.Label} {sched.CreepTitle} · {sched.LootSummary}"
+                ? $"{sched.Label} {sched.CreepTitle}"
                 : sched.Kind == PvpRoundKind.DraftAndPvp
-                    ? $"{sched.Label} 战备选秀 + 玩家对决"
-                    : $"{sched.Label} 玩家对决";
+                    ? $"{sched.Label} 军械征调 · 双阵对决"
+                    : $"{sched.Label} 双阵对决";
 
             // Roll Augment choices on 2-1, 3-2, 4-2
             PendingAugments.Clear();
@@ -368,7 +368,7 @@ namespace YesterdayConvoy
             PendingAugments.Clear();
             LocalAugments.Add(chosen.Id);
             ApplyLocalAugmentImmediate(chosen.Id);
-            StatusBanner = $"已选择海克斯强化：{chosen.Name}";
+            StatusBanner = $"已选择战略战备：{chosen.Name}";
             return true;
         }
 
@@ -462,7 +462,7 @@ namespace YesterdayConvoy
             if (DraftLowHpBonus) LocalSession.Shop.AddGold(2);
             LocalSession.Synchronize();
 
-            StatusBanner = $"选秀获得：{opt.UnitName} + {opt.ItemName}" + (DraftLowHpBonus ? "（低血量补贴 +2 金）" : "");
+            StatusBanner = $"征调获得：{opt.UnitName} + {opt.ItemName}" + (DraftLowHpBonus ? "（补给 +2 金）" : "");
             return true;
         }
 
@@ -541,7 +541,7 @@ namespace YesterdayConvoy
             }
             if (HasBlockingPvpChoice)
             {
-                StatusBanner = PendingAugments.Count > 0 ? "请先完成海克斯强化三选一" : "请先完成战备选秀";
+                StatusBanner = PendingAugments.Count > 0 ? "请先选择战略战备" : "请先完成军械征调";
                 return false;
             }
             if (LocalSession?.Shop.PendingTalulahChoice != 0)
@@ -686,7 +686,7 @@ namespace YesterdayConvoy
 
             LastIncome = SettleLocalEconomy(isCreep: true, won: won, draw: false, extraLootGold: lootGold);
             Phase = PvpMatchPhase.RoundSummary;
-            RoundSummaryRemaining = 3.5f;
+            RoundSummaryRemaining = 5.0f;
         }
 
         void SettlePvpRound(FormationPvpBattleSummary summary)
@@ -722,7 +722,7 @@ namespace YesterdayConvoy
             else
             {
                 Phase = PvpMatchPhase.RoundSummary;
-                RoundSummaryRemaining = 4.0f;
+                RoundSummaryRemaining = 5.5f;
             }
         }
 
@@ -850,7 +850,7 @@ namespace YesterdayConvoy
                 gold = cleared ? 6 : 3;
             }
 
-            desc = $"野怪战利品：{string.Join(" + ", granted)} + {gold} 金币";
+            desc = $"{string.Join(" + ", granted)} + {gold} 金币";
             return gold;
         }
 

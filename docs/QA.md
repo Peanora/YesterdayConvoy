@@ -1,5 +1,17 @@
 # 验证证据与回归
 
+## 2026-12-08 双人对战实机反馈精修（打击特效音效 / 对称平地竞技场 / 原地野怪 / 同规格动效结算 / 纸本大厅）
+
+- **改动范围**：新增 [FormationPvpArenaPresentation.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpArenaPresentation.cs)，更新 [FormationPvpBattleModel.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpBattleModel.cs)、[FormationPvpCombatSkills.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpCombatSkills.cs)、[FormationPvpRules.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpRules.cs)、[FormationPvpMatchSession.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpMatchSession.cs)、[FormationPvpInterface.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpInterface.cs)、[FormationCombatFeedback.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatFeedback.cs)、[FormationCombatAudio.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatAudio.cs)、[FormationBossEffectPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationBossEffectPresentation.cs)、[FormationBattleController.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs) 与 [FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs)。
+- Unity 6000.6.5f1 全量 EditMode 测试 **1,524/1,524** 通过（0 失败、0 跳过），含 [FormationPvpTests.cs](../Assets/Tests/Editor/FormationPvpTests.cs) 8 项（新增 `CreepRoundDefendersRemainStationaryLikePve` 校验补给战守军全程零位移，以及双阵交锋产生完整 `PresentationActions` 与非零伤害命中记录）。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationPvpPlayModeTests;FormationCombatImpactPlayModeTests;FormationBattleCameraTests;FormationStartupAndSettlementPlayModeTests`）**5/5** 通过（0 失败、0 跳过）；多轮实拍 `1280×720` D3D11 截图并逐张复核：
+  - `02-pvp-lobby.png`：暖纸印刷风 `FormationPrint` 大厅、无大段小字与外部术语，修复了深灰输入框底色为暖纸底色；
+  - `04-pvp-creep-combat.png`：`1-1` 防线补给战保留正常 PvE 地图、红蓝门与地形，守军原地固守；
+  - `06-pvp-monster-battle.png`：`2-1` 双阵对决中确认 `PvpSymmetricFlatDeck` 激活且完整覆盖全 `22×8` 对称平地（左蓝石 10 列 / 中立 2 列金线 / 右红石 10 列），红蓝门、水坑、木桥、高台与盘面碎石草丛全部隐藏，蓝红双方角色、描边伤害/治疗跳字（`54` / `-5` / `+50`）、血条与输出榜清晰呈现（迭代中定位并修复了 `MeshRenderer + Sprites/Default` 缺少 `_RendererColor` 导致 D3D11 下平地透明的问题，切换为原生 `SpriteRenderer` 默认材质后实拍确认）；
+  - `07-pvp-round-summary.png`：复现 PvE 同规格结算动画（扫光、弹落红章、MVP 立绘与伤害占比、队伍生命条与 4 张滚动计数收益卡）。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 纯代码构建（`FormationBalanceBuildTools.BuildCodeOnly`）**0 错误、退出码 0**（已执行 `git checkout -- ProjectSettings/ProjectSettings.asset` 还原临时改动）；Runtime DLL SHA-256 为 `BEE59D27D6021A319E2F664FC797A09706C1A4151EDE1DB492EA4B619DEFC4DF`，EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`。
+- 未测项与说明：跨物理机实网联机与独立窗口化 EXE 长时间手玩未在自动化中执行，建议直接双击 `Builds/Windows/YesterdayConvoy.exe` 实机体验双阵特效、音频与结算动画连贯手感。
+
 ## 2026-12-08 双人对战（局域网联机 / 房间码直连 / AI 演练）与金铲铲节奏玩法
 
 - **功能与架构**：新增 `Assets/Scripts/Runtime/Formation/Pvp/` 8 个核心脚本及极小侵入接线（`FormationStartInterface`、`FormationBattleController`、`FormationBattleCamera`、`FormationBattleInterface`、`FormationCampaignInterface`、`FormationShopMarket`、`FormationActorPresentation`、`FormationShopSession`、`FormationCampaignRun`、`FormationBattleModel`），零第三方网络依赖（纯 `.NET` `TcpListener`/`TcpClient` + `UdpClient` 局域网广播），现役 PvE 正式挑战完全隔离不受影响。设计口径见 [FORMATION_PVP_DUEL.md](design/FORMATION_PVP_DUEL.md)。

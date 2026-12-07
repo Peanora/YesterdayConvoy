@@ -24,6 +24,8 @@ namespace YesterdayConvoy
             u.PresentationDuration = rt.ActionSeconds;
             u.PresentationRate = 2f;
             rt.Casts++;
+            var castAction = RecordPresentationAction(u, target, isSkill: true, isHeal: u.DamageType == "治疗", rt.ActionSeconds, "cast");
+            activeAction = castAction;
 
             // Consume BF attack-stacking AP after capturing current skill power, update CC/CF/AF items
             float atk = EffectiveAttack(u, rt);
@@ -65,6 +67,7 @@ namespace YesterdayConvoy
             rt.Stacks.Remove("bf_ap");
             rt.Buffs.Remove("ember");
             rt.Buffs.Remove("res_amp");
+            activeAction = null;
         }
 
         void ExecuteUnitKit(FormationPvpUnit u, UnitRuntime rt, FormationPvpUnit target, FormationPvpUnit carry, float scaledAtk, bool isEcho)

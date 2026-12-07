@@ -77,8 +77,28 @@ namespace YesterdayConvoy
             }
         }
 
+        bool ActiveFeedbackInBattle => PvpCombatViewActive && pvpSession?.ActiveBattle != null
+            || (Model != null && Model.Phase != FormationPhase.Preparation);
+        double ActiveFeedbackClock => PvpCombatViewActive && pvpSession?.ActiveBattle != null
+            ? pvpSession.ActiveBattle.Clock : (Model?.Clock ?? 0);
+        bool ActiveFeedbackPaused => PvpCombatViewActive && pvpSession?.ActiveBattle != null
+            ? pvpSession.ActiveBattle.Paused : (Model?.Paused ?? false);
+        IReadOnlyList<FormationHit> ActiveFeedbackHits => PvpCombatViewActive && pvpSession?.ActiveBattle != null
+            ? (IReadOnlyList<FormationHit>)pvpSession.ActiveBattle.Hits
+            : (Model != null ? Model.Hits : Array.Empty<FormationHit>());
+        IReadOnlyList<FormationPresentationAction> ActiveFeedbackActions => PvpCombatViewActive && pvpSession?.ActiveBattle != null
+            ? (IReadOnlyList<FormationPresentationAction>)pvpSession.ActiveBattle.PresentationActions
+            : (Model != null ? Model.PresentationActions : Array.Empty<FormationPresentationAction>());
+
         FormationActor FormationFeedbackActor(int id)
         {
+            if (PvpCombatViewActive && pvpSession?.ActiveBattle != null)
+            {
+                var pvpUnits = pvpSession.ActiveBattle.Units;
+                for (int i = 0; i < pvpUnits.Count; i++) if (pvpUnits[i].Id == id) return pvpUnits[i];
+                return null;
+            }
+            if (Model == null) return null;
             foreach (var actor in Model.Units) if (actor.Id == id) return actor;
             foreach (var actor in Model.Defenders) if (actor.Id == id) return actor;
             foreach (var actor in Model.Summons) if (actor.Id == id) return actor;
@@ -128,10 +148,13 @@ namespace YesterdayConvoy
         {
             formationContactReactions.Clear();
             SyncFormationFeedbackTracking();
-            if (Model == null || Model.Phase == FormationPhase.Preparation) return;
-            foreach (var hit in Model.Hits)
+            if (!ActiveFeedbackInBattle) return;
+            double now = ActiveFeedbackClock;
+            var hits = ActiveFeedbackHits;
+            for (int i = 0; i < hits.Count; i++)
             {
-                double age = Model.Clock - hit.At;
+                var hit = hits[i];
+                double age = now - hit.At;
                 if (hit.Heal || age < 0 || age >= .18 || !IsAudibleFormationHit(hit) || hit.Amount <= 0 && !hit.Absorbed) continue;
                 if (!formationContactReactions.TryGetValue(hit.ToId, out var previous) ||
                     hit.At > previous.At || hit.At == previous.At && hit.Amount >= previous.Amount)
@@ -142,8 +165,8 @@ namespace YesterdayConvoy
         void ApplyFormationContactReaction(FormationActor actor, SpriteRenderer body, bool frozen = false)
         {
             formationContactReactions.TryGetValue(actor.Id, out var hit);
-            double now = Model != null ? Model.Clock : 0;
-            bool inBattle = Model != null && Model.Phase != FormationPhase.Preparation;
+            double now = ActiveFeedbackClock;
+            bool inBattle = ActiveFeedbackInBattle;
             double skillAge = inBattle && actor.Alive && actor.LastSkillAt >= 0 ? now - actor.LastSkillAt : -1;
             bool castingFlash = !frozen && body.enabled && hit == null && skillAge >= 0 && skillAge < .20;
             bool active = !frozen && body.enabled && (hit != null || castingFlash);
@@ -185,12 +208,12 @@ namespace YesterdayConvoy
 
         internal Vector3 FormationImpactRecoilOffset(FormationActor actor)
         {
-            if (actor == null || Model == null || Model.Phase == FormationPhase.Preparation) return Vector3.zero;
+            if (actor == null || !ActiveFeedbackInBattle) return Vector3.zero;
             if (!formationContactReactions.TryGetValue(actor.Id, out var hit) || hit == null) return Vector3.zero;
             if (hit.Absorbed && hit.Amount < .001f) return Vector3.zero;
             int tier = FormationImpactTier(hit);
             float duration = tier >= 3 ? .17f : tier >= 2 ? .14f : .10f;
-            float age = (float)(Model.Clock - hit.At);
+            float age = (float)(ActiveFeedbackClock - hit.At);
             if (age < 0 || age >= duration) return Vector3.zero;
             Vector2 delta = hit.To - hit.From;
             Vector2 dir = delta.sqrMagnitude > .0001f ? delta.normalized
@@ -205,8 +228,8 @@ namespace YesterdayConvoy
 
         internal Vector3 FormationImpactScaleMultiplier(FormationActor actor)
         {
-            if (actor == null || Model == null || Model.Phase == FormationPhase.Preparation) return Vector3.one;
-            double now = Model.Clock;
+            if (actor == null || !ActiveFeedbackInBattle) return Vector3.one;
+            double now = ActiveFeedbackClock;
             float sx = 1f, sy = 1f;
             if (formationContactReactions.TryGetValue(actor.Id, out var hit) && hit != null && !(hit.Absorbed && hit.Amount < .001f))
             {
@@ -248,7 +271,7 @@ namespace YesterdayConvoy
 
         internal double FormationImpactHitStopTime(FormationActor actor, double motionNow)
         {
-            if (actor == null || Model == null || Model.Phase == FormationPhase.Preparation) return motionNow;
+            if (actor == null || !ActiveFeedbackInBattle) return motionNow;
             if (!formationContactReactions.TryGetValue(actor.Id, out var hit) || hit == null) return motionNow;
             int tier = FormationImpactTier(hit);
             if (tier < 2) return motionNow;
@@ -259,17 +282,17 @@ namespace YesterdayConvoy
 
         internal float ComputeFormationCameraTrauma()
         {
-            if (Model == null || !UseFormationBattleCamera || Model.Paused || CameraTransitioning || !screenShakeEnabled) return 0f;
-            if (Model.Phase != FormationPhase.Fighting && Model.Phase != FormationPhase.Exiting) return 0f;
-            double now = Model.Clock;
+            if (!ActiveFeedbackInBattle || !UseFormationBattleCamera || ActiveFeedbackPaused || CameraTransitioning || !screenShakeEnabled) return 0f;
+            double now = ActiveFeedbackClock;
             float trauma = 0f;
-            if (Model.Phase == FormationPhase.Fighting)
+            bool fighting = PvpCombatViewActive ? pvpSession?.ActiveBattle?.Phase == FormationPhase.Fighting : Model.Phase == FormationPhase.Fighting;
+            if (fighting)
             {
                 // Deduplicate simultaneous multi-target AoE hits by (At, FromId) so AoE scales cleanly without buzzing.
                 double lastAt = double.NegativeInfinity;
                 int lastFrom = int.MinValue;
                 float groupMax = 0f;
-                foreach (var hit in Model.Hits)
+                foreach (var hit in ActiveFeedbackHits)
                 {
                     if (hit.Heal || hit.Amount <= 0) continue;
                     double age = now - hit.At;
@@ -281,8 +304,8 @@ namespace YesterdayConvoy
                     if (hit.Killed)
                     {
                         var victim = FormationFeedbackActor(hit.ToId);
-                        bool eliteOrBoss = victim is FormationDefender gd && (Model.IsBossDefender(gd) || gd.HasBossHealthPhases);
-                        weight = eliteOrBoss ? .62f : victim is FormationDefender ? .34f : .18f;
+                        bool eliteOrBoss = !PvpCombatViewActive && victim is FormationDefender gd && (Model.IsBossDefender(gd) || gd.HasBossHealthPhases);
+                        weight = eliteOrBoss ? .62f : (victim is FormationDefender || PvpCombatViewActive) ? .34f : .18f;
                     }
                     else if (steam)
                         weight = hit.Skill ? .44f : .22f;
@@ -301,12 +324,15 @@ namespace YesterdayConvoy
                         trauma += decayed;
                     }
                 }
-                foreach (var guard in Model.Defenders)
+                if (!PvpCombatViewActive && Model != null)
                 {
-                    if (!guard.Alive || !guard.IsSnowBoss) continue;
-                    double transAge = now - guard.SnowBossTransitionStartedAt;
-                    if (transAge >= 0 && transAge < .45)
-                        trauma += .52f * Mathf.Exp((float)(-transAge * 6.0));
+                    foreach (var guard in Model.Defenders)
+                    {
+                        if (!guard.Alive || !guard.IsSnowBoss) continue;
+                        double transAge = now - guard.SnowBossTransitionStartedAt;
+                        if (transAge >= 0 && transAge < .45)
+                            trauma += .52f * Mathf.Exp((float)(-transAge * 6.0));
+                    }
                 }
             }
             if (formationBreakthroughAt > double.NegativeInfinity)
@@ -324,7 +350,7 @@ namespace YesterdayConvoy
             float trauma = ComputeFormationCameraTrauma();
             if (trauma <= .001f) return Vector3.zero;
             float shake = trauma * trauma;
-            float t = (float)(Model.Clock * 36.0);
+            float t = (float)(ActiveFeedbackClock * 36.0);
             float sx = (Mathf.Sin(t * 1.73f) + .45f * Mathf.Sin(t * 3.17f)) * (.135f * shake / 1.45f);
             float sy = (Mathf.Sin(t * 2.31f + 1.1f) + .45f * Mathf.Sin(t * 3.89f)) * (.085f * shake / 1.45f);
             return battleCamera.transform.right * sx + battleCamera.transform.up * sy;
@@ -351,12 +377,13 @@ namespace YesterdayConvoy
 
         void DrawFormationContactFeedback()
         {
-            if (Model == null || Model.Phase == FormationPhase.Preparation || !lineMaterial.SetPass(0)) return;
-            double now = Model.Clock;
+            if (!ActiveFeedbackInBattle || !lineMaterial.SetPass(0)) return;
+            double now = ActiveFeedbackClock;
             GL.Begin(GL.TRIANGLES);
             DrawFormationSkillTelegraphs(now);
-            DrawFormationMotionDust(now);
-            foreach (var hit in Model.Hits)
+            if (!PvpCombatViewActive) DrawFormationMotionDust(now);
+            else DrawPvpProjectileBolts(now);
+            foreach (var hit in ActiveFeedbackHits)
             {
                 if (hit.At > now || now - hit.At > .36 || !FormationPointVisibleInView(hit.To)) continue;
                 float age = (float)(now - hit.At);
@@ -375,7 +402,7 @@ namespace YesterdayConvoy
                 Vector3 center = FormationFeedbackContactPoint(target, hit.To, hit.Heal ? .68f : .56f);
                 DrawContactShape(hit, style, center, age, artId == "B22");
             }
-            if (formationBreakthroughAt > double.NegativeInfinity)
+            if (!PvpCombatViewActive && formationBreakthroughAt > double.NegativeInfinity)
             {
                 float breakAge = (float)(now - formationBreakthroughAt);
                 if (breakAge >= 0 && breakAge < .45f)
@@ -384,14 +411,44 @@ namespace YesterdayConvoy
             GL.End();
         }
 
+        void DrawPvpProjectileBolts(double now)
+        {
+            var actions = ActiveFeedbackActions;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var act = actions[i];
+                if (act.ContactAt <= act.LaunchedAt + 0.015 || now < act.LaunchedAt || now > act.ContactAt) continue;
+                float t = Mathf.Clamp01((float)((now - act.LaunchedAt) / (act.ContactAt - act.LaunchedAt)));
+                var src = FormationFeedbackActor(act.ActorId);
+                var dst = FormationFeedbackActor(act.TargetId);
+                Vector3 start = FormationFeedbackContactPoint(src, act.From, .58f);
+                Vector3 end = FormationFeedbackContactPoint(dst, act.To, .54f);
+                Vector3 head = Vector3.Lerp(start, end, t) + Vector3.up * (act.ProjectileRaiseHeight * 4f * t * (1f - t));
+                float tTail = Mathf.Max(0f, t - 0.24f);
+                Vector3 tail = Vector3.Lerp(start, end, tTail) + Vector3.up * (act.ProjectileRaiseHeight * 4f * tTail * (1f - tTail));
+                bool redSide = src is FormationPvpUnit pu && pu.Side == PvpSide.Red;
+                Color col = act.Heal ? new Color(.44f, .96f, .62f, .92f)
+                    : act.Skill ? (redSide ? new Color(1f, .44f, .32f, .95f) : new Color(.48f, .92f, 1f, .95f))
+                    : new Color(1f, .88f, .52f, .88f);
+                Vector3 dir = (head - tail).sqrMagnitude > .0001f ? (head - tail).normalized : Vector3.right;
+                Vector3 perp = Vector3.Cross(dir, battleCamera.transform.forward).normalized * (act.Skill ? .095f : .058f);
+                GL.Color(col);
+                GL.Vertex(tail - perp * .45f); GL.Vertex(tail + perp * .45f); GL.Vertex(head + perp);
+                GL.Vertex(tail - perp * .45f); GL.Vertex(head + perp); GL.Vertex(head - perp);
+            }
+        }
+
         void DrawFormationSkillTelegraphs(double now)
         {
-            foreach (var actor in Model.Units.Where(u => u.Enabled).Cast<FormationActor>().Concat(Model.Defenders))
+            IEnumerable<FormationActor> actors = PvpCombatViewActive && pvpSession?.ActiveBattle != null
+                ? pvpSession.ActiveBattle.Units.Cast<FormationActor>()
+                : Model.Units.Where(u => u.Enabled).Cast<FormationActor>().Concat(Model.Defenders);
+            foreach (var actor in actors)
             {
                 if (!actor.Alive || actor.LastSkillAt < 0 || !FormationActorVisibleInView(actor)) continue;
                 float age = (float)(now - actor.LastSkillAt);
                 if (age < 0 || age >= .44f) continue;
-                bool isDefender = actor is FormationDefender;
+                bool isDefender = actor is FormationDefender || (actor is FormationPvpUnit pu && pu.Side == PvpSide.Red);
                 float progress = age / .44f;
                 float easeOut = 1f - (1f - progress) * (1f - progress);
                 float alpha = (1f - progress) * (isDefender ? .90f : .84f);

@@ -452,13 +452,13 @@ namespace YesterdayConvoy
 
         float ResolveDelayedHealthGhost(FormationActor actor, FormationDefender guard, float currentFraction)
         {
-            if (Model == null || Model.Phase == FormationPhase.Preparation) return currentFraction;
-            if (formationHealthGhostModel != Model)
+            if (!ActiveFeedbackInBattle) return currentFraction;
+            if (!PvpCombatViewActive && formationHealthGhostModel != Model)
             {
                 formationHealthGhostModel = Model;
                 formationHealthGhost.Clear();
             }
-            double now = Model.Clock;
+            double now = ActiveFeedbackClock;
             double refillAt = guard != null ? guard.BossHealthRefillAt : double.NegativeInfinity;
             if (!formationHealthGhost.TryGetValue(actor.Id, out var state) || state.UpdatedAt > now + 1e-4 ||
                 state.LastRefillAt != refillAt || currentFraction > state.Fraction + .001f)

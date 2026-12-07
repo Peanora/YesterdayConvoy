@@ -11,6 +11,86 @@ namespace YesterdayConvoy
         readonly Dictionary<int,double> formationRageBorn=new Dictionary<int,double>();
         readonly HashSet<int> formationBeamActions=new HashSet<int>();
         const double PhaseArrivalSeconds = .65;
+        internal void PresentPvpNativeEffects()
+        {
+            var battle = pvpSession?.ActiveBattle;
+            if (battle == null || actorRoot == null || battleCamera == null) return;
+            if (formationEffects == null) formationEffects = new BossRosterFxLayer(actorRoot);
+            foreach (var view in formationAuxBodies.Values) if (view != null) view.enabled = false;
+            formationImpactOwners.Clear();
+            formationEffects.Begin();
+            double now = battle.Clock;
+
+            for (int i = 0; i < battle.Units.Count; i++)
+            {
+                var actor = battle.Units[i];
+                if (actor.IsCreep || !FormationActorVisibleInView(actor) || !formationMonsterArt.TryGetValue(actor.ArtId, out var source)) continue;
+                var bindings = FormationBindings(source.NativeTask);
+                if (bindings.Length == 0) continue;
+                int phase = source.NativeTask == "B08" && actor.NativePhase > 0 ? 3 : actor.NativePhase + 1;
+                float scale = ActorPresentationHeight(actor) / Math.Max(.001f, source.Height);
+                string attackTrack = FormationOrdinaryEffectTrack(source, actor);
+
+                foreach (var action in battle.PresentationActions)
+                {
+                    if (action.ActorId != actor.Id || action.Cancelled) continue;
+                    double end = action.EndAt;
+                    if (action.At > now || now > Math.Max(end, action.ContactAt) + 4) continue;
+                    foreach (var binding in bindings)
+                    {
+                        if (binding.phase >= 0 && binding.phase != phase) continue;
+                        if (!FormationBindingMatches(binding, source, actor, action.Skill || action.Heal, action.Animation, attackTrack)) continue;
+                        if (!FormationBindingDirection(binding, actor)) continue;
+                        if (binding.kind == "AttackStart" || binding.kind == "SkillStart" || binding.kind == "StateStart")
+                        {
+                            if (!actor.Alive || (binding.finishOnEnd || binding.loop) && now > end) continue;
+                            var point = binding.attach == "target" || binding.attach == "ground" ? action.To : actor.Position;
+                            ShowFormationBoundEffect(binding, source.NativeTask, (now - action.At) * action.Rate, point, actor, scale, action.To - action.From);
+                        }
+                        else if (binding.kind == "ProjectileSpawn" && now >= action.LaunchedAt && now < action.ContactAt && binding.attach == "projectile")
+                        {
+                            float t = Mathf.Clamp01((float)((now - action.LaunchedAt) / Math.Max(.001, action.ContactAt - action.LaunchedAt)));
+                            var point = Vector2.Lerp(action.From, action.To, t);
+                            float arc = action.ProjectileRaiseHeight * 4f * t * (1f - t);
+                            var start = FormationFeedbackContactPoint(actor, action.From, .58f);
+                            var endPoint = FormationFeedbackContactPoint(FormationFeedbackActor(action.TargetId), action.To, .54f);
+                            var flight = Vector3.Lerp(start, endPoint, t) + Vector3.up * arc;
+                            ShowFormationBoundEffect(binding, source.NativeTask, (now - action.LaunchedAt) * action.Rate, point, actor, scale, action.To - action.From, positionOverride: flight);
+                        }
+                    }
+                }
+                foreach (var binding in bindings)
+                {
+                    if (binding.phase >= 0 && binding.phase != phase) continue;
+                    if (binding.kind == "Death" && !actor.Alive && now - actor.LastDeathAt < 2.5)
+                        ShowFormationBoundEffect(binding, source.NativeTask, (now - actor.LastDeathAt) * FormationVisualRate, actor.Position, actor, scale, actor.Facing);
+                }
+            }
+
+            foreach (var hit in battle.Hits)
+            {
+                double age = (now - hit.At) * FormationVisualRate;
+                if (age < 0 || age > 4 || !FormationPointVisibleInView(hit.To)) continue;
+                var actor = FormationFeedbackActor(hit.FromId) as FormationPvpUnit;
+                if (actor == null || actor.IsCreep || !formationMonsterArt.TryGetValue(actor.ArtId, out var source)) continue;
+                var bindings = FormationBindings(source.NativeTask);
+                if (bindings.Length == 0) continue;
+                int phase = source.NativeTask == "B08" && actor.NativePhase > 0 ? 3 : actor.NativePhase + 1;
+                float scale = ActorPresentationHeight(actor) / Math.Max(.001f, source.Height);
+                string attackTrack = FormationOrdinaryEffectTrack(source, actor);
+                foreach (var binding in bindings)
+                {
+                    if (binding.kind != "Hit") continue;
+                    if (binding.phase >= 0 && binding.phase != phase) continue;
+                    if (!FormationBindingMatches(binding, source, actor, hit.Skill || hit.Heal, hit.Action?.Animation, attackTrack)) continue;
+                    if (ShowFormationBoundEffect(binding, source.NativeTask, age, hit.To, actor, scale, hit.To - hit.From))
+                        formationImpactOwners.Add(hit);
+                }
+            }
+
+            formationEffects.End();
+        }
+
         internal void PresentFormationNativeEffects()
         {
             if(Model==null||actorRoot==null||battleCamera==null)return;

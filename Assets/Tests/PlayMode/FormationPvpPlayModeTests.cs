@@ -120,18 +120,28 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.PvpSession.ActiveBattle.IsCreepRound, Is.False);
             Assert.That(controller.PvpCombatViewActive, Is.True);
 
-            // Let real monster-vs-monster combat play out for several frames and capture!
-            for (int f = 0; f < 40; f++) yield return null;
+            // Let real monster-vs-monster combat advance into active clash with damage popups & VFX!
+            for (int step = 0; step < 30; step++)
+            {
+                controller.PvpSession.ActiveBattle.Advance(0.15f);
+                if (controller.PvpSession.ActiveBattle.Hits.Count >= 6) break;
+            }
+            yield return null;
             yield return new WaitForEndOfFrame();
+            var deckGo = GameObject.Find("PvpSymmetricFlatDeck");
+            Assert.That(deckGo, Is.Not.Null);
+            Assert.That(deckGo.activeInHierarchy, Is.True);
             if (!string.IsNullOrEmpty(shotDir))
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "06-pvp-monster-battle.png"));
 
-            // Finish round and verify settlement
+            // Finish round and advance settlement animation to capture full PvE-style settlement card!
             controller.PvpSession.ActiveBattle.SimulateToCompletion();
             yield return null;
             Assert.That(controller.PvpSession.Phase, Is.EqualTo(PvpMatchPhase.RoundSummary));
             Assert.That(controller.PvpSession.LastSummary, Is.Not.Null);
             Assert.That(controller.PvpSession.BlueHp + controller.PvpSession.RedHp, Is.LessThan(200));
+            // Let animated settlement reveal progress (count-up gold cards + stamp + MVP card)
+            for (int f = 0; f < 35; f++) yield return new WaitForSecondsRealtime(0.04f);
             yield return new WaitForEndOfFrame();
             if (!string.IsNullOrEmpty(shotDir))
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "07-pvp-round-summary.png"));

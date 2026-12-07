@@ -214,7 +214,7 @@ namespace YesterdayConvoy
             else if (CombatViewActive) { PlayFormationUiSound(FormationUiSound.Click); Model.Paused = true; }
         }
         public static Vector3 WorldPoint(Vector2 cell)=>new Vector3(cell.x-(FormationBattleModel.Width-1)*.5f,.12f,cell.y-(FormationBattleModel.Height-1)*.5f);
-        public Vector3 ActorWorldPoint(Vector2 cell)=>WorldPoint(cell)+Vector3.up*(Model?.Terrain?.HeightAt(cell)??0);
+        public Vector3 ActorWorldPoint(Vector2 cell)=>WorldPoint(cell)+Vector3.up*(PvpFlatArenaActive?.04f:(Model?.Terrain?.HeightAt(cell)??0));
         public Vector3 ActorWorldPoint(FormationActor actor)=>ActorWorldPoint(actor.Position);
         public static Vector2 CellScreen(Vector2 cell)=>TacticalViewport.Current.FromScreen(Camera.main.WorldToScreenPoint(WorldPoint(cell)));
         bool TryCell(Vector2 point,out Vector2Int cell)
@@ -497,6 +497,7 @@ namespace YesterdayConvoy
         }
         void OnDestroy()
         {
+            DisposePvpArenaPresentation();
             pvpSession?.Dispose();
             DisposeBossOpening();
             DisposePopulationOverlay();

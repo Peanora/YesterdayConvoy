@@ -124,6 +124,7 @@ namespace YesterdayConvoy
         public readonly TeamState[] Teams = { new TeamState { Side = PvpSide.Blue }, new TeamState { Side = PvpSide.Red } };
         public readonly List<FormationPvpUnit> Units = new List<FormationPvpUnit>();
         public readonly List<FormationHit> Hits = new List<FormationHit>();
+        public readonly List<FormationPresentationAction> PresentationActions = new List<FormationPresentationAction>();
 
         struct PvpRng
         {
@@ -140,6 +141,8 @@ namespace YesterdayConvoy
         double accumulator;
         int nextUnitId = 1000;
         int scheduleOrder;
+        int presentationSequence;
+        FormationPresentationAction activeAction;
         double nextSnowPulseAt = 2.0;
 
         public bool Running => Phase == FormationPhase.Fighting;
@@ -226,10 +229,13 @@ namespace YesterdayConvoy
             Phase = FormationPhase.Preparation;
             Units.Clear();
             Hits.Clear();
+            PresentationActions.Clear();
             runtime.Clear();
             scheduled.Clear();
             nextUnitId = 1000;
             scheduleOrder = 0;
+            presentationSequence = 0;
+            activeAction = null;
             nextSnowPulseAt = 2.0;
             rng = new PvpRng(unchecked((uint)(battleSeed == 0 ? 20261208 : battleSeed)));
 
@@ -364,7 +370,7 @@ namespace YesterdayConvoy
                     MagicResistance = c.MagicResistance,
                     Range = c.Range,
                     Interval = c.Interval,
-                    MoveSpeed = 0.75f,
+                    MoveSpeed = 0f,
                     SkillRequired = 75f,
                     SkillCharge = 15f,
                     SkillPowerScalar = 1f
@@ -377,7 +383,7 @@ namespace YesterdayConvoy
                     BaseArmor = c.Armor,
                     BaseMR = c.MagicResistance,
                     BaseInterval = c.Interval,
-                    BaseSpeed = 0.75f,
+                    BaseSpeed = 0f,
                     BaseRange = c.Range,
                     BaseMaxMana = 75f,
                     ActionSeconds = 0.85f,
@@ -793,7 +799,8 @@ namespace YesterdayConvoy
                             if (Clock >= u.NextAttackAt) PerformBasicHeal(u, rt, healTarget);
                             continue;
                         }
-                        MoveToward(u, rt, healTarget.Position, dt);
+                        if (!u.IsCreep) MoveToward(u, rt, healTarget.Position, dt);
+                        else u.IsMoving = false;
                         continue;
                     }
                 }
@@ -802,8 +809,20 @@ namespace YesterdayConvoy
                 if (u.Interval <= 0.05f)
                 {
                     float desiredDist = u.UnitKey == "M33" ? 1.4f : 3.2f;
-                    if (distToTarget > desiredDist) MoveToward(u, rt, target.Position, dt);
+                    if (!u.IsCreep && distToTarget > desiredDist) MoveToward(u, rt, target.Position, dt);
                     else u.IsMoving = false;
+                    continue;
+                }
+
+                // Creeps follow PvE rules: stay stationary and attack enemies that enter their range
+                if (u.IsCreep)
+                {
+                    u.IsMoving = false;
+                    if (distToTarget <= u.Range + 0.25f)
+                    {
+                        FaceToward(u, target.Position);
+                        if (Clock >= u.NextAttackAt) PerformBasicAttack(u, rt, target);
+                    }
                     continue;
                 }
 
@@ -898,6 +917,35 @@ namespace YesterdayConvoy
             return nearest;
         }
 
+        FormationPresentationAction RecordPresentationAction(FormationPvpUnit u, FormationPvpUnit target, bool isSkill, bool isHeal, double duration, string anim)
+        {
+            float dist = target != null ? Vector2.Distance(u.Position, target.Position) : 0f;
+            bool ranged = u.Range > 1.75f && dist > 1.3f;
+            double windup = Math.Min(duration * 0.25, 0.16);
+            double flight = ranged ? Math.Min(0.32, dist * 0.045) : 0.0;
+            var action = new FormationPresentationAction
+            {
+                Sequence = ++presentationSequence,
+                ActorId = u.Id,
+                TargetId = target?.Id ?? -1,
+                At = Clock,
+                LaunchedAt = Clock + windup,
+                ContactAt = Clock + windup + flight,
+                EndAt = Clock + duration,
+                From = u.Position,
+                To = target != null ? target.Position : u.Position + u.Facing * 2f,
+                Skill = isSkill,
+                Heal = isHeal,
+                Rate = 2f,
+                Animation = anim,
+                ProjectileRaiseHeight = ranged ? 0.32f : 0f,
+                NativePhase = u.NativePhase
+            };
+            PresentationActions.Add(action);
+            if (PresentationActions.Count > 240) PresentationActions.RemoveRange(0, 60);
+            return action;
+        }
+
         void PerformBasicHeal(FormationPvpUnit u, UnitRuntime rt, FormationPvpUnit ally)
         {
             float interval = EffectiveAttackInterval(u, rt);
@@ -910,8 +958,10 @@ namespace YesterdayConvoy
             u.PresentationRate = 2f;
             rt.Autos++;
 
+            activeAction = RecordPresentationAction(u, ally, isSkill: false, isHeal: true, u.PresentationDuration, "attack");
             float amount = EffectiveAttack(u, rt) * 1.15f + ally.MaxHealth * 0.03f;
             ApplyHeal(u, ally, amount);
+            activeAction = null;
             GainMana(u, FormationPvpRules.ManaPerAuto);
             AddResonanceBeat(Teams[(int)u.Side], 1f);
         }
@@ -927,6 +977,7 @@ namespace YesterdayConvoy
             u.PresentationDuration = Math.Min(0.52, interval * 0.65);
             u.PresentationRate = 2f;
             rt.Autos++;
+            activeAction = RecordPresentationAction(u, target, isSkill: false, isHeal: false, u.PresentationDuration, "attack");
 
             // Swift 4-piece ramping AS on same target
             if (rt.LastTargetId == target.Id) rt.TargetSwitchHits = Math.Min(10, rt.TargetSwitchHits + 1);
@@ -1018,6 +1069,7 @@ namespace YesterdayConvoy
             // Standard TFT mana on auto (+10 mana; B22 gets extra +3)
             GainMana(u, FormationPvpRules.ManaPerAuto + (u.UnitKey == "B22" ? 3f : 0f));
             AddResonanceBeat(Teams[(int)u.Side], 1f);
+            activeAction = null;
         }
 
         void CastCreepSkill(FormationPvpUnit u, UnitRuntime rt, FormationPvpUnit target)
@@ -1032,6 +1084,7 @@ namespace YesterdayConvoy
             u.PresentationDuration = rt.ActionSeconds;
             u.PresentationRate = 2f;
             rt.Casts++;
+            activeAction = RecordPresentationAction(u, target, isSkill: true, isHeal: u.DamageType == "治疗", rt.ActionSeconds, "skill");
 
             if (u.DamageType == "治疗")
             {
@@ -1326,12 +1379,13 @@ namespace YesterdayConvoy
                 Heal = false,
                 Skill = isSkill,
                 Killed = killed,
+                Action = activeAction,
                 DamageType = dmgType,
                 SourceArtId = source?.ArtId,
                 Absorbed = absorbed > 0f && hpLoss < 0.01f,
                 Secondary = !isNative,
                 ExpectedDamage = source != null ? source.Attack : 60f,
-                IsOutgoingDamage = source?.Side == PvpSide.Blue
+                IsOutgoingDamage = true
             });
             return hpLoss + absorbed;
         }
@@ -1496,6 +1550,7 @@ namespace YesterdayConvoy
                     ToId = target.Id,
                     Amount = healed,
                     Heal = true,
+                    Action = activeAction,
                     SourceArtId = source?.ArtId
                 });
             }

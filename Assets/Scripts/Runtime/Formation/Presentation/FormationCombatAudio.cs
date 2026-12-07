@@ -188,11 +188,11 @@ namespace YesterdayConvoy
         // presentation actions and resolved contacts, including multihit timing.
         internal void CollectFormationAudio(double after, double through, List<FormationAudioCue> destination, bool includeSnowBoss = false)
         {
-            if (Model == null || Model.Phase == FormationPhase.Preparation || after >= through) return;
+            if (!ActiveFeedbackInBattle || after >= through) return;
             WarmFormationCombatAudio(string.Empty);
-            if (includeSnowBoss) CollectShowcaseSnowBossAudio(after, through, destination);
+            if (!PvpCombatViewActive && includeSnowBoss) CollectShowcaseSnowBossAudio(after, through, destination);
             double earliestAnchor = after - formationMaxCueDelay;
-            foreach (var action in Model.PresentationActions)
+            foreach (var action in ActiveFeedbackActions)
             {
                 if (action.At > through || Math.Max(action.LaunchedAt, action.At) < earliestAnchor) continue;
                 var actor = FormationFeedbackActor(action.ActorId);
@@ -209,6 +209,7 @@ namespace YesterdayConvoy
                         action.Sequence, action.Skill ? 3 : 2);
             }
 
+            if (!PvpCombatViewActive && Model != null)
             foreach (var guard in Model.Defenders)
             {
                 if (guard.ArtId != "D28") continue;
@@ -225,7 +226,7 @@ namespace YesterdayConvoy
                 }
             }
 
-            foreach (var hit in Model.Hits)
+            foreach (var hit in ActiveFeedbackHits)
             {
                 if (hit.At > through || hit.At < earliestAnchor || !IsAudibleFormationHit(hit)) continue;
                 var actor = FormationFeedbackActor(hit.FromId);
@@ -256,19 +257,22 @@ namespace YesterdayConvoy
 
         void UpdateFormationSounds()
         {
-            bool preparing = Model.Phase == FormationPhase.Preparation;
-            if (formationAudioModel != Model || preparing || lastSoundAt > Model.Clock)
+            bool pvp = PvpCombatViewActive && pvpSession?.ActiveBattle != null;
+            bool preparing = !ActiveFeedbackInBattle;
+            double now = ActiveFeedbackClock;
+            bool paused = ActiveFeedbackPaused;
+            if (!pvp && formationAudioModel != Model || preparing || lastSoundAt > now)
             {
-                if (formationAudioModel != null)
+                if (formationAudioModel != null || pvp)
                     foreach (var source in formationCombatVoices) if (source != null) source.Stop();
-                formationAudioModel = preparing ? null : Model;
+                formationAudioModel = preparing || pvp ? null : Model;
                 formationAudioPaused = false;
                 lastSoundAt = -10;
                 if (preparing) return;
             }
-            if (formationAudioPaused != Model.Paused)
+            if (formationAudioPaused != paused)
             {
-                formationAudioPaused = Model.Paused;
+                formationAudioPaused = paused;
                 foreach (var source in formationCombatVoices)
                 {
                     if (source == null) continue;
@@ -276,8 +280,7 @@ namespace YesterdayConvoy
                 }
             }
             foreach (var source in formationCombatVoices) if (source != null) source.mute = !soundEnabled;
-            if (Model.Paused) return;
-            double now = Model.Clock;
+            if (paused) return;
             if (soundEnabled)
             {
                 formationAudioFrame.Clear();

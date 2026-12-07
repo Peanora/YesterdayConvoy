@@ -188,13 +188,13 @@ namespace YesterdayConvoy
             string loot = null;
             if (creep)
             {
-                if (r == 1) { creepTitle = "野怪关 · 巡逻斥候"; loot = "掉落 1 散件 + 2 金币 + 1 拆卸器"; }
-                else if (r == 2) { creepTitle = "野怪关 · 哨戒小队"; loot = "掉落 1 散件 + 2 金币"; }
-                else if (r == 3) { creepTitle = "野怪关 · 先锋营地"; loot = "掉落 1 散件 + 3 金币"; }
-                else if (stage == 2) { creepTitle = "野怪关 · 重装铁壁"; loot = "掉落 2 散件 + 1 重铸炉 + 4 金币"; }
-                else if (stage == 3) { creepTitle = "野怪关 · 高台狙术阵"; loot = "掉落 2 散件 + 1 拆卸器 + 4 金币"; }
-                else if (stage == 4) { creepTitle = "野怪关 · 精锐小队"; loot = "掉落 1 成品装备 + 1 散件 + 1 复制器 + 4 金币"; }
-                else { creepTitle = "野怪关 · 终局卫队"; loot = "掉落 1 成品装备 + 1 散件 + 1 重铸炉 + 6 金币"; }
+                if (r == 1) { creepTitle = "防线补给战 · 巡逻斥候"; loot = "1 散件 + 2 金币"; }
+                else if (r == 2) { creepTitle = "防线补给战 · 哨戒小队"; loot = "1 散件 + 2 金币"; }
+                else if (r == 3) { creepTitle = "防线补给战 · 先锋营地"; loot = "1 散件 + 3 金币"; }
+                else if (stage == 2) { creepTitle = "防线补给战 · 重装铁壁"; loot = "2 散件 + 重铸炉 + 4 金币"; }
+                else if (stage == 3) { creepTitle = "防线补给战 · 高台狙术阵"; loot = "2 散件 + 拆卸器 + 4 金币"; }
+                else if (stage == 4) { creepTitle = "防线补给战 · 精锐小队"; loot = "1 成品 + 1 散件 + 复制器 + 4 金币"; }
+                else { creepTitle = "防线补给战 · 终局卫队"; loot = "1 成品 + 1 散件 + 重铸炉 + 6 金币"; }
             }
 
             return new PvpRoundScheduleEntry

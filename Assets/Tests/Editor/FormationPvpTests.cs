@@ -131,7 +131,34 @@ namespace YesterdayConvoy.Tests
             Assert.That(sumA.BlueRemaining, Is.EqualTo(sumB.BlueRemaining));
             Assert.That(sumA.RedRemaining, Is.EqualTo(sumB.RedRemaining));
             Assert.That(sumA.DurationSeconds, Is.EqualTo(sumB.DurationSeconds).Within(0.001f));
-            Assert.That(sumA.DurationSeconds, Is.InRange(5.0f, 55.0f), "PvP battle duration should stay in crisp TFT window.");
+            Assert.That(sumA.DurationSeconds, Is.InRange(5.0f, 55.0f), "PvP battle duration should stay in crisp window.");
+            Assert.That(modelA.PresentationActions.Count, Is.GreaterThan(0), "PvP attacks and skills must emit presentation actions for VFX and combat audio.");
+            Assert.That(modelA.Hits.Any(h => !h.Heal && h.Amount > 0 && h.Action != null), Is.True, "PvP hits must carry damage numbers and action metadata.");
+        }
+
+        [Test]
+        public void CreepRoundDefendersRemainStationaryLikePve()
+        {
+            var blue = new FormationPvpRosterSnapshot
+            {
+                PlayerName = "蓝方",
+                Units = new[]
+                {
+                    MakeUnit("M29", 1, 8, 2, 1),
+                    MakeUnit("M11", 1, 2, 5, 2)
+                }
+            };
+            var battle = new FormationPvpBattleModel();
+            battle.SetupCreepRound(1, 20261208, blue);
+            var initialCreepPos = battle.Units.Where(u => u.IsCreep).ToDictionary(u => u.Id, u => u.Position);
+            Assert.That(initialCreepPos.Count, Is.GreaterThanOrEqualTo(2));
+
+            battle.StartBattle();
+            for (int i = 0; i < 40; i++) battle.Advance(0.1f);
+
+            foreach (var creep in battle.Units.Where(u => u.IsCreep))
+                Assert.That(Vector2.Distance(creep.Position, initialCreepPos[creep.Id]), Is.LessThan(0.001f),
+                    $"Creep {creep.Name} must stay stationary in PvE creep rounds.");
         }
 
         [Test]
