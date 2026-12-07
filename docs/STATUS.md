@@ -1,5 +1,10 @@
 # 当前工程状态
 
+## 2026-12-07 局外、备战选牌与多样化局内战斗背景音乐接入
+
+- 按用户确认的都市潮流二次元歌单接入 7 首 44.1 kHz 立体声 Streaming Ogg Vorbis 音轨（统一线性响度至 `-10.8` 至 `-11.2 LUFS`）：局外开始页/菜单循环 **`60% Daily`**，备战/商店/选牌切换 **`60% Daily - Freedom`**，局内按节点与十张地图气质自动切换 5 首战斗曲（奖励战 **`Meow~`**、遭遇/非常驻首领战 **`Four-Armed Sword`**、工业四图 **`Endless Construction Day - Day`**、都市三图 **`Last Surprise`**、档案/雪谷/峡谷三图 **`Chaos Alpha`**），圣聆初雪、维什戴尔·超新星、结城理三首领战及首领开场仍完整让位于既有专属配乐与开场音效。 [来源记录](art/source-records/formation-background-music-2026-12-07.json)
+- Windows 构建对应 `144afa8b`，1,634,043,334 字节、零错误。定向 EditMode **18/18**，独立 Windows Player 音乐专项（`-batchmode -formationBackgroundMusicSmokeTest`）**71/71**（零异常，覆盖 7 轨切换、暂停冻结与恢复、音效静音开关及结城理首领战交接）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-局外备战选牌与多样化局内战斗背景音乐接入)
+
 ## 2026-12-06 消耗品装备 UI 图标重绘接入
 
 - 按用户确认的预览稿，将**装备拆卸器、重铸炉（炼金炉）、完美复制器**替换为与现役散件／宝石一致的 256×256 RGBA 透明底贴图（`equipment-remover.png`、`equipment-reforger.png`、`equipment-duplicator.png`），统一用于右上固定工具栏、物品栏、地面掉落起飞、开局补给纸本卡、详情顶栏和图鉴。 [规则说明](design/V09_CONSUMABLES.md#表现来源和验证) · [美术来源](art/source-records/formation-supplies-ui.json)

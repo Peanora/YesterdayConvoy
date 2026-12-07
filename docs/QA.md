@@ -1,5 +1,13 @@
 # 验证证据与回归
 
+## 2026-12-07 局外备战选牌与多样化局内战斗背景音乐接入
+
+- 接入 7 首统一响度（线性 2-pass EBU R128，成品 `-10.8` 至 `-11.2 LUFS`，44.1 kHz 立体声 Ogg Vorbis，Unity `AudioClipLoadType.Streaming`）至 `Assets/Audio/BGM/Resources/FormationMusic/`，并登记来源与权利状态至 `docs/art/source-records/formation-background-music-2026-12-07.json`；调度逻辑位于 `Assets/Scripts/Runtime/Formation/Presentation/FormationBackgroundMusic.cs`，与 `FormationBossPhaseAudio` 和 `FormationBossOpening` 互斥交接，并同步系统菜单音效静音开关与战斗暂停时钟。
+- Unity 6000.6.5f1 EditMode 定向测试（`FormationBackgroundMusicTests;FormationBattleTests`）**18/18** 通过（0 失败、0 跳过），校验 10 张地图普通战映射、奖励/遭遇/首领节点覆写优先级、7 个 Streaming 立体声资源导入与时长，以及来源记录完整性。
+- 源码 `144afa8b`（本地分支 `codex/gameplay-polish-20261206`），Unity 6000.6.5f1 Windows x64 Development D3D11 全量构建（`BaselineTools.BuildWindows` 打包 7 首新音轨，随后纯代码增量确认 `1,634,043,334` 字节、0 错误、退出码 0）；Runtime DLL SHA-256 为 `B627A2213CB514393185680C257759F73FDB0CE56C69E412B3E9E2B6F9304FE2`。
+- 独立 Windows Player 专项（`-batchmode -formationBackgroundMusicSmokeTest`）**71/71** 通过、0 托管异常、退出码 0：验证开始页循环播放 `sixty-percent-daily` 且播放指针推进、进入正式备战切至 `sixty-percent-daily-freedom`、奖励战切至 `meow`（含暂停冻结 `timeSamples`、恢复推进、静音/取消静音即时生效）、`NightFreight` / `SyracuseStreet` / `SubterraneanArchive` 分别切至 `endless-construction-day` / `last-surprise` / `chaos-alpha`、遭遇战切至 `four-armed-sword`、结城理首领试玩开战自动停用通用配乐并交接 `master-of-shadow-reload`、返回开始页停止首领曲并恢复 `sixty-percent-daily`。
+- 未测项：受非交互式命令行窗口钩子（`WINDOW_ASPECT_HOOK_FAILED: 3`）影响，独立 Player 专项以 `-batchmode` 运行；常规双击带窗口游玩时的人耳听感平衡与淡入过渡建议在 `Builds/Windows/YesterdayConvoy.exe` 中直接试听抽检。
+
 ## 2026-12-06 消耗品装备 UI 图标重绘接入
 
 - 项目外预览经用户确认后，将 3 枚 256×256 RGBA 透明底 PNG（`equipment-remover.png`、`equipment-reforger.png`、`equipment-duplicator.png`，最长边 224px 居中、无压缩 RGBA32、与 `A.png`/`red-gem.png` 导入参数一致）接入 `Assets/Art/UI/FormationSupplies/Resources/UI/FormationSupplies/Items/`，由 `FormationConsumableArt.Icon` 统一通过 `Resources.Load<Texture2D>` 加载，`FormationOpeningDelivery` 取消旧版单独裁剪代码图形路径。
