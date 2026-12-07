@@ -124,7 +124,7 @@ namespace YesterdayConvoy
             }
 
             EconomyLabel(new Rect(interest.x + 8, interest.y + 4, interest.width - 16, interest.height - 3),
-                Shop.UnlimitedGold ? "无限金币" : $"预计利息 +{FormationDisplayedInterest}", 10, FormationHudChrome.MutedText);
+                Shop.UnlimitedGold ? "无限金币" : $"利息 +{FormationDisplayedInterest}", 10, FormationHudChrome.MutedText);
             DrawFormationCoin(new Rect(coin.x + 8, coin.y + 9, 18, 18));
             EconomyLabel(new Rect(coin.x + 31, coin.y + 3 - coinJump, coin.width - 38, 30),
                 Shop.UnlimitedGold ? "∞" : Shop.Gold.ToString(), 24,

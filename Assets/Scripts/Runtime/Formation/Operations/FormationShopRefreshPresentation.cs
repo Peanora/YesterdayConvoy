@@ -499,7 +499,7 @@ namespace YesterdayConvoy
             });
 
         static Texture2D CreateShopPanelIvoryBezelTexture(int w, int h, bool withHeaderWash) =>
-            BuildRgbaTexture(withHeaderWash ? "Shop ivory gold bezel" : "Shop wallet ivory bezel", w, h, TextureWrapMode.Clamp, (x, y) =>
+            BuildRgbaTexture(withHeaderWash ? "Shop cw navy gold bezel" : "Shop wallet navy bezel", w, h, TextureWrapMode.Clamp, (x, y) =>
             {
                 float px = x + 0.5f, py = y + 0.5f;
                 float chamfer = withHeaderWash ? 15f : 18f;
@@ -507,33 +507,32 @@ namespace YesterdayConvoy
                 float mask = Mathf.Clamp01(0.5f - d);
                 if (mask <= 0.001f) return Color.clear;
 
-                Color c = Color.Lerp(ShopIvoryTop, ShopIvoryBottom, py / h);
-                // Subtle warm paper grain
-                int hash = (x * 73856093 ^ y * 19349663) & 31;
-                if (hash == 0) c = Color.Lerp(c, new Color(0.51f, 0.44f, 0.33f), 0.07f);
-                else if (hash == 1) c = Color.Lerp(c, Color.white, 0.08f);
+                Color c = Color.Lerp(FormationHudChrome.ObsidianTop, FormationHudChrome.ObsidianBottom, py / h);
+                float diag = (px + py * 0.6f) / Mathf.Max(1f, w + h * 0.6f);
+                float sheen = Mathf.Clamp01(1f - Mathf.Abs(diag - 0.30f) * 3.6f) * 0.045f;
+                c = Color.Lerp(c, new Color(0.52f, 0.72f, 1f), sheen);
 
-                // Top header wash (market panel only)
-                if (withHeaderWash && py < 34f) c = Color.Lerp(c, FormationPrint.Blue, 0.09f);
-                // Top crimson-to-gold filament
-                float filH = withHeaderWash ? 2.2f : 4f;
+                if (withHeaderWash && py < 34f)
+                    c = Color.Lerp(c, new Color(0.16f, 0.24f, 0.40f), 0.35f);
+
+                float filH = withHeaderWash ? 2.4f : 4f;
                 if (py < filH)
                 {
                     float u = px / w;
                     Color fil = u < 0.35f
-                        ? Color.Lerp(FormationPrint.Red, new Color32(200, 158, 76, 255), u / 0.35f)
-                        : Color.Lerp(new Color32(200, 158, 76, 255), ShopGoldBezel, (u - 0.35f) / 0.65f);
+                        ? Color.Lerp(FormationHudChrome.WarmGold, FormationHudChrome.MutedGold, u / 0.35f)
+                        : Color.Lerp(FormationHudChrome.MutedGold, FormationHudChrome.SlateEdge, (u - 0.35f) / 0.65f);
                     c = fil;
                 }
-                // Outer gold bezel stroke
-                float stroke = withHeaderWash ? 1.5f : 2.2f;
-                if (d > -stroke) c = Color.Lerp(c, ShopGoldBezel, 0.9f);
-                // Corner crimson L-brackets
+
+                float stroke = withHeaderWash ? 1.6f : 2.2f;
+                if (d > -stroke) c = Color.Lerp(c, FormationHudChrome.MutedGold, 0.90f);
+
                 float arm = withHeaderWash ? 12f : 14f;
-                float thick = withHeaderWash ? 2.2f : 3.2f;
+                float thick = withHeaderWash ? 2.4f : 3.2f;
                 if ((px < arm && py < thick) || (px < thick && py < arm) ||
                     (px > w - arm && py > h - thick) || (px > w - thick && py > h - arm))
-                    c = FormationPrint.Red;
+                    c = FormationHudChrome.WarmGold;
 
                 c.a = mask;
                 return c;
@@ -674,66 +673,69 @@ namespace YesterdayConvoy
             GUI.matrix = prevMatrix;
         }
 
-        // Scheme 2 Ivory-Gold Archive Top Header (Title + Integrated Color-Pip Odds + Free Coupon + Close)
         void DrawFormationShopHeaderBar(Rect header)
         {
             float cy = header.y + header.height * 0.5f;
-            DrawShopDiamond(new Vector2(header.x + 19f, cy), 4.5f, FormationPrint.Red);
-            FormationPrint.Text(new Rect(header.x + 31f, header.y, 70f, header.height), "招募商店", 15, FormationPrint.Ink, true);
-            Fill(new Rect(header.x + 101f, header.y + 9f, 1f, 16f), new Color(0.40f, 0.35f, 0.28f, 0.38f));
+            DrawShopDiamond(new Vector2(header.x + 19f, cy), 4.5f, FormationHudChrome.WarmGold);
+            EconomyLabel(new Rect(header.x + 31f, header.y, 70f, header.height), "招募商店", 15, FormationHudChrome.IvoryText, true);
+            Fill(new Rect(header.x + 101f, header.y + 9f, 1f, 16f), new Color(0.45f, 0.56f, 0.74f, 0.35f));
 
-            // Integrated clickable Recruitment Odds Bar
-            var oddsHit = new Rect(header.x + 108f, header.y + 2f, 506f, header.height - 4f);
+            // Integrated clickable Recruitment Odds Bar (color-coded by fee tier)
+            var oddsHit = new Rect(header.x + 108f, header.y + 2f, 514f, header.height - 4f);
             TrackFormationUiHover("odds-bar", oddsHit, GUI.enabled);
             bool oddsHovered = GUI.enabled && oddsHit.Contains(Event.current.mousePosition);
             if (oddsHovered)
-                DrawTintedTexture(oddsHit, shopPillTexture, new Color(0.20f, 0.28f, 0.37f, 0.10f));
+                DrawTintedTexture(oddsHit, shopPillTexture, new Color(0.41f, 0.79f, 1f, 0.12f));
 
-            EconomyLabel(new Rect(header.x + 114f, header.y, 56f, header.height), $"{Shop.Level}级概率", 11, FormationPrint.Blue, true);
+            EconomyLabel(new Rect(header.x + 114f, header.y, 56f, header.height), $"{Shop.Level}级概率", 11, FormationHudChrome.TechCyan, true);
             var probabilities = ShopProbabilityUi.FirstDraw(Shop, Shop.Level);
             float px = header.x + 170f;
             for (int i = 0; i < probabilities.Length; i++)
             {
-                var tier = ShopTierFor(i + 1);
-                var pill = new Rect(px, header.y + 7f, 72f, 20f);
-                DrawTintedTexture(pill, shopPillTexture, new Color(0.14f, 0.18f, 0.23f, probabilities[i] > 0 ? 0.10f : 0.05f));
+                int cost = i + 1;
+                bool active = probabilities[i] > 0;
+                Color feeColor = FormationHudChrome.FeeColor(cost);
+                var pill = new Rect(px, header.y + 7f, 74f, 20f);
+                DrawTintedTexture(pill, shopPillTexture, FormationHudChrome.FeePillBg(cost, active));
+                if (active)
+                    ApprovedUi.Border(pill, new Color(feeColor.r, feeColor.g, feeColor.b, 0.45f));
                 DrawTintedTexture(new Rect(pill.x + 5f, pill.center.y - 3.5f, 7f, 7f), shopCirclePipTexture,
-                    probabilities[i] > 0 ? (Color)tier.Pip : new Color(0.55f, 0.55f, 0.52f, 0.55f));
-                EconomyLabel(new Rect(pill.x + 13f, pill.y, 24f, pill.height), $"{i + 1}费", 10,
-                    probabilities[i] > 0 ? FormationPrint.Ink : FormationPrint.Muted, true);
-                EconomyLabel(new Rect(pill.x + 33f, pill.y, 35f, pill.height), $"{probabilities[i]:0.#}%", 10,
-                    probabilities[i] > 0 ? FormationPrint.Muted : new Color(0.50f, 0.46f, 0.40f, 0.6f), true, TextAnchor.MiddleRight);
-                px += 76f;
+                    active ? feeColor : new Color(0.42f, 0.47f, 0.56f, 0.55f));
+                EconomyLabel(new Rect(pill.x + 14f, pill.y, 24f, pill.height), $"{cost}费", 10,
+                    active ? feeColor : FormationHudChrome.DimText, true);
+                EconomyLabel(new Rect(pill.x + 34f, pill.y, 36f, pill.height), $"{probabilities[i]:0.#}%", 10,
+                    active ? feeColor : FormationHudChrome.DimText, true, TextAnchor.MiddleRight);
+                px += 78f;
             }
-            EconomyLabel(new Rect(px + 2f, header.y, 46f, header.height), "详情 ›", 11,
-                oddsHovered ? FormationPrint.Red : FormationPrint.Blue, true);
-            if (TraitHit(oddsHit, "查看各等级招募概率及当前库存影响"))
+            EconomyLabel(new Rect(px + 2f, header.y, 44f, header.height), "详情 ›", 11,
+                oddsHovered ? FormationHudChrome.WarmGold : FormationHudChrome.TechCyan, true);
+            if (TraitHit(oddsHit, "招募概率详情"))
             {
                 PlayFormationUiSound(FormationUiSound.Click);
                 OpenFormationOdds();
             }
 
-            // Free refresh coupon badge (when coupons available or unlimited)
             if (Shop.UnlimitedGold || Shop.FreeRefreshes > 0)
             {
-                var coupon = new Rect(header.xMax - 206f, header.y + 7f, 106f, 20f);
-                DrawTintedTexture(coupon, shopPillTexture, new Color(0.20f, 0.28f, 0.37f, 0.15f));
-                ApprovedUi.Border(coupon, new Color(0.20f, 0.28f, 0.37f, 0.35f));
-                string couponText = Shop.UnlimitedGold ? "试玩 · 免费刷新" : $"免费刷新券 ×{Shop.FreeRefreshes}";
-                EconomyLabel(coupon, couponText, 10, FormationPrint.Blue, true, TextAnchor.MiddleCenter);
+                var coupon = new Rect(header.xMax - 204f, header.y + 7f, 104f, 20f);
+                DrawTintedTexture(coupon, shopPillTexture, new Color(0.16f, 0.36f, 0.58f, 0.45f));
+                ApprovedUi.Border(coupon, new Color(0.41f, 0.79f, 1f, 0.48f));
+                string couponText = Shop.UnlimitedGold ? "试玩 · 免费刷新" : $"免费券 ×{Shop.FreeRefreshes}";
+                EconomyLabel(coupon, couponText, 10, FormationHudChrome.TechCyan, true, TextAnchor.MiddleCenter);
             }
 
-            // Close Esc button
             var closeRect = new Rect(header.xMax - 90f, header.y + 7f, 78f, 20f);
             bool closeHover = GUI.enabled && closeRect.Contains(Event.current.mousePosition);
             DrawTintedTexture(closeRect, shopPillTexture, closeHover
-                ? new Color(0.57f, 0.50f, 0.40f, 0.34f)
-                : new Color(0.57f, 0.50f, 0.40f, 0.22f));
-            EconomyLabel(closeRect, "收起  Esc", 11, closeHover ? FormationPrint.Red : FormationPrint.Ink, true, TextAnchor.MiddleCenter);
-            if (GUI.Button(closeRect, new GUIContent(string.Empty, "关闭招募商店"), GUIStyle.none))
+                ? new Color(0.75f, 0.28f, 0.24f, 0.45f)
+                : new Color(0.16f, 0.22f, 0.34f, 0.78f));
+            ApprovedUi.Border(closeRect, closeHover ? (Color)FormationHudChrome.CrimsonAccent : new Color(0.45f, 0.56f, 0.74f, 0.42f));
+            EconomyLabel(closeRect, "收起  Esc", 11,
+                closeHover ? FormationHudChrome.IvoryText : FormationHudChrome.MutedText, true, TextAnchor.MiddleCenter);
+            if (GUI.Button(closeRect, new GUIContent(string.Empty, "收起商店"), GUIStyle.none))
                 SetMarketVisible(false);
 
-            Fill(new Rect(header.x + 12f, header.yMax - 1f, header.width - 24f, 1f), new Color(0.57f, 0.50f, 0.40f, 0.45f));
+            Fill(new Rect(header.x + 12f, header.yMax - 1f, header.width - 24f, 1f), new Color(0.45f, 0.56f, 0.74f, 0.26f));
         }
 
         // Scheme 2 Right Action Console (Hero Crimson Chamfered Refresh CTA + Lock + Micro Hint)
@@ -820,32 +822,29 @@ namespace YesterdayConvoy
                 RefreshMarket();
 
             // Secondary Lock Button
-            var lockRect = new Rect(refreshRect.x, refreshRect.yMax + 7f, refreshRect.width, 30f);
+            var lockRect = new Rect(refreshRect.x, refreshRect.yMax + 9f, refreshRect.width, 38f);
             GUI.enabled = trayEnabled && CanTrade;
             TrackFormationUiHover("shop-lock", lockRect, GUI.enabled);
             bool lockHover = GUI.enabled && lockRect.Contains(Event.current.mousePosition);
             if (Event.current.type == EventType.Repaint)
             {
                 Color lockBg = Shop.Locked ? ShopLockedBlue
-                    : lockHover ? new Color32(223, 206, 174, 255) : new Color32(213, 194, 160, 255);
+                    : lockHover ? new Color32(40, 56, 84, 245) : new Color32(24, 34, 54, 238);
                 DrawTintedTexture(lockRect, shopPillTexture, lockBg);
-                ApprovedUi.Border(lockRect, Shop.Locked ? ShopLockedEdge : new Color(0.62f, 0.54f, 0.41f, 0.85f));
-                Color lockInk = Shop.Locked ? new Color32(226, 242, 255, 255) : FormationPrint.Blue;
-                DrawTintedTexture(new Rect(lockRect.x + 15f, lockRect.y + 6f, 18f, 18f),
+                ApprovedUi.Border(lockRect, Shop.Locked ? ShopLockedEdge
+                    : lockHover ? (Color)FormationHudChrome.TechCyan : new Color(0.40f, 0.50f, 0.68f, 0.70f));
+                Color lockInk = Shop.Locked ? new Color32(226, 242, 255, 255) : FormationHudChrome.IvoryText;
+                DrawTintedTexture(new Rect(lockRect.x + 16f, lockRect.y + 10f, 18f, 18f),
                     Shop.Locked ? shopLockClosedTexture : shopLockOpenTexture, lockInk);
-                EconomyLabel(new Rect(lockRect.x + 36f, lockRect.y, lockRect.width - 40f, lockRect.height),
-                    Shop.Locked ? "已锁定 · 解锁" : "锁定商店", 11, lockInk, true);
+                EconomyLabel(new Rect(lockRect.x + 38f, lockRect.y, lockRect.width - 42f, lockRect.height),
+                    Shop.Locked ? "已锁定" : "锁定商店", 12, lockInk, true);
             }
-            if (GUI.Button(lockRect, new GUIContent(string.Empty, "锁定后过节点不自动刷新商店"), GUIStyle.none))
+            if (GUI.Button(lockRect, new GUIContent(string.Empty, "锁定商店"), GUIStyle.none))
             {
                 bool nextLocked = !Shop.Locked;
                 Session.SetLocked(nextLocked);
                 PlayFormationUiSound(nextLocked ? FormationUiSound.ShopLock : FormationUiSound.ShopUnlock);
             }
-
-            // Compact bottom hint eliminating dead space
-            EconomyLabel(new Rect(refreshRect.x - 2f, lockRect.yMax + 3f, refreshRect.width + 4f, 15f),
-                Shop.Locked ? "下节点保留当前阵容" : "按 D 快捷连刷 · 点击买卡", 9, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
 
             GUI.enabled = trayEnabled;
         }

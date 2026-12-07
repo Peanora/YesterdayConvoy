@@ -9,15 +9,15 @@ namespace YesterdayConvoy
         const float SettlementLifeAt = .30f;
         const float SettlementLedgerAt = 2f;
         const float SettlementActionsAt = 2.90f;
-        static readonly Color SettlementPaper = new Color32(241, 228, 201, 255);
-        static readonly Color SettlementInk = FormationPrint.Ink;
-        static readonly Color SettlementMuted = new Color32(85, 89, 78, 255);
-        static readonly Color SettlementEdge = new Color32(157, 142, 115, 255);
-        static readonly Color SettlementRule = new Color32(168, 152, 123, 255);
-        static readonly Color SettlementHealth = FormationPrint.Blue;
-        static readonly Color SettlementTrack = new Color32(200, 189, 165, 255);
-        static readonly Color SettlementDebit = FormationPrint.Red;
-        static readonly Color SettlementIncome = FormationPrint.Red;
+        static readonly Color SettlementPaper = new Color32(18, 25, 42, 246);
+        static readonly Color SettlementInk = FormationHudChrome.IvoryText;
+        static readonly Color SettlementMuted = FormationHudChrome.MutedText;
+        static readonly Color SettlementEdge = FormationHudChrome.MutedGold;
+        static readonly Color SettlementRule = new Color(0.45f, 0.56f, 0.74f, 0.30f);
+        static readonly Color SettlementHealth = FormationHudChrome.TechCyan;
+        static readonly Color SettlementTrack = new Color32(10, 14, 24, 240);
+        static readonly Color SettlementDebit = FormationHudChrome.CrimsonAccent;
+        static readonly Color SettlementIncome = FormationHudChrome.WarmGold;
         static readonly string[] SettlementBallColors = { "白", "蓝", "金", "彩" };
 
         float campaignSettlementElapsed;
@@ -101,24 +101,24 @@ namespace YesterdayConvoy
             if (appear <= 0) return;
 
             var r = CampaignSettlementPanelRect;
-            Fill(new Rect(r.x + 3, r.y + 6, r.width, r.height), SettlementFade(new Color32(7, 8, 5, 66), appear));
-            if (appear >= 1) FormationPrint.Panel(r);
-            else
+            Fill(new Rect(r.x + 3, r.y + 6, r.width, r.height), SettlementFade(new Color32(4, 6, 12, 110), appear));
+            if (Event.current.type == EventType.Repaint)
             {
-                Fill(r, SettlementFade(SettlementPaper, appear));
-                ApprovedUi.Border(r, SettlementFade(SettlementEdge, appear));
+                var bezel = FormationHudChrome.NavyConsoleBezel("settlement-cw-bezel", 706, 505, 6f, 18f, 6f, 18f);
+                FormationHudChrome.DrawTinted(r, bezel, new Color(1f, 1f, 1f, appear));
             }
-            Fill(new Rect(r.x, r.y, r.width, 4), SettlementFade(SettlementHealth, appear));
+            Fill(new Rect(r.x + 6, r.y, r.width - 12, 3), SettlementFade(result.Won ? SettlementIncome : SettlementDebit, appear));
             float x = r.x + 35, right = r.xMax - 35, y = r.y, width = right - x;
             string kind = Campaign.CurrentNode.Kind == "战斗战备" ? "战斗" : Campaign.CurrentNode.Kind;
             if (kind == "奖励") kind = "奖励战";
             var nodeStamp = new Rect(x, y + 19, 40, 20);
-            Fill(nodeStamp, SettlementFade(SettlementDebit, appear));
+            Fill(nodeStamp, SettlementFade(FormationHudChrome.CrimsonTop, appear));
             SettlementText(nodeStamp, result.NodeId, 13, Color.white, appear, 700, TextAnchor.MiddleCenter);
             SettlementText(new Rect(x + 50, y + 15, width - 50, 27), kind, 15, SettlementHealth, appear, 650);
-            SettlementText(new Rect(x, y + 41, width, 49), result.Won ? "蓝门突破" : "本关失利", 39, SettlementInk, appear, 700);
-            string outcome = result.Won ? "本关胜利" : Model.RemainingDefenders > 0
-                ? $"超时 · 守军 {Model.RemainingDefenders}/{Model.InitialDefenderCount}" : "超时 · 未进入蓝门";
+            SettlementText(new Rect(x, y + 41, width, 49), result.Won ? "蓝门突破" : "挑战失利", 38,
+                result.Won ? (Color)FormationHudChrome.WarmGoldLight : SettlementInk, appear, 700);
+            string outcome = result.Won ? "胜利" : Model.RemainingDefenders > 0
+                ? $"超时 · 剩 {Model.RemainingDefenders}/{Model.InitialDefenderCount} 敌" : "超时 · 未进蓝门";
             if (result.Won)
             {
                 var seal = new Rect(right - 80, y + 57, 80, 31);
@@ -162,8 +162,8 @@ namespace YesterdayConvoy
                 float mark = 1 - SettlementMotion(elapsed, 1.22f, 1.62f);
                 Fill(new Rect(bar + current, y + 178, original - current, 8), SettlementFade(SettlementDebit, mark));
             }
-            string caption = result.LastStandTriggered ? "名刀触发 · 队伍生命保留 1 点" :
-                damage == 0 ? "本关未扣除生命" : $"本关扣除 {damage} 点生命";
+            string caption = result.LastStandTriggered ? "名刀触发 · 保留 1 生命" :
+                damage == 0 ? "无损通关" : $"生命 -{damage}";
             var captionColor = result.LastStandTriggered || damage > 0 ? SettlementDebit : SettlementHealth;
             SettlementText(new Rect(bar, y + 191, width, 29), caption, 18, captionColor, status, 500);
         }
@@ -202,12 +202,7 @@ namespace YesterdayConvoy
             SettlementText(new Rect(x, y + 369, width, 20), progress, 15, SettlementMuted, details);
 
             if (!campaignSettlementHasLootRow)
-            {
-                if (HasGroundRewards)
-                    SettlementText(new Rect(x, y + 396, 450, 25), "此前未领取的战利品可留到下次整备", 15,
-                        SettlementMuted, details);
                 return;
-            }
             float loot = SettlementMotion(elapsed, 2.51f, 2.80f);
             Fill(new Rect(x, y + 394, width, 1), SettlementFade(SettlementRule, loot));
             SettlementText(new Rect(x, y + 399, width, 29), "战利品", 20, SettlementInk, loot, 500);
@@ -229,10 +224,6 @@ namespace YesterdayConvoy
             int components = result.Drops.Count(drop => drop.Component != null);
             if (components > 0)
                 SettlementText(new Rect(x, y + 426, 64, 30), $"散件 ×{components}", 15, SettlementMuted, loot);
-            // Keep the button clear; four ball types and a component fit to its left.
-            var panel = CampaignSettlementPanelRect;
-            if (HasGroundRewards)
-                SettlementText(new Rect(panel.x + 35, y + 463, 450, 25), "未领取的战利品可留到下次整备", 15, SettlementMuted, loot);
         }
 
         static void DrawCampaignIncomeColumn(float x, float y, string title, int value, Color color, float elapsed, float start)
@@ -248,16 +239,22 @@ namespace YesterdayConvoy
             float alpha = SettlementMotion(elapsed, 2.75f, SettlementActionsAt);
             if (alpha <= 0) return;
             var rect = CampaignSettlementContinueRect;
-            string next = Campaign.HasBlockingChoice ? "先完成必要选择" : Campaign.Finished ? "查看最终结算" : "继续下一节点";
+            string next = Campaign.HasBlockingChoice ? "请先完成选择" : Campaign.Finished ? "查看结算" : "下一关";
             bool wasEnabled = GUI.enabled;
             bool available = wasEnabled && CampaignSettlementActionsVisible && !Campaign.HasBlockingChoice && openingGroundBall == null;
             bool hover = available && rect.Contains(Event.current.mousePosition);
-            var background = available ? (hover ? Color.Lerp(SettlementHealth, SettlementInk, .2f) : SettlementHealth) : SettlementTrack;
-            var foreground = available ? SettlementPaper : SettlementMuted;
-            Fill(rect, SettlementFade(background, alpha));
-            ApprovedUi.Border(rect, SettlementFade(SettlementEdge, alpha));
-            SettlementText(new Rect(rect.x + 14, rect.y, rect.width - 36, rect.height), next, 17, foreground, alpha, 650);
-            SettlementText(new Rect(rect.xMax - 29, rect.y, 17, rect.height), "›", 23, foreground, alpha, 650);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var pill = FormationHudChrome.Pill("settlement-next-pill", 350, 82, 8f);
+                Color bg = available
+                    ? (hover ? (Color)FormationHudChrome.CrimsonHoverTop : FormationHudChrome.CrimsonTop)
+                    : new Color(0.14f, 0.18f, 0.28f, 0.80f);
+                FormationHudChrome.DrawTinted(rect, pill, SettlementFade(bg, alpha));
+                ApprovedUi.Border(rect, SettlementFade(available ? (Color)FormationHudChrome.WarmGold : SettlementEdge, alpha));
+            }
+            Color foreground = available ? (Color)FormationHudChrome.IvoryText : SettlementMuted;
+            SettlementText(new Rect(rect.x + 16, rect.y, rect.width - 36, rect.height), next, 16, foreground, alpha, 700);
+            SettlementText(new Rect(rect.xMax - 28, rect.y, 17, rect.height), "›", 22, available ? (Color)FormationHudChrome.WarmGoldLight : foreground, alpha, 700);
             GUI.enabled = available;
             bool pressed = GUI.Button(rect, GUIContent.none, GUIStyle.none);
             GUI.enabled = wasEnabled;

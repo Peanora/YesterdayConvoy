@@ -629,10 +629,9 @@ namespace YesterdayConvoy
                 FormationPrint.Image(new Rect(iconWell.x + 2, iconWell.y + 2, 21, 21), "ink-start");
             }
             EconomyLabel(new Rect(start.x + 37, start.y - 1, start.width - 42, start.height),
-                overflowBlocked ? "先处理溢出" : RosterArtReady ? "开始进攻 ›" : "准备动作…", 14,
+                overflowBlocked ? "清空溢出" : RosterArtReady ? "开始进攻 ›" : "加载中…", 14,
                 GUI.enabled ? FormationHudChrome.IvoryText : FormationHudChrome.MutedText, true, TextAnchor.MiddleCenter);
-            if (GUI.Button(start, new GUIContent(string.Empty, overflowBlocked ? "上阵或出售角色，清空溢出区后开战" :
-                "锁定本场阵容并发起进攻"), GUIStyle.none))
+            if (GUI.Button(start, new GUIContent(string.Empty, overflowBlocked ? "需先处理溢出角色" : "开始进攻"), GUIStyle.none))
                 StartFormationBattleOpening();
             GUI.enabled=enabled;
         }
@@ -678,10 +677,8 @@ namespace YesterdayConvoy
                 EconomyLabel(new Rect(rect.x + 6, y + 54, rect.width - 12, 16), quote.FinalStar + "星",
                     10, FormationHudChrome.MutedText, false, TextAnchor.MiddleCenter);
                 DrawFormationCoin(new Rect(rect.center.x - 10, y + 76, 20, 20));
-                EconomyLabel(new Rect(rect.x + 6, y + 96, rect.width - 12, 34), "+" + quote.Value,
+                EconomyLabel(new Rect(rect.x + 6, y + 98, rect.width - 12, 34), "+" + quote.Value,
                     26, hit ? FormationHudChrome.WarmGoldLight : FormationHudChrome.WarmGold, true, TextAnchor.MiddleCenter);
-                EconomyLabel(new Rect(rect.x + 6, y + 132, rect.width - 12, 16), "拖回 / Esc 取消",
-                    9, FormationHudChrome.MutedText, false, TextAnchor.MiddleCenter);
             }
         }
     }

@@ -339,16 +339,18 @@ namespace YesterdayConvoy
 
         static void DrawFormationDetailFrame(Rect panel)
         {
-            FormationPrint.Panel(panel);
-            Fill(new Rect(panel.x + 1, panel.y + 1, panel.width - 2, 58), TraitTint(FormationPrint.Blue));
-            Fill(new Rect(panel.x + 1, panel.y + 59, panel.width - 2, 2), TraitTint(FormationPrint.Rule));
+            if (Event.current.type != EventType.Repaint) return;
+            var bezel = FormationHudChrome.NavyConsoleBezel("detail-drawer-bezel", 450, 507, 4f, 14f, 4f, 14f);
+            FormationHudChrome.DrawTinted(panel, bezel, Color.white);
+            Fill(new Rect(panel.x + 2, panel.y + 3, panel.width - 4, 56), TraitTint(new Color(0.11f, 0.17f, 0.29f, 0.90f)));
+            Fill(new Rect(panel.x + 10, panel.y + 59, panel.width - 20, 1), TraitTint(new Color(0.96f, 0.79f, 0.41f, 0.42f)));
         }
 
         static bool FormationDetailClosePressed(Rect panel, string tooltip)
         {
             var close = new Rect(panel.xMax - 35, panel.y + 8, 26, 28);
-            if (GUI.enabled && close.Contains(Event.current.mousePosition)) Fill(close, TraitTint(FormationPrint.Red));
-            TraitLabel(close, "×", 23, Color.white, false, TextAnchor.MiddleCenter);
+            if (GUI.enabled && close.Contains(Event.current.mousePosition)) Fill(close, TraitTint(FormationHudChrome.CrimsonTop));
+            TraitLabel(close, "×", 22, FormationHudChrome.IvoryText, false, TextAnchor.MiddleCenter);
             return TraitHit(close, tooltip);
         }
 
@@ -356,14 +358,16 @@ namespace YesterdayConvoy
         {
             DrawFormationDetailFrame(panel);
             SynergyBadgePresentation.DrawBadge(new Rect(panel.x + 15, panel.y + 11, 38, 38), view.Name, view.Grade, view.Count, null);
-            FormationPrint.Text(new Rect(panel.x + 64, panel.y + 7, 180, 27), view.Name, 22, Color.white, true);
-            TraitLabel(new Rect(panel.x + 64, panel.y + 35, panel.width - 78, 21),
-                (view.IsFaction ? "阵营" : "流派") + " · 天然 " + view.NaturalMemberCount + (FormationEconomyV09.IsTrait(view.Id)?" · 持有 ":" · 上阵 ") + view.Count +
-                (view.NextLevel > 0 ? " · 距下档 " + view.MissingForNext + " 人" : " · 最高档") + (view.HighestBadgeRequirement>0?" · 彩需"+view.HighestBadgeRequirement+"徽章":""), 12, FormationPrint.Paper);
+            TraitLabel(new Rect(panel.x + 64, panel.y + 8, 180, 26), view.Name, 21, FormationHudChrome.IvoryText, true);
+            string countInfo = (view.IsFaction ? "阵营" : "流派") +
+                (FormationEconomyV09.IsTrait(view.Id) ? " · 持有 " : " · 上阵 ") + view.Count +
+                (view.NextLevel > 0 ? " · 差 " + view.MissingForNext + " 人" : " · 已满档") +
+                (view.HighestBadgeRequirement > 0 ? " · 彩需" + view.HighestBadgeRequirement + "徽章" : "");
+            TraitLabel(new Rect(panel.x + 64, panel.y + 35, panel.width - 78, 20), countInfo, 12, FormationHudChrome.MutedText);
             TraitLabel(new Rect(panel.xMax - 151, panel.y + 10, 106, 22),
-                view.Active ? view.ActiveLevel + " 人档已激活" : "未激活", 13,
-                view.Active ? Color.white : FormationPrint.Paper, true, TextAnchor.MiddleRight);
-            if (FormationDetailClosePressed(panel, "关闭羁绊详情")) { CloseFormationTraitDetails(); return; }
+                view.Active ? view.ActiveLevel + "人激活" : "未激活", 13,
+                view.Active ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.MutedText, true, TextAnchor.MiddleRight);
+            if (FormationDetailClosePressed(panel, "关闭")) { CloseFormationTraitDetails(); return; }
 
             var body = new Rect(panel.x + 13, panel.y + 69, panel.width - 19, panel.height - 78);
             float width = body.width - 17;
@@ -373,7 +377,7 @@ namespace YesterdayConvoy
                 extraDescription += $" 裂兽在6与8人档每次补击额外多回{FormationBattleModel.RiftbeastComboSPBonus}点自然技力。";
             if (FormationEconomyV09.IsTrait(view.Id)) extraDescription += "\n" + Campaign.Economy.Detail(view.Id);
             var extra = new GUIContent(ColorFormationTraitValues(view, extraDescription));
-            var effectStyle = TraitText(15, FormationPrint.Ink, false, TextAnchor.UpperLeft);
+            var effectStyle = TraitText(14, FormationHudChrome.IvoryText, false, TextAnchor.UpperLeft);
             effectStyle.richText = true;
             float effectHeight = effectStyle.CalcHeight(effect, width);
             float extraHeight = string.IsNullOrWhiteSpace(extra.text) ? 0 : 5 + effectStyle.CalcHeight(extra, width);
@@ -382,17 +386,17 @@ namespace YesterdayConvoy
             float badgeHeight = hasBadgeMembers
                 ? 30 + Mathf.Ceil(view.BadgeMembers.Count / (float)TraitMemberColumns) * TraitMemberRowHeight
                 : 0;
-            const float tierHeight = 62;
+            const float tierHeight = 60;
             const float sectionHeadingHeight = 27;
             float contentHeight = tierHeight + 2 * sectionHeadingHeight + effectHeight + extraHeight + 9 + membersHeight + badgeHeight;
             bool pointerInBody = body.Contains(Event.current.mousePosition);
             formationTraitDetailScroll = ApprovedUi.BeginDragScrollView(body, formationTraitDetailScroll,
                 new Rect(0, 0, width, Mathf.Max(body.height, contentHeight)));
 
-            FormationPrint.Text(new Rect(0, 0, width, 22), "激活档位", 16, FormationPrint.Ink, true);
+            TraitLabel(new Rect(0, 0, width, 22), "档位", 14, FormationHudChrome.WarmGold, true);
             DrawFormationTraitTiers(view, width);
             float y = tierHeight;
-            DrawFormationTraitSection(y, width, "羁绊效果");
+            DrawFormationTraitSection(y, width, "效果");
             y += sectionHeadingHeight;
             GUI.Label(new Rect(0, y, width, effectHeight), effect, effectStyle);
             y += effectHeight;
@@ -402,13 +406,13 @@ namespace YesterdayConvoy
                 y += extraHeight;
             }
             y += 9;
-            DrawFormationTraitSection(y, width, "羁绊成员");
+            DrawFormationTraitSection(y, width, "成员");
             y += sectionHeadingHeight;
             DrawFormationTraitMembers(view.Members, y, width, pointerInBody);
             if (hasBadgeMembers)
             {
                 y += membersHeight;
-                DrawFormationTraitSection(y, width, "徽章成员 · 上阵后计入人数");
+                DrawFormationTraitSection(y, width, "徽章成员");
                 DrawFormationTraitMembers(view.BadgeMembers, y + 30, width, pointerInBody);
             }
             GUI.EndScrollView();
@@ -418,8 +422,8 @@ namespace YesterdayConvoy
         {
             if (string.IsNullOrEmpty(text)) return string.Empty;
             var levels = view.Rule.Levels;
-            string muted = ColorUtility.ToHtmlStringRGB(TraitInactiveTierInk);
-            string active = ColorUtility.ToHtmlStringRGB(PreparationPalette.BronzeInk);
+            string muted = ColorUtility.ToHtmlStringRGB(FormationHudChrome.DimText);
+            string active = ColorUtility.ToHtmlStringRGB(FormationHudChrome.WarmGoldLight);
             string coloredValues = TraitTierValues.Replace(text, match =>
             {
                 var values = match.Value.Split('/');
@@ -461,23 +465,25 @@ namespace YesterdayConvoy
             for (int i = 0; i < view.Rule.Levels.Length; i++)
             {
                 int level = view.Rule.Levels[i];
-                var tier = new Rect(i * tierStep, 25, tierStep - 4, 28);
+                var tier = new Rect(i * tierStep, 24, tierStep - 4, 28);
                 bool current = level == view.ActiveLevel;
                 bool achieved = level <= view.ActiveLevel;
                 bool next = level == view.NextLevel;
-                Fill(tier, TraitTint(current || next ? new Color32(218, 201, 168, 255) : new Color32(232, 217, 186, 255)));
-                Fill(new Rect(tier.x, tier.yMax - 2, tier.width, 2), TraitTint(current || next ? FormationPrint.Red :
-                    achieved ? FormationPrint.Blue : FormationPrint.Rule));
+                Fill(tier, TraitTint(current ? new Color(0.22f, 0.28f, 0.42f, 0.94f)
+                    : next ? new Color(0.14f, 0.20f, 0.32f, 0.90f) : new Color(0.08f, 0.11f, 0.19f, 0.86f)));
+                Fill(new Rect(tier.x, tier.yMax - 2, tier.width, 2), TraitTint(current ? (Color)FormationHudChrome.WarmGold :
+                    next ? (Color)FormationHudChrome.TechCyan : achieved ? new Color(0.41f, 0.79f, 1f, 0.65f) : new Color(0.28f, 0.34f, 0.46f, 0.55f)));
                 string status = current ? " · 当前" : achieved ? " · 达成" : "";
-                TraitLabel(tier, level + " 人" + status, 14, current || next ? FormationPrint.Red :
-                    achieved ? FormationPrint.Blue : FormationPrint.Muted, current || next, TextAnchor.MiddleCenter);
+                TraitLabel(tier, level + "人" + status, 13, current ? (Color)FormationHudChrome.WarmGoldLight :
+                    next ? (Color)FormationHudChrome.TechCyan : achieved ? FormationHudChrome.IvoryText : FormationHudChrome.DimText,
+                    current || next, TextAnchor.MiddleCenter);
             }
         }
 
         static void DrawFormationTraitSection(float y, float width, string title)
         {
-            Fill(new Rect(0, y, width - 4, 1), TraitTint(FormationPrint.Rule));
-            FormationPrint.Text(new Rect(0, y + 2, width, 24), title, 16, FormationPrint.Ink, true);
+            Fill(new Rect(0, y, width - 4, 1), TraitTint(new Color(0.45f, 0.56f, 0.74f, 0.28f)));
+            TraitLabel(new Rect(0, y + 3, width, 22), title, 14, FormationHudChrome.WarmGold, true);
         }
 
         void DrawFormationTraitMembers(IReadOnlyList<FormationTraitMemberView> members, float y, float width, bool pointerInBody)
@@ -492,25 +498,29 @@ namespace YesterdayConvoy
                 bool owned = member.State != FormationTraitMemberState.Missing;
                 bool selected = IsFormationTraitMemberInspected(member);
                 bool hovered = GUI.enabled && pointerInBody && tile.Contains(Event.current.mousePosition);
-                approvedShop.DrawLoopCostBackground(tile, member.Cost, GUI.color.a);
-                Fill(new Rect(tile.x, tile.y + TraitMemberPortraitHeight, tile.width, tile.height - TraitMemberPortraitHeight),
-                    TraitTint(lineup ? FormationPrint.Blue : new Color32(228, 214, 184, 255)));
-                ApprovedUi.Border(tile, TraitTint(lineup ? FormationPrint.Blue : FormationPrint.Rule));
-                Fill(new Rect(tile.x, tile.yMax - 2, tile.width, 2), TraitTint(lineup ? FormationPrint.Red : FormationPrint.Rule));
+                if (Event.current.type == EventType.Repaint)
+                {
+                    FormationHudChrome.DrawTinted(tile, FormationHudChrome.BenchOccupiedBackdrop(member.Cost, 196, 214),
+                        owned ? Color.white : new Color(0.55f, 0.58f, 0.65f, 0.82f));
+                    Fill(new Rect(tile.x + 1, tile.y + TraitMemberPortraitHeight, tile.width - 2, tile.height - TraitMemberPortraitHeight - 1),
+                        TraitTint(lineup ? new Color(0.11f, 0.22f, 0.36f, 0.94f) : new Color(0.06f, 0.09f, 0.15f, 0.92f)));
+                    Fill(new Rect(tile.x + 1, tile.y + TraitMemberPortraitHeight, tile.width - 2, 1.5f),
+                        TraitTint(FormationHudChrome.FeeColor(member.Cost)));
+                }
 
                 Color previous = GUI.color;
-                GUI.color = owned ? previous : TraitTint(new Color(.87f, .87f, .83f, .9f));
+                GUI.color = owned ? previous : TraitTint(new Color(.65f, .68f, .74f, .75f));
                 ApprovedShopPresentation.DrawTestPortrait(new Rect(tile.x + 12, tile.y + 3, tile.width - 24, TraitMemberPortraitHeight - 7),
                     FormationUnitArt.For(member.CardId)?.Portrait);
                 GUI.color = previous;
-                TraitLabel(new Rect(tile.x + 5, tile.y + 2, 18, 19), member.Cost.ToString(), 12, FormationPrint.Ink, true);
-                TraitLabel(new Rect(tile.x + 3, tile.y + TraitMemberPortraitHeight, tile.width - 6, 32), member.Name,
-                    13, lineup ? Color.white : FormationPrint.Ink, owned, TextAnchor.MiddleCenter);
-                TraitLabel(new Rect(tile.x + 2, tile.y + TraitMemberPortraitHeight + 30, tile.width - 4, 18), member.StateText,
-                    12, lineup ? FormationPrint.Paper : FormationPrint.Muted, lineup, TextAnchor.MiddleCenter);
+                TraitLabel(new Rect(tile.x + 5, tile.y + 2, 18, 18), member.Cost.ToString(), 11, FormationHudChrome.FeeColor(member.Cost), true);
+                TraitLabel(new Rect(tile.x + 3, tile.y + TraitMemberPortraitHeight + 1, tile.width - 6, 30), member.Name,
+                    12, lineup ? FormationHudChrome.IvoryText : owned ? FormationHudChrome.IvoryText : FormationHudChrome.MutedText, owned, TextAnchor.MiddleCenter);
+                TraitLabel(new Rect(tile.x + 2, tile.y + TraitMemberPortraitHeight + 30, tile.width - 4, 17), member.StateText,
+                    11, lineup ? (Color)FormationHudChrome.TechCyan : owned ? (Color)FormationHudChrome.WarmGold : FormationHudChrome.DimText, lineup, TextAnchor.MiddleCenter);
                 if (selected || hovered)
-                    ApprovedUi.Border(tile, TraitTint(FormationPrint.Red), selected ? 2 : 1);
-                if (TraitHit(tile, "查看 " + member.Name + " 的详情") && pointerInBody)
+                    ApprovedUi.Border(tile, TraitTint(selected ? (Color)FormationHudChrome.WarmGold : FormationHudChrome.TechCyan), selected ? 2 : 1);
+                if (TraitHit(tile, member.Name) && pointerInBody)
                     ToggleFormationTraitMemberInspection(member);
             }
         }

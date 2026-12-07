@@ -789,17 +789,19 @@ namespace YesterdayConvoy
                 EquipmentRailLeft - width - gap);
             float top = MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + gap : BoardInputRect.yMin;
             var body = new GUIContent(message);
-            Color accent = allowed ? FormationPrint.Blue : FormationPrint.Red;
-            var style = TraitText(15, FormationPrint.Ink, false, TextAnchor.UpperLeft);
+            Color accent = allowed ? (Color)FormationHudChrome.TechCyan : FormationHudChrome.CrimsonAccent;
+            var style = TraitText(14, FormationHudChrome.IvoryText, false, TextAnchor.UpperLeft);
             style.wordWrap = true;
             float bodyHeight = Mathf.Max(16, style.CalcHeight(body, width - 20));
             float height = bodyHeight + 41;
             float y = bounds.yMin >= FormationBenchRect.yMin ? bounds.yMin - height - gap : bounds.yMin;
             var panel = new Rect(x, Mathf.Clamp(y, top, FormationBenchRect.yMin - height - gap), width, height);
-            FormationPrint.Panel(panel);
-            Fill(new Rect(panel.x, panel.y, 3, panel.height), accent);
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(panel,
+                    FormationHudChrome.NavyConsoleBezel("equip-reforge-panel", 266, 96, 4f, 10f, 4f, 10f, goldCorners: false), Color.white);
+            Fill(new Rect(panel.x + 1, panel.y + 4, 3, panel.height - 8), accent);
             TraitLabel(new Rect(panel.x + 10, panel.y + 4, width - 20, 25),
-                allowed ? "松手重铸" : "无法重铸", 17, accent, true);
+                allowed ? "松手重铸" : "无法重铸", 16, accent, true);
             GUI.Label(new Rect(panel.x + 10, panel.y + 32, width - 20, bodyHeight), body, style);
         }
 
@@ -885,7 +887,7 @@ namespace YesterdayConvoy
         {
             if (!TryEquipmentOwnerLayout(owner, out var bounds, out var fighter, out _)) return;
             var accent = equipped ? EquipmentLanded : reason == null ? EquipmentReady : EquipmentRejected;
-            Color paperAccent = reason != null ? FormationPrint.Red : equipped ? FormationPrint.Blue : new Color32(47, 95, 83, 255);
+            Color panelAccent = reason != null ? (Color)FormationHudChrome.CrimsonAccent : equipped ? FormationHudChrome.WarmGold : FormationHudChrome.TechCyan;
             DrawEquipmentTargetCorners(bounds, fighter, accent);
             bool pending = !equipped && reason == null;
             var equipment = Campaign.EquipmentWithIncoming(owner, pending ? item : null);
@@ -895,7 +897,7 @@ namespace YesterdayConvoy
             int newline = explanation.IndexOf('\n');
             if (newline >= 0) explanation = explanation.Substring(0, newline);
             var description = new GUIContent(explanation);
-            var style = TraitText(15, reason == null ? FormationPrint.Ink : paperAccent, false, TextAnchor.UpperLeft);
+            var style = TraitText(14, reason == null ? (Color)FormationHudChrome.IvoryText : panelAccent, false, TextAnchor.UpperLeft);
             style.wordWrap = true;
             float height = 77 + Mathf.Max(17, style.CalcHeight(description, width - 22));
             float x = fighter == null ? bounds.xMin : bounds.xMax + gap + width <= right
@@ -904,11 +906,13 @@ namespace YesterdayConvoy
             float y = fighter == null ? bounds.yMin - height - gap : bounds.yMin;
             var panel = new Rect(Mathf.Clamp(x, fighter == null ? FormationBenchRect.xMin : FormationTraitSidebarRect.xMax + gap,
                     right - width), Mathf.Clamp(y, top, FormationBenchRect.yMin - height - gap), width, height);
-            FormationPrint.Panel(panel);
-            Fill(new Rect(panel.x, panel.y, 3, panel.height), paperAccent);
-            FormationPrint.Text(new Rect(panel.x + 11, panel.y + 6, 189, 25), CampaignPieceName(owner), 18, FormationPrint.Ink, true);
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(panel,
+                    FormationHudChrome.NavyConsoleBezel("equip-wear-panel", 284, 128, 4f, 12f, 4f, 12f, goldCorners: false), Color.white);
+            Fill(new Rect(panel.x + 1, panel.y + 4, 3, panel.height - 8), panelAccent);
+            TraitLabel(new Rect(panel.x + 11, panel.y + 6, 189, 25), CampaignPieceName(owner), 16, FormationHudChrome.IvoryText, true);
             string count = pending ? $"{equipment.Count - 1}/3 → {equipment.Count}/3" : $"{equipment.Count}/3";
-            TraitLabel(new Rect(panel.xMax - 83, panel.y + 6, 73, 25), count, 14, FormationPrint.Muted, false, TextAnchor.MiddleRight);
+            TraitLabel(new Rect(panel.xMax - 83, panel.y + 6, 73, 25), count, 13, FormationHudChrome.MutedText, false, TextAnchor.MiddleRight);
 
             var slots = (new Vector2(panel.x + 11, panel.y + 34), 32f);
             for (int index = 0; index < 3; index++)
@@ -916,7 +920,7 @@ namespace YesterdayConvoy
                 var slot = EquipmentStripSlot(slots, index);
                 var displayed = index < equipment.Count ? equipment[index] : null;
                 bool ghost = pending && displayed == item;
-                DrawEquippedItemSlot(slot, ghost ? null : displayed, onPaper: true);
+                DrawEquippedItemSlot(slot, ghost ? null : displayed, onPaper: false);
                 if (displayed == item && (pending || equipped))
                 {
                     ApprovedUi.Border(slot, accent);
@@ -930,8 +934,8 @@ namespace YesterdayConvoy
                 }
             }
             string action = equipped ? "已装备" : reason == null ? "松手装备" :
-                reason == "每名角色最多三件装备" ? "装备槽已满" : "无法装备";
-            TraitLabel(new Rect(panel.xMax - 110, panel.y + 34, 100, 32), action, 16, paperAccent, true, TextAnchor.MiddleRight);
+                reason == "每名角色最多三件装备" ? "装备已满" : "无法装备";
+            TraitLabel(new Rect(panel.xMax - 110, panel.y + 34, 100, 32), action, 15, panelAccent, true, TextAnchor.MiddleRight);
             GUI.Label(new Rect(panel.x + 11, panel.y + 72, width - 22, height - 72), description, style);
         }
 
@@ -978,8 +982,8 @@ namespace YesterdayConvoy
             {
                 DrawFormationDetailFrame(panel);
                 DrawSupplyItem(new Rect(panel.x + 14, panel.y + 5, 49, 49), key);
-                FormationPrint.Text(new Rect(panel.x + 75, panel.y + 4, panel.width - 118, 32),
-                    FormationCampaignRun.ItemName(key), 24, Color.white, true);
+                TraitLabel(new Rect(panel.x + 75, panel.y + 6, panel.width - 118, 30),
+                    FormationCampaignRun.ItemName(key), 22, FormationHudChrome.IvoryText, true);
                 string category = FormationCampaignRun.BadgeTrait(key) != null ? "羁绊徽章" : key.Length switch
                 {
                     1 => "基础装备",
@@ -988,23 +992,23 @@ namespace YesterdayConvoy
                     _ when FormationCampaignRules.AllPopulationItems.Any(population => population.Id == key) => "人口装备",
                     _ => "道具"
                 };
-                string status = recipeItem != null ? "配方物品" : item.Owner == 0
-                    ? "物品栏" : "已装备 · " + CampaignPieceName(item.Owner);
+                string status = recipeItem != null ? "配方" : item.Owner == 0
+                    ? "物品栏" : CampaignPieceName(item.Owner);
                 TraitLabel(new Rect(panel.x + 75, panel.y + 36, panel.width - 90, 20),
-                    category + "  /  " + status, 14, FormationPrint.Paper);
-                if (FormationDetailClosePressed(panel, "关闭装备详情")) { CloseFormationEquipmentDetails(); return; }
+                    category + " · " + status, 13, FormationHudChrome.MutedText);
+                if (FormationDetailClosePressed(panel, "关闭")) { CloseFormationEquipmentDetails(); return; }
 
                 float bodyTop = 74;
                 if (recipeItem != null)
                 {
-                    var back = new Rect(panel.x + 14, panel.y + 70, 118, 32);
-                    if (FormationPrint.Action(back, "‹ 返回配方", 16, FormationPrint.Blue, true, TextAnchor.MiddleCenter))
+                    var back = new Rect(panel.x + 14, panel.y + 70, 112, 30);
+                    if (FormationHudChrome.DarkAction(back, "‹ 返回配方", true, false, null, 13))
                     { CloseFormationRecipeItem(); return; }
-                    bodyTop = 114;
+                    bodyTop = 110;
                 }
 
                 var description = new GUIContent(PrintedItemDescription(key));
-                var style = TraitText(17, FormationPrint.Ink, false, TextAnchor.UpperLeft);
+                var style = TraitText(15, FormationHudChrome.IvoryText, false, TextAnchor.UpperLeft);
                 style.richText = true;
                 var body = new Rect(panel.x + 14, panel.y + bodyTop, panel.width - 24, panel.height - bodyTop - 11);
                 float width = body.width - 17;
@@ -1025,35 +1029,37 @@ namespace YesterdayConvoy
 
         void DrawEquipmentRecipeRows((string Material, string Result, bool Available)[] recipes, float top, float width, bool pointerInBody)
         {
-            FormationPrint.RuleLine(0, top, width);
-            TraitLabel(new Rect(0, top + 3, width - 110, 24), "配方 · 点击物品查看详情", 16, FormationPrint.Ink, true);
+            FormationHudChrome.DrawDivider(0, top, width);
+            TraitLabel(new Rect(0, top + 4, width - 110, 22), "合成配方", 14, FormationHudChrome.WarmGold, true);
             int available = recipes.Count(row => row.Available);
             if (available > 0)
-                TraitLabel(new Rect(width - 108, top + 3, 108, 24), $"{available} 项可合成", 14, FormationPrint.Blue, true, TextAnchor.MiddleRight);
+                TraitLabel(new Rect(width - 108, top + 4, 108, 22), $"{available} 项可合", 13, FormationHudChrome.TechCyan, true, TextAnchor.MiddleRight);
             float split = Mathf.Floor(width * .39f);
             for (int i = 0; i < recipes.Length; i++)
             {
                 var recipe = recipes[i];
                 float y = top + EquipmentRecipeHeadingHeight + i * EquipmentRecipeRowHeight;
                 const float rowHeight = EquipmentRecipeRowHeight - 2;
-                Fill(new Rect(0, y, width, rowHeight), recipe.Available ? Color.white : FormationPrint.Paper);
+                Fill(new Rect(0, y, width, rowHeight), recipe.Available
+                    ? new Color(0.14f, 0.24f, 0.38f, 0.88f)
+                    : new Color(0.08f, 0.11f, 0.19f, 0.72f));
                 DrawEquipmentRecipeLink(new Rect(0, y, split, rowHeight), recipe.Material, false, pointerInBody);
-                TraitLabel(new Rect(split, y, 26, rowHeight), "→", 17, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
+                TraitLabel(new Rect(split, y, 26, rowHeight), "→", 16, FormationHudChrome.MutedText, false, TextAnchor.MiddleCenter);
                 DrawEquipmentRecipeLink(new Rect(split + 26, y, width - split - 26 - 68, rowHeight),
                     recipe.Result, true, pointerInBody);
                 if (recipe.Available)
-                    TraitLabel(new Rect(width - 67, y, 60, rowHeight), "可合成", 14, FormationPrint.Blue, true, TextAnchor.MiddleRight);
+                    TraitLabel(new Rect(width - 67, y, 60, rowHeight), "可合成", 13, FormationHudChrome.TechCyan, true, TextAnchor.MiddleRight);
             }
         }
 
         void DrawEquipmentRecipeLink(Rect rect, string key, bool product, bool pointerInBody)
         {
             bool hover = GUI.enabled && pointerInBody && rect.Contains(Event.current.mousePosition);
-            if (hover) Fill(rect, FormationPreparationPalette.PaperInset);
+            if (hover) Fill(rect, new Color(0.41f, 0.79f, 1f, 0.14f));
             DrawSupplyItem(new Rect(rect.x + 5, rect.y + 3, 30, 30), key);
             TraitLabel(new Rect(rect.x + 40, rect.y, rect.width - 42, rect.height), FormationCampaignRun.ItemName(key),
-                16, hover ? FormationPrint.Blue : FormationPrint.Ink, product);
-            if (TraitHit(rect, "查看 " + FormationCampaignRun.ItemName(key)) && pointerInBody)
+                14, hover ? (Color)FormationHudChrome.WarmGoldLight : product ? FormationHudChrome.IvoryText : FormationHudChrome.MutedText, product);
+            if (TraitHit(rect, FormationCampaignRun.ItemName(key)) && pointerInBody)
                 OpenFormationRecipeItem(key);
         }
 
@@ -1062,7 +1068,7 @@ namespace YesterdayConvoy
             string content = CampaignItemDescription(key) ?? string.Empty;
             int line = content.IndexOf('\n');
             if (line < 0 || FormationCampaignRules.FindRecord(key)?.Stats.Count is not > 0) return content;
-            return "<b><color=#" + ColorUtility.ToHtmlStringRGB(FormationPrint.Blue) + ">" +
+            return "<b><color=#" + ColorUtility.ToHtmlStringRGB(FormationHudChrome.TechCyan) + ">" +
                 content.Substring(0, line) + "</color></b>\n" + content.Substring(line + 1);
         }
 
@@ -1072,27 +1078,30 @@ namespace YesterdayConvoy
             var inventory = Campaign.Inventory;
             var source = inventory.First(item=>item.Instance==first);
             var target = inventory.First(item=>item.Instance==second);
-            FormationPrint.Panel(r);
-            Fill(new Rect(r.x, r.y, 3, r.height), FormationPrint.Red);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var bezel = FormationHudChrome.NavyConsoleBezel("equip-combine-bezel", 414, 280, 4f, 14f, 4f, 14f);
+                FormationHudChrome.DrawTinted(r, bezel, Color.white);
+                Fill(new Rect(r.x + 1, r.y + 4, 3, r.height - 8), FormationHudChrome.WarmGold);
+            }
             DrawSupplyItem(new Rect(r.x + 16, r.y + 13, 50, 50), key);
-            FormationPrint.Text(new Rect(r.x + 80, r.y + 9, r.width - 95, 32), FormationCampaignRun.ItemName(key),
-                25, FormationPrint.Ink, true);
-            TraitLabel(new Rect(r.x + 80, r.y + 40, r.width - 95, 23), source.Name + " + " + target.Name, 16, FormationPrint.Muted);
-            FormationPrint.RuleLine(r.x + 16, r.y + 74, r.width - 32);
-            var text = TraitText(17, FormationPrint.Ink, false, TextAnchor.UpperLeft);
+            TraitLabel(new Rect(r.x + 80, r.y + 10, r.width - 95, 30), FormationCampaignRun.ItemName(key),
+                22, FormationHudChrome.WarmGoldLight, true);
+            TraitLabel(new Rect(r.x + 80, r.y + 40, r.width - 95, 22), source.Name + " + " + target.Name, 14, FormationHudChrome.MutedText);
+            FormationHudChrome.DrawDivider(r.x + 16, r.y + 74, r.width - 32);
+            var text = TraitText(15, FormationHudChrome.IvoryText, false, TextAnchor.UpperLeft);
             text.wordWrap = true;
             text.richText = true;
             GUI.Label(new Rect(r.x + 16, r.y + 84, r.width - 32, recommended.HasValue ? 112 : 142), PrintedItemDescription(key), text);
             if (recommended is { } craft)
                 TraitLabel(new Rect(r.x + 16, r.y + 199, r.width - 32, 25),
-                    "推荐穿戴  " + craft.OwnerName, 16, FormationPrint.Blue, true);
+                    "推荐穿戴 · " + craft.OwnerName, 14, FormationHudChrome.TechCyan, true);
             if (!confirm) return;
-            FormationPrint.RuleLine(r.x + 16, r.yMax - 51, r.width - 32);
-            if (FormationPrint.Action(new Rect(r.xMax - 251, r.yMax - 43, 100, 34), "取消"))
+            FormationHudChrome.DrawDivider(r.x + 16, r.yMax - 51, r.width - 32);
+            if (FormationHudChrome.DarkAction(new Rect(r.xMax - 251, r.yMax - 43, 100, 34), "取消"))
                 CancelFormationEquipmentInteraction();
             var accept = new Rect(r.xMax - 142, r.yMax - 43, 126, 34);
-            GUI.Label(accept, new GUIContent(string.Empty, recommended.HasValue ? "消耗散件并装备给推荐角色" : "消耗这两件装备"), GUIStyle.none);
-            if (FormationPrint.Action(accept, recommended.HasValue ? "合成并装备" : "确认合成", true, true, FormationPrint.Red))
+            if (FormationHudChrome.DarkAction(accept, recommended.HasValue ? "合成并装备" : "确认合成", true, true, FormationHudChrome.CrimsonTop))
                 ConfirmFormationEquipmentCombination();
         }
 
@@ -1133,19 +1142,20 @@ namespace YesterdayConvoy
             var balls = Campaign.BallRewards;
             int index = Mathf.Clamp(rewardHistorySelected, 0, balls.Count - 1);
             var ball = balls[index];
-            FormationPrint.Panel(bounds);
-            Fill(new Rect(bounds.x, bounds.y, 3, bounds.height), FormationPrint.Red);
-            FormationPrint.Text(new Rect(bounds.x + 12, bounds.y + 8, 180, 24), "奖励球记录", 17, FormationPrint.Ink, true);
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(bounds,
+                    FormationHudChrome.NavyConsoleBezel("reward-history-bezel", 244, 178, 4f, 12f, 4f, 12f), Color.white);
+            TraitLabel(new Rect(bounds.x + 12, bounds.y + 8, 180, 24), "战利品记录", 15, FormationHudChrome.IvoryText, true);
             var close = new Rect(bounds.xMax - 32, bounds.y + 8, 22, 22);
-            TraitLabel(close, "×", 17, FormationPrint.Blue, false, TextAnchor.MiddleCenter);
+            TraitLabel(close, "×", 17, FormationHudChrome.MutedText, false, TextAnchor.MiddleCenter);
             if (TraitHit(close)) rewardHistoryOpen = false;
             var icon = SupplyOrbArt(ball.Color);
             if (icon != null) GUI.DrawTexture(new Rect(bounds.x + 12, bounds.y + 37, 40, 40), icon, ScaleMode.ScaleToFit, true);
-            TraitLabel(new Rect(bounds.x + 59, bounds.y + 37, 172, 28), ball.Node + " · " + (ball.Color.Length==0?"装备补足":ball.Color+"球"), 13, FormationPrint.Blue, true);
-            TraitLabel(new Rect(bounds.x + 14, bounds.y + 76, 216, 63), BallRewardText(ball), 12, FormationPrint.Ink);
-            if (FormationPrint.Action(new Rect(bounds.x + 14, bounds.yMax - 32, 38, 23), "‹", index > 0)) rewardHistorySelected--;
-            if (FormationPrint.Action(new Rect(bounds.xMax - 52, bounds.yMax - 32, 38, 23), "›", index < balls.Count - 1)) rewardHistorySelected++;
-            TraitLabel(new Rect(bounds.x + 62, bounds.yMax - 32, 120, 23), (index + 1) + " / " + balls.Count, 11, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
+            TraitLabel(new Rect(bounds.x + 59, bounds.y + 37, 172, 28), ball.Node + " · " + (ball.Color.Length == 0 ? "装备" : ball.Color + "球"), 13, FormationHudChrome.WarmGold, true);
+            TraitLabel(new Rect(bounds.x + 14, bounds.y + 76, 216, 63), BallRewardText(ball), 12, FormationHudChrome.IvoryText);
+            if (FormationHudChrome.DarkAction(new Rect(bounds.x + 14, bounds.yMax - 32, 38, 23), "‹", index > 0)) rewardHistorySelected--;
+            if (FormationHudChrome.DarkAction(new Rect(bounds.xMax - 52, bounds.yMax - 32, 38, 23), "›", index < balls.Count - 1)) rewardHistorySelected++;
+            TraitLabel(new Rect(bounds.x + 62, bounds.yMax - 32, 120, 23), (index + 1) + " / " + balls.Count, 11, FormationHudChrome.MutedText, false, TextAnchor.MiddleCenter);
         }
     }
 }

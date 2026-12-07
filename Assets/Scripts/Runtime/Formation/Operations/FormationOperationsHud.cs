@@ -88,12 +88,28 @@ namespace YesterdayConvoy
         {
             TrackFormationUiHover(rect, GUI.enabled);
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
-            if (hover || active)
+            if (Event.current.type == EventType.Repaint)
             {
-                Fill(rect, FormationPreparationPalette.PaperInset);
-                ApprovedUi.Border(rect, FormationPrint.Rule);
+                var pill = FormationHudChrome.Pill("ops-top-btn", 160, 72, 7f);
+                Color fill = !GUI.enabled
+                    ? new Color(0.09f, 0.12f, 0.19f, 0.55f)
+                    : active
+                        ? new Color(0.20f, 0.34f, 0.54f, 0.92f)
+                        : hover
+                            ? new Color(0.18f, 0.26f, 0.42f, 0.92f)
+                            : new Color(0.11f, 0.16f, 0.27f, 0.80f);
+                Color border = !GUI.enabled
+                    ? new Color(0.28f, 0.34f, 0.45f, 0.35f)
+                    : active
+                        ? (Color)FormationHudChrome.WarmGold
+                        : hover
+                            ? (Color)FormationHudChrome.TechCyan
+                            : new Color(0.36f, 0.46f, 0.64f, 0.55f);
+                FormationHudChrome.DrawTinted(rect, pill, fill);
+                ApprovedUi.Border(rect, border);
             }
-            FormationPrint.Text(rect, text, 13, GUI.enabled ? FormationPrint.Blue : FormationPrint.Muted,
+            OperationsLabel(rect, text, 13,
+                !GUI.enabled ? FormationHudChrome.DimText : active ? FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText,
                 true, TextAnchor.MiddleCenter);
             bool pressed = GUI.Button(rect, GUIContent.none, GUIStyle.none);
             if (pressed) PlayFormationPrintActionSound(text);
@@ -134,10 +150,7 @@ namespace YesterdayConvoy
 
         void DrawFormationOperationsHeader()
         {
-            FormationPrint.Panel(new Rect(0, 0, 1280, 77));
-            Fill(new Rect(0, 74, 1280, 2), FormationPrint.Blue);
-            FormationPrint.RuleLine(14, 9, 56);
-            FormationPrint.RuleLine(14, 64, 56);
+            FormationHudChrome.DrawTopBarSurface(new Rect(0, 0, 1280, 77));
             if (PrintedOperationsButton(OperationsExitRect, "‹ 退出"))
             {
                 CloseCampaignPanels();
@@ -149,11 +162,20 @@ namespace YesterdayConvoy
             var scout = OperationsScoutRect;
             TrackFormationUiHover("monster-info", scout, GUI.enabled);
             bool scoutHover = GUI.enabled && scout.Contains(Event.current.mousePosition);
-            if (scoutHover) Fill(scout, FormationPreparationPalette.PaperInset);
-            FormationPrint.RuleLine(scout.x, scout.y, 1, 35);
-            FormationPrint.Text(new Rect(scout.x + 10, scout.y, 73, scout.height), "怪物信息", 14, FormationPrint.Blue, true);
-            OperationsLabel(new Rect(scout.xMax - 26, scout.y, 23, 36),
-                Model.RemainingDefenders.ToString(), 23, FormationPrint.Ink, true, TextAnchor.MiddleRight);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var pill = FormationHudChrome.Pill("ops-scout-btn", 226, 72, 7f);
+                FormationHudChrome.DrawTinted(scout, pill, scoutHover
+                    ? new Color(0.18f, 0.26f, 0.42f, 0.92f)
+                    : new Color(0.11f, 0.16f, 0.27f, 0.80f));
+                ApprovedUi.Border(scout, scoutHover ? (Color)FormationHudChrome.TechCyan : new Color(0.36f, 0.46f, 0.64f, 0.55f));
+                var countPill = new Rect(scout.xMax - 30, scout.y + 6, 24, 24);
+                FormationHudChrome.DrawTinted(countPill, FormationHudChrome.Pill("ops-count-pill", 48, 48, 5f),
+                    new Color(0.76f, 0.24f, 0.20f, 0.90f));
+            }
+            OperationsLabel(new Rect(scout.x + 10, scout.y, 70, scout.height), "守军信息", 13, FormationHudChrome.IvoryText, true);
+            OperationsLabel(new Rect(scout.xMax - 30, scout.y + 6, 24, 24),
+                Model.RemainingDefenders.ToString(), 14, FormationHudChrome.IvoryText, true, TextAnchor.MiddleCenter);
             if (GUI.Button(scout, GUIContent.none, GUIStyle.none))
             {
                 PlayFormationUiSound(FormationUiSound.Click);
@@ -165,34 +187,33 @@ namespace YesterdayConvoy
 
             var trial = Campaign.SynergyTrial;
             var life = new Rect(1006, 20, 86, 36);
-            FormationPrint.RuleLine(life.x, life.y, 1, 35);
+            FormationHudChrome.DrawDivider(life.x - 4, life.y + 2, 1, 32);
             if (Campaign.IsMapTrial)
             {
                 var panel = OperationsRouteRect;
-                OperationsLabel(new Rect(panel.x + 12, panel.y + 7, panel.width - 24, 26),
-                    FormationBattleMaps.DisplayName(Campaign.CurrentBoard) + " · 地图试玩", 18, FormationPrint.Blue, true);
-                OperationsLabel(new Rect(panel.x + 12, panel.y + 35, panel.width - 24, 18), "1-4 守军", 12, FormationPrint.Ink);
-                OperationsLabel(life, "无限金币", 12, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
+                OperationsLabel(new Rect(panel.x + 12, panel.y + 12, panel.width - 24, 34),
+                    FormationBattleMaps.DisplayName(Campaign.CurrentBoard) + " · 地图试玩", 18, FormationHudChrome.WarmGold, true);
+                OperationsLabel(life, "无限金币", 12, FormationHudChrome.WarmGold, true, TextAnchor.MiddleCenter);
             }
             else if (trial != null || Campaign.IsBossTrial)
             {
                 var panel = OperationsRouteRect;
-                OperationsLabel(new Rect(panel.x + 12, panel.y + 7, panel.width - 24, 26),
-                    trial == null ? Campaign.BossTrialName + " · 首领试玩" : trial.Title + " · 羁绊试玩", 18, FormationPrint.Blue, true);
-                OperationsLabel(new Rect(panel.x + 12, panel.y + 35, panel.width - 24, 18), trial?.Hint ?? BossTrialHint, 12, FormationPrint.Ink);
-                OperationsLabel(life, "无限金币", 12, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
+                OperationsLabel(new Rect(panel.x + 12, panel.y + 12, panel.width - 24, 34),
+                    trial == null ? Campaign.BossTrialName + " · 首领试玩" : trial.Title + " · 羁绊试玩", 18, FormationHudChrome.WarmGold, true);
+                OperationsLabel(life, "无限金币", 12, FormationHudChrome.WarmGold, true, TextAnchor.MiddleCenter);
             }
             else
             {
                 DrawFormationNodeRail();
-                OperationsLabel(new Rect(life.x + 8, life.y, 19, 35), "♥", 16, FormationPrint.Red);
-                OperationsLabel(new Rect(life.x + 28, life.y, 61, 15), "队伍生命", 10, FormationPrint.Muted);
-                OperationsLabel(new Rect(life.x + 28, life.y + 13, 58, 24), Campaign.SquadHP.ToString(), 23, FormationPrint.Ink, true);
+                OperationsLabel(new Rect(life.x + 6, life.y, 19, 35), "♥", 17, FormationHudChrome.CrimsonAccent, true);
+                OperationsLabel(new Rect(life.x + 25, life.y + 1, 58, 14), "生命", 10, FormationHudChrome.MutedText);
+                OperationsLabel(new Rect(life.x + 25, life.y + 14, 58, 22), Campaign.SquadHP.ToString(), 22,
+                    Campaign.SquadHP <= 25 ? FormationHudChrome.CrimsonAccent : FormationHudChrome.IvoryText, true);
             }
             bool preparing = Model.Phase == FormationPhase.Preparation;
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && preparing;
-            if (PrintedOperationsButton(new Rect(1096, 20, 58, 36), "搭档"))
+            if (PrintedOperationsButton(new Rect(1096, 20, 56, 36), "搭档"))
                 OpenFormationTacticalDecisions();
             GUI.enabled = enabled;
             if (FormationTrialHasGuideButton)
@@ -209,8 +230,6 @@ namespace YesterdayConvoy
             {
                 OpenFormationLineupGuide(outsideRun: false);
             }
-            FormationPrint.RuleLine(1154, 20, 1, 35);
-            FormationPrint.RuleLine(1214, 20, 1, 35);
         }
 
         void OpenFormationOperationsPanel()
@@ -233,24 +252,31 @@ namespace YesterdayConvoy
             var r = FormationStrategyHistoryAnchor;
             bool open = FormationStrategyHistoryOpen;
             bool hover = GUI.enabled && r.Contains(Event.current.mousePosition);
-            FormationPrint.Panel(r);
-            if (open || hover) ApprovedUi.Border(r, FormationPrint.Blue);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var pill = FormationHudChrome.Pill("strategy-bar-pill", 456, 54, 8f);
+                FormationHudChrome.DrawTinted(r, pill, open || hover
+                    ? new Color(0.14f, 0.21f, 0.35f, 0.94f)
+                    : new Color(0.08f, 0.12f, 0.21f, 0.88f));
+                ApprovedUi.Border(r, open ? (Color)FormationHudChrome.WarmGold
+                    : hover ? (Color)FormationHudChrome.TechCyan : new Color(0.42f, 0.52f, 0.70f, 0.55f));
+            }
             for (int slot = 0; slot < 4; slot++)
             {
                 var icon = new Rect(r.x + 8 + 28 * slot, r.y + 3, 24, 21);
                 var strategy = FormationStrategyAt(slot);
                 if (strategy == null)
                 {
-                    Fill(icon, FormationPreparationPalette.PaperInset);
-                    ApprovedUi.Border(icon, FormationPrint.Rule);
-                    OperationsLabel(icon, "−", 11, FormationPrint.Muted, false, TextAnchor.MiddleCenter);
+                    Fill(icon, new Color(0.05f, 0.08f, 0.14f, 0.85f));
+                    ApprovedUi.Border(icon, new Color(0.32f, 0.40f, 0.56f, 0.50f));
+                    OperationsLabel(icon, "·", 11, FormationHudChrome.DimText, false, TextAnchor.MiddleCenter);
                 }
                 else DrawFormationStrategyIcon(icon, strategy);
             }
-            FormationPrint.RuleLine(r.x + 118, r.y + 5, 1, 17);
+            FormationHudChrome.DrawDivider(r.x + 118, r.y + 5, 1, 17);
             var label = new Rect(r.x + 125, r.y, 76, r.height);
-            FormationPrint.Text(label, "本局策略", 13, FormationPrint.Blue, true, TextAnchor.MiddleCenter);
-            OperationsLabel(new Rect(r.xMax - 22, r.y, 16, r.height), open ? "−" : "+", 15, FormationPrint.Red,
+            OperationsLabel(label, "本局策略", 12, FormationHudChrome.IvoryText, true, TextAnchor.MiddleCenter);
+            OperationsLabel(new Rect(r.xMax - 22, r.y, 16, r.height), open ? "−" : "+", 15, FormationHudChrome.WarmGold,
                 true, TextAnchor.MiddleCenter);
             if (!GUI.Button(r, GUIContent.none, GUIStyle.none)) return;
             if (!open) OpenFormationOperationsPanel();
@@ -282,7 +308,7 @@ namespace YesterdayConvoy
             float left = FormationStrategyHistoryAnchor.center.x - width / 2;
             float top = FormationStrategyHistoryAnchor.yMax + 4;
             var body = CampaignText(13);
-            body.normal.textColor = FormationPrint.Muted;
+            body.normal.textColor = FormationHudChrome.MutedText;
             float height = 46;
             int count = 0;
             for (int slot = 0; slot < 4; slot++)
@@ -293,13 +319,15 @@ namespace YesterdayConvoy
                 count++;
             }
             var panel = new Rect(left, top, width, height + (count == 0 ? 43 : 8));
-            FormationPrint.Panel(panel);
-            FormationPrint.Text(new Rect(left + 14, top + 7, 370, 30), "本局已选策略", 17, FormationPrint.Ink, true);
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(panel,
+                    FormationHudChrome.NavyConsoleBezel("strategy-drawer", 510, 320, 6f, 14f, 6f, 14f), Color.white);
+            OperationsLabel(new Rect(left + 14, top + 7, 370, 30), "本局策略", 16, FormationHudChrome.IvoryText, true);
             if (PrintedOperationsButton(new Rect(panel.xMax - 36, top + 6, 27, 28), "×"))
                 FormationStrategyHistoryOpen = false;
 
             if (count == 0)
-                OperationsLabel(new Rect(left + 14, top + 42, width - 28, 31), "本局还未确认任何策略。", 13, FormationPrint.Muted);
+                OperationsLabel(new Rect(left + 14, top + 42, width - 28, 31), "尚未选择策略", 13, FormationHudChrome.MutedText);
             float y = top + 41;
             for (int slot = 0; slot < 4; slot++)
             {
@@ -307,13 +335,13 @@ namespace YesterdayConvoy
                 if (strategy == null) continue;
                 var effect = new GUIContent(strategy.Effect);
                 float rowHeight = Mathf.Max(54, body.CalcHeight(effect, contentWidth) + 34);
-                FormationPrint.RuleLine(left + 12, y, width - 24);
+                FormationHudChrome.DrawDivider(left + 12, y, width - 24);
                 DrawFormationStrategyIcon(new Rect(left + 13, y + 9, 39, 36), strategy);
-                FormationPrint.Text(new Rect(left + 62, y + 6, 270, 22), strategy.Name, 15, FormationPrint.Ink, true);
+                OperationsLabel(new Rect(left + 62, y + 6, 270, 22), strategy.Name, 15, FormationHudChrome.IvoryText, true);
                 OperationsLabel(new Rect(panel.xMax - 147, y + 6, 133, 22),
-                    slot == 0 ? "开局预案" : $"{strategy.Tier}档战备 · {strategy.Kind}", 11,
-                    slot == 0 ? FormationPrint.Red : FormationPrint.Blue,
-                    false, TextAnchor.MiddleRight);
+                    slot == 0 ? "开局预案" : $"{strategy.Tier}档 · {strategy.Kind}", 11,
+                    slot == 0 ? FormationHudChrome.WarmGold : FormationHudChrome.TechCyan,
+                    true, TextAnchor.MiddleRight);
                 GUI.Label(new Rect(left + 62, y + 29, contentWidth, rowHeight - 31), effect, body);
                 y += rowHeight;
             }
@@ -332,44 +360,54 @@ namespace YesterdayConvoy
             if (operationsNodeIcons == null)
                 operationsNodeIcons = Resources.Load<Texture2D>("formation-node-icons");
             var panel = OperationsRouteRect;
-            FormationPrint.RuleLine(panel.x, panel.y + 11, 1, 35);
-            FormationPrint.Text(new Rect(panel.x + 12, panel.y + 3, 61, 17), $"位面 {Campaign.CurrentNode.Plane}", 14, FormationPrint.Ink, true);
-            OperationsLabel(new Rect(panel.x + 12, panel.y + 21, 61, 15),
-                FormationBattleMaps.DisplayName(Campaign.CurrentBoard), 11, FormationPrint.Blue);
-            var context = new Rect(panel.x + 9, panel.y + 36, 63, 21);
+            FormationHudChrome.DrawDivider(panel.x, panel.y + 11, 1, 35);
+            OperationsLabel(new Rect(panel.x + 10, panel.y + 4, 63, 18), $"位面 {Campaign.CurrentNode.Plane}", 14, FormationHudChrome.WarmGold, true);
+            OperationsLabel(new Rect(panel.x + 10, panel.y + 22, 63, 15),
+                FormationBattleMaps.DisplayName(Campaign.CurrentBoard), 11, FormationHudChrome.IvoryText);
+            var context = new Rect(panel.x + 8, panel.y + 38, 63, 19);
             if (Campaign.RankedDifficulty)
             {
                 if (PrintedOperationsButton(context, $"难度 {Campaign.Difficulty:00}"))
                     formationStartPage = FormationStartPage.Brief;
             }
-            else
-                OperationsLabel(context,
-                    Campaign.IsPractice ? "难度试玩" : Model.Phase == FormationPhase.Preparation ? "整备阶段" : "本关结算",
-                    10, FormationPrint.Muted);
-            FormationPrint.RuleLine(panel.x + 73, panel.y + 11, 1, 35);
+            else if (Campaign.IsPractice)
+                OperationsLabel(context, "试玩", 10, FormationHudChrome.TechCyan, true);
+            FormationHudChrome.DrawDivider(panel.x + 74, panel.y + 11, 1, 35);
             var nodes = OperationsPlaneNodes;
             float first = FormationRouteNodeRect(nodes[0]).center.x, last = FormationRouteNodeRect(nodes[nodes.Length - 1]).center.x;
-            FormationPrint.RuleLine(first, 25, last - first);
+            Fill(new Rect(first, 25, last - first, 2), new Color(0.28f, 0.36f, 0.52f, 0.55f));
             if (Campaign.NodeIndex > nodes[0])
-                Fill(new Rect(first, 25, FormationRouteNodeRect(Campaign.NodeIndex).center.x - first, 1), FormationPrint.Blue);
+                Fill(new Rect(first, 25, FormationRouteNodeRect(Campaign.NodeIndex).center.x - first, 2), FormationHudChrome.TechCyan);
+            var nodePill = FormationHudChrome.Pill("route-node-pill", 60, 46, 6f);
             foreach (int index in nodes)
             {
                 var node = FormationCampaignRules.Nodes[index];
                 var r = FormationRouteNodeRect(index);
                 var badge = new Rect(r.center.x - 15, 14, 30, 23);
                 bool current = Campaign.NodeIndex == index, selected = formationInspectedNode == index;
-                var background = current ? FormationPrint.Red : index < Campaign.NodeIndex
-                    ? FormationPreparationPalette.PaperCompleted : FormationPreparationPalette.PaperInset;
-                Fill(badge, background);
-                ApprovedUi.Border(badge, selected || GUI.enabled && r.Contains(Event.current.mousePosition)
-                    ? FormationPrint.Blue : current ? FormationPrint.Red : FormationPrint.Rule);
-                DrawNodeMark(badge.center, node.Kind, current ? FormationPreparationPalette.PaperLight : FormationPrint.Blue);
+                bool passed = index < Campaign.NodeIndex;
+                bool hover = GUI.enabled && r.Contains(Event.current.mousePosition);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    Color background = current ? (Color)FormationHudChrome.CrimsonTop
+                        : passed ? new Color(0.14f, 0.25f, 0.38f, 0.92f)
+                        : new Color(0.10f, 0.14f, 0.23f, 0.90f);
+                    FormationHudChrome.DrawTinted(badge, nodePill, background);
+                    Color border = selected || hover ? (Color)FormationHudChrome.TechCyan
+                        : current ? (Color)FormationHudChrome.WarmGold
+                        : passed ? new Color(0.41f, 0.79f, 1f, 0.55f)
+                        : new Color(0.34f, 0.42f, 0.58f, 0.55f);
+                    ApprovedUi.Border(badge, border);
+                }
+                DrawNodeMark(badge.center, node.Kind, current ? (Color)FormationHudChrome.WarmGoldLight
+                    : passed ? (Color)FormationHudChrome.TechCyan : FormationHudChrome.MutedText);
                 string label = node.Kind == "战斗战备" ? "战备" : node.Kind;
-                FormationPrint.Text(new Rect(r.x, 38, r.width, 16), label, 13,
-                    current ? FormationPrint.Red : FormationPrint.Ink, true, TextAnchor.MiddleCenter);
-                OperationsLabel(new Rect(r.x, 52, r.width, 12), node.Id, 10,
-                    current ? FormationPrint.Red : FormationPrint.Muted, current, TextAnchor.MiddleCenter);
-                if (current) Fill(new Rect(r.center.x - 12, 70, 24, 2), FormationPrint.Red);
+                OperationsLabel(new Rect(r.x, 38, r.width, 16), label, 12,
+                    current ? FormationHudChrome.WarmGoldLight : passed ? FormationHudChrome.MutedText : FormationHudChrome.IvoryText,
+                    current, TextAnchor.MiddleCenter);
+                OperationsLabel(new Rect(r.x, 53, r.width, 12), node.Id, 10,
+                    current ? FormationHudChrome.WarmGold : FormationHudChrome.DimText, current, TextAnchor.MiddleCenter);
+                if (current) Fill(new Rect(r.center.x - 13, 70, 26, 2), FormationHudChrome.WarmGold);
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none)) ToggleFormationRouteNode(index);
             }
         }
@@ -411,35 +449,41 @@ namespace YesterdayConvoy
             var r = FormationRouteDetailsRect;
             if (r.width <= 0) { CloseFormationRouteDetails(); return; }
             var node = FormationCampaignRules.Nodes[formationInspectedNode];
-            FormationPrint.Panel(r);
-            OperationsLabel(new Rect(r.x + 12, r.y + 5, 210, 17), formationInspectedNode == Campaign.NodeIndex
-                ? "当前节点" : formationInspectedNode < Campaign.NodeIndex ? "已完成" : "未到达", 10, FormationPrint.Muted);
-            FormationPrint.Text(new Rect(r.x + 12, r.y + 21, 235, 24), $"{node.Id} · {node.Kind}", 17, FormationPrint.Ink, true);
-            if (PrintedOperationsButton(new Rect(r.xMax - 31, r.y + 5, 23, 23), "×")) CloseFormationRouteDetails();
-            FormationPrint.RuleLine(r.x + 12, r.y + 48, r.width - 24);
-            string time = float.IsPositiveInfinity(node.TimeLimit) ? "无时限" : $"{node.TimeLimit:0} 秒";
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(r,
+                    FormationHudChrome.NavyConsoleBezel("route-detail-panel", 294, 113, 4f, 12f, 4f, 12f), Color.white);
+            OperationsLabel(new Rect(r.x + 12, r.y + 6, 210, 16), formationInspectedNode == Campaign.NodeIndex
+                ? "当前节点" : formationInspectedNode < Campaign.NodeIndex ? "已通关" : "未到达", 10,
+                formationInspectedNode == Campaign.NodeIndex ? FormationHudChrome.WarmGold : FormationHudChrome.MutedText, true);
+            OperationsLabel(new Rect(r.x + 12, r.y + 22, 235, 24), $"{node.Id} · {node.Kind}", 17, FormationHudChrome.IvoryText, true);
+            if (PrintedOperationsButton(new Rect(r.xMax - 31, r.y + 6, 23, 23), "×")) CloseFormationRouteDetails();
+            FormationHudChrome.DrawDivider(r.x + 12, r.y + 49, r.width - 24);
+            string time = float.IsPositiveInfinity(node.TimeLimit) ? "不限时" : $"限时 {node.TimeLimit:0} 秒";
             string facts = node.Kind == "补给" ? "补给五选一" : $"{Campaign.DefenseCount(node)} 名守军 · {time}";
-            OperationsLabel(new Rect(r.x + 12, r.y + 53, r.width - 24, 20), facts, 13, FormationPrint.Blue, true);
+            OperationsLabel(new Rect(r.x + 12, r.y + 55, r.width - 24, 20), facts, 13, FormationHudChrome.TechCyan, true);
             string description = node.Kind switch
             {
-                "遭遇" => "开战前可选 4 档难度。",
-                "战斗战备" => "开战前从三项战略战备中选一项。",
-                "补给" => "领取本节点补给后继续行动。",
-                _ => "清空守军后，存活的我方本体进入蓝门。"
+                "遭遇" => "战前可选 4 档难度",
+                "战斗战备" => "战前选 1 项战备",
+                "补给" => "领取补给后继续",
+                _ => string.Empty
             };
-            OperationsLabel(new Rect(r.x + 12, r.y + 79, r.width - 24, 22), description, 11, FormationPrint.Muted);
+            if (!string.IsNullOrEmpty(description))
+                OperationsLabel(new Rect(r.x + 12, r.y + 79, r.width - 24, 22), description, 12, FormationHudChrome.MutedText);
         }
 
         void DrawFormationExitConfirmation()
         {
             if (!formationExitOpen) return;
-            Fill(BattleRect, new Color(.035f,.05f,.085f,.74f));
+            Fill(BattleRect, new Color(.02f, .03f, .06f, .76f));
             var r = new Rect(421, 254, 438, 177);
-            FormationPrint.Panel(r);
-            FormationPrint.Text(new Rect(r.x + 20, r.y + 13, 370, 35), "退出游戏？", 23, FormationPrint.Ink, true);
-            OperationsLabel(new Rect(r.x + 20, r.y + 60, 400, 31), "当前行动只保存在本次运行中。", 14, FormationPrint.Muted);
-            if (PrintedOperationsButton(new Rect(r.x + 196, r.yMax - 54, 106, 37), "继续整备")) formationExitOpen = false;
-            if (PrintedOperationsButton(new Rect(r.x + 307, r.yMax - 54, 112, 37), "确认退出", true)) Application.Quit();
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(r,
+                    FormationHudChrome.NavyConsoleBezel("exit-confirm-panel", 438, 177, 6f, 16f, 6f, 16f), Color.white);
+            OperationsLabel(new Rect(r.x + 22, r.y + 18, 370, 34), "退出游戏？", 22, FormationHudChrome.IvoryText, true);
+            OperationsLabel(new Rect(r.x + 22, r.y + 62, 394, 28), "当前进度不会保存", 14, FormationHudChrome.MutedText);
+            if (FormationHudChrome.DarkAction(new Rect(r.x + 196, r.yMax - 54, 106, 37), "继续游玩")) formationExitOpen = false;
+            if (FormationHudChrome.DarkAction(new Rect(r.x + 307, r.yMax - 54, 112, 37), "确认退出", true, true, FormationHudChrome.CrimsonTop)) Application.Quit();
         }
     }
 }

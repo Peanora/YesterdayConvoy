@@ -661,6 +661,32 @@ namespace YesterdayConvoy.Tests
             controller.Session.SetLocked(false);
         }
 
+        [UnityTest]
+        public IEnumerator CurrencyWarsOddsAndCombatHudCapture()
+        {
+            yield return OpenFinitePreparation();
+            controller.SetMarketVisible(true);
+            yield return Market(true);
+            var openOdds = typeof(FormationBattleController).GetMethod("OpenFormationOdds",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(openOdds, Is.Not.Null);
+            openOdds.Invoke(controller, null);
+            yield return null;
+            yield return Capture("cw-batch2-odds-popup");
+
+            var oddsField = typeof(FormationBattleController).GetField("shopOddsVisible",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            oddsField.SetValue(controller, false);
+            controller.SetMarketVisible(false);
+            yield return Market(false);
+
+            controller.StartBattle();
+            controller.Model.Paused = true;
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.That(controller.CombatViewActive, Is.True);
+            yield return Capture("cw-batch2-combat-paused");
+        }
+
         IEnumerator Capture(string name)
         {
             yield return new WaitForEndOfFrame();

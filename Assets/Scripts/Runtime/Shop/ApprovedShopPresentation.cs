@@ -720,25 +720,90 @@ namespace YesterdayConvoy
             var e=Event.current;var r=ShopOddsPanelRect;
             if(e.type==EventType.KeyDown&&e.keyCode==KeyCode.Escape){shopOddsOpen=false;e.Use();return;}
             if(e.type==EventType.MouseDown&&e.button==0&&!r.Contains(point)){shopOddsOpen=false;e.Use();return;}
-            var paper=ApprovedUi.Paper;paper.a=1;Fill(r,paper);ApprovedUi.Border(r,ApprovedUi.Rule);
-            GUI.Label(new Rect(r.x+22,r.y+15,r.width-85,29),"招募概率",LoopText(23,TextAnchor.MiddleLeft,null,700));
-            if(LoopButton(new Rect(r.xMax-54,r.y+15,32,28),"×")){shopOddsOpen=false;return;}
-            GUI.Label(new Rect(r.x+22,r.y+49,r.width-44,23),"等级决定费用档；同费用内按剩余牌数加权抽取",LoopText(12,TextAnchor.MiddleLeft,ApprovedUi.Muted));
-            const float rowHeight=28;float top=r.y+84;float col=(r.width-143)/5;
-            GUI.Label(new Rect(r.x+24,top,85,24),"队伍等级",LoopText(11,TextAnchor.MiddleCenter,ApprovedUi.Muted));
-            for(int cost=1;cost<=5;cost++)GUI.Label(new Rect(r.x+119+(cost-1)*col,top,col,24),cost+"费",LoopText(12,TextAnchor.MiddleCenter,ApprovedUi.Tier(cost),600));
-            for(int level=1;level<=10;level++)
+            if (Event.current.type == EventType.Repaint)
             {
-                float y=top+26+(level-1)*rowHeight;bool current=level==shop.Level;
-                if(current){Fill(new Rect(r.x+20,y,r.width-40,rowHeight),new Color(.75f,.82f,.85f));Fill(new Rect(r.x+20,y,3,rowHeight),ApprovedUi.Gold);}
-                var ink=current?ApprovedUi.Ink:ApprovedUi.Muted;var weights=ShopProbabilityUi.Baseline(level);
-                GUI.Label(new Rect(r.x+24,y,85,rowHeight),level+(current?"  当前":""),LoopText(12,TextAnchor.MiddleCenter,ink,current?700:400));
-                for(int cost=0;cost<5;cost++)GUI.Label(new Rect(r.x+119+cost*col,y,col,rowHeight),weights[cost]+"%",LoopText(13,TextAnchor.MiddleCenter,ink,current?600:400));
+                Fill(new Rect(0, 0, 1280, 720), new Color(0.02f, 0.03f, 0.07f, 0.56f));
+                var bezel = FormationHudChrome.NavyConsoleBezel("odds-panel-bezel", 670, 498, 6f, 16f, 6f, 16f);
+                FormationHudChrome.DrawTinted(r, bezel, Color.white);
+                FormationHudChrome.DrawDiamond(new Vector2(r.x + 26, r.y + 30), 5f, FormationHudChrome.WarmGold);
+                FormationHudChrome.DrawDivider(r.x + 22, r.y + 56, r.width - 44);
             }
-            float footer=top+26+10*rowHeight+13;var actual=ShopProbabilityUi.FirstDraw(shop,shop.Level);
-            GUI.Label(new Rect(r.x+24,footer,r.width-48,21),"按当前库存返还商品后，首抽费用档概率： "+string.Join("  /  ",actual.Select(v=>v.ToString("0.#")+"%")),LoopText(11,TextAnchor.MiddleLeft,null,600));
-            var text=LoopText(11,TextAnchor.UpperLeft,ApprovedUi.Muted);text.wordWrap=true;
-            GUI.Label(new Rect(r.x+24,footer+27,r.width-48,51),"上表是基础权重。已解锁费用档完全缺货时剔除该档，其余有库存档按原权重归一；每抽一张库存都会变化。五格商品占库，刷新先返库；库存不足五张时按实际数量展示。",text);
+            GUI.Label(new Rect(r.x+38,r.y+15,r.width-100,30),"招募概率",LoopText(22,TextAnchor.MiddleLeft,FormationHudChrome.IvoryText,700));
+            if (FormationHudChrome.DarkAction(new Rect(r.xMax - 54, r.y + 16, 32, 28), "×", true, false, null, 18))
+            { shopOddsOpen = false; return; }
+
+            const float rowHeight = 32;
+            float top = r.y + 68;
+            float col = (r.width - 148) / 5f;
+            var headerPill = FormationHudChrome.Pill("odds-header-pill", 140, 44, 6f);
+            GUI.Label(new Rect(r.x + 22, top, 92, 28), "等级", LoopText(12, TextAnchor.MiddleCenter, FormationHudChrome.MutedText, 600));
+            for (int cost = 1; cost <= 5; cost++)
+            {
+                Color feeColor = FormationHudChrome.FeeColor(cost);
+                var hdr = new Rect(r.x + 122 + (cost - 1) * col + 4, top + 2, col - 8, 24);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    FormationHudChrome.DrawTinted(hdr, headerPill, FormationHudChrome.FeePillBg(cost, true));
+                    ApprovedUi.Border(hdr, new Color(feeColor.r, feeColor.g, feeColor.b, 0.55f));
+                }
+                GUI.Label(hdr, cost + "费", LoopText(13, TextAnchor.MiddleCenter, feeColor, 700));
+            }
+
+            for (int level = 1; level <= 10; level++)
+            {
+                float y = top + 34 + (level - 1) * rowHeight;
+                bool current = level == shop.Level;
+                if (Event.current.type == EventType.Repaint)
+                {
+                    if (current)
+                    {
+                        Fill(new Rect(r.x + 20, y + 1, r.width - 40, rowHeight - 2), new Color(0.16f, 0.24f, 0.38f, 0.90f));
+                        Fill(new Rect(r.x + 20, y + 1, 3, rowHeight - 2), FormationHudChrome.WarmGold);
+                        ApprovedUi.Border(new Rect(r.x + 20, y + 1, r.width - 40, rowHeight - 2),
+                            new Color(0.96f, 0.79f, 0.41f, 0.45f));
+                    }
+                    else if (level % 2 == 0)
+                    {
+                        Fill(new Rect(r.x + 20, y + 1, r.width - 40, rowHeight - 2), new Color(1f, 1f, 1f, 0.03f));
+                    }
+                }
+                var weights = ShopProbabilityUi.Baseline(level);
+                GUI.Label(new Rect(r.x + 24, y, 90, rowHeight),
+                    current ? $"{level}级  当前" : $"{level}级",
+                    LoopText(13, TextAnchor.MiddleCenter, current ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.MutedText, current ? 700 : 500));
+                for (int cost = 0; cost < 5; cost++)
+                {
+                    int pct = weights[cost];
+                    Color feeColor = FormationHudChrome.FeeColor(cost + 1);
+                    Color cellColor = pct <= 0
+                        ? new Color(0.36f, 0.42f, 0.52f, 0.52f)
+                        : current ? feeColor : new Color(feeColor.r, feeColor.g, feeColor.b, 0.78f);
+                    GUI.Label(new Rect(r.x + 122 + cost * col, y, col, rowHeight),
+                        pct > 0 ? pct + "%" : "—",
+                        LoopText(current ? 15 : 13, TextAnchor.MiddleCenter, cellColor, current ? 700 : 500));
+                }
+            }
+
+            float footer = top + 34 + 10 * rowHeight + 16;
+            FormationHudChrome.DrawDivider(r.x + 22, footer - 8, r.width - 44);
+            var actual = ShopProbabilityUi.FirstDraw(shop, shop.Level);
+            GUI.Label(new Rect(r.x + 24, footer + 4, 92, 28), "当前实抽", LoopText(13, TextAnchor.MiddleCenter, FormationHudChrome.TechCyan, 700));
+            for (int cost = 1; cost <= 5; cost++)
+            {
+                float val = actual[cost - 1];
+                bool active = val > 0;
+                Color feeColor = FormationHudChrome.FeeColor(cost);
+                var pill = new Rect(r.x + 122 + (cost - 1) * col + 4, footer + 4, col - 8, 28);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    FormationHudChrome.DrawTinted(pill, headerPill, FormationHudChrome.FeePillBg(cost, active));
+                    ApprovedUi.Border(pill, active
+                        ? new Color(feeColor.r, feeColor.g, feeColor.b, 0.65f)
+                        : new Color(0.32f, 0.38f, 0.48f, 0.35f));
+                }
+                GUI.Label(pill, $"{cost}费 {val:0.#}%",
+                    LoopText(12, TextAnchor.MiddleCenter, active ? feeColor : FormationHudChrome.DimText, 700));
+            }
         }
         public GUIStyle LoopText(int size=15,TextAnchor alignment=TextAnchor.MiddleLeft,Color? color=null,int weight=400)
             =>ApprovedUi.Text(host.Font(),size,alignment,color??ApprovedUi.Ink,weight);

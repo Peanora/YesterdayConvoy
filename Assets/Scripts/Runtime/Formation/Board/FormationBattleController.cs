@@ -37,7 +37,7 @@ namespace YesterdayConvoy
         bool soundEnabled=true;
         bool pointerHeld;
         Vector2 pointerStart;
-        string notice="拖动角色换位、上阵或返回备战席。";
+        string notice="";
 
         IEnumerator Start()
         {
@@ -279,7 +279,7 @@ namespace YesterdayConvoy
             if(!Model.StartBattle()){notice="请先将至少一名已购买角色加入上阵席位。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
             CaptureFormationDiscoveryBeforeLeavingPreparation();
             campaignSeaPainting=false;rewardHistoryOpen=false;CloseFormationTraitDetails();CloseFormationInspection();CloseFormationRouteDetails();
-            CancelFormationEquipmentInteraction();CloseFormationEquipmentDetails();SetMarketVisible(false);CancelFormationDrag();RefreshFormationOperatingVisibility();notice="自动攻击与技能已开启；清空守军后前往蓝门。";SyncActors();
+            CancelFormationEquipmentInteraction();CloseFormationEquipmentDetails();SetMarketVisible(false);CancelFormationDrag();RefreshFormationOperatingVisibility();notice="";SyncActors();
             if (playOpening) BeginFormationBattleOpening();
             else SetFormationView(true);
             UpdateFormationBackgroundMusic();

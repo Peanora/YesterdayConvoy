@@ -27,7 +27,7 @@ namespace YesterdayConvoy
         static void Fill(Rect rect,Color color)=>ApprovedUi.Fill(rect,color);
         void Label(Rect rect,string text,int size=16,Color? color=null,TextAnchor align=TextAnchor.MiddleLeft)=>GUI.Label(rect,text,Text(size,color??White,align));
         bool Button(Rect rect,string text,bool active=true,bool accent=false) =>
-            FormationPrint.Action(rect, text, active, accent);
+            FormationHudChrome.DarkAction(rect, text, active, accent);
         public static Rect RosterRect(int slot)=>FormationLineupRect(slot);
         void OnGUI()
         {
@@ -264,8 +264,8 @@ namespace YesterdayConvoy
         void DrawFormationMenuControls()
         {
             bool operations = Ready && Campaign != null && !CombatViewActive;
-            var toggle=operations?OperationsMenuRect:new Rect(1222,CombatViewActive?12:8,42,CombatViewActive?36:42);
-            if(operations?PrintedOperationsButton(toggle,"菜单",formationMenuOpen):Button(toggle,"菜单"))
+            var toggle=operations?OperationsMenuRect:new Rect(1222,CombatViewActive?12:8,42,CombatViewActive?38:42);
+            if(operations?PrintedOperationsButton(toggle,"菜单",formationMenuOpen):Button(toggle,"菜单",true,formationMenuOpen))
             {
                 if(formationMenuOpen)CloseFormationMenu();
                 else
@@ -289,13 +289,15 @@ namespace YesterdayConvoy
             bool preparation = operations && Model.Phase == FormationPhase.Preparation && !CampaignInteractionBlocked;
             bool history = operations && Campaign.BallRewards.Count > 0;
             r.height=420+(preparation?37:0)+(history?37:0);
-            FormationPrint.Panel(r);
-            FormationPrint.Text(new Rect(r.x+12,r.y+9,r.width-60,27),"系统菜单",19,FormationPrint.Ink,true);
-            FormationPrint.RuleLine(r.x+12,r.y+38,r.width-24);
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(r,
+                    FormationHudChrome.NavyConsoleBezel("system-menu-panel", 252, 494, 4f, 12f, 4f, 12f), Color.white);
+            OperationsLabel(new Rect(r.x+14,r.y+9,r.width-60,27),"菜单",18,FormationHudChrome.IvoryText,true);
+            FormationHudChrome.DrawDivider(r.x+12,r.y+38,r.width-24);
             if(Button(new Rect(r.xMax-36,r.y+9,24,24),"×"))CloseFormationMenu();
             if(Button(new Rect(r.x+12,r.y+44,r.width-24,30),soundEnabled?"关闭音效":"开启音效"))SetFormationSoundEnabled(!soundEnabled);
-            if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试当前关卡":"重新开始本次挑战")){ResetDemo();return;}
-            if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"难度试玩 · 无限金币"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
+            if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试本关":"重新开始")) { ResetDemo(); return; }
+            if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"关卡试玩"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
             if(Button(new Rect(r.x+12,r.y+155,r.width-24,30),"羁绊试玩"))OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);
             if(Button(new Rect(r.x+12,r.y+192,r.width-24,30),"首领试玩 · 圣聆初雪")){SelectPramanixBossTrial();return;}
             if(Button(new Rect(r.x+12,r.y+229,r.width-24,30),"首领试玩 · 维什戴尔·超新星")){SelectSupernovaBossTrial();return;}
@@ -318,14 +320,14 @@ namespace YesterdayConvoy
 
         void DrawMapTrialPicker()
         {
-            var r = CampaignWindow("地图试玩", "使用 1-4 的守军与无限金币。换图或重试时保留当前试玩阵容、装备和站位。", false);
+            var r = CampaignWindow("地图试玩", null, false);
             if (Button(new Rect(r.xMax - 57, r.y + 15, 38, 30), "×")) { CloseFormationMenu(); return; }
             var boards = (FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board));
             var thumbnails = FormationPrint.Asset("board-index");
             for (int i = 0; i < boards.Length; i++)
             {
                 var board = boards[i];
-                var button = new Rect(r.x + 24 + i % 2 * 444, r.y + 94 + i / 2 * 56, 416, 42);
+                var button = new Rect(r.x + 24 + i % 2 * 444, r.y + 82 + i / 2 * 56, 416, 42);
                 bool current = Campaign?.IsMapTrial == true && Campaign.CurrentBoard == board;
                 bool clicked = Button(button, string.Empty, true, current);
                 if (Event.current.type == EventType.Repaint && thumbnails != null && (int)board < 10)
@@ -334,10 +336,10 @@ namespace YesterdayConvoy
                     var uv = new Rect(index % 2 * .5f, (4 - index / 2) * .2f, .5f, .2f);
                     GUI.DrawTextureWithTexCoords(new Rect(button.x+4,button.y+4,102,34), thumbnails, uv);
                 }
-                var ink = current ? FormationPrint.PanelPaper : FormationPrint.Ink;
-                FormationPrint.Text(new Rect(button.x+120,button.y,button.width-154,button.height),
-                    FormationBattleMaps.DisplayName(board),16,ink,true);
-                FormationPrint.Text(new Rect(button.xMax-29,button.y,20,button.height),"›",18,ink,true,TextAnchor.MiddleCenter);
+                Color ink = current ? (Color)FormationHudChrome.WarmGoldLight : (Color)FormationHudChrome.IvoryText;
+                OperationsLabel(new Rect(button.x+120,button.y,button.width-154,button.height),
+                    FormationBattleMaps.DisplayName(board),15,ink,true);
+                OperationsLabel(new Rect(button.xMax-29,button.y,20,button.height),"›",18,ink,true,TextAnchor.MiddleCenter);
                 if (clicked) { SelectMapPractice(board); return; }
             }
         }
@@ -345,23 +347,21 @@ namespace YesterdayConvoy
         void DrawPracticePicker()
         {
             bool practice = Campaign?.IsDifficultyTrial == true;
-            var r=CampaignWindow("难度试玩 · 无限金币",practice
-                ?"换关和重试保留阵容、装备及站位。"
-                :"选择战斗关卡后会新开一局难度试玩。",false);
+            var r=CampaignWindow("关卡试玩", null, false);
             if(Button(new Rect(r.xMax-57,r.y+15,38,30),"×")){CloseFormationMenu();return;}
             for(int plane=1;plane<=3;plane++)
             {
-                float x=r.x+22+(plane-1)*300,y=r.y+88;
-                CampaignLabel(new Rect(x,y,280,24),$"位面 {plane}",16,true);
+                float x=r.x+22+(plane-1)*300,y=r.y+78;
+                OperationsLabel(new Rect(x,y,280,24),$"位面 {plane}",16,FormationHudChrome.WarmGold,true);
                 y+=27;
                 for(int i=0;i<FormationCampaignRules.Nodes.Length;i++)
                 {
                     var node=FormationCampaignRules.Nodes[i];
                     if(node.Plane!=plane||node.DefenderCount==0)continue;
                     bool current=practice&&i==Campaign.NodeIndex;
-                    string time=float.IsPositiveInfinity(node.TimeLimit)?"不限时":$"{node.TimeLimit:0} 秒";
+                    string time=float.IsPositiveInfinity(node.TimeLimit)?"不限时":$"{node.TimeLimit:0}秒";
                     var board = FormationBattleMaps.DisplayName(FormationBattleMaps.ForNode(node.Id, node.Plane));
-                    if(Button(new Rect(x,y,284,39),$"{node.Id}  {node.Kind}   ·   {board}   ·   {node.DefenderCount} 守军   ·   {time}",true,current))
+                    if(Button(new Rect(x,y,284,39),$"{node.Id} {node.Kind} · {board} · {node.DefenderCount}敌 · {time}",true,current))
                     {SelectPracticeBattle(i);return;}
                     y+=47;
                 }
@@ -370,33 +370,33 @@ namespace YesterdayConvoy
 
         void DrawGuardTrialPicker()
         {
-            var r = CampaignWindow("六星守军试玩", "选一名守军，在同源石谷观察普攻与技能。", false);
+            var r = CampaignWindow("六星守军试玩", null, false);
             if (Button(new Rect(r.xMax - 57, r.y + 15, 38, 30), "×")) { CloseFormationMenu(); return; }
             for (int i = 0; i < 15; i++)
             {
                 string id = "D" + (21 + i);
                 var guard = FormationCampaignRules.DefenderByArtId(id);
                 if (guard == null) continue;
-                var button = new Rect(r.x + 24 + i / 8 * 444, r.y + 88 + i % 8 * 45, 416, 37);
+                var button = new Rect(r.x + 24 + i / 8 * 444, r.y + 78 + i % 8 * 45, 416, 37);
                 if (Button(button, guard.Name, true, Campaign?.GuardTrialArt == id)) { SelectGuardTrial(id); return; }
             }
         }
 
         void DrawSynergyTrialPicker()
         {
-            var r=CampaignWindow("羁绊试玩", "选择羁绊进入预设军阵。可直接开战，也可先调整角色、搭档与站位。选择关卡会新开一局。", false);
+            var r=CampaignWindow("羁绊试玩", null, false);
             if(Button(new Rect(r.xMax-57,r.y+15,38,30),"×")){CloseFormationMenu();return;}
             int i=0;
             foreach(var trial in FormationSynergyTrial.All.Concat(FormationSynergyTrial.RiftbeastTrials))
             {
-                var card=new Rect(r.x+22+i%3*300,r.y+90+i/3*62,287,55);
+                var card=new Rect(r.x+22+i%3*300,r.y+78+i/3*62,287,55);
                 bool current=Campaign?.SynergyTrial?.Id==trial.Id;
                 bool clicked=Button(card,string.Empty,true,current);
-                string subtitle=trial.Id==FormationSynergyTrial.RiftbeastLinkId ? "四星 · 12 层 · 6 连击 ＋ 2 同频" :
-                    trial.IsRiftbeastTrial ? "四星 · 单人上阵 · 0 层" : "人数档位  "+string.Join(" / ",trial.Trait.Levels);
-                var ink = current ? FormationPrint.PanelPaper : FormationPrint.Ink;
-                FormationPrint.Text(new Rect(card.x+12,card.y+5,card.width-24,19),trial.Title,15,ink,true);
-                FormationPrint.Text(new Rect(card.x+12,card.y+29,card.width-24,19),subtitle,11,ink);
+                string subtitle=trial.Id==FormationSynergyTrial.RiftbeastLinkId ? "四星 · 12层 · 6连击 2同频" :
+                    trial.IsRiftbeastTrial ? "四星 · 单人" : "档位 " + string.Join("/",trial.Trait.Levels);
+                Color ink = current ? (Color)FormationHudChrome.WarmGoldLight : (Color)FormationHudChrome.IvoryText;
+                OperationsLabel(new Rect(card.x+12,card.y+6,card.width-24,20),trial.Title,15,ink,true);
+                OperationsLabel(new Rect(card.x+12,card.y+30,card.width-24,18),subtitle,11,current ? FormationHudChrome.WarmGold : FormationHudChrome.MutedText);
                 if(clicked){SelectSynergyTrial(trial.Id);return;}
                 i++;
             }
@@ -444,7 +444,11 @@ namespace YesterdayConvoy
                 bool showPhase = guard is { HasBossHealthPhases: true } && !isBoss && CombatViewActive;
                 string name = showPhase ? $"{actor.Name} {guard.BossHealthPhase}/{guard.BossHealthPhaseCount}" : actor.Name;
                 float nameWidth = showPhase ? 164 : 130;
-                Label(new Rect(p.x - nameWidth * .5f, p.y - 18, nameWidth, 18),name,isBoss?13:11,White,TextAnchor.MiddleCenter);
+                var nameRect = new Rect(p.x - nameWidth * .5f, p.y - 18, nameWidth, 18);
+                int nameSize = isBoss ? 13 : 11;
+                Label(new Rect(nameRect.x + 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.92f), TextAnchor.MiddleCenter);
+                Label(new Rect(nameRect.x - 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.72f), TextAnchor.MiddleCenter);
+                Label(nameRect, name, nameSize, isBoss ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText, TextAnchor.MiddleCenter);
                 if (Model.Phase == FormationPhase.Preparation && actor is FormationFighter fighter)
                     DrawEquippedItemStrip(fighter.Instance, BoardEquipmentStrip(p));
             }

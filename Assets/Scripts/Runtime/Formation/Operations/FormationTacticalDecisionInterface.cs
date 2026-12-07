@@ -135,8 +135,7 @@ namespace YesterdayConvoy
             return new DecisionRequest
             {
                 Key = "tactical-menu",
-                Title = "军阵抉择",
-                Subtitle = "选一项调整下场作战配置",
+                Title = "搭档配置",
                 Navigation = true,
                 Options = entries.Select(entry => entry.MenuOption).ToArray(),
                 Confirm = index =>
@@ -228,7 +227,6 @@ namespace YesterdayConvoy
             {
                 Key = "tactical:hitch:" + slots,
                 Title = "搭个便车",
-                Subtitle = "已指定搭档优先，剩余名额自动配对",
                 Navigation = true,
                 Back = true,
                 Options = options,
@@ -273,8 +271,7 @@ namespace YesterdayConvoy
             {
                 Key = $"tactical:hitch-slot:{slot}:{optionIds}",
                 Title = $"搭个便车 · 编组 {slot + 1}",
-                Subtitle = "便车成员搭乘一名重型队友",
-                Footer = candidates.Length == 0 ? "暂无可配对乘客与载具" : null,
+                Footer = candidates.Length == 0 ? "暂无可配对成员" : null,
                 Back = true,
                 Options = options,
                 Confirm = index =>

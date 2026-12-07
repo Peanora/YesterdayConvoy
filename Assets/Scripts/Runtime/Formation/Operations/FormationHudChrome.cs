@@ -33,6 +33,85 @@ namespace YesterdayConvoy
         internal static readonly Color32 MutedText = new Color32(154, 170, 196, 255);
         internal static readonly Color32 DimText = new Color32(106, 120, 146, 255);
 
+        internal static Color32 FeeColor(int cost) => cost switch
+        {
+            2 => new Color32(82, 214, 165, 255),
+            3 => new Color32(104, 176, 255, 255),
+            4 => new Color32(196, 146, 255, 255),
+            5 => new Color32(248, 206, 108, 255),
+            _ => new Color32(184, 198, 216, 255)
+        };
+
+        internal static Color FeePillBg(int cost, bool active = true)
+        {
+            var c = (Color)FeeColor(cost);
+            return active ? new Color(c.r, c.g, c.b, 0.16f) : new Color(0.14f, 0.17f, 0.24f, 0.30f);
+        }
+
+        internal static bool DarkAction(Rect rect, string text, bool active = true, bool accent = false,
+            Color? accentColor = null, int fontSize = 13)
+        {
+            bool previous = GUI.enabled;
+            GUI.enabled = previous && active;
+            FormationPrint.OnActionHover?.Invoke(rect, GUI.enabled);
+            bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
+            bool strong = active && accent;
+            if (Event.current.type == EventType.Repaint)
+            {
+                var pill = Pill("dark-btn-pill", 192, 56, 7f);
+                Color selected = accentColor ?? (Color)TechCyanDeep;
+                Color fill;
+                Color border;
+                Color ink;
+                if (!active)
+                {
+                    fill = new Color(0.10f, 0.13f, 0.20f, 0.72f);
+                    border = new Color(0.28f, 0.34f, 0.45f, 0.45f);
+                    ink = DimText;
+                }
+                else if (strong)
+                {
+                    fill = hover ? Color.Lerp(selected, Color.white, 0.16f) : selected;
+                    border = hover ? (Color)WarmGoldLight : WarmGold;
+                    ink = IvoryText;
+                }
+                else
+                {
+                    fill = hover ? new Color(0.18f, 0.26f, 0.40f, 0.94f) : new Color(0.11f, 0.16f, 0.26f, 0.90f);
+                    border = hover ? (Color)TechCyan : new Color(0.36f, 0.45f, 0.62f, 0.68f);
+                    ink = IvoryText;
+                }
+                DrawTinted(rect, pill, fill);
+                ApprovedUi.Border(rect, border);
+                GUI.Label(rect, text, ApprovedUi.Text(null, fontSize, TextAnchor.MiddleCenter, ink, strong ? 700 : 600));
+            }
+            bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (clicked) FormationPrint.OnActionClicked?.Invoke(text);
+            GUI.enabled = previous;
+            return clicked;
+        }
+
+        internal static void DrawDivider(float x, float y, float width, float height = 1f)
+        {
+            if (Event.current.type == EventType.Repaint)
+                ApprovedUi.Fill(new Rect(x, y, width, height), new Color(0.45f, 0.56f, 0.74f, 0.28f));
+        }
+
+        internal static void DrawTopBarSurface(Rect rect)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var bar = BuildTexture("cw-top-bar", 64, 77, (x, y) =>
+            {
+                float v = (y + 0.5f) / 77f;
+                Color c = Color.Lerp(new Color32(18, 25, 42, 246), new Color32(11, 15, 27, 250), v);
+                if (y >= 75) c = Color.Lerp(c, WarmGold, 0.78f);
+                else if (y == 74) c = Color.Lerp(c, MutedGold, 0.35f);
+                else if (y == 0) c = Color.Lerp(c, new Color(0.38f, 0.52f, 0.76f), 0.22f);
+                return c;
+            });
+            DrawTinted(rect, bar, Color.white);
+        }
+
         static readonly Dictionary<string, Texture2D> Cache = new Dictionary<string, Texture2D>();
 
         internal static float ChamferDistance(float px, float py, float w, float h, float tl, float tr, float br, float bl)
@@ -251,10 +330,14 @@ namespace YesterdayConvoy
         internal static void DrawDiamond(Vector2 center, float radius, Color color)
         {
             if (Event.current.type != EventType.Repaint) return;
-            Matrix4x4 prev = GUI.matrix;
-            GUIUtility.RotateAroundPivot(45f, center);
-            ApprovedUi.Fill(new Rect(center.x - radius, center.y - radius, radius * 2f, radius * 2f), color);
-            GUI.matrix = prev;
+            var tex = BuildTexture("cw-diamond", 24, 24, (x, y) =>
+            {
+                float px = (x + 0.5f) / 12f - 1f;
+                float py = (y + 0.5f) / 12f - 1f;
+                float d = (Mathf.Abs(px) + Mathf.Abs(py) - 0.88f) * 8.5f;
+                return new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - d));
+            });
+            DrawTinted(new Rect(center.x - radius * 1.35f, center.y - radius * 1.35f, radius * 2.7f, radius * 2.7f), tex, color);
         }
     }
 }
