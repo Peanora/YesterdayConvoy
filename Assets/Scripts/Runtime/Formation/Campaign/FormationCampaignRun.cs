@@ -97,12 +97,13 @@ namespace YesterdayConvoy
             internal int BonusGold { get; }
             internal int Experience { get; }
             internal int Hope { get; }
+            internal int[] HopeMilestones { get; }
             internal int Gold => BaseGold + Interest + Streak - DebtPaid + BonusGold;
             internal IReadOnlyList<RewardDrop> Drops { get; }
 
             internal BattleSettlement(string nodeId, ShopTrialModel.RoundReward receipt, int squadHPBefore,
                 int squadHPAfter, bool lastStandTriggered, int debtPaid, int bonusGold, int bonusExperience, int hope,
-                RewardDrop[] drops)
+                RewardDrop[] drops, int[] hopeMilestones = null)
             {
                 NodeId = nodeId;
                 Won = receipt.Won;
@@ -117,7 +118,62 @@ namespace YesterdayConvoy
                 BonusGold = bonusGold;
                 Experience = receipt.Experience + bonusExperience;
                 Hope = hope;
+                HopeMilestones = hopeMilestones ?? Array.Empty<int>();
                 Drops = Array.AsReadOnly(drops);
+            }
+        }
+        internal sealed class ReunionHopeMilestoneGrant
+        {
+            internal int Threshold { get; }
+            internal int Level { get; }
+            internal int Gold { get; }
+            internal int Refreshes { get; }
+            internal bool Talulah { get; }
+            internal string TalulahCardId { get; }
+            internal int TalulahCost { get; }
+            internal bool ComponentChoice { get; }
+            internal IReadOnlyList<string> BallColors { get; }
+            internal IReadOnlyList<int> DropIds { get; }
+            internal IReadOnlyList<string> ItemKeys { get; }
+            internal IReadOnlyList<int> ItemInstances { get; }
+            internal string Summary { get; }
+
+            internal ReunionHopeMilestoneGrant(int threshold, int level, int gold, int refreshes,
+                bool talulah, string talulahCardId, int talulahCost, bool componentChoice,
+                string[] ballColors, int[] dropIds, string[] itemKeys, int[] itemInstances, string summary)
+            {
+                Threshold = threshold;
+                Level = level;
+                Gold = gold;
+                Refreshes = refreshes;
+                Talulah = talulah;
+                TalulahCardId = talulahCardId;
+                TalulahCost = talulahCost;
+                ComponentChoice = componentChoice;
+                BallColors = Array.AsReadOnly(ballColors ?? Array.Empty<string>());
+                DropIds = Array.AsReadOnly(dropIds ?? Array.Empty<int>());
+                ItemKeys = Array.AsReadOnly(itemKeys ?? Array.Empty<string>());
+                ItemInstances = Array.AsReadOnly(itemInstances ?? Array.Empty<int>());
+                Summary = summary ?? string.Empty;
+            }
+        }
+        internal sealed class ReunionHopeFeedbackEvent
+        {
+            internal int HopeBefore { get; }
+            internal int HopeAfter { get; }
+            internal int StageBefore { get; }
+            internal int StageAfter { get; }
+            internal IReadOnlyList<ReunionHopeMilestoneGrant> Milestones { get; }
+            internal bool StagePromoted => StageAfter > StageBefore;
+            internal bool HasUpgrade => Milestones.Count > 0 || StagePromoted;
+
+            internal ReunionHopeFeedbackEvent(int hopeBefore, int hopeAfter, ReunionHopeMilestoneGrant[] milestones)
+            {
+                HopeBefore = hopeBefore;
+                HopeAfter = hopeAfter;
+                StageBefore = HopeStageIndex(hopeBefore);
+                StageAfter = HopeStageIndex(hopeAfter);
+                Milestones = Array.AsReadOnly(milestones ?? Array.Empty<ReunionHopeMilestoneGrant>());
             }
         }
         public sealed class RewardRecruit
@@ -166,6 +222,7 @@ namespace YesterdayConvoy
         readonly HashSet<string> settled=new HashSet<string>();
         static readonly int[] HopeMilestones = { 10, 25, 45, 75, 110, 160, 220, 300 };
         readonly HashSet<int> hopeClaims=new HashSet<int>();
+        readonly Queue<ReunionHopeFeedbackEvent> pendingReunionFeedback = new Queue<ReunionHopeFeedbackEvent>();
         readonly HashSet<int> suppliedPlanes=new HashSet<int>();
         readonly HashSet<int> marchPlanes=new HashSet<int>();
         readonly HashSet<int> preplanSeen=new HashSet<int>();
@@ -226,7 +283,29 @@ namespace YesterdayConvoy
         internal bool ShowsHopeRewards => SynergyTrial?.Trait.Id == "整合";
         public int SquadHP {get;private set;}=100;
         public int Hope {get;private set;}
-        internal int NextHopeMilestone => Array.Find(HopeMilestones, milestone => milestone > Hope);
+        internal int NextHopeMilestone => NextHopeMilestoneFor(Hope);
+        internal static int NextHopeMilestoneFor(int hope) => Array.Find(HopeMilestones, milestone => milestone > hope);
+        internal static int PreviousHopeMilestoneFor(int hope)
+        {
+            int previous = 0;
+            for (int i = 0; i < HopeMilestones.Length; i++)
+                if (HopeMilestones[i] <= hope) previous = HopeMilestones[i];
+                else break;
+            return previous;
+        }
+        internal static int HopeLevelIndex(int hope)
+        {
+            int level = 0;
+            for (int i = 0; i < HopeMilestones.Length; i++)
+                if (hope >= HopeMilestones[i]) level = i + 1;
+            return level;
+        }
+        internal static int HopeStageIndex(int hope) => hope >= 100 ? 2 : hope >= 30 ? 1 : 0;
+        internal static string HopeStageName(int hope) => hope >= 100 ? "新生" : hope >= 30 ? "切城" : "集结";
+        internal bool HasPendingReunionFeedback => pendingReunionFeedback.Count > 0;
+        internal int PendingReunionFeedbackCount => pendingReunionFeedback.Count;
+        internal ReunionHopeFeedbackEvent DequeueReunionFeedback() =>
+            pendingReunionFeedback.Count > 0 ? pendingReunionFeedback.Dequeue() : null;
         public bool Finished {get;private set;}
         public bool Won {get;private set;}
         public bool RankedDifficulty => difficultyProgress != null;
@@ -612,7 +691,11 @@ namespace YesterdayConvoy
                 shop.AddGold(4);
                 shop.AddExperience(bonusExperience);
             }
+            int hopeClaimsBefore = hopeClaims.Count;
             int gainedHope = AwardReunionHope(won);
+            int[] crossedMilestones = hopeClaims.Count > hopeClaimsBefore
+                ? HopeMilestones.Where(milestone => milestone <= Hope && milestone > Hope - gainedHope).ToArray()
+                : Array.Empty<int>();
             if(reward)RewardNode(key);
             if(EarnedEncounterBalls(progress))
             {foreach(string ball in EncounterBalls(CurrentEncounterTier))OpenBall(ball);if(PreplanId=="P14")OpenBall("蓝");}
@@ -635,7 +718,8 @@ namespace YesterdayConvoy
                 DifficultyResult = difficultyProgress.Finish(Difficulty, Won, SquadHP, DifficultyTags);
             int bonusGold = shop.UnlimitedGold ? 0 : shop.Gold - receipt.GoldBefore - receipt.Total;
             LastBattleSettlement = new BattleSettlement(key, receipt, healthBefore, SquadHP, lastStandTriggered, debtPaid,
-                bonusGold, bonusExperience, gainedHope, pendingBalls.Where(drop => drop.Id > previousDropSequence).ToArray());
+                bonusGold, bonusExperience, gainedHope, pendingBalls.Where(drop => drop.Id > previousDropSequence).ToArray(),
+                crossedMilestones);
             AchievementTracker?.RecordBattle(receipt, achievementEvidence, timeRemaining);
             return receipt;
         }
@@ -839,21 +923,89 @@ namespace YesterdayConvoy
         }
         public void AddHope(int amount)
         {
-            Hope+=amount;
-            foreach(int threshold in HopeMilestones)if(Hope>=threshold&&hopeClaims.Add(threshold))
+            if (amount <= 0) return;
+            int before = Hope;
+            Hope += amount;
+            var grants = new List<ReunionHopeMilestoneGrant>();
+            for (int index = 0; index < HopeMilestones.Length; index++)
             {
-                switch(threshold)
+                int threshold = HopeMilestones[index];
+                if (Hope < threshold || !hopeClaims.Add(threshold)) continue;
+                int gold = 0, refreshes = 0;
+                bool talulah = false, componentChoice = false;
+                string talulahCardId = null;
+                int talulahCost = 0;
+                var balls = new List<string>();
+                var dropIds = new List<int>();
+                var itemKeys = new List<string>();
+                var itemInstances = new List<int>();
+                void GrantBall(string color)
                 {
-                    case 10:shop.AddGold(6);shop.FreeRefreshes+=2;break;
-                    case 25:Give("TAL");break;
-                    case 45:OpenBall("蓝");shop.AddGold(8);break;
-                    case 75:RequestComponents("75希望 · 基础装备自选",6);Give("TAL");break;
-                    case 110:OpenBall("金");AddItem("徽章:整合");break;
-                    case 160:Give("TAL");AddItem("复制器");break;
-                    case 220:OpenBall("金");OpenBall("金");shop.AddGold(18);break;
-                    case 300:AddItem("复制器");AddItem("复制器");shop.AddGold(40);OpenBall("彩");break;
+                    int beforeDrops = pendingBalls.Count;
+                    OpenBall(color);
+                    balls.Add(color);
+                    if (pendingBalls.Count > beforeDrops) dropIds.Add(pendingBalls[pendingBalls.Count - 1].Id);
                 }
+                void GrantItem(string key)
+                {
+                    var granted = AddItem(key);
+                    itemKeys.Add(key);
+                    itemInstances.Add(granted?.Instance ?? 0);
+                }
+                void GrantTalulah()
+                {
+                    talulah = true;
+                    talulahCardId = shop.TalulahId ?? CardId("TAL");
+                    talulahCost = TalulahCost;
+                    Give("TAL");
+                }
+                string summary = string.Empty;
+                switch (threshold)
+                {
+                    case 10:
+                        gold = 6; refreshes = 2;
+                        shop.AddGold(gold); shop.FreeRefreshes += refreshes;
+                        summary = "6 金币 · 2 免费刷新";
+                        break;
+                    case 25:
+                        GrantTalulah();
+                        summary = $"{talulahCost}费 1★ 塔露拉";
+                        break;
+                    case 45:
+                        GrantBall("蓝"); gold = 8;
+                        shop.AddGold(gold);
+                        summary = "蓝球 ×1 · 8 金币";
+                        break;
+                    case 75:
+                        componentChoice = true;
+                        RequestComponents("75希望 · 基础装备自选", 6);
+                        GrantTalulah();
+                        summary = $"基础装备自选 · {talulahCost}费 1★ 塔露拉";
+                        break;
+                    case 110:
+                        GrantBall("金"); GrantItem("徽章:整合");
+                        summary = "金球 ×1 · 整合徽章";
+                        break;
+                    case 160:
+                        GrantTalulah(); GrantItem("复制器");
+                        summary = $"{talulahCost}费 1★ 塔露拉 · 完美复制器";
+                        break;
+                    case 220:
+                        GrantBall("金"); GrantBall("金"); gold = 18;
+                        shop.AddGold(gold);
+                        summary = "金球 ×2 · 18 金币";
+                        break;
+                    case 300:
+                        GrantItem("复制器"); GrantItem("复制器"); gold = 40;
+                        shop.AddGold(gold); GrantBall("彩");
+                        summary = "完美复制器 ×2 · 40 金币 · 彩球";
+                        break;
+                }
+                grants.Add(new ReunionHopeMilestoneGrant(threshold, index + 1, gold, refreshes,
+                    talulah, talulahCardId, talulahCost, componentChoice,
+                    balls.ToArray(), dropIds.ToArray(), itemKeys.ToArray(), itemInstances.ToArray(), summary));
             }
+            pendingReunionFeedback.Enqueue(new ReunionHopeFeedbackEvent(before, Hope, grants.ToArray()));
         }
         static int OpeningRewardBallCount(string id) => id switch { "1-1" => 1, "1-2" => 2, _ => 0 };
 

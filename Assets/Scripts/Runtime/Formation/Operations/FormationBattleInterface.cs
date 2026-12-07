@@ -134,6 +134,7 @@ namespace YesterdayConvoy
                 if (!showingSupply && !FormationDecisionVisible && !FormationDecisionClosing) DrawFormationRewardFlights();
                 DrawHeldFormationActor();
                 DrawFormationOpeningDelivery();
+                DrawFormationReunionFeedbackOverlay();
                 DrawFormationExitConfirmation();
                 GUI.enabled=enabled;
                 if (!formationExitOpen) DrawFormationMenuControls();

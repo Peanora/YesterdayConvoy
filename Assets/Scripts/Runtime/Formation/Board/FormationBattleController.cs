@@ -134,6 +134,7 @@ namespace YesterdayConvoy
             TickFormationOpeningDelivery(Time.unscaledDeltaTime);
             TickFormationRewards(Time.unscaledDeltaTime);
             TickFormationTraitFeedback(Time.unscaledDeltaTime);
+            TickFormationReunionFeedback(Time.unscaledDeltaTime);
             if(Input.GetKeyDown(KeyCode.Tab)&&Model.Phase==FormationPhase.Preparation&&!CampaignInteractionBlocked&&!formationMenuOpen)ToggleFormationMarket();
             if(Input.GetKeyDown(KeyCode.D)&&marketVisible&&!ShopPanelTransitioning&&CanTrade&&!CampaignInteractionBlocked&&!formationMenuOpen&&!shopOddsVisible&&!formationExitOpen)RefreshMarket();
             if(!formationMenuOpen&&!CampaignInteractionBlocked&&Input.GetKeyDown(KeyCode.V))ToggleFormationView();

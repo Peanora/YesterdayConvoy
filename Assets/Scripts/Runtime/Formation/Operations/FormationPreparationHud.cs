@@ -48,13 +48,14 @@ namespace YesterdayConvoy
         void DrawReunionHopePanel()
         {
             var panel = ReunionHopePanelRect;
-            int hope = Campaign.Hope;
-            int milestone = Campaign.NextHopeMilestone;
+            int hope = ReunionDisplayedHope;
+            int milestone = ReunionDisplayedMilestone;
+            string stageName = FormationCampaignRun.HopeStageName(hope);
             bool selected = formationInspectedTag == "整合";
             bool interactive = GUI.enabled && !(pointerHeld && shopDragInstance > 0);
             TrackFormationUiHover("reunion-hope", panel, interactive);
             bool hovered = interactive && panel.Contains(Event.current.mousePosition);
-            var accent = FormationHudChrome.CrimsonAccent;
+            var accent = Color.Lerp(FormationHudChrome.CrimsonAccent, FormationHudChrome.WarmGoldLight, reunionPanelFlash * 0.72f);
 
             if (Event.current.type == EventType.Repaint)
             {
@@ -68,17 +69,21 @@ namespace YesterdayConvoy
                 }
             }
 
-            EconomyLabel(new Rect(panel.x + 11, panel.y + 5, 114, 21), "整合运动", 14, FormationHudChrome.IvoryText, true);
+            EconomyLabel(new Rect(panel.x + 11, panel.y + 5, 62, 21), "整合运动", 14, FormationHudChrome.IvoryText, true);
+            EconomyLabel(new Rect(panel.x + 74, panel.y + 6, 52, 19), $"· {stageName}", 11,
+                Color.Lerp(FormationHudChrome.MutedText, FormationHudChrome.WarmGoldLight, reunionPanelFlash), true);
             EconomyLabel(new Rect(panel.xMax - 30, panel.y + 5, 20, 21), selected ? "−" : "›",
                 17, selected ? FormationHudChrome.WarmGold : accent, true, TextAnchor.MiddleRight);
             EconomyLabel(new Rect(panel.x + 11, panel.y + 27, 37, 28), "希望", 12, FormationHudChrome.MutedText, true);
-            EconomyLabel(new Rect(panel.x + 45, panel.y + 24, 61, 32), hope.ToString(), 25, FormationHudChrome.WarmGold, true);
+            EconomyLabel(new Rect(panel.x + 45, panel.y + 24, 61, 32), hope.ToString(), 25,
+                Color.Lerp(FormationHudChrome.WarmGold, FormationHudChrome.WarmGoldLight, reunionPanelFlash), true);
             EconomyLabel(new Rect(panel.x + 106, panel.y + 28, panel.width - 117, 27),
                 milestone == 0 ? "已达成" : $"/ {milestone}", 13, FormationHudChrome.TechCyan, false, TextAnchor.MiddleRight);
             var track = new Rect(panel.x + 11, panel.yMax - 12, panel.width - 22, 5);
             Fill(track, new Color(0.05f, 0.07f, 0.12f, 0.92f));
             float progress = milestone == 0 ? 1f : Mathf.Clamp01((float)hope / milestone);
             Fill(new Rect(track.x, track.y, track.width * progress, track.height), accent);
+            DrawReunionHopePanelEffects(panel, progress);
             if (interactive && TraitHit(panel, "查看整合运动的希望奖励"))
             {
                 PlayFormationUiSound(selected ? FormationUiSound.DrawerClose : FormationUiSound.DrawerOpen);
