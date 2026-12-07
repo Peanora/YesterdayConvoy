@@ -1,5 +1,11 @@
 # 当前工程状态
 
+## 2026-12-07 音频响度重平衡与全场景原声交互音效接入
+
+- 按用户选型确认结果，保持战斗打击基础音量 **`0.36`** 不变，并将背景音乐整体下调至 **局外 `0.16` / 备战 `0.16` / 常规战 `0.18` / 三首领战 `0.20`**（同步下调首领语音压低系数），解决音效相对 BGM 偏小的问题。
+- 从《明日方舟》与自走棋模式《卫戍协议》官方原包提取并接入用户逐项选定的 **26 项真实原声交互音效**（25 个 44.1 kHz 立体声 WAV，`DecompressOnLoad`，统一响度至 `-15 LUFS`），通过 [FormationUiAudio.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationUiAudio.cs) 4 声道复用池覆盖按钮悬停（带对象去重与 55ms 防连发节流）、点击、取消/Esc、抽屉与羁绊展开收起、无效提示、刷新商店、全费用统一买牌、卖牌、二星/三星合成、锁定/解锁商店、棋子抓起/落盘/撤回、装备穿戴与二合合成、三消耗品使用、战略抉择确认、连捡奖励球递进音阶、常规开战与胜负结算。 [来源记录](art/source-records/formation-ui-sfx-2026-12-07.json)
+- Windows 构建对应 `c12d5ba0`，1,634,697,935 字节、零错误。定向 EditMode **21/21**，独立 Windows Player 音频专项 **75/75**（零异常）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-音频响度重平衡与全场景原声交互音效接入)
+
 ## 2026-12-07 局外、备战选牌与多样化局内战斗背景音乐接入
 
 - 按用户确认的都市潮流二次元歌单接入 7 首 44.1 kHz 立体声 Streaming Ogg Vorbis 音轨（统一线性响度至 `-10.8` 至 `-11.2 LUFS`）：局外开始页/菜单循环 **`60% Daily`**，备战/商店/选牌切换 **`60% Daily - Freedom`**，局内按节点与十张地图气质自动切换 5 首战斗曲（奖励战 **`Meow~`**、遭遇/非常驻首领战 **`Four-Armed Sword`**、工业四图 **`Endless Construction Day - Day`**、都市三图 **`Last Surprise`**、档案/雪谷/峡谷三图 **`Chaos Alpha`**），圣聆初雪、维什戴尔·超新星、结城理三首领战及首领开场仍完整让位于既有专属配乐与开场音效。 [来源记录](art/source-records/formation-background-music-2026-12-07.json)

@@ -1,5 +1,14 @@
 # 验证证据与回归
 
+## 2026-12-07 音频响度重平衡与全场景原声交互音效接入
+
+- 经项目外独立浏览器试听台逐项试听确认后，按最终选型清单从《明日方舟》与《卫戍协议》官方热更包解码并校准响度（`-15 LUFS / -2.0 dBTP`，44.1 kHz 立体声 16-bit PCM WAV，Unity `DecompressOnLoad`）导入 25 个文件对应 26 项交互音效至 `Assets/Audio/SFX/Resources/FormationUi/`，来源与权利状态登记于 `docs/art/source-records/formation-ui-sfx-2026-12-07.json`。
+- 音量重平衡：`FormationBackgroundMusic` 局外 `0.16` / 备战 `0.16` / 常规战 `0.18`，`FormationBossPhaseAudio` 三专属首领战 `0.20`（语音压低 `0.11 / 0.08`），`FormationCombatAudio` 战斗打击保持 `0.36`，UI 交互音效在 `0.30–0.56`（倍率 `1.0×`），并全部受系统菜单静音开关统一控制；悬停音带每帧最顶层命中去重与 `55ms` 防连发冷却，拖拽棋子时不误触发底层按钮悬停。
+- Unity 6000.6.5f1 EditMode 定向测试（`FormationUiAudioTests;FormationBackgroundMusicTests;FormationBattleTests`）**21/21** 通过（0 失败、0 跳过），覆盖 26 项 UI 音效加载与 `DecompressOnLoad` 导入参数、5 项 BGM/战斗音量常数配比及来源记录完整性。
+- 源码 `c12d5ba0`（本地分支 `codex/gameplay-polish-20261206`），Unity 6000.6.5f1 Windows x64 Development D3D11 全量构建（`BaselineTools.BuildWindows`）**1,634,697,935 字节、0 错误、退出码 0**；Runtime DLL SHA-256 为 `113545C9919C941A75D47DEDD7F355AE607E6B22470F5D4661E840A97F14C4A3`。
+- 独立 Windows Player 音频专项（`-batchmode -formationBackgroundMusicSmokeTest`）**75/75** 通过、0 托管异常、退出码 0：验证备战 BGM 稳定于 `0.16`、商店展开/刷新/买牌/卖牌/收起与悬停/点击均实际触发对应 UI 原声、5 场常规/奖励/遭遇战切曲与暂停/静音正常，以及结城理首领战以 `0.20` 接管且通用配乐停止。
+- 未测项：专项在 `-batchmode` 下验证；建议双击 `Builds/Windows/YesterdayConvoy.exe` 在真实桌面扬声器下抽检连续悬停、刷牌买牌、二合装备与三首领开场时的听感。
+
 ## 2026-12-07 局外备战选牌与多样化局内战斗背景音乐接入
 
 - 接入 7 首统一响度（线性 2-pass EBU R128，成品 `-10.8` 至 `-11.2 LUFS`，44.1 kHz 立体声 Ogg Vorbis，Unity `AudioClipLoadType.Streaming`）至 `Assets/Audio/BGM/Resources/FormationMusic/`，并登记来源与权利状态至 `docs/art/source-records/formation-background-music-2026-12-07.json`；调度逻辑位于 `Assets/Scripts/Runtime/Formation/Presentation/FormationBackgroundMusic.cs`，与 `FormationBossPhaseAudio` 和 `FormationBossOpening` 互斥交接，并同步系统菜单音效静音开关与战斗暂停时钟。
