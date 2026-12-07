@@ -1,5 +1,12 @@
 # 当前工程状态
 
+## 2026-12-07 十图真三维围景、手绘 UV 贴图集与高度雾精修
+
+- 按用户确认的「盐蚀采掘场 + 高架换乘站」真 3D 定标预览（含 60° 侦察、51°/14° 开场展开斜视角及 1:1 贴图集样张），全面升级全部十张现役棋盘地图的 `Painted surroundings`：保留所有 `22×8` 棋盘地形、连续铺面、纸本障碍、红蓝立体门、守军寻路与 5.5 秒三维折叠展开动画，不改用平面 2D 背景。
+- 升级 [PaintedSurroundings.shader](../Assets/Art/Environment/Formation/Backdrops/PaintedSurroundings.shader)（新增全彩顶/侧双贴图分离、抗平铺变化、底部接触阴影 AO、高度大气雾与雨后积水反射）并新增 [PaintedArchitecture.shader](../Assets/Art/Environment/Formation/Backdrops/PaintedArchitecture.shader)（支持 UV 映射全彩手绘建筑/设施贴图集、切线空间法线贴图与暖窗自发光）。
+- 通过 [FormationBackdropTools.cs](../Assets/Scripts/Editor/Formation/Board/FormationBackdropTools.cs) 重建十图真 3D 围景并保存场景：盐蚀弧形阶梯矿坑环与碎盐岩堆、高架都市 HVAC/水箱楼群与暮色高度雾、玄岩六棱柱状岩壁与铆接铜管、夜货酒红瓦楞棚与夜轨高杆灯、雨幕积水反光与翅片变压器、档案库红砖券廊与铁卷帘门、石谷层状暖砂岩与木栈道、冰谷结晶蓝冰棱柱、叙拉古古典石灰岩街屋及金饰哥特铅框蓝窗回廊。 [来源记录](art/source-records/formation-preview-map-pool.md#2026-12-07-十图真三维围景手绘-uv-贴图集与高度雾精修)
+- Windows D3D11 全量构建 **1,653,338,839 字节、0 错误**。定向 EditMode **31/31**，Unity Editor D3D11 PlayMode 十图三视角图形验收 **2/2**（全十图 30 张 1280×720 侦察/布阵/51°开场截图已逐张核对）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-十图真三维围景与手绘-uv-贴图集精修)
+
 ## 2026-12-07 音频响度重平衡与全场景原声交互音效接入
 
 - 按用户选型确认结果，保持战斗打击基础音量 **`0.36`** 不变，并将背景音乐整体下调至 **局外 `0.16` / 备战 `0.16` / 常规战 `0.18` / 三首领战 `0.20`**（同步下调首领语音压低系数），解决音效相对 BGM 偏小的问题。

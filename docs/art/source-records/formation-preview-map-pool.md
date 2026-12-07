@@ -1,5 +1,26 @@
 # 现役棋盘地图的美术来源
 
+## 2026-12-07 十图真三维围景、手绘 UV 贴图集与高度雾精修
+
+经用户审核通过「盐蚀采掘场 + 高架换乘站」真 3D 定标预览（含 60° 侦察机位、51°/14° 开场展开斜视角及 1:1 可落地 UV 贴图集样张）并授权全十图直接接入实机后，按统一真 3D 模块化路线升级全部十张现役棋盘地图的 `Painted surroundings`：
+
+- **着色器升级**：
+  - 升级 `Assets/Art/Environment/Formation/Backdrops/PaintedSurroundings.shader`：支持全彩手绘漫反射贴图、顶/侧双贴图自动分离（岩台顶面/积雪/砾石与竖直岩层断崖分离）、世界空间抗平铺变化、底部接触阴影 AO、高度大气雾及水平面雨后积水反射。
+  - 新增 `Assets/Art/Environment/Formation/Backdrops/PaintedArchitecture.shader`：支持直接 UV 映射全彩手绘建筑/基建/设施贴图与切线空间法线贴图（`*_N.png`）、暖色窗灯自发光及统一高度大气雾。
+- **真 3D 模块化网格升级**：保留全部 `22×8` 棋盘格位、铺面、纸本障碍、红蓝门、寻路与 5.5 秒折叠展开动画；将旧版低模素盒/土豆石替换为带法线切线的 `Arch Box UV`、`Beveled Box V2`、`Stratified Bench V2`、`Hex Basalt Column`、`Crystal Ice Serac`、`QuarryArc` 弧形阶梯矿坑环、`Pitched Roof V2` 与 `Masonry Arch V2`，并启用外围主体的真实三维阴影投射。
+- **手绘贴图来源与 SHA-256 登记**（各图均按 Trilinear + Aniso 8 导入全彩切片及配套 Scharr 法线贴图 `*_N.png` 至 `Assets/Art/Environment/Formation/Backdrops/<Map>/`；原作对照基线沿用《明日方舟》卫戍协议·规程 #02/#05/#09/#12 静态场地构图与材质层次，未查到开放再分发许可）：
+  - `Saltworks`：`tx_saltworks_atlas_d_1796639080255.jpg`（ImageGen 1:1 3D 贴图集，`70c5dcd3edf4dbd7188de6e5369fb5b04659d350a157d8cd2a7fce69acfaab07`）
+  - `ElevatedInterchange`：`tx_elevatedinterchange_final_d_1796639406513.jpg`（ImageGen 1:1 3D 贴图集，`f2404cd30fb23c32ac4a75d3a5904eb8235b09179f2a3dbdd2dc6ffb7f52410b`）
+  - `BasaltHeatExchange`：`basalt_heat_exchange_atlas_v2_1796639734028.jpg`（ImageGen 1:1 3D 贴图集，`803711c81065961fd27b2d40f642800c28ac40be92c105424d407e17e3cc81e3`）
+  - `StormSubstation`：`storm_substation_atlas_1796639959169.jpg`（ImageGen 1:1 3D 贴图集，`b2bd2b59025e31319cbc774c1d4d83e6a978d0cb76d192f9b6ed7a9ef76ed4b6`）
+  - `SubterraneanArchive`：`subterranean_archive_atlas_1796640199442.jpg`（ImageGen 1:1 3D 贴图集，`29aedf143ef12cba5472b8725e8d0a205332e963351b29ee9b629bb28be1e83d`）
+  - `Canyon`：`canyon_texture_atlas_1796640466168.jpg`（ImageGen 1:1 3D 贴图集，`246ee135e2f710190cb19e739713f89c2ab3e2119f33d18c74f5cf5f87e487d7`）
+  - `NightFreight`：由上述 `ElevatedInterchange`/`Saltworks`/`StormSubstation`/`SubterraneanArchive` 贴图集经夜景冷蓝与酒红瓦楞调色烘焙而成
+  - `BlueIceValley`：`blueicevalley_v2_1796636468497.jpg`（ImageGen 源图切片，`6489ca7474854087299150f66656318912daeec0ae4e0ddec389b47022108a8b`）+ 霜冻玄岩切面
+  - `SyracuseStreet`：`syracusestreet_v2_1796636463523.jpg`（ImageGen 源图正立面/筒瓦/石板切片，`1c7b56df145ccc4f37652dc0f931e2d083625b96292d51cf668898ce1fe165c0`）+ 现役 `TX_Syracuse_metro_D.png` 砌石区块
+  - `GildedHall`：`gildedhall_1796636439558.jpg`（ImageGen 源图深蓝铅框拱窗切片，`116e7e287c9033436a23a239aec6518dc8f8a984ac50c4b313362dac616ca58b`）+ 现役 `TX_church_tower_D.png` 花岗岩砌块与旧金铜纹
+- 可随时在 Unity 菜单通过 `Yesterday Convoy → Formation Battle → Apply Approved Painted Surroundings` 重建十张独立地图场景。实机 D3D11 三视角（侦察/布阵/51°开场）验收见 [QA](../../QA.md#2026-12-07-十图真三维围景与手绘-uv-贴图集精修)。
+
 ## 2026-12-04 十图外围重绘
 
 确认稿位于本机 D:/Codex/2026-12-04/昨日圆车-地图背景预览。依据每张图的围景手绘稿重新搭建景物，从其中的石材、地面、墙、顶棚和金属区域取样，作为各图环境材质的纹理。取样来源为 ImageGen 新绘制的外围画面。纹理转成可重复的灰阶底纹，在 Unity 材质上设定场地配色。原稿参照原作 #02、#05、#09、#12 的客户端静态场地预览和项目既有的同源美术记录，观察砂岩与水岸、城市侧巷、冰壁与开阔冰谷、深色石材与金边建筑。原作对照为静态场地，无动态时码。 [原作场地索引](https://prts.wiki/w/卫戍协议·规程/战场一览) · [原作资源对应](formation-map-variants.md)

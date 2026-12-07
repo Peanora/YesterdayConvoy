@@ -1,5 +1,14 @@
 # 验证证据与回归
 
+## 2026-12-07 十图真三维围景与手绘 UV 贴图集精修
+
+- 经项目外真 3D 定标预览（盐蚀采掘场 + 高架换乘站，含 60° 侦察、51°/14° 开场展开斜视角与 1:1 UV 贴图集样张）获用户确认并授权全部十图直接接入实机。全十图均切换为全彩手绘切片贴图 + Scharr 法线贴图（`*_N.png`，Trilinear + Aniso 8），并由 `PaintedSurroundings.shader`（顶/侧双贴图、抗平铺、垂直接触 AO、高度大气雾、雨后积水反射）与 `PaintedArchitecture.shader`（UV 映射 + 法线 + 暖窗自发光 + 高度雾）统一渲染。
+- 通过 `YesterdayConvoy.Editor.FormationBackdropTools.Apply` 在 Unity 6000.6.5f1 中无报错重建并保存全部十张独立地图场景（`FORMATION_BACKDROP_AUTHOR_PASS`，十图均通过棋盘净空 `CheckFootprint` 与零碰撞体校验，总计 1,700+ 外围 3D 渲染件）。
+- Unity 6000.6.5f1 EditMode 定向测试（`FormationBattleTerrainTests;FormationBattleTests`）**31/31** 通过（0 失败、0 跳过）。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationOriginalMapPresentationTests`）**2/2** 通过（0 失败、0 跳过）：覆盖既有六图立体门/铺面/纸本障碍校验，以及新增 `AllTenMapsRenderUpgradedPaintedSurroundingsWithSupportedShaders` 校验全十图 `Painted surroundings` 材质/着色器支持与无碰撞体，并输出全部 10 张地图 × 3 视角（侦察 60° / 布阵 60° / 51°/14° 开场展开斜视角）共 30 张 1280×720 D3D11 实机截图。首轮逐图复看后针对盐蚀弧形矿坑不规则起伏与蓝门外贴地岩、玄岩六棱柱提亮、夜货铁道暖光高杆灯完成第二轮精修并复拍确认。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 全量构建（`BaselineTools.BuildWindows`）**1,653,338,839 字节、0 错误、退出码 0**（构建后已 `git checkout -- ProjectSettings/ProjectSettings.asset` 还原临时图形 API 改动）；EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`，Runtime DLL SHA-256 为 `E1B6200A0E5E7D5F4103AC7BBCCEF7C72BE59C3838F3F6BE11330C831C43C544`。
+- 独立 Windows Player 命令行核对说明：非交互桌面下带窗口运行 `-formationMapVariantsSmokeTest` 触发既有环境限制 `WINDOW_ASPECT_HOOK_FAILED: 3`；`-batchmode` 下地图专项在触发 `ScreenCapture` 前通过全部 65 项加载/阵型/寻路逻辑断言、开场展开专项在 `ScreenCapture` 前通过全部 5 项展开时序断言。全部 10 图真实 D3D11 画面已由上述 Unity Editor `-force-d3d11` PlayMode 实拍逐图验收；建议直接双击 `Builds/Windows/YesterdayConvoy.exe` 在真实桌面下抽检开场 5.5 秒折叠展开动态观感。 [来源与编辑入口](art/source-records/formation-preview-map-pool.md#2026-12-07-十图真三维围景手绘-uv-贴图集与高度雾精修)
+
 ## 2026-12-07 音频响度重平衡与全场景原声交互音效接入
 
 - 经项目外独立浏览器试听台逐项试听确认后，按最终选型清单从《明日方舟》与《卫戍协议》官方热更包解码并校准响度（`-15 LUFS / -2.0 dBTP`，44.1 kHz 立体声 16-bit PCM WAV，Unity `DecompressOnLoad`）导入 25 个文件对应 26 项交互音效至 `Assets/Audio/SFX/Resources/FormationUi/`，来源与权利状态登记于 `docs/art/source-records/formation-ui-sfx-2026-12-07.json`。
