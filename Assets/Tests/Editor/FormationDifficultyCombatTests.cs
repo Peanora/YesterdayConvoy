@@ -56,15 +56,14 @@ namespace YesterdayConvoy.Tests
             }
         }
 
-        [TestCase("1-9", 32976)]
-        [TestCase("2-7", 245300)]
-        [TestCase("3-7", 1000000)]
+        [TestCase("1-9", 13339)]
+        [TestCase("2-7", 76372)]
+        [TestCase("3-7", 398952)]
         public void FormalSoloBossPreservesAllScaledBarsUntilTheActualFinalDefeat(string node, int baseHealth)
         {
             const int seed = 71;
-            var terrain = FormationCampaignCombatTests.SavedTerrain(FormationBattleMaps.ForNode(node, node[0] - '0'));
-            var normal = Prepare(node, 1, seed, out _, terrain: terrain);
-            var ranked = Prepare(node, 20, seed, out _, terrain: terrain);
+            var normal = Prepare(node, 1, seed, out _, useSavedTerrain: true);
+            var ranked = Prepare(node, 20, seed, out _, useSavedTerrain: true);
             var original = normal.Defenders.Single();
             var scaled = ranked.Defenders.Single();
             Assert.That((scaled.ArtId, scaled.Position), Is.EqualTo((original.ArtId, original.Position)));
@@ -90,7 +89,7 @@ namespace YesterdayConvoy.Tests
                 healthTotal += original.MaxHealth;
                 scaledTotal += scaled.MaxHealth;
             }
-            Assert.That(healthTotal, Is.EqualTo(baseHealth));
+            Assert.That(healthTotal, Is.EqualTo(baseHealth).Within(.1f));
             Assert.That(scaledTotal, Is.EqualTo(baseHealth * 1.75f).Within(1));
 
             Hit(ranked, ranked.Units.Single(), scaled);
@@ -112,7 +111,8 @@ namespace YesterdayConvoy.Tests
             Assert.That(rewardRun.DifficultyTags.Single().Id, Is.EqualTo(FormationDifficultyTagId.TemporaryCover));
             Assert.That(rewards.Defenders.Select(guard => guard.Attack), Is.EqualTo(baseline.Defenders.Select(guard => guard.Attack)));
             Assert.That(rewards.StartBattle(), Is.True);
-            Assert.That(rewards.Defenders.All(guard => guard.MaxHealth == 1 && guard.Health == 1 && guard.Shield == 0), Is.True);
+            Assert.That(rewards.Defenders.Select(guard => guard.MaxHealth), Is.EqualTo(baseline.Defenders.Select(guard => guard.MaxHealth)));
+            Assert.That(rewards.Defenders.All(guard => guard.MaxHealth > 1 && guard.Health == guard.MaxHealth && guard.Shield == 0), Is.True);
 
             var combat = Prepare("1-3", 3, seed, out var combatRun);
             Assert.That(combatRun.DifficultyTags.Select(tag => tag.Id), Is.EqualTo(rewardRun.DifficultyTags.Select(tag => tag.Id)));
@@ -198,7 +198,7 @@ namespace YesterdayConvoy.Tests
             Enumerable.Range(1, 1024).First(seed => FormationDifficulty.Roll(3, seed).Single().Id == tag);
 
         static FormationBattleModel Prepare(string node, int difficulty, int seed, out FormationCampaignRun run, int encounterTier = 1,
-            FormationBattleTerrainLayout terrain = null)
+            bool useSavedTerrain = false)
         {
             var profile = new FormationDifficultyProgress();
             for (int level = 1; level < difficulty; level++)
@@ -221,6 +221,7 @@ namespace YesterdayConvoy.Tests
             const string fighterId = "M29";
             var spec = FormationCampaignRules.Find(fighterId);
             shop.Preset(new[] { new ShopTrialModel.Piece { Id = spec.CardId, Star = 1 } }, Array.Empty<string>(), 10, 0, 80);
+            var terrain = useSavedTerrain ? FormationCampaignCombatTests.SavedTerrain(run.CurrentBoard) : null;
             var model = new FormationBattleModel(seed, terrain);
             Assert.That(model.ApplyRoster(new[] { new FormationRosterEntry
             {

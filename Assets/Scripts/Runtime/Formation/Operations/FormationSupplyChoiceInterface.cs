@@ -222,6 +222,7 @@ namespace YesterdayConvoy
             var original = GUI.matrix;
             GUI.matrix = original * Matrix4x4.TRS(new Vector3(x, y, 0), Quaternion.identity, new Vector3(scaleX, scaleY, 1));
             var face = new Rect(-card.width / 2, 0, card.width, card.height);
+            if (GUI.enabled && spread >= .6f) SeeFormationDiscoveryCharacter(option.SupplyUnit.CardId);
             DrawSupplyCardFace(face, option.SupplyUnit, selected, hovered, age);
             float tray = StrategyEaseOut(StrategyProgress(age - .72f, .38f));
             if (tray > .005f && option.SupplyComponent != null)
@@ -233,7 +234,7 @@ namespace YesterdayConvoy
         {
             if (selected)
                 ApprovedUi.Border(new Rect(face.x - 4, face.y - 4, face.width + 8, face.height + 8),
-                    OpeningAlpha(SupplyGold, .28f), 3);
+                    FormationPrint.Red, 2);
             int cost = Shop.Definition(unit.CardId).Cost;
             approvedShop.DrawLoopCostBackground(face, cost);
             var art = new Rect(face.x + 3, face.y + 3, face.width - 6, face.height - 59);
@@ -241,22 +242,22 @@ namespace YesterdayConvoy
             DrawFormationPortrait(new Rect(art.x + 4, art.y + 21, art.width - 8, art.height - 20), unit.CardId);
 
             var namePlate = new Rect(face.x + 1, face.yMax - 56, face.width - 2, 55);
-            Fill(namePlate, selected ? new Color32(51, 45, 36, 255) : SupplyDark);
-            Fill(new Rect(namePlate.x, namePlate.y, namePlate.width, 1), SupplyLine);
-            SupplyLabel(new Rect(namePlate.x + 10, namePlate.y + 5, namePlate.width - 20, 27),
-                unit.Name, unit.Name.Length > 8 ? 17 : 19, SupplyPaper, true);
+            FormationPrint.Panel(namePlate);
+            Fill(new Rect(namePlate.x, namePlate.y, namePlate.width, 2), ApprovedUi.Tier(cost));
+            FormationPrint.Text(new Rect(namePlate.x + 10, namePlate.y + 3, namePlate.width - 20, 29),
+                unit.Name, unit.Name.Length > 8 ? 17 : 19, FormationPrint.Ink, true);
             string traits = string.Join(" / ", unit.Factions.Concat(unit.Styles));
-            SupplyLabel(new Rect(namePlate.x + 10, namePlate.y + 33, namePlate.width - 20, 17), traits, 11, SupplyMuted);
+            SupplyLabel(new Rect(namePlate.x + 10, namePlate.y + 33, namePlate.width - 20, 17), traits, 11, FormationPrint.Blue, true);
 
             var costTag = new Rect(face.x + 11, face.y + 10, 36, 24);
-            Fill(costTag, SupplyDark);
-            Fill(new Rect(costTag.x, costTag.y, 2, costTag.height), Color.Lerp(ApprovedUi.Tier(cost), Color.white, .55f));
-            SupplyLabel(costTag, cost + "费", 14, SupplyPaper, true, TextAnchor.MiddleCenter);
+            SupplyLabel(new Rect(costTag.x + 1, costTag.y + 1, costTag.width, costTag.height), cost + "费", 14,
+                SupplyDark, true, TextAnchor.MiddleCenter);
+            SupplyLabel(costTag, cost + "费", 14, Color.white, true, TextAnchor.MiddleCenter);
             var star = new Rect(face.xMax - 33, face.y + 9, 23, 23);
             if (selected)
             {
-                Fill(star, SupplyGold);
-                SupplyLabel(star, "✓", 14, SupplyDark, true, TextAnchor.MiddleCenter);
+                Fill(star, FormationPrint.Red);
+                SupplyLabel(star, "✓", 16, Color.white, true, TextAnchor.MiddleCenter);
             }
             else approvedShop.DrawShopStars(star, 1, SupplyGold);
 
@@ -266,7 +267,7 @@ namespace YesterdayConvoy
                 float y = Mathf.Lerp(face.y + 12, face.yMax - 15, scan);
                 Fill(new Rect(face.x + 1, y, face.width - 2, 5), OpeningAlpha(SupplyGold, Mathf.Sin(scan * Mathf.PI) * .47f));
             }
-            if (selected || hovered) ApprovedUi.Border(face, SupplyGold, selected ? 2 : 1);
+            if (selected || hovered) ApprovedUi.Border(face, selected ? FormationPrint.Red : FormationPrint.Blue, selected ? 2 : 1);
         }
 
         void DrawSupplyTray(Rect face, string component, bool selected, bool hovered, bool withheld, float reveal)
@@ -275,23 +276,24 @@ namespace YesterdayConvoy
             var original = GUI.matrix;
             GUI.matrix = original * Matrix4x4.TRS(new Vector3(0, tray.y * (1 - reveal), 0),
                 Quaternion.identity, new Vector3(1, Mathf.Max(.02f, reveal), 1));
-            Fill(tray, selected ? new Color32(49, 44, 34, 255) : new Color32(27, 37, 40, 255));
-            ApprovedUi.Border(tray, selected || hovered ? SupplyGold : SupplyLine, selected ? 2 : 1);
+            FormationPrint.Panel(tray);
+            ApprovedUi.Border(tray, selected ? FormationPrint.Red : hovered ? FormationPrint.Blue : FormationPrint.Rule, selected ? 2 : 1);
             var equipmentIcon = new Rect(tray.x + 8, tray.y + 6, 48, 48);
             Fill(equipmentIcon, new Color32(16, 24, 29, 255));
             ApprovedUi.Border(equipmentIcon, SupplyLine);
             if (!withheld)
             {
+                if (GUI.enabled && reveal >= .6f) SeeFormationDiscoveryEquipment(component);
                 DrawSupplyItem(new Rect(equipmentIcon.x + 2, equipmentIcon.y + 2, 44, 44), component);
-                SupplyLabel(new Rect(tray.x + 66, tray.y + 8, tray.width - 74, 23), FormationCampaignRun.ItemName(component), 15, SupplyPaper, true);
+                FormationPrint.Text(new Rect(tray.x + 66, tray.y + 6, tray.width - 74, 25), FormationCampaignRun.ItemName(component), 15, FormationPrint.Blue, true);
                 SupplyLabel(new Rect(tray.x + 66, tray.y + 32, tray.width - 74, 18),
-                    FormationCampaignRules.FindRecord(component)?.Effect, 10, SupplyMuted);
+                    FormationCampaignRules.FindRecord(component)?.Effect, 10, FormationPrint.Muted);
             }
             else
             {
                 SupplyLabel(equipmentIcon, "—", 17, SupplyMuted, true, TextAnchor.MiddleCenter);
-                SupplyLabel(new Rect(tray.x + 66, tray.y + 8, tray.width - 74, 23), "军械预付", 15, SupplyMuted, true);
-                SupplyLabel(new Rect(tray.x + 66, tray.y + 32, tray.width - 74, 18), "首组装备已抵扣", 10, SupplyMuted);
+                FormationPrint.Text(new Rect(tray.x + 66, tray.y + 6, tray.width - 74, 25), "军械预付", 15, FormationPrint.Blue, true);
+                SupplyLabel(new Rect(tray.x + 66, tray.y + 32, tray.width - 74, 18), "首组装备已抵扣", 10, FormationPrint.Muted);
             }
             GUI.matrix = original;
             float join = Mathf.Clamp01(reveal * 1.4f);
@@ -303,10 +305,11 @@ namespace YesterdayConvoy
 
         void DrawSupplyActions(bool enabled, FormationCampaignRun.ChoiceOption option, bool confirming, bool withheld)
         {
-            Fill(SupplyConfirmRect, enabled ? SupplyGold : new Color32(38, 52, 57, 255));
-            ApprovedUi.Border(SupplyConfirmRect, enabled ? SupplyPaper : SupplyLine);
+            bool hover = enabled && SupplyConfirmRect.Contains(Event.current.mousePosition);
+            Fill(SupplyConfirmRect, enabled ? (hover ? Color.Lerp(FormationPrint.Red, FormationPrint.Ink, .18f) : FormationPrint.Red) : new Color32(37, 51, 58, 255));
+            ApprovedUi.Border(SupplyConfirmRect, enabled ? FormationPrint.Red : SupplyLine);
             SupplyLabel(SupplyConfirmRect, confirming ? "正在领取" : "确认领取", 16,
-                enabled ? SupplyDark : SupplyMuted, true, TextAnchor.MiddleCenter);
+                enabled ? SupplyPaper : SupplyMuted, true, TextAnchor.MiddleCenter);
             if (option == null) return;
             string label = "已选 " + option.SupplyUnit.Name;
             if (option.SupplyComponent != null && !withheld) label += " + " + FormationCampaignRun.ItemName(option.SupplyComponent);

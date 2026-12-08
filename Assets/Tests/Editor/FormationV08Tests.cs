@@ -29,11 +29,10 @@ namespace YesterdayConvoy.Tests
         }
         static void Badge(FormationCampaignRun run,string trait,int instance) => Assert.That(run.Equip(run.AddItem("徽章:"+trait).Instance,instance).Success,Is.True);
 
-        [TestCase(1)][TestCase(3)]
+        [TestCase(1)]
         public void SteamNativeContactDelaysDamageAndLocksTheWholeApprovedSequence(int tier)
         {
-            var model=Fixture(out var run,tier==3?new[]{"STEAM","B01","M03"}:new[]{"STEAM"});
-            if(tier==3){Badge(run,"蒸汽",run.Shop.Bench[1].Instance);Badge(run,"蒸汽",run.Shop.Bench[2].Instance);model.BindCampaign(run);}
+            var model=Fixture(out _,new[]{"STEAM"});
             var guard=Dummy(model);Assert.That(model.StartBattle(),Is.True);
             var machine=model.Units.First();machine.Position=new Vector2(14.5f,3);machine.SkillCharge=machine.SkillRequired;
             var hits=new System.Collections.Generic.HashSet<FormationHit>();
@@ -78,41 +77,64 @@ namespace YesterdayConvoy.Tests
         public void TalulahThreeStarOnlyFiveFeeUsesFinalRules(int fee,bool final)
         {
             var model=Fixture(out _,new[]{"TAL"},3,fee);Assert.That(model.StartBattle(),Is.True);var unit=model.Units.Single();
-            Assert.That(unit.Attack,Is.EqualTo((fee==5?560:fee==4?310:190)*(final?10:3.24f)).Within(.01));
+            Assert.That(unit.Attack,Is.EqualTo((fee==5?560:fee==4?300:220)*(final?10:3.24f)).Within(.01));
             Assert.That((bool)Call(model,"ControlImmune",unit),Is.EqualTo(final));
             if(final)Assert.That(unit.MaxHealth,Is.EqualTo(2800*18));
         }
-        [TestCase("整合")][TestCase("雪怪")][TestCase("泥岩")][TestCase("深池")][TestCase("萨卡兹")][TestCase("海嗣")][TestCase("伊比利亚")][TestCase("蒸汽")]
+        [TestCase("整合")][TestCase("雪怪")][TestCase("泥岩")][TestCase("深池")][TestCase("萨卡兹")][TestCase("海嗣")]
         public void TransferableFactionsRequireExactlyTwoBadgesForHighestTier(string id)
         {
             int natural=FormationCampaignRules.AllUnits.Count(unit=>unit.Factions.Contains(id));
             Assert.That(FormationCampaignRules.FindRecord(id).Levels.Last(),Is.EqualTo(natural+2));
             Assert.That(FormationCampaignRun.BadgeTraits,Does.Contain(id));
         }
+
         [Test]
-        public void CrownRecipesCountInInventoryAndTripleCrownNeverPaysTwice()
+        public void OnlyCraftableBadgesExistAndRemovedTraitsOfferNoTransfer()
+        {
+            Assert.That(FormationCampaignRun.BadgeTraits.Length,Is.EqualTo(12));
+            foreach(string removed in new[]{"爆破","便车","剧场","伊比利亚","蒸汽"})
+                Assert.That(FormationCampaignRun.BadgeTraits,Does.Not.Contain(removed));
+            Assert.That(FormationCampaignRules.FindRecord("伊比利亚").Levels,Is.EqualTo(new[]{2}));
+            Assert.That(FormationCampaignRules.FindRecord("蒸汽").Levels,Is.EqualTo(new[]{1}));
+            Assert.That(FormationCampaignRules.FindRecord("剧场").Levels,Is.EqualTo(new[]{2,4}));
+            Assert.That(FormationCampaignRun.IsBadgeAugment("CP4"),Is.False);
+
+            Fixture(out var run,new[]{"B01"});
+            int owner=run.Shop.Bench.Single().Instance;
+            Assert.That(run.Equip(run.AddItem("徽章:蒸汽").Instance,owner).Success,Is.False);
+            Assert.That(run.Equip(run.AddItem("徽章:便车").Instance,owner).Success,Is.False);
+
+            var runtime=typeof(FormationCampaignRules).Assembly;
+            var catalog=runtime.GetType("YesterdayConvoy.FormationCompendiumCatalog",true);
+            var section=runtime.GetType("YesterdayConvoy.FormationCompendiumSection",true);
+            var equipment=(System.Collections.IEnumerable)catalog.GetMethod("For",BindingFlags.Static|BindingFlags.Public).Invoke(null,new[]{Enum.Parse(section,"Equipment")});
+            var compendiumBadges=equipment.Cast<object>().Where(entry=>(string)entry.GetType().GetProperty("Filter").GetValue(entry)=="徽章").ToArray();
+            Assert.That(compendiumBadges.Length,Is.EqualTo(12));
+            Assert.That(compendiumBadges.All(entry=>((System.Collections.ICollection)entry.GetType().GetProperty("Ingredients").GetValue(entry)).Count==2),Is.True);
+        }
+        [Test]
+        public void GemPairsNoLongerCraftRemovedPopulationEquipment()
         {
             Fixture(out var run,new[]{"B01"});var shop=run.Shop;
-            var crown=run.Combine(run.AddItem("赤宝石").Instance,run.AddItem("赤宝石").Instance);Assert.That(crown.Success,Is.True);
-            Assert.That(run.CrownPopulation,Is.EqualTo(1));Assert.That(shop.PopulationCap,Is.EqualTo(11));
-            Assert.That(run.Combine(run.AddItem("蓝宝石").Instance,run.AddItem("蓝宝石").Instance).Success,Is.True);
-            Assert.That(run.Combine(run.AddItem("赤宝石").Instance,run.AddItem("蓝宝石").Instance).Success,Is.True);
-            int owner=shop.Bench.Single().Instance,before=shop.Gold;
-            foreach(var item in run.AllEquipment.Where(item=>FormationCampaignRun.CrownKeys.Contains(item.Key)).ToArray())Assert.That(run.Equip(item.Instance,owner).Success,Is.True);
-            Assert.That(run.TripleCrownUnlocked,Is.True);Assert.That(shop.Gold,Is.EqualTo(before+300));
-            Assert.That(run.UseRemover(run.AddItem(FormationCampaignRun.RemoverKey).Instance,owner).Success,Is.True);
-            foreach(var item in run.AllEquipment.Where(item=>FormationCampaignRun.CrownKeys.Contains(item.Key)).ToArray())run.Equip(item.Instance,owner);
-            Assert.That(shop.Gold,Is.EqualTo(before+300));Assert.That(shop.PopulationCap,Is.EqualTo(13));
-            run.AddItem("CROWN");run.AddItem("AEGIS");Assert.That(shop.PopulationCap,Is.EqualTo(14));Assert.That(shop.Level,Is.EqualTo(10));
+            Assert.That(FormationCampaignRules.AllPopulationItems,Is.Empty);
+            Assert.That(FormationCampaignRun.CrownKeys,Is.Empty);
+            Assert.That(run.Combine(run.AddItem("赤宝石").Instance,run.AddItem("赤宝石").Instance).Success,Is.False);
+            Assert.That(run.Combine(run.AddItem("蓝宝石").Instance,run.AddItem("蓝宝石").Instance).Success,Is.False);
+            Assert.That(run.Combine(run.AddItem("赤宝石").Instance,run.AddItem("蓝宝石").Instance).Success,Is.False);
+            Assert.That(run.CrownPopulation,Is.Zero);
+            Assert.That(run.TripleCrownUnlocked,Is.False);
+            Assert.That(shop.PopulationCap,Is.EqualTo(10));
             Assert.That(FormationCampaignRules.AllItems.Length,Is.EqualTo(21));
         }
         [Test]
-        public void ThreeIdenticalCrownsCannotUnlockIncome()
+        public void DuplicateAdvancedEquipmentCanBeEquippedMultipleTimes()
         {
             Fixture(out var run,new[]{"B01"});int owner=run.Shop.Bench.Single().Instance;
-            Assert.That(run.Equip(run.AddItem("CROWN").Instance,owner).Success,Is.True);
-            Assert.That(run.Equip(run.AddItem("CROWN").Instance,owner).Success,Is.False);
-            run.AddItem("CROWN");Assert.That(run.TripleCrownUnlocked,Is.False);
+            Assert.That(run.Equip(run.AddItem("AA").Instance,owner).Success,Is.True);
+            Assert.That(run.Equip(run.AddItem("AA").Instance,owner).Success,Is.True);
+            Assert.That(run.Equip(run.AddItem("AA").Instance,owner).Success,Is.True);
+            Assert.That(run.Equip(run.AddItem("AA").Instance,owner).Success,Is.False);
         }
         [Test]
         public void TradeIsOncePerPlaneAndModeSwitchIsLimitedAndLocked()
@@ -136,15 +158,14 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void SteamDriversProduceOneBodyAndNoHiddenDriverDeathOrReturn()
         {
-            var model=Fixture(out var run,new[]{"STEAM","B01","M03"});var enemy=Dummy(model);
-            Badge(run,"蒸汽",run.Shop.Bench[1].Instance);Badge(run,"蒸汽",run.Shop.Bench[2].Instance);model.BindCampaign(run);
-            float hp=model.Units.Sum(unit=>unit.MaxHealth),attack=model.Units.Max(unit=>unit.Attack)+(model.Units.Sum(unit=>unit.Attack)-model.Units.Max(unit=>unit.Attack))*.5f;
+            var model=Fixture(out _,new[]{"STEAM"});var enemy=Dummy(model);
+            float hp=model.Units.Single().MaxHealth,attack=model.Units.Single().Attack;
             Assert.That(model.StartBattle(),Is.True);var machine=model.Units.Single(unit=>unit.Alive);
-            Assert.That(machine.ArtId,Is.EqualTo("STEAM"));Assert.That(machine.MaxHealth,Is.EqualTo(hp*1.6f*2).Within(.1));Assert.That(machine.Attack,Is.EqualTo(attack*2).Within(.1));
-            Step(model,1);Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(1));Assert.That(model.Units.Skip(1).All(unit=>unit.Deaths==0&&unit.RespawnRemaining==0),Is.True);
+            Assert.That(machine.ArtId,Is.EqualTo("STEAM"));Assert.That(machine.MaxHealth,Is.EqualTo(hp*1.6f).Within(.1));Assert.That(machine.Attack,Is.EqualTo(attack).Within(.1));
+            Step(model,1);Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(1));
             Call(model,"CombatDamage",enemy,machine,100000000f,2,false,false,false);Step(model,8.1f);
             Assert.That(machine.Alive,Is.True);Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(1));
-            model.Retry();Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(3));
+            model.Retry();Assert.That(model.Units.Count(unit=>unit.Alive),Is.EqualTo(1));
         }
         [Test]
         public void SeaSixCoversInitialBodyCellsWithDeterministicPaths()
@@ -241,23 +262,21 @@ namespace YesterdayConvoy.Tests
         public void IberiaExecutionUsesStrictSeparateBossThresholdAndExcludesSummons()
         {
             var model=Fixture(out var run,new[]{"B23","B25"});run.SelectIberia(2,0);var enemy=Dummy(model,100);model.StartBattle();var owner=model.Units[0];
-            enemy.Health=12;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);
-            enemy.Health=11.99f;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.True);
+            enemy.Health=10;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);
+            enemy.Health=9.99f;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.True);
             var state=Call(model,"State",enemy);state.GetType().GetField("Boss").SetValue(state,true);
-            enemy.Health=5;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);
-            enemy.Health=4.99f;model.Summons.Add(owner);Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);model.Summons.Remove(owner);
+            enemy.Health=4;Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);
+            enemy.Health=3.99f;model.Summons.Add(owner);Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.False);model.Summons.Remove(owner);
             Assert.That((bool)Call(model,"V08Execute",owner,enemy),Is.True);
         }
         [Test]
         public void CrownAndCannottNodeIncomeUsePersistentUniqueNodeKeys()
         {
             Fixture(out var run,new[]{"B10"},3);int owner=run.Shop.Bench.Single().Instance;
-            foreach(string key in FormationCampaignRun.CrownKeys)run.Equip(run.AddItem(key).Instance,owner);
             int gold=run.Shop.Gold;run.NotifyCannottThreeStar(owner);run.NotifyCannottThreeStar(owner);Assert.That(run.Shop.Gold,Is.EqualTo(gold+300));
-            Assert.That(run.UseRemover(run.AddItem(FormationCampaignRun.RemoverKey).Instance,owner).Success,Is.True);
             typeof(FormationCampaignRun).GetProperty("NodeIndex").SetValue(run,1);
             var enter=typeof(FormationCampaignRun).GetMethod("EnterV08Node",BindingFlags.Instance|BindingFlags.NonPublic);enter.Invoke(run,null);enter.Invoke(run,null);
-            Assert.That(run.Shop.Gold,Is.EqualTo(gold+500));
+            Assert.That(run.Shop.Gold,Is.EqualTo(gold+400));
         }
 
         [TestCase("TAL",150f)][TestCase("B08",200f)][TestCase("B12",200f)][TestCase("B21",200f)]
@@ -288,9 +307,8 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void HiddenMainCarryRedirectsToMechBeforeAnyUnrelatedHighAttackBody()
         {
-            var model=Fixture(out var run,new[]{"STEAM","B01","M03","B12"});
-            Badge(run,"蒸汽",run.Shop.Bench[1].Instance);Badge(run,"蒸汽",run.Shop.Bench[2].Instance);model.BindCampaign(run);
-            run.MainCarryInstance=run.Shop.Bench[1].Instance;model.StartBattle();var outsider=model.Units.Last();outsider.Attack=1000000;
+            var model=Fixture(out var run,new[]{"STEAM","B12"});
+            run.MainCarryInstance=run.Shop.Bench[0].Instance;model.StartBattle();var outsider=model.Units.Last();outsider.Attack=1000000;
             var carry=(FormationFighter)typeof(FormationBattleModel).GetProperty("Carry",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(model);
             Assert.That(carry,Is.SameAs(model.Units.First()));Assert.That(carry.ArtId,Is.EqualTo("STEAM"));
         }

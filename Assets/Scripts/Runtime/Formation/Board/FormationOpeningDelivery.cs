@@ -8,6 +8,8 @@ namespace YesterdayConvoy
         const float OpeningDispatchGap = .15f;
         const float OpeningFlight = .57f;
         const float OpeningSettle = .29f;
+        const int OpeningEquipmentCount = 2;
+        static readonly Color OpeningPaperShadow = new Color32(40, 34, 24, 42);
         FormationCampaignRun openingDeliveryRun;
         float openingDeliveryAge;
 
@@ -28,8 +30,9 @@ namespace YesterdayConvoy
             }
             if (formationMenuOpen) return;
 
-            openingDeliveryAge += deltaTime;
-            float duration = OpeningFirstDispatch + Campaign.OpeningRecruits.Count * OpeningDispatchGap + OpeningFlight + OpeningSettle;
+            // Initial UI and portrait loading can stall a frame. Let the visible delivery catch up on later frames.
+            openingDeliveryAge += Mathf.Min(deltaTime, .05f);
+            float duration = OpeningLastDispatch(Campaign.OpeningRecruits.Count) + OpeningFlight + OpeningSettle;
             if (openingDeliveryAge < duration || !Session.CompleteOpeningDelivery()) return;
             notice = "开局补给已发放";
             RefreshCampaignPreparation();
@@ -42,27 +45,24 @@ namespace YesterdayConvoy
 
             float age = openingDeliveryAge;
             var recruits = Campaign.OpeningRecruits;
-            float lastDispatch = OpeningFirstDispatch + recruits.Count * OpeningDispatchGap;
-            float panelAlpha = StrategyEaseOut(StrategyProgress(age, .19f)) * (1 - StrategyProgress(age - lastDispatch, .24f));
-            var panel = new Rect(414, 238, 452, 167);
-            if (panelAlpha > .005f)
-            {
-                Fill(BattleRect, new Color(.045f, .065f, .07f, .24f * panelAlpha));
-                Fill(panel, OpeningAlpha(FormationPreparationPalette.Surface, .96f * panelAlpha));
-                ApprovedUi.Border(panel, OpeningAlpha(FormationPreparationPalette.Edge, panelAlpha));
-                Fill(new Rect(panel.x, panel.y, panel.width, 2), OpeningAlpha(FormationPreparationPalette.Amber, panelAlpha));
-                OperationsLabel(new Rect(panel.x, panel.y + 6, panel.width, 30), "开局补给", 19,
-                    OpeningAlpha(FormationPreparationPalette.Text, panelAlpha), true, TextAnchor.MiddleCenter);
-            }
+            int tokenCount = recruits.Count + OpeningEquipmentCount;
+            float lastDispatch = OpeningLastDispatch(recruits.Count);
+            float reveal = StrategyEaseOut(StrategyProgress(age, .19f));
+            float panelAlpha = reveal * (1 - StrategyEaseOut(StrategyProgress(age - lastDispatch, .25f)));
+            float width = Mathf.Max(452, tokenCount * 106 + 28);
+            var panel = new Rect((1280 - width) / 2, 239 - 8 * (1 - reveal), width, 171);
+            if (panelAlpha > .005f) DrawOpeningPaper(panel, panelAlpha);
 
-            for (int index = 0; index <= recruits.Count; index++)
+            for (int index = 0; index < tokenCount; index++)
             {
-                bool equipment = index == recruits.Count;
+                bool equipment = index >= recruits.Count;
+                bool remover = index > recruits.Count;
                 var recruit = equipment ? null : recruits[index];
                 int cost = equipment ? 0 : Shop.Definition(recruit.CardId).Cost;
-                var accent = equipment ? FormationPreparationPalette.Amber : FormationFeeColor(cost);
-                var origin = new Rect(panel.center.x - recruits.Count * 53 - 46 + index * 106, 277, 92, 112);
-                var target = equipment ? EquipmentTileOnScreen(0) : FormationReserveRect(index);
+                var accent = equipment ? FormationPreparationPalette.BronzeEdge : FormationFeeColor(cost);
+                var origin = new Rect(panel.center.x - (tokenCount - 1) * 53 - 46 + index * 106, 277, 92, 112);
+                var target = remover ? FormationEquipmentToolRect(FormationCampaignRun.RemoverKey) :
+                    equipment ? EquipmentTileOnScreen(0) : FormationReserveRect(index);
                 float appearance = StrategyEaseOut(StrategyProgress(age - .10f - index * .06f, .22f));
                 if (appearance <= .005f) continue;
 
@@ -71,8 +71,11 @@ namespace YesterdayConvoy
                 if (travel >= 1)
                 {
                     float pulse = 1 - StrategyProgress(flightAge - OpeningFlight, OpeningSettle);
-                    Fill(target, OpeningAlpha(accent, .22f * pulse));
-                    if (pulse > 0) ApprovedUi.Border(target, OpeningAlpha(Color.Lerp(accent, Color.white, .55f), pulse), 2);
+                    if (pulse > 0)
+                    {
+                        Fill(target, OpeningAlpha(accent, .14f * pulse));
+                        ApprovedUi.Border(target, OpeningAlpha(accent, .87f * pulse), 2);
+                    }
                 }
 
                 var point = OpeningFlightPoint(origin.center, target.center, travel, equipment);
@@ -81,40 +84,74 @@ namespace YesterdayConvoy
                     var previous = OpeningFlightPoint(origin.center, target.center, Mathf.Max(0, travel - .13f), equipment);
                     DrawLootStreak(previous, point, OpeningAlpha(accent, Mathf.Sin(travel * Mathf.PI) * .75f), 2);
                 }
-                var size = Vector2.Lerp(new Vector2(origin.width, origin.height) * Mathf.Lerp(.87f, 1, appearance),
-                    new Vector2(equipment ? 42 : 68, equipment ? 40 : 58), travel);
+                var landedSize = remover ? target.size : new Vector2(equipment ? 42 : 68, equipment ? 40 : 58);
+                var size = Vector2.Lerp(origin.size * Mathf.Lerp(.90f, 1, appearance), landedSize, travel);
                 var token = new Rect(point - size / 2, size);
-                var component = equipment ? Campaign.OpeningComponent : null;
+                var component = remover ? FormationCampaignRun.RemoverKey : equipment ? Campaign.OpeningComponent : null;
                 DrawOpeningToken(token, recruit, component, cost, accent, appearance, travel);
             }
+        }
+
+        static float OpeningLastDispatch(int recruitCount) =>
+            OpeningFirstDispatch + (recruitCount + OpeningEquipmentCount - 1) * OpeningDispatchGap;
+
+        static void DrawOpeningPaper(Rect panel, float alpha)
+        {
+            Fill(new Rect(panel.x + 3, panel.y + 4, panel.width, panel.height), OpeningAlpha(OpeningPaperShadow, alpha));
+            var previous = GUI.color;
+            GUI.color = OpeningAlpha(previous, alpha);
+            try
+            {
+                FormationPrint.Panel(panel);
+                Fill(new Rect(panel.x + 1, panel.y + 1, 3, panel.height - 2), OpeningAlpha(FormationPrint.Red, alpha));
+                Fill(new Rect(panel.x + 13, panel.y + 9, 2, 18), OpeningAlpha(FormationPrint.Red, alpha));
+                Fill(new Rect(panel.x + 16, panel.y + 35, panel.width - 32, 1), OpeningAlpha(FormationPrint.Hairline, alpha));
+                FormationPrint.Text(new Rect(panel.x + 24, panel.y + 4, 133, 29), "开局补给", 20, FormationPrint.Ink, true);
+                FormationPrint.Text(new Rect(panel.x + 157, panel.y + 4, panel.width - 175, 29),
+                    "角色入备战席  /  道具入装备栏", 13, FormationPrint.Blue, false, TextAnchor.MiddleRight);
+            }
+            finally { GUI.color = previous; }
         }
 
         void DrawOpeningToken(Rect rect, FormationCampaignRun.RewardRecruit recruit, string component, int cost,
             Color accent, float alpha, float travel)
         {
-            Fill(rect, OpeningAlpha(FormationPreparationPalette.Recess, alpha));
-            ApprovedUi.Border(rect, OpeningAlpha(accent, alpha));
-            Fill(new Rect(rect.x, rect.y, rect.width, 2), OpeningAlpha(accent, alpha));
-            bool showLabel = travel < .45f;
-            float size = Mathf.Min(rect.width - 10, rect.height - (showLabel ? 36 : 10));
-            var icon = new Rect(rect.center.x - size / 2, rect.y + (showLabel ? 11 : 5), size, size);
-            var previous = GUI.color;
-            GUI.color = previous * new Color(1, 1, 1, alpha);
-            if (recruit != null) ApprovedShopPresentation.DrawTestPortrait(icon, FormationUnitArt.For(recruit.CardId)?.Portrait);
-            else DrawSupplyItem(icon, component);
-            GUI.color = previous;
-
-            if (!showLabel) return;
-            string name = recruit?.Name ?? FormationCampaignRun.ItemName(component);
-            var ink = OpeningAlpha(FormationPreparationPalette.Text, alpha * (1 - travel / .45f));
-            OperationsLabel(new Rect(rect.x + 3, rect.yMax - 22, rect.width - 6, 21), name,
-                name.Length >= 8 ? 9 : 11, ink, true, TextAnchor.MiddleCenter);
-            if (recruit != null)
+            var face = Color.Lerp(FormationPreparationPalette.PaperLight, accent, .16f);
+            var rule = Color.Lerp(FormationPrint.Hairline, accent, .5f);
+            Fill(rect, OpeningAlpha(face, alpha));
+            ApprovedUi.Border(rect, OpeningAlpha(rule, alpha));
+            Fill(new Rect(rect.x + 1, rect.y + 1, rect.width - 2, 2), OpeningAlpha(accent, alpha));
+            float labelAlpha = 1 - StrategyEaseOut(StrategyProgress(travel - .05f, .40f));
+            var icon = new Rect(rect.x + 5, rect.y + 5, rect.width - 10, rect.height - 10 - 27 * labelAlpha);
+            if (alpha >= .6f)
             {
-                var tag = new Rect(rect.x + 4, rect.y + 4, 39, 16);
-                Fill(tag, OpeningAlpha(FormationPreparationPalette.Recess, .88f * alpha));
-                OperationsLabel(tag, $"{cost}费 {recruit.Star}★", 10, ink, true, TextAnchor.MiddleCenter);
+                if (recruit != null) SeeFormationDiscoveryCharacter(recruit.CardId);
+                else SeeFormationDiscoveryEquipment(component);
             }
+            var previous = GUI.color;
+            GUI.color = OpeningAlpha(previous, alpha);
+            try
+            {
+                if (recruit != null) ApprovedShopPresentation.DrawTestPortrait(icon, FormationUnitArt.For(recruit.CardId)?.Portrait);
+                else DrawSupplyItem(icon, component);
+
+                if (labelAlpha <= .005f) return;
+                float inkAlpha = alpha * labelAlpha;
+                GUI.color = OpeningAlpha(previous, inkAlpha);
+                var footer = new Rect(rect.x + 1, rect.yMax - 24, rect.width - 2, 23);
+                Fill(footer, OpeningAlpha(FormationPrint.PanelPaper, inkAlpha));
+                Fill(new Rect(footer.x, footer.y, footer.width, 1), OpeningAlpha(rule, inkAlpha));
+                string name = recruit?.Name ?? FormationCampaignRun.ItemName(component);
+                int textSize = Mathf.Min(13, Mathf.FloorToInt((footer.width - 6) / Mathf.Max(5, name.Length)));
+                FormationPrint.Text(footer, name, textSize, FormationPrint.Ink, true, TextAnchor.MiddleCenter);
+                if (recruit != null)
+                {
+                    var tag = new Rect(rect.x + 4, rect.y + 4, 38, 15);
+                    Fill(tag, OpeningAlpha(FormationPrint.Blue, inkAlpha));
+                    FormationPrint.Text(tag, $"{cost}费 {recruit.Star}★", 10, FormationPrint.PanelPaper, true, TextAnchor.MiddleCenter);
+                }
+            }
+            finally { GUI.color = previous; }
         }
 
         static Vector2 OpeningFlightPoint(Vector2 origin, Vector2 target, float progress, bool equipment)

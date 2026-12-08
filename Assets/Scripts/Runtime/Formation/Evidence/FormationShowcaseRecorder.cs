@@ -119,7 +119,6 @@ namespace YesterdayConvoy
                 yield return new Plan{Id="GOLEM",SummonArt="GOLEM",Kind="summon",Name="泥岩巨像",Units=new[]{"M27","M42"}};
                 yield break;
             }
-            yield return new Plan{Id="STEAM3",Kind="variant",Name="蒸汽骑士 · 三档肩炮",Units=new[]{"STEAM","B01","M03"},SteamTier=3};
             yield return new Plan{Id="STEAM-rebirth",Kind="variant",Name="蒸汽骑士 · 原版复生",Units=new[]{"STEAM"},Phase=true};
             foreach(int cost in new[]{4,5})yield return new Plan{Id="TAL"+cost,Kind="variant",Name="塔露拉 · "+cost+"费",Units=new[]{"TAL"},Cost=cost};
             foreach(int skill in new[]{1,2})yield return new Plan{Id="WIS"+skill,Kind="variant",Name="维维美 · 技能"+skill,Units=new[]{"WIS"},Skill=skill};

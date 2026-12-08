@@ -82,28 +82,28 @@ namespace YesterdayConvoy
 
         public static readonly NodeDefinition[] Nodes =
         {
-            Defense("1-1", "奖励", 1f, .65f, "D06 D04", "D07"),
-            Defense("1-2", "奖励", 1f, .70f, "D06 D05", "D07 D09"),
+            Defense("1-1", "奖励", .35f, .65f, "D06 D04", "D07"),
+            Defense("1-2", "奖励", .45f, .70f, "D06 D05", "D07 D09"),
             Defense("1-3", "战斗战备", 1.10f, .80f, "D02 D06 D04", "D07 D08"),
             Defense("1-4", "战斗", 1.64f, .95f, "D01 D05", "D07 D09 D10"),
             Supply("1-5"),
             Defense("1-6", "战斗", 2.20f, 1.19f, "D22 D01 D04", "D08 D09 D12"),
             Defense("1-7", "遭遇", 2.85f, 1.25f, "D02 D04 D05", "D07 D09 D11"),
-            Defense("1-8", "奖励", 1f, .80f, "D06 D04 D05", "D07 D09"),
+            Defense("1-8", "奖励", 1.30f, .80f, "D06 D04 D05", "D07 D09"),
             Defense("1-9", "首领", 3.25f, 1.32f, "D25 D01 D05", "D10 D07 D09"),
             Defense("2-1", "战斗", 5.10f, 1.54f, "D01 D05 D04", "D24 D08 D12"),
             Defense("2-2", "战斗战备", 6.60f, 1.70f, "D22 D03 D33", "D07 D08 D10"),
             Supply("2-3"),
             Defense("2-4", "战斗", 9.60f, 1.88f, "D02 D01 D04", "D23 D07 D08 D12"),
             Defense("2-5", "遭遇", 13f, 2.03f, "D01 D34 D05", "D27 D07 D09 D11"),
-            Defense("2-6", "奖励", 1f, 1.20f, "D06 D04 D05", "D07 D08 D09"),
+            Defense("2-6", "奖励", 5f, 1.20f, "D06 D04 D05", "D07 D08 D09"),
             Defense("2-7", "首领", 17f, 2.20f, "D29 D01 D04 D05", "D07 D08 D09 D12"),
             Defense("3-1", "战斗", 27f, 2.58f, "D01 D30 D04 D05", "D21 D12 D09 D07"),
             Defense("3-2", "战斗战备", 36f, 2.76f, "D26 D01 D04 D06", "D07 D09 D35 D12"),
             Supply("3-3"),
             Defense("3-4", "战斗", 48f, 2.99f, "D22 D01 D05 D32", "D28 D07 D08 D12 D11"),
             Defense("3-5", "遭遇", 60f, 3.18f, "D36 D01 D02 D04", "D09 D31 D10 D12 D08"),
-            Defense("3-6", "奖励", 1f, 1.80f, "D06 D04 D05", "D07 D08 D09"),
+            Defense("3-6", "奖励", 16f, 1.80f, "D06 D04 D05", "D07 D08 D09"),
             Defense("3-7", "首领", 1f, 1f, "D27", "", 150f),
         };
 
@@ -111,7 +111,7 @@ namespace YesterdayConvoy
         public static readonly BossDefinition SupernovaBoss = new BossDefinition
         {
             NodeId = SupernovaBossNodeId, ArtId = "D31", Name = "维什戴尔 · 超新星",
-            Health = 220000, Attack = 145, Armor = 30, MagicResistance = 25,
+            Health = 300000, Attack = 145, Armor = 30, MagicResistance = 25,
             Interval = 1.05f, Range = 5.5f,
             Effect = "第一阶段「饱和复仇」同时攻击最多三名目标，随后切入过载四连射。击破首段生命后切换至第二阶段「爆裂黎明」，每轮发射六枚范围炮弹。击倒首领后进入蓝门。"
         };
@@ -179,7 +179,7 @@ namespace YesterdayConvoy
                 "接敌后10秒首次开技，随后每25秒一次。4轮连射，每轮5发，每发55%攻击力物伤并独立结算护甲。", 15, 25),
             new GuardDefinition("D25", "斩业星熊", 2, 6),
             new GuardDefinition("D26", "凛御银灰", 1, 6,
-                "接敌后12秒首次开技，持续48秒。期间连续向目标挥出冰刃，每次贯穿最多3人，各造成240%攻击力物伤。技能结束后24秒回转。", 12, 24),
+                "接敌后12秒首次开技，持续48秒。期间连续向目标挥出冰刃，每次贯穿最多3人，各造成175%攻击力物伤。技能结束后24秒回转。", 12, 24),
             new GuardDefinition("D27", "圣聆初雪", 6, 6,
                 "接敌后10秒生成半径2格、持续8秒的雪区。每秒造成60%攻击力法伤并减速25%，同时至多存在一片雪区。", 14, 24),
             new GuardDefinition("D28", "望", 6, 6,
@@ -192,7 +192,7 @@ namespace YesterdayConvoy
             new GuardDefinition("D32", "赤刃明霄陈", 1, 6,
                 "赤霄·天喟持续20秒。向固定方向对最多3个地面目标连续斩击，每轮3段。龙形剑气贴地移动并沿障碍转向。", 15, 28),
             new GuardDefinition("D33", "予愿安洁莉娜", 1, 6,
-                "第三技能进入飞行姿态，在原19格范围内最多索敌三人，31发结束。", 22, 36),
+                "第三技能进入飞行姿态，在原19格范围内最多索敌三人，20发结束。", 22, 36),
             new GuardDefinition("D34", "克莱门莎", 1, 6,
                 "第三技能攻击正前方四格内最多三人。腐蚀累积触发十字爆发，爆发消耗弹药。", 28, 45),
             new GuardDefinition("D35", "凯尔希·思衡托", 5, 6,

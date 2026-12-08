@@ -40,6 +40,7 @@ namespace YesterdayConvoy
             public float Age;
             public bool Arrived;
             public int ArrivalFirstItem, ArrivalItems, ArrivalGold;
+            public string[] ArrivalTools;
         }
         readonly List<GroundBall> groundBalls = new List<GroundBall>();
         readonly List<GroundRewardFlight> rewardFlights = new List<GroundRewardFlight>();
@@ -65,7 +66,10 @@ namespace YesterdayConvoy
         {
             for (int i = 0; i < OverflowCount; i++) yield return Session.Seats.At(false, ShopSeatLayout.ReserveCapacity + i);
         }
-        int PendingGroundRewardItems => rewardFlights.Sum(flight=>flight.Arrived?0:flight.Payout.Items.Count);
+        static int RewardRailItemCount(FormationCampaignRun.BallPayout payout) =>
+            payout.Items.Count(key => !FormationCampaignRun.IsEquipmentTool(key));
+
+        int PendingGroundRewardItems => rewardFlights.Sum(flight => flight.Arrived ? 0 : RewardRailItemCount(flight.Payout));
         internal bool ActiveGroundRewardHasRecruits => rewardFlights.Any(flight=>!flight.Arrived&&flight.Payout.Recruits.Count>0);
         internal bool ActiveGroundRewardHasTwoStar => rewardFlights.Any(flight=>!flight.Arrived&&flight.Payout.Recruits.Any(recruit=>recruit.Star==2));
         bool GroundRewardsVisible => Campaign != null && (!Campaign.IsPractice || Campaign.ShowsHopeRewards) && !CombatViewActive;
@@ -136,13 +140,15 @@ namespace YesterdayConvoy
             if (!CanPickGroundRewards) return false;
             var ball = groundBalls.Find(candidate => candidate.Drop.Id == id);
             if (ball == null || ball.Flight != null) return false;
-            if (Session.Seats.ReserveFull)
+            if (Session.Seats.ReserveFull && !FormationCampaignRun.IsEquipmentTool(ball.Drop.Component))
             {
                 notice = "腾出一个备战席空位后再开启奖励球。";
+                PlayFormationUiSound(FormationUiSound.Reject);
                 return false;
             }
             var payout = Campaign.BeginBall(id);
             if (payout == null) return false;
+            PlayFormationUiSound(FormationUiSound.RewardBall);
             var targets = ReserveRewardTargets(payout.Recruits.Count);
             ball.Flight = new GroundRewardFlight
             {
@@ -152,8 +158,8 @@ namespace YesterdayConvoy
                 RecruitTargets = targets
             };
             rewardFlights.Add(ball.Flight);
-            if (payout.Items.Count > 0)
-                RevealEquipmentSlot(Campaign.Inventory.Count + PendingGroundRewardItems - 1);
+            if (RewardRailItemCount(payout) > 0)
+                RevealEquipmentSlot(EquipmentRailItemCount + PendingGroundRewardItems - 1);
             CloseFormationTraitDetails();
             return true;
         }
@@ -184,7 +190,9 @@ namespace YesterdayConvoy
             EnsureGroundRewards();
             groundRewardRoot.SetActive(true);
             groundRewardPage = Mathf.Clamp(groundRewardPage,0,GroundRewardPages-1);
-            var visibleDrops = Campaign.PendingBalls.Skip(groundRewardPage*LootScatter.Length).Take(LootScatter.Length).ToArray();
+            var visibleDrops = Campaign.PendingBalls
+                .OrderByDescending(drop => FormationCampaignRun.IsEquipmentTool(drop.Component))
+                .Skip(groundRewardPage * LootScatter.Length).Take(LootScatter.Length).ToArray();
             for (int index=groundBalls.Count-1;index>=0;index--)
             {
                 var ball = groundBalls[index];
@@ -220,6 +228,9 @@ namespace YesterdayConvoy
                 ball.Body.localScale = Vector3.one * (ball.Radius * (1 - .19f * Mathf.Sin(pop * 2.6f)));
                 ball.Body.rotation = ball.Drop.Component != null ? battleCamera.transform.rotation :
                     Quaternion.Euler(24 + fall * 150, clock * 34 + ball.Drop.Id * 43 + pop * 52, -16);
+                if (!opening && ball.Drop.Component != null && CanPickGroundRewards &&
+                    BattleRect.Contains(RewardProjection(ball.Body.position)))
+                    SeeFormationDiscoveryEquipment(ball.Drop.Component);
                 if (ball.Orbit != null)
                     ball.Orbit.localRotation = Quaternion.Euler(0, clock * (ball.Grade == 2 ? 58 : 42), 0);
                 rewardTint.SetFloat("_Boost", .95f + (hover ? .22f : 0) + pop * .85f);
@@ -239,17 +250,18 @@ namespace YesterdayConvoy
                 flight.Age = RewardFlightEnd;
                 var ball = flight.Ball;
                 RemoveGroundBall(ball);
-                int firstItem = Campaign.Inventory.Count;
+                int firstItem = EquipmentRailItemCount;
                 var previousOverflow = CurrentOverflowRecruits().ToHashSet();
                 var reward = Session.CompleteBall(ball.Drop.Id);
                 if (reward == null) continue;
                 rewardOverflowRecruits.UnionWith(CurrentOverflowRecruits().Where(instance => !previousOverflow.Contains(instance)));
                 flight.ArrivalGold = reward.Gold;
                 flight.ArrivalFirstItem = firstItem;
-                flight.ArrivalItems = Campaign.Inventory.Count - firstItem;
+                flight.ArrivalItems = EquipmentRailItemCount - firstItem;
+                flight.ArrivalTools = reward.Items.Where(FormationCampaignRun.IsEquipmentTool).Distinct().ToArray();
                 if (flight.ArrivalItems > 0)
                     RevealEquipmentSlot(firstItem + flight.ArrivalItems - 1);
-                notice = (ball.Drop.Component==FormationCampaignRun.RemoverKey?"奖励关拆卸器":ball.Drop.Component != null ? "装备补足" : ball.Drop.Color+"球") + " · " + BallRewardText(reward);
+                notice = GroundDropLabel(ball.Drop) + " · " + BallRewardText(reward);
                 changed = true;
             }
             if (changed)
@@ -336,7 +348,7 @@ namespace YesterdayConvoy
             float clearance = RewardSizeRatio("彩") - size;
             offset.x += (LootNoise(drop.Id * 17) - .5f) * .012f * clearance;
             offset.y += (depthBias + (LootNoise(drop.Id * 11) - .5f) * .045f) * clearance;
-            var root = new GameObject(drop.Component != null ? "装备补足 · "+drop.Component : drop.Color+"球").transform;
+            var root = new GameObject(GroundDropLabel(drop)).transform;
             root.SetParent(groundRewardRoot.transform, false);
             root.position = GroundRewardPoint(Mathf.Lerp(RewardLeft, RewardRight, offset.x),
                 Mathf.Lerp(RewardFar, RewardNear, offset.y), RewardFloor + .012f);
@@ -500,7 +512,7 @@ namespace YesterdayConvoy
         {
             if (CombatViewActive || ViewingDefenders || formationMenuOpen || Event.current.type != EventType.Repaint) return;
             if (rewardFlights.Count == 0) return;
-            int nextItem = Campaign.Inventory.Count;
+            int nextItem = EquipmentRailItemCount;
             foreach (var flight in rewardFlights)
             {
                 if (flight.Arrived)
@@ -509,7 +521,7 @@ namespace YesterdayConvoy
                     continue;
                 }
                 if (flight.Age >= .155f) DrawGroundRewardFlight(flight,nextItem);
-                nextItem += flight.Payout.Items.Count;
+                nextItem += RewardRailItemCount(flight.Payout);
             }
         }
 
@@ -528,9 +540,18 @@ namespace YesterdayConvoy
             {
                 int item = flight.ArrivalFirstItem + index;
                 int first = EquipmentFirst;
-                if (item >= first && item < first + EquipmentPageCapacity && item < Campaign.Inventory.Count)
+                if (item >= first && item < first + EquipmentPageCapacity && item < EquipmentRailItemCount)
                     ApprovedUi.Border(EquipmentTileOnScreen(item), arrival, 2);
             }
+            foreach (string key in flight.ArrivalTools ?? System.Array.Empty<string>())
+                ApprovedUi.Border(FormationEquipmentToolRect(key), arrival, 2);
+        }
+
+        static string GroundDropLabel(FormationCampaignRun.RewardDrop drop)
+        {
+            if (drop.Component == null) return drop.Color + "球";
+            if (FormationCampaignRun.IsEquipmentTool(drop.Component)) return "装备道具补给";
+            return "装备补足";
         }
 
         void DrawGroundRewardFlight(GroundRewardFlight flight,int firstItem)
@@ -540,8 +561,14 @@ namespace YesterdayConvoy
             int coins = Mathf.Min(5,payout.Gold);
             for (int index = 0; index < coins; index++)
                 DrawRewardFlight(flight,FormationCoinRect.center,null,true,.035f * index,index-(coins-1)*.5f);
+            int railItem = firstItem;
             for (int index = 0; index < payout.Items.Count; index++)
-                DrawRewardFlight(flight,EquipmentFlightTarget(firstItem+index),payout.Items[index],false,.065f*index,index);
+            {
+                string key = payout.Items[index];
+                Vector2 target = FormationCampaignRun.IsEquipmentTool(key)
+                    ? FormationEquipmentToolRect(key).center : EquipmentFlightTarget(railItem++);
+                DrawRewardFlight(flight, target, key, false, .065f * index, index);
+            }
             for (int index = 0; index < payout.Recruits.Count; index++)
                 DrawRewardFlight(flight,flight.RecruitTargets[index],null,false,index*.055f,index-1,payout.Recruits[index]);
             if (payout.Refreshes > 0)
@@ -615,6 +642,7 @@ namespace YesterdayConvoy
             var rect = new Rect(point.x-size/2,point.y-size/2,size,size);
             if (recruit != null)
             {
+                SeeFormationDiscoveryCharacter(recruit.CardId);
                 Fill(rect,TraitPanel);ApprovedUi.Border(rect,BallAccent(recruit.Star==2?"金":"蓝"),2);
                 var face = FormationUnitArt.For(recruit.CardId)?.Portrait;
                 if (face != null) ApprovedShopPresentation.DrawTestPortrait(new Rect(rect.x+2,rect.y+2,rect.width-4,rect.height-4),face);
@@ -624,7 +652,11 @@ namespace YesterdayConvoy
             else if (coin && formationCoin != null) GUI.DrawTexture(rect,formationCoin,ScaleMode.ScaleToFit,true);
             else if (key == "刷新" || key == "自选")
                 TraitLabel(new Rect(point.x-24,point.y-13,48,26),key,13,BallAccent("金"),true,TextAnchor.MiddleCenter);
-            else DrawSupplyItem(rect,key);
+            else
+            {
+                SeeFormationDiscoveryEquipment(key);
+                DrawSupplyItem(rect,key);
+            }
         }
 
         static void DrawLootStreak(Vector2 start,Vector2 end,Color color,float thickness)

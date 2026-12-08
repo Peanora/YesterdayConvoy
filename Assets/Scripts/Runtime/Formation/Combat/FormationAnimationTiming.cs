@@ -146,6 +146,7 @@ namespace YesterdayConvoy
             internal int Action, ActionHits, ComboPerAction, SkillBeats;
             internal float SkillSPReturned, PromptReturned;
             internal bool CapturesCast;
+            internal FormationAchievementBattleEvidence AchievementEvidence;
             internal int CastOrdinal;
             internal SkillActionCompletion SkillCompletion;
             internal FormationPresentationAction Presentation;
@@ -234,10 +235,12 @@ namespace YesterdayConvoy
             internal double LatestOwnedAt;
             internal bool ContactResolved, Finished;
         }
-        void QueueSkillAction(FormationFighter actor, FormationPresentationAction presentation, Action resolve)
+        void QueueSkillAction(FormationFighter actor, FormationPresentationAction presentation,
+            FormationAchievementBattleEvidence achievementEvidence, Action resolve)
         {
             var context = CaptureActionContext(State(actor)); context.CapturesCast = true; context.CastOrdinal = State(actor).Casts;
             context.Presentation = presentation;
+            context.AchievementEvidence = achievementEvidence;
             var completion = new SkillActionCompletion
             {
                 Actor = actor, Presentation = presentation, Context = context,

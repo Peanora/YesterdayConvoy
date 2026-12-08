@@ -54,8 +54,11 @@ namespace YesterdayConvoy
                 var loadout = guide.LoadoutFor(id);
                 if (loadout?.ItemKeys == null) continue;
                 var piece = targets[id];
-                foreach (string recommendation in loadout.ItemKeys)
+                var worn = Campaign.Equipment(piece.Instance);
+                foreach (var group in loadout.ItemKeys.GroupBy(key => key, StringComparer.Ordinal))
                 {
+                    string recommendation = group.Key;
+                    if (worn.Count(item => item.Key == recommendation) >= group.Count()) continue;
                     if (!recipes.TryGetValue(recommendation, out var recipe)) continue;
                     if (Campaign.PreviewCombineAndEquip(recipe.First, recipe.Second, piece.Instance, recipe.Key).Success)
                         return new GuideCraft(recipe.First, recipe.Second, piece.Instance, recipe.Key, guide.Id,

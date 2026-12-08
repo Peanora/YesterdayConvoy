@@ -20,8 +20,8 @@ namespace YesterdayConvoy
         {
             float health = unit.Id == "TAL" ? talulahCost switch
             {
-                4 => 1010f,
-                5 => FormationBalanceV09.Towards(2800,2200),
+                4 => FormationBalanceV09.Towards(1010f, 2020f),
+                5 => FormationBalanceV09.Towards(2800f, 4730f),
                 _ => unit.Health,
             } : unit.Health;
             if (IsThreeStarFiveCost(unit, star, talulahCost)) return health * 18;

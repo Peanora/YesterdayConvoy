@@ -81,7 +81,7 @@ namespace YesterdayConvoy
                 kit.LastCast = Clock;
                 kit.Casts++;
                 kit.ActiveUntil = double.PositiveInfinity;
-                kit.ArchivedAmmo = guard.ArtId == "D33" ? 31 : 10;
+                kit.ArchivedAmmo = guard.ArtId == "D33" ? 20 : 10;
                 guard.SkillCharge = 0;
                 BeginArchivedGuardMotion(guard, true, false, "skill_begin", ArchivedGuardTransition(guard.ArtId), 0);
                 return;
@@ -134,7 +134,7 @@ namespace YesterdayConvoy
                 GuardContact(guard, shot, () =>
                 {
                     if (!victim.Alive) return;
-                    float scale = active ? (angelina ? 1.3f * 3.05f : 2f) : 1f;
+                    float scale = active ? (angelina ? 1.55f : 1.35f) : 1f;
                     float healthLost = CombatDamage(guard, victim, guard.Attack * scale, 0, active, false, guardArea:active && !angelina);
                     if (active && !angelina && healthLost > 0)
                         AccumulateArchivedCorrosion(guard, kit, victim, healthLost);
@@ -192,7 +192,7 @@ namespace YesterdayConvoy
             State(target).Stacks["guard_corrosion_defense"] = Stack(target, "guard_corrosion_defense") + 12;
             GiveBuff(target, "guard_corrosion_immunity", 1, 8);
             kit.ArchivedAmmo--;
-            CombatDamage(guard, target, 500, 2, true, false, guardArea:false, guardPeriodic:true);
+            CombatDamage(guard, target, guard.Attack * 1.2f, 2, true, false, guardArea:false, guardPeriodic:true);
             Vector2 origin = target.Position;
             presentationActions.Add(new FormationPresentationAction
             {
@@ -207,8 +207,8 @@ namespace YesterdayConvoy
                 {
                     foreach (var unit in GuardTargets().Where(unit => ArchivedCorrosionCross(origin, unit.Position)))
                     {
-                        CombatDamage(guard, unit, guard.Attack * 2.7f, 0, true, false, guardArea:true, guardPeriodic:true);
-                        if (last) CombatDamage(guard, unit, guard.Attack * 2, 2, true, false, guardArea:true, guardPeriodic:true);
+                        CombatDamage(guard, unit, guard.Attack * .9f, 0, true, false, guardArea:true, guardPeriodic:true);
+                        if (last) CombatDamage(guard, unit, guard.Attack * .8f, 2, true, false, guardArea:true, guardPeriodic:true);
                     }
                 });
             }

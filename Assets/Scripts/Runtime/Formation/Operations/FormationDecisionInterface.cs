@@ -19,6 +19,7 @@ namespace YesterdayConvoy
         sealed class DecisionOption
         {
             public string Name, Outcome, Description, Icon, ArtId, ItemId;
+            public FormationCampaignRun.ChoiceOption CampaignChoice;
             public int Cost;
             public bool Current, Disabled;
         }
@@ -29,12 +30,8 @@ namespace YesterdayConvoy
         static readonly Rect DecisionPanel = new Rect(270, DecisionTop, 740, DecisionHeight);
         static readonly Rect DecisionOptions = new Rect(288, 157, 704, 158);
         internal static readonly Rect FormationDecisionConfirmRect = new Rect(854, 329, 138, 33);
-        static readonly Color DecisionSurface = new Color32(43, 42, 37, 255);
-        static readonly Color DecisionCardSurface = new Color32(52, 50, 43, 255);
-        static readonly Color DecisionPaper = new Color32(240, 228, 205, 255);
-        static readonly Color DecisionMuted = new Color32(190, 182, 163, 255);
-        static readonly Color DecisionLine = new Color32(124, 111, 85, 255);
-        static readonly Color DecisionAccent = new Color32(239, 186, 106, 255);
+        static readonly Color DecisionCardSurface = new Color32(18, 25, 41, 240);
+        static readonly Color DecisionSelectedSurface = new Color32(30, 44, 72, 248);
 
         DecisionRequest shownFormationDecision;
         int selectedFormationDecision = -1;
@@ -107,8 +104,7 @@ namespace YesterdayConvoy
                 {
                     Key = "required:" + tallulahFee + ":" + run.ChoiceTitle,
                     Title = run.ChoiceTitle,
-                    Subtitle = tallulahFee > 0 ? $"当前 · {tallulahFee}费二星" : null,
-                    Footer = "确认后不可撤回",
+                    Subtitle = tallulahFee > 0 ? $"当前 {tallulahFee}费二星" : null,
                     Options = options.Select(CampaignDecisionOption).ToArray(),
                     Confirm = index => ChooseCampaignOption(index).Success
                 };
@@ -119,7 +115,6 @@ namespace YesterdayConvoy
                 {
                     Key = "reward:" + run.RewardChoiceTitle,
                     Title = run.RewardChoiceTitle,
-                    Footer = "可稍后选择",
                     Options = run.RewardChoices.Select(CampaignDecisionOption).ToArray(),
                     Confirm = index => ChooseGroundRewardOption(index).Success,
                     Close = CloseCampaignPanels
@@ -135,6 +130,7 @@ namespace YesterdayConvoy
             var unit = FormationCampaignRules.Find(option.Id);
             return new DecisionOption
             {
+                CampaignChoice = option,
                 Name = option.Name,
                 Outcome = option.Outcome,
                 Description = option.Description,
@@ -233,6 +229,7 @@ namespace YesterdayConvoy
             var closeButton = new Rect(panel.xMax - 44, 34, 29, 28);
             if (request.Close != null)
             {
+                TrackFormationUiHover("decision-close", closeButton, canInteract);
                 if (repaint) DrawDecisionAction(closeButton, request.Back ? "‹" : "×", canInteract, false);
                 if (canInteract) close = GUI.Button(closeButton, GUIContent.none, GUIStyle.none);
             }
@@ -257,8 +254,12 @@ namespace YesterdayConvoy
                 bool visible = !scroll || rect.yMax > formationDecisionScroll.y &&
                     rect.yMin < formationDecisionScroll.y + view.height;
                 if (repaint && visible)
+                {
+                    if (canInteract) SeeFormationDiscoveryChoice(option.CampaignChoice);
+                    TrackFormationUiHover("decision-card-" + index, rect, interactive);
                     DrawDecisionCard(rect, option, request.Navigation, index == selectedFormationDecision,
                         interactive && rect.Contains(input.mousePosition));
+                }
                 if (interactive && GUI.Button(rect, GUIContent.none, GUIStyle.none)) hit = index;
             }
 
@@ -270,14 +271,15 @@ namespace YesterdayConvoy
                 selectedFormationDecision < request.Options.Count && !request.Options[selectedFormationDecision].Disabled;
             if (!request.Navigation)
             {
+                TrackFormationUiHover("decision-confirm", confirmButton, canConfirm);
                 if (repaint)
                 {
                     string footer = formationDecisionError ?? request.Footer;
                     if (!string.IsNullOrEmpty(footer))
                         DecisionLabel(new Rect(panel.x + 18, confirmButton.y, confirmButton.x - panel.x - 29, confirmButton.height),
-                            footer, 12, formationDecisionError == null ? DecisionMuted : new Color32(255, 171, 143, 255),
+                            footer, 12, formationDecisionError == null ? FormationHudChrome.MutedText : FormationHudChrome.CrimsonAccent,
                             TextAnchor.MiddleRight, wrap: true);
-                    DrawDecisionAction(confirmButton, "确认选择", canConfirm, true);
+                    DrawDecisionAction(confirmButton, "确认", canConfirm, true);
                 }
                 if (canConfirm && GUI.Button(confirmButton, GUIContent.none, GUIStyle.none)) confirm = true;
             }
@@ -287,6 +289,7 @@ namespace YesterdayConvoy
 
             if (close)
             {
+                PlayFormationUiSound(FormationUiSound.Cancel);
                 TryDismissFormationDecision();
                 return;
             }
@@ -315,8 +318,10 @@ namespace YesterdayConvoy
         {
             if (request == null || (uint)index >= (uint)request.Options.Count || request.Options[index].Disabled)
                 return false;
+            bool changed = selectedFormationDecision != index;
             selectedFormationDecision = index;
             formationDecisionError = null;
+            if (!request.Navigation && changed) PlayFormationUiSound(FormationUiSound.Click);
             return !request.Navigation || ApplyDecisionCard(request);
         }
 
@@ -327,9 +332,11 @@ namespace YesterdayConvoy
             if (!request.Confirm(selectedFormationDecision))
             {
                 formationDecisionError = notice;
+                PlayFormationUiSound(FormationUiSound.Reject);
                 return false;
             }
 
+            PlayFormationUiSound(request.Navigation ? FormationUiSound.Click : FormationUiSound.DecisionConfirm);
             selectedFormationDecision = -1;
             formationDecisionError = null;
             formationDecisionScroll = Vector2.zero;
@@ -368,48 +375,39 @@ namespace YesterdayConvoy
 
         void DrawDecisionShell(Rect panel, DecisionRequest request)
         {
-            Fill(new Rect(panel.x - 2, panel.y + 5, panel.width + 4, panel.height), new Color(0, 0, 0, .45f));
-            DrawDecisionPlate(panel, DecisionSurface, DecisionLine, 10);
-            Fill(new Rect(panel.x - 5, panel.y, panel.width + 10, 4), new Color32(105, 95, 76, 255));
-            Fill(new Rect(panel.x - 5, panel.y, panel.width + 10, 1), new Color32(187, 167, 127, 255));
-            for (int edge = 0; edge < 2; edge++)
-            {
-                float x = edge == 0 ? panel.x - 4 : panel.xMax - 8;
-                var bracket = new Rect(x, panel.y + 1, 12, 31);
-                Fill(bracket, DecisionCardSurface);
-                ApprovedUi.Border(bracket, DecisionLine);
-                Fill(new Rect(x + 4, panel.y + 6, 4, 4), DecisionLine);
-                Fill(new Rect(x + 4, panel.y + 21, 4, 4), DecisionLine);
-            }
+            Fill(new Rect(panel.x - 2, panel.y + 4, panel.width + 4, panel.height), new Color(0, 0, 0, .42f));
+            DrawDecisionPlate(panel, FormationHudChrome.ObsidianTop, FormationHudChrome.MutedGold, 10);
+            Fill(new Rect(panel.x - 2, panel.y, panel.width + 4, 3), FormationHudChrome.WarmGold);
 
             var tab = new Rect(panel.center.x - 70, 0, 140, 27);
-            DrawDecisionPlate(tab, new Color32(70, 62, 48, 255), DecisionLine, 6);
+            DrawDecisionPlate(tab, new Color32(26, 40, 66, 255), FormationHudChrome.WarmGold, 6);
             var chevron = new Vector2(tab.x + 21, tab.y + 11);
             var chevronTip = chevron + new Vector2(5, 4);
-            DrawDecisionLine(chevron, chevronTip, DecisionAccent, 2);
-            DrawDecisionLine(chevronTip, chevron + new Vector2(10, 0), DecisionAccent, 2);
-            DecisionLabel(new Rect(tab.x + 43, tab.y + 1, 78, tab.height - 2), "待抉择", 14, DecisionPaper, TextAnchor.MiddleLeft, true);
+            DrawDecisionLine(chevron, chevronTip, FormationHudChrome.WarmGold, 2);
+            DrawDecisionLine(chevronTip, chevron + new Vector2(10, 0), FormationHudChrome.WarmGold, 2);
+            DecisionLabel(new Rect(tab.x + 43, tab.y + 1, 78, tab.height - 2), "待抉择", 14, FormationHudChrome.WarmGoldLight, TextAnchor.MiddleLeft, true);
 
-            DecisionLabel(new Rect(panel.x + 18, 35, panel.width * .57f, 34), request.Title, 22, DecisionPaper,
+            DecisionLabel(new Rect(panel.x + 18, 35, panel.width * .57f, 34), request.Title, 21, FormationHudChrome.IvoryText,
                 TextAnchor.MiddleLeft, true);
             float endInset = request.Close == null ? 18 : 48;
             DecisionLabel(new Rect(panel.x + panel.width * .57f, 37, panel.width * .43f - endInset, 30),
-                request.Subtitle, 13, DecisionMuted, TextAnchor.MiddleRight);
-            Fill(new Rect(panel.x + 17, 74, panel.width - 34, 1), DecisionLine);
-            Fill(new Rect(panel.x + 17, 246, panel.width - 34, 1), DecisionLine);
+                request.Subtitle, 13, FormationHudChrome.TechCyan, TextAnchor.MiddleRight);
+            FormationHudChrome.DrawDivider(panel.x + 17, 74, panel.width - 34);
+            FormationHudChrome.DrawDivider(panel.x + 17, 246, panel.width - 34);
         }
 
         void DrawDecisionCard(Rect rect, DecisionOption option, bool navigation, bool selected, bool hover)
         {
-            var ink = option.Disabled ? DecisionMuted : DecisionPaper;
-            var border = selected ? DecisionAccent : hover ? DecisionPaper : DecisionLine;
-            var surface = selected ? new Color32(81, 65, 43, 255) : hover ? new Color32(66, 60, 48, 255) : DecisionCardSurface;
+            Color ink = option.Disabled ? FormationHudChrome.DimText : selected ? FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText;
+            Color border = selected ? (Color)FormationHudChrome.WarmGold : hover ? (Color)FormationHudChrome.TechCyan : new Color(0.36f, 0.45f, 0.62f, 0.65f);
+            Color surface = selected ? DecisionSelectedSurface : hover ? new Color32(25, 36, 58, 245) :
+                option.Disabled ? new Color32(14, 18, 28, 220) : DecisionCardSurface;
             DrawDecisionPlate(rect, surface, border, 7);
             if (selected)
-                Fill(new Rect(rect.x + 8, rect.y + 1, rect.width - 9, 1), DecisionAccent);
+                Fill(new Rect(rect.x, rect.y + 10, 3, rect.height - 20), FormationHudChrome.WarmGold);
             if (option.Cost > 0)
                 DrawDecisionLine(new Vector2(rect.x + 1, rect.y + 16), new Vector2(rect.x + 16, rect.y + 1),
-                    ApprovedUi.Tier(option.Cost), 4);
+                    FormationHudChrome.FeeColor(option.Cost), 4);
 
             if (navigation)
             {
@@ -417,23 +415,24 @@ namespace YesterdayConvoy
                 DecisionLabel(new Rect(rect.x + 38, rect.y + 2, rect.width - 48, 16), option.Name, 13, ink,
                     TextAnchor.MiddleLeft, true);
                 DecisionLabel(new Rect(rect.x + 38, rect.y + 17, rect.width - 48, 15), option.Outcome ?? option.Description,
-                    10, DecisionMuted, TextAnchor.MiddleLeft);
+                    10, FormationHudChrome.MutedText, TextAnchor.MiddleLeft);
                 return;
             }
 
             var icon = new Rect(rect.x + 12, rect.y + 12, 37, 37);
-            DrawDecisionIcon(icon, option, option.Disabled ? DecisionMuted : DecisionAccent);
+            DrawDecisionIcon(icon, option, ink);
             float titleWidth = rect.width - (option.Current ? 107 : 67);
-            DecisionLabel(new Rect(icon.xMax + 8, rect.y + 14, titleWidth, 33), option.Name, 17, ink,
+            DecisionLabel(new Rect(icon.xMax + 8, rect.y + 14, titleWidth, 33), option.Name, 16, ink,
                 TextAnchor.MiddleLeft, true);
             if (option.Current)
-                DecisionLabel(new Rect(rect.xMax - 43, rect.y + 16, 33, 26), "当前", 11, DecisionAccent, TextAnchor.MiddleRight);
+                DecisionLabel(new Rect(rect.xMax - 43, rect.y + 16, 33, 26), "当前", 11, FormationHudChrome.WarmGold, TextAnchor.MiddleRight);
             if (!string.IsNullOrEmpty(option.Outcome))
-                DecisionLabel(new Rect(rect.x + 13, rect.y + 49, rect.width - 26, 30), option.Outcome, 19, ink,
+                DecisionLabel(new Rect(rect.x + 13, rect.y + 49, rect.width - 26, 30), option.Outcome, 18,
+                    option.Disabled ? FormationHudChrome.DimText : FormationHudChrome.TechCyan,
                     TextAnchor.MiddleLeft, true);
             float descriptionTop = string.IsNullOrEmpty(option.Outcome) ? 58 : 86;
             DecisionLabel(new Rect(rect.x + 13, rect.y + descriptionTop, rect.width - 26, rect.height - descriptionTop - 9),
-                option.Description, 12, DecisionMuted, TextAnchor.UpperLeft, wrap: true);
+                option.Description, 12, FormationHudChrome.MutedText, TextAnchor.UpperLeft, wrap: true);
         }
 
         void DrawDecisionIcon(Rect rect, DecisionOption option, Color color)
@@ -480,15 +479,22 @@ namespace YesterdayConvoy
         void DrawDecisionAction(Rect button, string name, bool enabled, bool primary)
         {
             bool hovered = enabled && button.Contains(Event.current.mousePosition);
-            var surface = enabled && primary ? DecisionAccent : hovered ? DecisionLine : DecisionCardSurface;
-            DrawDecisionPlate(button, surface, enabled ? DecisionLine : new Color32(90, 85, 72, 255), 4);
-            var ink = enabled && primary ? DecisionSurface : enabled ? DecisionPaper : DecisionMuted;
-            DecisionLabel(button, name, primary ? 14 : 19, ink, TextAnchor.MiddleCenter, true);
+            Color surface = enabled ? new Color32(28, 42, 68, 240) : new Color32(18, 22, 34, 210);
+            if (enabled && primary)
+                surface = hovered ? (Color)FormationHudChrome.CrimsonHoverTop : FormationHudChrome.CrimsonTop;
+            DrawDecisionPlate(button, surface, hovered || primary && enabled ? (Color)FormationHudChrome.WarmGold : new Color(0.36f, 0.45f, 0.62f, 0.65f), 4);
+            Color ink = enabled ? (Color)FormationHudChrome.IvoryText : FormationHudChrome.DimText;
+            DecisionLabel(button, name, primary ? 14 : 18, ink, TextAnchor.MiddleCenter, true);
         }
 
         void DecisionLabel(Rect rect, string text, int size, Color color, TextAnchor alignment, bool bold = false, bool wrap = false)
         {
             if (string.IsNullOrEmpty(text)) return;
+            if (bold && size >= 14)
+            {
+                FormationPrint.Text(rect, text, size, color, true, alignment, wrap);
+                return;
+            }
             var style = approvedShop.LoopText(size, alignment, color, bold ? 650 : 400);
             if (wrap) style = new GUIStyle(style) { wordWrap = true, clipping = TextClipping.Clip };
             GUI.Label(rect, text, style);

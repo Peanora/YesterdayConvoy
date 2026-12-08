@@ -17,6 +17,7 @@ namespace YesterdayConvoy
         readonly Dictionary<string,ShopIdleUse> formationShopIdleUses=new Dictionary<string,ShopIdleUse>();
         readonly Dictionary<string,Sprite> formationShopLastIdle=new Dictionary<string,Sprite>();
         readonly Dictionary<int,double> formationHarvesterAwakeAt=new Dictionary<int,double>();
+        readonly Dictionary<int,bool> formationFacingLeft=new Dictionary<int,bool>();
         FormationBattleModel formationRegularMotionModel;
         public bool RosterArtReady=>Model!=null&&RequiredFormationArtIds().All(FormationArtAvailable);
 
@@ -45,6 +46,10 @@ namespace YesterdayConvoy
 
         IEnumerable<string> RequiredFormationArtIds()
         {
+            if (PvpModeActive)
+            {
+                foreach (var id in RequiredPvpArtIds().Distinct()) yield return id;
+            }
             if(Model==null)yield break;
             foreach(var id in Model.Units.Where(u=>u.Enabled).Select(u=>u.ArtId).Concat(Model.Defenders.Select(FormationBodyArtId)).Distinct())yield return id;
             if(UsesSupernovaBossArt("D31"))
@@ -91,7 +96,7 @@ namespace YesterdayConvoy
         IEnumerator WarmFormationArt(string id)
         {
             if(FormationArtAvailable(id)||!warmingFormationArt.Add(id))yield break;
-            loading="准备原有动作  "+id;
+            if (!Ready) loading = "正在整备作战单位 · " + ResolveFormationArtDisplayName(id);
             WarmFormationCombatAudio(id);
             if(id.StartsWith("D",StringComparison.Ordinal))
             {
@@ -153,6 +158,12 @@ namespace YesterdayConvoy
         }
         public float ActorPresentationHeight(FormationActor actor)
         {
+            if (actor is FormationPvpUnit pvpCreep && pvpCreep.IsCreep)
+            {
+                float creepHeight = art.TryGetValue(FormationBodyArtId(actor), out var creepSource) && creepSource.Height > 0 ? creepSource.Height : 1.12f;
+                if (creepSource?.IdleVisibleTop > 0) creepHeight = creepSource.IdleVisibleTop;
+                return creepHeight * FormationCreepGuardBodyScale(pvpCreep.ArtId, creepSource);
+            }
             if(actor is FormationFighter)return FormationUnitCatalog.Find(actor.ArtId)?.VisualHeight??1.12f;
             float height = art.TryGetValue(FormationBodyArtId(actor),out var source)&&source.Height>0?source.Height:1.12f;
             if (actor is not FormationDefender guard) return height;
@@ -170,6 +181,14 @@ namespace YesterdayConvoy
             if (guard.IsMakotoBoss)
                 return Model.IsBossDefender(guard) ? MakotoBossBodyScale : 1.4f;
             if (source == null || source.IdleCaptureScale <= 0 || !source.Clips.TryGetValue("idle", out var idle)) return 1;
+            return idle.Ppu * GuardWorldUnitsPerSourceUnit / source.IdleCaptureScale;
+        }
+
+        static float FormationCreepGuardBodyScale(string artId, ArtCatalog source)
+        {
+            if (artId == "D31") return 1.65f;
+            if (artId == "D36") return 1.4f;
+            if (source == null || source.IdleCaptureScale <= 0 || !source.Clips.TryGetValue("idle", out var idle)) return 1.35f;
             return idle.Ppu * GuardWorldUnitsPerSourceUnit / source.IdleCaptureScale;
         }
 
@@ -276,7 +295,8 @@ namespace YesterdayConvoy
                 ActorGrounding.Attach(body,ActorPresentationHeight(actor));
             }
             if(PresentFormationSuiBody(actor,body))return;
-            double now=Model.Clock,deathAge=now-actor.LastDeathAt;
+            double now = PvpCombatViewActive && pvpSession?.ActiveBattle != null ? pvpSession.ActiveBattle.Clock : Model.Clock;
+            double deathAge = now - actor.LastDeathAt;
             bool returning=actor is FormationFighter returningFighter&&returningFighter.NativePhaseReturningUntil>now;
             float deathDuration=defender?GuardDeathDuration(actor):
                 (formationMonsterArt.TryGetValue(actor.ArtId,out var deathSource)?deathSource.Duration("death"):.65f)/FormationVisualRate;
@@ -290,7 +310,7 @@ namespace YesterdayConvoy
                 SetPramanixPoseBlend(body,null,false,0);
                 pramanixPoseRenderer=null;
             }
-            double motionNow=pramanix?Model.MotionPresentationClock:now;
+            double motionNow = FormationImpactHitStopTime(actor, pramanix ? Model.MotionPresentationClock : now);
             double visualStarted=actor.PresentationDuration>0?actor.PresentationStartedAt:actor.LastActionAt;
             double visualDuration=actor.PresentationDuration>0?actor.PresentationDuration:Math.Max(0,actor.ActionUntil-actor.LastActionAt);
             bool acting=actor.Alive&&now<visualStarted+visualDuration&&actor.LastActionAt>=0;
@@ -304,7 +324,7 @@ namespace YesterdayConvoy
             string key=!actor.Alive?"death":casting&&actor.ArtId=="B21"?"cast":actor.IsMoving?"walk":casting?"cast":acting?"attack":"idle";
             float actionRate=actor.PresentationDuration>0&&actor.PresentationRate>0?actor.PresentationRate:FormationVisualRate;
             double age=key=="death"?(motionNow-actor.LastDeathAt)*FormationVisualRate:key=="attack"||key=="cast"?(motionNow-visualStarted)*actionRate:
-                (Model.Phase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:motionNow*FormationVisualRate);
+                (!PvpCombatViewActive&&Model.Phase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:motionNow*FormationVisualRate);
             float sourceHeight,labelTop=0,actionScale=1;
             bool frozen = actor is FormationDefender frozenGuard
                 ? Model.SnowBossTransitionActive(frozenGuard)
@@ -407,10 +427,13 @@ namespace YesterdayConvoy
                 double framePosition=Math.Max(0,age)*clip.Fps;
                 int frame=(int)framePosition;
                 bool oneShot=singleFrameSequence||key=="death"||key=="attack"||key=="skill"||key=="skill_begin";
+                bool faceLeft = actor.Facing.x < -.01f ? true : actor.Facing.x > .01f ? false :
+                    formationFacingLeft.TryGetValue(actor.Id, out var prevFaceLeft) ? prevFaceLeft : defender;
+                formationFacingLeft[actor.Id] = faceLeft;
                 if(pramanix)
                 {
                     if(!frozen||body.sprite==null)
-                        PresentPramanixPose(body,clip,framePosition,oneShot,oneShot?actor.LastActionAt:-1,motionNow,actor.Facing.x<-.01f);
+                        PresentPramanixPose(body,clip,framePosition,oneShot,oneShot?actor.LastActionAt:-1,motionNow,faceLeft);
                 }
                 else
                 {
@@ -426,12 +449,19 @@ namespace YesterdayConvoy
                 }
             }
             body.enabled=body.sprite!=null;if(!body.enabled)return;
-            if(!pramanix||!frozen)body.flipX=actor.Facing.x<-.01f;
+            bool bodyFaceLeft = actor.Facing.x < -.01f ? true : actor.Facing.x > .01f ? false :
+                formationFacingLeft.TryGetValue(actor.Id, out var lastFaceLeft) ? lastFaceLeft : defender;
+            formationFacingLeft[actor.Id] = bodyFaceLeft;
+            if(!pramanix||!frozen)body.flipX=bodyFaceLeft;
             body.transform.position=FormationDisplayPoint(actor);body.transform.rotation=battleCamera.transform.rotation;
             float scale = actor is FormationDefender presentedGuard
                 ? FormationGuardBodyScale(presentedGuard, art[bodyArtId])
-                : ActorPresentationHeight(actor) / Mathf.Max(.5f, sourceHeight > 0 ? sourceHeight : 1.4f);
-            body.transform.localScale=Vector3.one*(scale*actionScale);
+                : actor is FormationPvpUnit presentedCreep && presentedCreep.IsCreep
+                    ? FormationCreepGuardBodyScale(presentedCreep.ArtId, art[bodyArtId])
+                    : ActorPresentationHeight(actor) / Mathf.Max(.5f, sourceHeight > 0 ? sourceHeight : 1.4f);
+            var impactScale = FormationImpactScaleMultiplier(actor);
+            float uniformScale = scale * actionScale;
+            body.transform.localScale = new Vector3(uniformScale * impactScale.x, uniformScale * impactScale.y, uniformScale);
             // The grounding component and its shadow use renderer-local height.
             if (defender && !pramanix) ActorGrounding.Attach(body, labelTop);
             formationLabelHeights[actor.Id]=(labelTop>0?labelTop:sourceHeight)*scale;

@@ -110,7 +110,8 @@ namespace YesterdayConvoy
             var pending = movement.Pending;
             pending.ArrivedAt = Clock;
             movement.Unit.Position = pending.To;
-            movement.Unit.Facing = pending.Facing;
+            if (movement.Target != null && movement.Target.Alive) Face(movement.Unit, movement.Target.Position);
+            else movement.Unit.Facing = pending.Facing;
             movement.LastArrivalAt = Clock;
             movement.Pending = null;
             movement.Target = null;
@@ -155,7 +156,8 @@ namespace YesterdayConvoy
         bool TryCadejoTargetLanding(FormationFighter unit, FormationDefender target, out Vector2 landing)
         {
             landing = default;
-            float radius = unit.Range - .02f;
+            float engageRange = EffectiveAttackRange(unit, target);
+            float radius = engageRange - .02f;
             if (target == null || !target.Alive || radius < CadejoLandingClearance) return false;
 
             Vector2 fromTarget = (unit.Position - target.Position).normalized;
@@ -182,8 +184,9 @@ namespace YesterdayConvoy
 
         bool CanLandNearCadejoTarget(FormationFighter unit, FormationDefender target, Vector2 landing)
         {
+            float engageRange = EffectiveAttackRange(unit, target);
             if (target == null || !target.Alive || landing.x < BattleAreaStart || landing.x >= Width - 1 ||
-                (target.Position - landing).sqrMagnitude > unit.Range * unit.Range || !IsFreeCadejoLanding(unit, landing)) return false;
+                (target.Position - landing).sqrMagnitude > engageRange * engageRange || !IsFreeCadejoLanding(unit, landing)) return false;
             // A teleport has no intervening cells, but it must end on accessible
             // ground and leave a legal route to the gate after the battle.
             return Terrain == null || Terrain.TryExit(landing, out _);

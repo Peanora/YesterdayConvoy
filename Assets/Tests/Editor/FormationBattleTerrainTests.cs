@@ -200,7 +200,8 @@ namespace YesterdayConvoy.Tests
             shop.EnableFormationEconomy();
             shop.Preset(Array.Empty<ShopTrialModel.Piece>(), Array.Empty<string>(), 10, 0, 80);
             var run = new FormationCampaignRun(shop, 71);
-            var model = new FormationBattleModel(71, new FormationBattleTerrainLayout(Regions()));
+            var terrains = Enum.GetValues(typeof(FormationBattleMaps.Board)).Cast<FormationBattleMaps.Board>()
+                .ToDictionary(board => board, FormationCampaignCombatTests.SavedTerrain);
             int choices = 0;
             foreach (var node in FormationCampaignRules.Nodes)
             {
@@ -210,8 +211,9 @@ namespace YesterdayConvoy.Tests
                     Assert.That(run.Choose(0).Success, Is.True);
                 }
                 Assert.That(run.CurrentNode.Id, Is.EqualTo(node.Id));
+                var model = new FormationBattleModel(71, terrains[run.CurrentBoard]);
                 model.BindCampaign(run);
-                Assert.That(model.Defenders.Count, Is.EqualTo(node.Kind == "首领" ? 1 : node.DefenderCount), node.Id);
+                Assert.That(model.Defenders.Count, Is.EqualTo(run.DefenseCount(node)), node.Id);
                 Assert.That(model.Defenders.Select(d => d.Position).Distinct().Count(), Is.EqualTo(model.Defenders.Count), node.Id);
                 Assert.That(model.Defenders.All(d => d.Position.x >= FormationBattleModel.DeploymentColumns + 2 &&
                     d.Position.x < FormationBattleModel.Width - 1 && d.Position.y >= 0 &&

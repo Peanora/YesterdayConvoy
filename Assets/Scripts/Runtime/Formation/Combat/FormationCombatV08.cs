@@ -54,7 +54,7 @@ namespace YesterdayConvoy
         {
             RefreshV08PatriotAura();
             if(Campaign.HasIberiaOption(0))foreach(var ally in Units.Where(unit=>unit.Enabled&&unit.Alive&&!IsHiddenDriver(unit)))
-                CombatHeal(ally,ally,ally.MaxHealth*.02f*dt,false,false,false);
+                CombatHeal(ally,ally,ally.MaxHealth*.012f*dt,false,false,false);
             if(Level("雪怪")>=6 && Clock+1e-8>=v08WindAt)
             {v08WindAt+=8;foreach(var enemy in Defenders.Where(enemy=>enemy.Alive).ToArray())Cold(enemy);BattleEvents.Add($"{Clock:0.00}:雪怪寒风");}
             if(Level("深池")>=7)
@@ -83,7 +83,7 @@ namespace YesterdayConvoy
         bool V08Execute(FormationFighter source,FormationDefender target)
         {
             if(!Campaign.HasIberiaOption(2)||Summons.Contains(source)||IsHiddenDriver(source)||!target.Alive)return false;
-            int thresholdPercent=State(target).Boss||State(target).Elite?5:12;
+            int thresholdPercent=State(target).Boss||State(target).Elite?4:10;
             if((double)target.Health*100 >= (double)target.MaxHealth*thresholdPercent)return false;
             target.Health=0;return true;
         }

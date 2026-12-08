@@ -97,12 +97,13 @@ namespace YesterdayConvoy
             internal int BonusGold { get; }
             internal int Experience { get; }
             internal int Hope { get; }
+            internal int[] HopeMilestones { get; }
             internal int Gold => BaseGold + Interest + Streak - DebtPaid + BonusGold;
             internal IReadOnlyList<RewardDrop> Drops { get; }
 
             internal BattleSettlement(string nodeId, ShopTrialModel.RoundReward receipt, int squadHPBefore,
                 int squadHPAfter, bool lastStandTriggered, int debtPaid, int bonusGold, int bonusExperience, int hope,
-                RewardDrop[] drops)
+                RewardDrop[] drops, int[] hopeMilestones = null)
             {
                 NodeId = nodeId;
                 Won = receipt.Won;
@@ -117,7 +118,64 @@ namespace YesterdayConvoy
                 BonusGold = bonusGold;
                 Experience = receipt.Experience + bonusExperience;
                 Hope = hope;
+                HopeMilestones = hopeMilestones ?? Array.Empty<int>();
                 Drops = Array.AsReadOnly(drops);
+            }
+        }
+        internal sealed class ReunionHopeMilestoneGrant
+        {
+            internal int Threshold { get; }
+            internal int Level { get; }
+            internal int Gold { get; }
+            internal int Experience { get; }
+            internal int Refreshes { get; }
+            internal bool Talulah { get; }
+            internal string TalulahCardId { get; }
+            internal int TalulahCost { get; }
+            internal bool ComponentChoice { get; }
+            internal IReadOnlyList<string> BallColors { get; }
+            internal IReadOnlyList<int> DropIds { get; }
+            internal IReadOnlyList<string> ItemKeys { get; }
+            internal IReadOnlyList<int> ItemInstances { get; }
+            internal string Summary { get; }
+
+            internal ReunionHopeMilestoneGrant(int threshold, int level, int gold, int experience, int refreshes,
+                bool talulah, string talulahCardId, int talulahCost, bool componentChoice,
+                string[] ballColors, int[] dropIds, string[] itemKeys, int[] itemInstances, string summary)
+            {
+                Threshold = threshold;
+                Level = level;
+                Gold = gold;
+                Experience = experience;
+                Refreshes = refreshes;
+                Talulah = talulah;
+                TalulahCardId = talulahCardId;
+                TalulahCost = talulahCost;
+                ComponentChoice = componentChoice;
+                BallColors = Array.AsReadOnly(ballColors ?? Array.Empty<string>());
+                DropIds = Array.AsReadOnly(dropIds ?? Array.Empty<int>());
+                ItemKeys = Array.AsReadOnly(itemKeys ?? Array.Empty<string>());
+                ItemInstances = Array.AsReadOnly(itemInstances ?? Array.Empty<int>());
+                Summary = summary ?? string.Empty;
+            }
+        }
+        internal sealed class ReunionHopeFeedbackEvent
+        {
+            internal int HopeBefore { get; }
+            internal int HopeAfter { get; }
+            internal int StageBefore { get; }
+            internal int StageAfter { get; }
+            internal IReadOnlyList<ReunionHopeMilestoneGrant> Milestones { get; }
+            internal bool StagePromoted => StageAfter > StageBefore;
+            internal bool HasUpgrade => Milestones.Count > 0 || StagePromoted;
+
+            internal ReunionHopeFeedbackEvent(int hopeBefore, int hopeAfter, ReunionHopeMilestoneGrant[] milestones)
+            {
+                HopeBefore = hopeBefore;
+                HopeAfter = hopeAfter;
+                StageBefore = HopeStageIndex(hopeBefore);
+                StageAfter = HopeStageIndex(hopeAfter);
+                Milestones = Array.AsReadOnly(milestones ?? Array.Empty<ReunionHopeMilestoneGrant>());
             }
         }
         public sealed class RewardRecruit
@@ -141,7 +199,13 @@ namespace YesterdayConvoy
             internal string[] BadgeOptions;
             internal int EquipmentValue => items.Sum(EquipmentWeight) + (Choice == "advanced" ? 2 : Choice == "component" ? 1 : 0);
         }
-        sealed class Delivery { public string Id; public int Star=1, Remaining=1; public bool AtLeast, KeepWhenMax; public ShopTrialModel.RewardReservation Reservation; }
+        sealed class Delivery
+        {
+            public string Id;
+            public int Star=1, Remaining=1, SupplyPlane;
+            public bool AtLeast, KeepWhenMax;
+            public ShopTrialModel.RewardReservation Reservation;
+        }
         readonly ShopTrialModel shop;
         readonly Random random;
         readonly FormationDifficultyProgress difficultyProgress;
@@ -158,8 +222,9 @@ namespace YesterdayConvoy
         string openingComponent;
         int ballSequence;
         readonly HashSet<string> settled=new HashSet<string>();
-        static readonly int[] HopeMilestones = { 10, 25, 45, 75, 110, 160, 220, 300 };
+        static readonly int[] HopeMilestones = { 10, 25, 45, 75, 110, 150, 200, 260 };
         readonly HashSet<int> hopeClaims=new HashSet<int>();
+        readonly Queue<ReunionHopeFeedbackEvent> pendingReunionFeedback = new Queue<ReunionHopeFeedbackEvent>();
         readonly HashSet<int> suppliedPlanes=new HashSet<int>();
         readonly HashSet<int> marchPlanes=new HashSet<int>();
         readonly HashSet<int> preplanSeen=new HashSet<int>();
@@ -178,8 +243,8 @@ namespace YesterdayConvoy
         IReadOnlyList<ChoiceOption> talulahThreeCostChoices, talulahFourCostChoices;
         public int NodeIndex {get;private set;}
         internal int DefenseSeed { get; }
-        internal int DefenseCount(FormationCampaignRules.NodeDefinition node) =>
-            !IsPractice && node.Kind == "首领" ? 1 : node.DefenderCount;
+        public int DefenseCount(FormationCampaignRules.NodeDefinition node) =>
+            !IsPractice && node.Kind == "首领" ? 1 : AuthoredDefenseFor(node)?.Layout.Guards.Count ?? node.DefenderCount;
         public FormationCampaignRules.NodeDefinition CurrentNode => bossTrial switch
         {
             FormationBossTrial.Supernova => SupernovaTrialNode,
@@ -190,7 +255,9 @@ namespace YesterdayConvoy
         readonly FormationBattleMaps.Board[] campaignBoards;
         FormationBattleMaps.Board? practiceBoard;
         internal bool IsMapTrial => practiceBoard.HasValue;
-        public FormationBattleMaps.Board CurrentBoard => !IsPractice ? campaignBoards[CurrentNode.Plane - 1]
+        public FormationBattleMaps.Board CurrentBoard => IsPvpMode
+            ? (practiceBoard ?? FormationBattleMaps.Board.Canyon)
+            : !IsPractice ? campaignBoards[CurrentNode.Plane - 1]
             : practiceBoard ?? (GuardTrialArt != null || IsStandaloneBossTrial || SynergyTrial != null
                 ? FormationBattleMaps.Board.Canyon
                 : FormationBattleMaps.ForNode(CurrentNode.Id, CurrentNode.Plane));
@@ -213,6 +280,7 @@ namespace YesterdayConvoy
         };
         internal bool IsBossTrial => bossTrial != FormationBossTrial.None;
         internal bool IsDifficultyTrial => IsPractice && !IsMapTrial && !IsBossTrial && GuardTrialArt == null && SynergyTrial == null;
+        public bool IsPvpMode { get; private set; }
         internal string GuardTrialArt { get; set; }
         public FormationSynergyTrial SynergyTrial { get; }
         public string LastTrialProgress { get; private set; }
@@ -220,10 +288,39 @@ namespace YesterdayConvoy
         internal bool ShowsHopeRewards => SynergyTrial?.Trait.Id == "整合";
         public int SquadHP {get;private set;}=100;
         public int Hope {get;private set;}
-        internal int NextHopeMilestone => Array.Find(HopeMilestones, milestone => milestone > Hope);
+        internal int NextHopeMilestone => NextHopeMilestoneFor(Hope);
+        internal static int NextHopeMilestoneFor(int hope) => Array.Find(HopeMilestones, milestone => milestone > hope);
+        internal static int PreviousHopeMilestoneFor(int hope)
+        {
+            int previous = 0;
+            for (int i = 0; i < HopeMilestones.Length; i++)
+                if (HopeMilestones[i] <= hope) previous = HopeMilestones[i];
+                else break;
+            return previous;
+        }
+        internal static int HopeLevelIndex(int hope)
+        {
+            int level = 0;
+            for (int i = 0; i < HopeMilestones.Length; i++)
+                if (hope >= HopeMilestones[i]) level = i + 1;
+            return level;
+        }
+        internal static int HopeStageIndex(int hope) => hope >= 100 ? 2 : hope >= 30 ? 1 : 0;
+        internal static string HopeStageName(int hope) => hope >= 100 ? "新生" : hope >= 30 ? "切城" : "集结";
+        internal bool HasPendingReunionFeedback => pendingReunionFeedback.Count > 0;
+        internal int PendingReunionFeedbackCount => pendingReunionFeedback.Count;
+        internal ReunionHopeFeedbackEvent DequeueReunionFeedback() =>
+            pendingReunionFeedback.Count > 0 ? pendingReunionFeedback.Dequeue() : null;
         public bool Finished {get;private set;}
         public bool Won {get;private set;}
         public bool RankedDifficulty => difficultyProgress != null;
+        internal FormationAchievementTracker AchievementTracker { get; private set; }
+
+        internal void AttachAchievementArchive(FormationAchievementArchive archive)
+        {
+            if (RankedDifficulty && !IsPractice && AchievementTracker == null)
+                AchievementTracker = new FormationAchievementTracker(this, shop, archive);
+        }
         public int Difficulty { get; } = 1;
         public IReadOnlyList<FormationDifficultyTag> DifficultyTags { get; } = Array.Empty<FormationDifficultyTag>();
         public FormationTrainingBonuses Training { get; }
@@ -272,7 +369,7 @@ namespace YesterdayConvoy
         public IReadOnlyList<ChoiceOption> Choices => PendingTalulahChoiceFee switch
         {
             3 => talulahThreeCostChoices ??= CreateTalulahChoices(3, "焚城", "余烬之誓",
-                "攻击 +20% · 技能伤害 +25%\n所需技力 22 → 18 · 本局锁定3费"),
+                "攻击 +20% · 技能伤害 +25%\n所需技力 20 → 16 · 本局锁定3费"),
             4 => talulahFourCostChoices ??= CreateTalulahChoices(4, "火雨", "焚城之心",
                 "主技 3 段 → 4 段 · 本局锁定4费\n施法获得20%最大生命护盾，持续8秒"),
             _ => selections.TryPeek(out var selection) ? selection.Options : Array.Empty<ChoiceOption>()
@@ -317,16 +414,18 @@ namespace YesterdayConvoy
 
         internal FormationCampaignRun(ShopTrialModel shop,int seed,int? practiceNode,FormationSynergyTrial trial=null,
             IReadOnlyList<string> openingStarters = null, FormationBossTrial bossTrial = FormationBossTrial.None,
-            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1)
+            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1, bool pvpMode = false)
         {
             this.shop=shop??throw new ArgumentNullException(nameof(shop));random=new Random(seed^0x51f09);
+            reforgeRandom = new Random(seed ^ 0x5ca91);
             DefenseSeed = seed;
             Economy=new FormationEconomyV09(shop,seed);
             SynergyTrial=trial;
             this.bossTrial = bossTrial;
+            IsPvpMode = pvpMode;
             IsPractice=practiceNode.HasValue;
-            if (!IsPractice) campaignBoards = FormationBattleMaps.RollCampaignBoards(seed);
-            if (!IsPractice && !IsBossTrial && trial == null)
+            if (!IsPractice && !IsPvpMode) campaignBoards = FormationBattleMaps.RollCampaignBoards(seed);
+            if (!IsPractice && !IsBossTrial && !IsPvpMode && trial == null)
             {
                 if (difficultyProgress == null ? difficulty != 1 : !difficultyProgress.CanPlay(difficulty))
                     throw new ArgumentOutOfRangeException(nameof(difficulty));
@@ -359,7 +458,7 @@ namespace YesterdayConvoy
                 if (trial.Trait.Id == "萨卡兹") { SarkazPact = 2; SarkazBloodPact = true; }
                 return;
             }
-            if (IsBossTrial) return;
+            if (IsBossTrial || IsPvpMode) return;
             if (openingStarters != null)
             {
                 PrepareOpeningDelivery(openingStarters);
@@ -398,7 +497,16 @@ namespace YesterdayConvoy
         public ShopTrialModel.Result Choose(int index)
         {
             if(index<0||index>=Choices.Count)return Fail("无效选项");
-            if(shop.PendingTalulahChoice>0){var result=shop.ResolveTalulah(index==0);if(result.Success)OnShopChanged();return result;}
+            if (shop.PendingTalulahChoice > 0)
+            {
+                bool promote = index == 0;
+                var result = shop.ResolveTalulah(promote);
+                if (!result.Success) return result;
+                if (promote) AchievementTracker?.RecordTalulahPromotion(result.Value);
+                else if (result.Value is 3 or 4) AchievementTracker?.RecordTalulahEnhancement();
+                OnShopChanged();
+                return result;
+            }
             if(selections.Count==0)return Fail("没有待选奖励");
             var selection=selections.Peek();var option=selection.Options[index];
             if (--selection.Picks <= 0) selections.Dequeue();
@@ -456,9 +564,12 @@ namespace YesterdayConvoy
             switch(id)
             {
                 case "P01":shop.AddGold(6);break;
-                case "P04":shop.AddGold(18);break;
+                case "P04":shop.AddGold(16);break;
                 case "P06":shop.FreeRefreshes+=3;break;
-                case "P07":RequestAdvanced("军械预付",3);prepaidSupply=2;break;
+                case "P07":
+                    RequestAdvanced("军械预付", 3, afterGrant: item => AchievementTracker?.RecordPrepaidGear(item));
+                    prepaidSupply = 2;
+                    break;
                 case "P11":
                     var roles=FormationCampaignRules.AllUnits.Where(x=>x.Cost==4).ToArray();
                     var selected=new List<FormationCampaignRules.UnitDefinition>();
@@ -476,7 +587,9 @@ namespace YesterdayConvoy
         {manualRefreshes++;if(PreplanId=="P02"&&manualRefreshes==16){shop.AddGold(18);AddItem("复制器");}OnShopChanged();}
         public void OnPurchase(string id)
         {if(plannedPurchases>0&&NodeIndex>procurementStart&&shop.Definition(id).Cost>=3&&modulus.GetValueOrDefault("purchase-node",-1)!=NodeIndex){modulus["purchase-node"]=NodeIndex;shop.FreeRefreshes++;}OnShopChanged();}
-        public void OnShopChanged()
+        public void OnShopChanged() => OnShopChanged(observeAchievements: true);
+
+        void OnShopChanged(bool observeAchievements)
         {
             Economy.ObservePromotions();
             foreach(var item in items.Where(x=>x.Owner!=0&&!shop.Bench.Any(p=>p.Instance==x.Owner)))item.Owner=0;
@@ -495,6 +608,7 @@ namespace YesterdayConvoy
                 foreach(var unit in FormationCampaignRules.AllUnits.Where(x=>x.Factions.Contains("整合")&&x.Id!="TAL"))Give(unit.Id,3,true);
                 LastSummary="塔露拉终局奖励：全部整合成员补至三星，缺货奖励进入待领";
             }
+            if (observeAchievements) AchievementTracker?.ObserveEconomy();
         }
         public void Give(string id,int star=1,bool atLeast=false)
         {
@@ -503,9 +617,10 @@ namespace YesterdayConvoy
             var result=atLeast?shop.GrantAtLeast(id,star):shop.Grant(id,star);
             if(!result.Success)waiting.Add(new Delivery{Id=id,Star=star,Remaining=1,AtLeast=atLeast});
         }
-        void GiveReserved(ShopTrialModel.RewardReservation ticket)
+        void GiveSupplyRecruit(ShopTrialModel.RewardReservation ticket, int plane)
         {
-            if(!shop.GrantReserved(ticket).Success)waiting.Add(new Delivery{Id=ticket.Id,Reservation=ticket});
+            if (shop.GrantReserved(ticket).Success) AchievementTracker?.RecordSupply(plane, ticket.Id);
+            else waiting.Add(new Delivery { Id = ticket.Id, Reservation = ticket, SupplyPlane = plane });
         }
         void DrainDeliveries()
         {
@@ -514,7 +629,12 @@ namespace YesterdayConvoy
             {
                 if(gift.Reservation!=null)
                 {
-                    if(!shop.IsReservationActive(gift.Reservation)||shop.GrantReserved(gift.Reservation).Success)waiting.Remove(gift);
+                    if (!shop.IsReservationActive(gift.Reservation)) waiting.Remove(gift);
+                    else if (shop.GrantReserved(gift.Reservation).Success)
+                    {
+                        waiting.Remove(gift);
+                        if (gift.SupplyPlane > 0) AchievementTracker?.RecordSupply(gift.SupplyPlane, gift.Id);
+                    }
                     if(shop.TransactionBlocked)break;
                     continue;
                 }
@@ -525,7 +645,11 @@ namespace YesterdayConvoy
             }
         }
         public void LockBattleLineup()
-        {lockedReunionCount=TraitCount("整合");v08BattleLocked=true;}
+        {
+            lockedReunionCount = TraitCount("整合");
+            v08BattleLocked = true;
+            AchievementTracker?.CaptureLineup();
+        }
         public int TraitCount(string trait)=>FormationEconomyV09.IsTrait(trait)?Economy.Count(trait):shop.Bench.Where(x=>shop.IsLineupInstance(x.Instance)&&HasTrait(x,trait)).Select(x=>x.Id).Distinct().Count();
         public bool HasTrait(ShopTrialModel.Piece piece,string trait)=>HasNativeTrait(piece.Id,trait)||Equipment(piece.Instance).Any(x=>BadgeTrait(x.Key)==trait);
         public static bool HasNativeTrait(string id,string trait)
@@ -542,7 +666,8 @@ namespace YesterdayConvoy
             SettleBattleWithEconomy(won, progress, initialCount, remainingCount, bossAlive, riftbeastGrowthGrade, null);
 
         internal ShopTrialModel.RoundReward SettleBattleWithEconomy(bool won,float progress,int initialCount,int remainingCount,
-            bool bossAlive,int riftbeastGrowthGrade,IEnumerable<FormationBattleModel.CastEvent> economyCasts)
+            bool bossAlive,int riftbeastGrowthGrade,IEnumerable<FormationBattleModel.CastEvent> economyCasts,
+            FormationAchievementBattleEvidence achievementEvidence = default, double timeRemaining = double.PositiveInfinity)
         {
             string key=CurrentNode.Id;if(IsPractice||Finished||OpeningRewardsPending||CurrentNode.Kind=="补给")return null;
             if(!settled.Add(key))return null;
@@ -550,12 +675,16 @@ namespace YesterdayConvoy
             int previousDropSequence = ballSequence;
             bool reward=CurrentNode.Kind=="奖励";
             bool finalNode = NodeIndex == FormationCampaignRules.Nodes.Length - 1;
-            int debtPaid = Math.Min(3, debt);
+            int baseGold = (key == "1-1" ? 4 : CurrentNode.Plane <= 2 ? 5 : 6) + (won && !reward ? 1 : 0);
+            int debtPaid = Math.Min(Math.Min(3, baseGold), debt);
             debt -= debtPaid;
-            var receipt=shop.SettleRound("formation-v07-"+key,won,5-debtPaid,2,!reward,Training.StreakBonus);
+            var receipt=shop.SettleRound("formation-v07-"+key,won,baseGold-debtPaid,2,!reward,Training.StreakBonus);
             Economy.SettleCasts(key,economyCasts??Array.Empty<FormationBattleModel.CastEvent>());
-            int loss=won||reward?0:Math.Min(18,(CurrentNode.Plane==1?3:CurrentNode.Plane==2?5:7)+(int)Math.Ceiling(6d*remainingCount/Math.Max(1,initialCount))+(bossAlive?3:0));
-            if(!won&&!reward&&PreplanId=="P14"&&CurrentNode.Kind=="遭遇")loss=Math.Min(21,loss+3);
+            int loss=won||reward?0:Math.Min(68,
+                (CurrentNode.Plane==1?18:CurrentNode.Plane==2?30:44)
+                +(int)Math.Ceiling((CurrentNode.Plane==1?10d:CurrentNode.Plane==2?14d:16d)*remainingCount/Math.Max(1,initialCount))
+                +(bossAlive?(CurrentNode.Plane==1?4:CurrentNode.Plane==2?5:8):0));
+            if(!won&&!reward&&PreplanId=="P14"&&CurrentNode.Kind=="遭遇")loss=Math.Min(74,loss+6);
             bool lastStandTriggered = Training.LastStand && !lastStandUsed && !finalNode && loss > 0 && loss >= healthBefore;
             lastStandUsed |= lastStandTriggered;
             SquadHP = lastStandTriggered ? 1 : Math.Max(0, healthBefore - loss);
@@ -568,7 +697,14 @@ namespace YesterdayConvoy
                 shop.AddGold(4);
                 shop.AddExperience(bonusExperience);
             }
+            int hopeClaimsBefore = hopeClaims.Count;
+            int hopeFeedbackBefore = pendingReunionFeedback.Count;
             int gainedHope = AwardReunionHope(won);
+            int[] crossedMilestones = hopeClaims.Count > hopeClaimsBefore
+                ? HopeMilestones.Where(milestone => milestone <= Hope && milestone > Hope - gainedHope).ToArray()
+                : Array.Empty<int>();
+            if (pendingReunionFeedback.Count > hopeFeedbackBefore)
+                bonusExperience += pendingReunionFeedback.Last().Milestones.Sum(milestone => milestone.Experience);
             if(reward)RewardNode(key);
             if(EarnedEncounterBalls(progress))
             {foreach(string ball in EncounterBalls(CurrentEncounterTier))OpenBall(ball);if(PreplanId=="P14")OpenBall("蓝");}
@@ -584,14 +720,16 @@ namespace YesterdayConvoy
             LastRiftbeastGrowthAward = reward ? 0 : AwardRiftbeastGrowth(riftbeastGrowthGrade);
             LastSummary=$"{key} {(won?"胜利":"结算")} · {receipt.Total}金币 +2XP"+
                 (lastStandTriggered ? " · 名刀触发，队伍生命保留 1 点" : loss>0?$" · 队伍生命−{loss}":"");
-            OnShopChanged();
+            OnShopChanged(observeAchievements: false);
             if(SquadHP==0){Finished=true;Won=false;}
             else if(finalNode){Finished=true;Won=won;}
             if (Finished && RankedDifficulty)
                 DifficultyResult = difficultyProgress.Finish(Difficulty, Won, SquadHP, DifficultyTags);
             int bonusGold = shop.UnlimitedGold ? 0 : shop.Gold - receipt.GoldBefore - receipt.Total;
             LastBattleSettlement = new BattleSettlement(key, receipt, healthBefore, SquadHP, lastStandTriggered, debtPaid,
-                bonusGold, bonusExperience, gainedHope, pendingBalls.Where(drop => drop.Id > previousDropSequence).ToArray());
+                bonusGold, bonusExperience, gainedHope, pendingBalls.Where(drop => drop.Id > previousDropSequence).ToArray(),
+                crossedMilestones);
+            AchievementTracker?.RecordBattle(receipt, achievementEvidence, timeRemaining);
             return receipt;
         }
 
@@ -628,7 +766,7 @@ namespace YesterdayConvoy
         int AwardReunionHope(bool won)
         {
             if (lockedReunionCount < 3) return 0;
-            int earned = lockedReunionCount >= 9 ? 30 : lockedReunionCount >= 7 ? 14 : lockedReunionCount >= 5 ? 7 : 3;
+            int earned = lockedReunionCount >= 9 ? 32 : lockedReunionCount >= 7 ? 16 : lockedReunionCount >= 5 ? 8 : 4;
             if (won) earned += 2;
             AddHope(earned);
             return earned;
@@ -648,20 +786,34 @@ namespace YesterdayConvoy
         public bool AdvanceNode()
         {
             if(IsPractice||Finished||!NodeSettled||HasBlockingChoice||OpeningRewardsPending||openingBalls.Count!=0||NodeIndex+1>=FormationCampaignRules.Nodes.Length)return false;
+            bool retainedShop = shop.Locked;
             int oldPlane=CurrentNode.Plane;NodeIndex++;CurrentEncounterTier=1;openedBalls.Clear();
             LastRiftbeastGrowthAward = 0;
             if(growthFund>0){shop.AddGold(3);growthFund--;}
             if(contractPays>0){Give(contractId);contractPays--;}
             if(plannedPurchases>0)plannedPurchases--;
-            if(trainingStart>=0&&NodeIndex>trainingStart&&trainingPays<3){shop.AddExperience(12);trainingPays++;}
+            if (trainingStart >= 0 && NodeIndex > trainingStart && trainingPays < 3)
+            {
+                shop.AddExperience(12);
+                trainingPays++;
+                AchievementTracker?.RecordTrainingPayout();
+            }
             if(CurrentNode.Plane!=oldPlane)
             {
                 if(PreplanId=="P01")shop.AddGold(CurrentNode.Plane==2?10:14);
                 if(PreplanId=="P06")shop.FreeRefreshes+=CurrentNode.Plane==2?4:5;
                 if(longChipPlane!=0&&CurrentNode.Plane>longChipPlane){shop.AddGold(16);longChipPlane=0;}
+                if (CurrentNode.Plane == 2)
+                {
+                    DropEquipmentTool(RemoverKey);
+                    DropEquipmentTool(ReforgerKey);
+                }
             }
             shop.BeginPreparation();if(!shop.Locked){if(shop.TransactionBlocked)deferredAutoRefresh=true;else shop.Refresh(true);}
-            EnterNode();OnShopChanged();return true;
+            EnterNode();
+            OnShopChanged();
+            AchievementTracker?.RecordNodeAdvance(retainedShop);
+            return true;
         }
         void EnterNode()
         {
@@ -703,12 +855,12 @@ namespace YesterdayConvoy
                 var remaining=candidates.Where(unit=>!picked.Contains(unit.Id)).ToArray();
                 if(!inspect||remaining.Length==0){FinishSupply();return;}
                 Request("入库抽检 · 额外选择一名角色",remaining.Select(unit=>SupplyOption(unit,null,"只领取角色，不领取装备；与主补给共用已预占的候选。",()=>
-                {picked.Add(unit.Id);GiveReserved(tickets[unit.Id]);FinishSupply();})));
+                {picked.Add(unit.Id);GiveSupplyRecruit(tickets[unit.Id], plane);FinishSupply();})));
             }
             var options=candidates.Select(unit=>
             {
                 string component=RandomComponent();return SupplyOption(unit,component,$"{shop.Definition(unit.CardId).Cost}费一星 · {unit.Role}",()=>
-                {picked.Add(unit.Id);GiveReserved(tickets[unit.Id]);if(initialPicked++>0||componentForfeit==0)AddItem(component);if(initialPicked>=Math.Min(picks,candidates.Length))FinishMainChoices();});
+                {picked.Add(unit.Id);GiveSupplyRecruit(tickets[unit.Id], plane);if(initialPicked++>0||componentForfeit==0)AddItem(component);if(initialPicked>=Math.Min(picks,candidates.Length))FinishMainChoices();});
             }).ToArray();
             Request("补给 · 五选"+(picks==2?"二":"一"),options,picks:picks,firstSupplyComponentWithheld:componentForfeit>0);
         }
@@ -736,7 +888,7 @@ namespace YesterdayConvoy
             }
             Request("战略战备 · "+tier+"档三选一",Draw(),Draw);
         }
-        public static bool IsBadgeAugment(string id)=>new[]{"CG1","CG2","CP3","CP4","CP5"}.Contains(id);
+        public static bool IsBadgeAugment(string id)=>new[]{"CG1","CG2","CP3","CP5"}.Contains(id);
         void ApplyAugment(string id)
         {
             if(FormationBalanceV09.Heroes.Any(hero=>hero.Id==id)){ApplyHero(id);return;}
@@ -756,16 +908,19 @@ namespace YesterdayConvoy
                 case "EG5":shop.FreeRefreshes+=8;longChipPlane=CurrentNode.Plane;break;
                 case "EG6":shop.AddGold(10);plannedPurchases=7;procurementStart=NodeIndex;break;
                 case "EP1":shop.AddGold(40);AddItem("复制器");AddItem("复制器");break;
-                case "EP2":shop.AddGold(75);debt=36;break;
+                case "EP2":
+                    AchievementTracker?.RecordLoan();
+                    shop.AddGold(75);
+                    debt = 36;
+                    break;
                 case "EP3":RequestContract(4,5);break;
                 case "EP4":shop.AddGold(20);shop.InterestDivisor=8;shop.InterestCap=10;break;
                 case "EP5":shop.AddGold(8);doubleSupplies=2;break;
                 case "EP6":shop.AddGold(12);shop.RefreshPrice=1;break;
                 case "CG1":AddItem("徽章:同频");Give("M25");break;
                 case "CG2":AddItem("徽章:整合");Give("M25");AddHope(10);break;
-                case "CP1":shop.ExtraPopulation=1+CrownPopulation;break;
+                case "CP1":shop.ExtraPopulation=1;break;
                 case "CP3":AddItem("徽章:同频");break;
-                case "CP4":AddItem("徽章:便车");break;
                 case "CP5":AddItem("徽章:接棒");break;
                 case "CP6":Request("满载军械 · 第一件",Shuffle(FormationCampaignRules.AllItems).Take(3).Select(x=>Option(x.Id,x.Name,x.Effect,()=>{AddItem(x.Id);Request("满载军械 · 第二件",Shuffle(FormationCampaignRules.AllItems.Where(y=>y.Id!=x.Id)).Take(3).Select(y=>Option(y.Id,y.Name,y.Effect,()=>AddItem(y.Id))));})));break;
             }
@@ -777,29 +932,104 @@ namespace YesterdayConvoy
         }
         public void AddHope(int amount)
         {
-            Hope+=amount;
-            foreach(int threshold in HopeMilestones)if(Hope>=threshold&&hopeClaims.Add(threshold))
+            if (amount <= 0) return;
+            int before = Hope;
+            Hope += amount;
+            var grants = new List<ReunionHopeMilestoneGrant>();
+            for (int index = 0; index < HopeMilestones.Length; index++)
             {
-                switch(threshold)
+                int threshold = HopeMilestones[index];
+                if (Hope < threshold || !hopeClaims.Add(threshold)) continue;
+                int gold = 0, experience = 0, refreshes = 0;
+                bool talulah = false, componentChoice = false;
+                string talulahCardId = null;
+                int talulahCost = 0;
+                var balls = new List<string>();
+                var dropIds = new List<int>();
+                var itemKeys = new List<string>();
+                var itemInstances = new List<int>();
+                void GrantBall(string color)
                 {
-                    case 10:shop.AddGold(6);shop.FreeRefreshes+=2;break;
-                    case 25:Give("TAL");break;
-                    case 45:OpenBall("蓝");shop.AddGold(8);break;
-                    case 75:RequestComponents("75希望 · 基础装备自选",6);Give("TAL");break;
-                    case 110:OpenBall("金");AddItem("徽章:整合");break;
-                    case 160:Give("TAL");AddItem("复制器");break;
-                    case 220:OpenBall("金");OpenBall("金");shop.AddGold(18);break;
-                    case 300:AddItem("复制器");AddItem("复制器");shop.AddGold(40);OpenBall("彩");break;
+                    int beforeDrops = pendingBalls.Count;
+                    OpenBall(color);
+                    balls.Add(color);
+                    if (pendingBalls.Count > beforeDrops) dropIds.Add(pendingBalls[pendingBalls.Count - 1].Id);
                 }
+                void GrantItem(string key)
+                {
+                    var granted = AddItem(key);
+                    itemKeys.Add(key);
+                    itemInstances.Add(granted?.Instance ?? 0);
+                }
+                void GrantTalulah()
+                {
+                    talulah = true;
+                    talulahCardId = shop.TalulahId ?? CardId("TAL");
+                    talulahCost = TalulahCost;
+                    Give("TAL");
+                }
+                string summary = string.Empty;
+                switch (threshold)
+                {
+                    case 10:
+                        gold = 6; refreshes = 2;
+                        shop.AddGold(gold); shop.FreeRefreshes += refreshes;
+                        summary = "6 金币 · 2 免费刷新";
+                        break;
+                    case 25:
+                        gold = 4;
+                        shop.AddGold(gold);
+                        GrantTalulah();
+                        summary = $"4 金币 · {talulahCost}费 1★ 塔露拉";
+                        break;
+                    case 45:
+                        GrantBall("蓝"); gold = 10;
+                        shop.AddGold(gold);
+                        summary = "蓝球 ×1 · 10 金币";
+                        break;
+                    case 75:
+                        experience = 12;
+                        shop.AddExperience(experience);
+                        componentChoice = true;
+                        RequestComponents("75希望 · 基础装备自选", 6);
+                        GrantTalulah();
+                        summary = $"12 经验 · 基础装备自选 · {talulahCost}费 1★ 塔露拉";
+                        break;
+                    case 110:
+                        gold = 10;
+                        shop.AddGold(gold);
+                        GrantBall("金"); GrantItem("徽章:整合");
+                        summary = "10 金币 · 金球 ×1 · 整合徽章";
+                        break;
+                    case 150:
+                        gold = 10; experience = 12;
+                        shop.AddGold(gold); shop.AddExperience(experience);
+                        GrantTalulah(); GrantItem("复制器");
+                        summary = $"10 金币 · 12 经验 · {talulahCost}费 1★ 塔露拉 · 完美复制器";
+                        break;
+                    case 200:
+                        GrantBall("金"); GrantBall("金"); gold = 16;
+                        shop.AddGold(gold);
+                        summary = "金球 ×2 · 16 金币";
+                        break;
+                    case 260:
+                        GrantItem("复制器"); GrantItem("复制器"); gold = 32;
+                        shop.AddGold(gold); GrantBall("彩");
+                        summary = "完美复制器 ×2 · 32 金币 · 彩球";
+                        break;
+                }
+                grants.Add(new ReunionHopeMilestoneGrant(threshold, index + 1, gold, experience, refreshes,
+                    talulah, talulahCardId, talulahCost, componentChoice,
+                    balls.ToArray(), dropIds.ToArray(), itemKeys.ToArray(), itemInstances.ToArray(), summary));
             }
+            pendingReunionFeedback.Enqueue(new ReunionHopeFeedbackEvent(before, Hope, grants.ToArray()));
         }
         static int OpeningRewardBallCount(string id) => id switch { "1-1" => 2, "1-2" => 3, _ => 0 };
 
         void RewardNode(string id)
         {
-            int[] counts={OpeningRewardBallCount("1-1"),OpeningRewardBallCount("1-2"),7,9,12};string[] ids={"1-1","1-2","1-8","2-6","3-6"};int[][] odds={new[]{70,28,2,0},new[]{55,40,5,0},new[]{40,48,11,1},new[]{30,50,18,2},new[]{22,48,27,3}};
+            int[] counts={OpeningRewardBallCount("1-1"),OpeningRewardBallCount("1-2"),5,6,8};string[] ids={"1-1","1-2","1-8","2-6","3-6"};int[][] odds={new[]{70,28,2,0},new[]{55,40,5,0},new[]{40,46,13,1},new[]{30,48,19,3},new[]{20,46,29,5}};
             int index=Array.IndexOf(ids,id);if(index<0)return;
-            DropRewardRemover(id);
             for(int i=0;i<counts[index];i++){int roll=random.Next(100),sum=0;for(int k=0;k<4;k++){sum+=odds[index][k];if(roll<sum){OpenBall(new[]{"白","蓝","金","彩"}[k]);break;}}}
             if(PreplanId=="P08"&&new[]{"1-1","2-6","3-6"}.Contains(id)) DropRewardComponent(id);
             int floor = id == "1-1" ? 2 : id == "1-2" ? 3 : 0;
@@ -831,8 +1061,12 @@ namespace YesterdayConvoy
         internal bool CompleteOpeningDelivery()
         {
             if (!OpeningRewardsPending) return false;
-            foreach (var recruit in openingRecruits) DeliverRewardRecruit(recruit);
+            var delivered = new List<string>(openingRecruits.Count);
+            foreach (var recruit in openingRecruits)
+                if (DeliverRewardRecruit(recruit)) delivered.Add(recruit.CardId);
+            AchievementTracker?.RecordOpeningRoster(delivered);
             AddItem(openingComponent);
+            AddItem(RemoverKey, countBudget: false);
             openingRecruits = Array.Empty<RewardRecruit>();
             openingComponent = null;
             RequestPreplan();
@@ -851,13 +1085,11 @@ namespace YesterdayConvoy
             pendingBalls.Add(new RewardDrop(++ballSequence,node,color,RollBall(color,node=="1-1"||node=="1-2")));
         }
 
-        internal bool CanBeginBall => !HasBlockingChoice && !OpeningRewardsPending && !shop.ReserveFull;
-
         public BallPayout BeginBall(int id)
         {
-            if (!CanBeginBall || openingBalls.ContainsKey(id)) return null;
+            if (HasBlockingChoice || OpeningRewardsPending || openingBalls.ContainsKey(id)) return null;
             var drop = pendingBalls.Find(ball => ball.Id == id);
-            if (drop == null) return null;
+            if (drop == null || shop.ReserveFull && !IsEquipmentTool(drop.Component)) return null;
             openingBalls.Add(id, drop);
             return drop.Payout;
         }
@@ -983,13 +1215,28 @@ namespace YesterdayConvoy
         }
         string RandomComponent()=>"ABCDEF"[random.Next(6)].ToString();
         string RandomAdvanced()=>FormationCampaignRules.AllItems[random.Next(FormationCampaignRules.AllItems.Length)].Id;
-        void RequestComponents(string title,int count)
-        {Request(title,Shuffle("ABCDEF".Select(c=>c.ToString())).Take(count).Select(key=>Option(key,ItemName(key),FormationCampaignRules.FindRecord(key)?.Effect??"基础装备",()=>AddItem(key))));}
-        void RequestAdvanced(string title,int count,bool different=false)
-        {Request(title,Shuffle(FormationCampaignRules.AllItems).Take(count).Select(x=>Option(x.Id,x.Name,x.Effect,()=>{if(different&&modulus.TryGetValue("CP6-item",out var first)&&FormationCampaignRules.AllItems[first].Id==x.Id){RequestAdvanced(title,count,true);return;}AddItem(x.Id);if(!different&&title.StartsWith("满载军械"))modulus["CP6-item"]=Array.FindIndex(FormationCampaignRules.AllItems.ToArray(),v=>v.Id==x.Id);})));}
+        void RequestComponents(string title, int count, Action<ItemInstance> afterGrant = null)
+        {
+            Request(title, Shuffle("ABCDEF".Select(c => c.ToString())).Take(count).Select(key =>
+                Option(key, ItemName(key), FormationCampaignRules.FindRecord(key)?.Effect ?? "基础装备", () =>
+                {
+                    var item = AddItem(key);
+                    afterGrant?.Invoke(item);
+                })));
+        }
+
+        void RequestAdvanced(string title, int count, Action<ItemInstance> afterGrant = null)
+        {
+            Request(title, Shuffle(FormationCampaignRules.AllItems).Take(count).Select(option =>
+                Option(option.Id, option.Name, option.Effect, () =>
+                {
+                    var item = AddItem(option.Id);
+                    afterGrant?.Invoke(item);
+                })));
+        }
         void RequestBadge()
         {Request("徽章匣 · 三选一",Shuffle(BadgeTraits).Where(t=>items.Count(x=>BadgeTrait(x.Key)==t)<2).Take(3).Select(t=>Option("徽章:"+t,t+"徽章","添加羁绊标签，占一格装备；无额外基础属性。",()=>AddItem("徽章:"+t))));}
-        public static readonly string[] BadgeTraits={"整合","雪怪","泥岩","深池","萨卡兹","海嗣","连击","迅攻","复苏","爆破","提词","便车","剧场","接棒","同频","伊比利亚","蒸汽"};
+        public static readonly string[] BadgeTraits={"整合","雪怪","泥岩","深池","萨卡兹","海嗣","连击","迅攻","复苏","接棒","同频","提词"};
         public ItemInstance AddItem(string key,bool countBudget=true)
             => AddItemWithOwner(key, countBudget, 0);
 
@@ -1003,7 +1250,12 @@ namespace YesterdayConvoy
                 {var parts=key.Split(':');if(parts.Length>=3)return AddItemWithOwner(parts[2],countBudget,owner);RequestComponents("重复徽章拆解 · 基础装备自选",6);return null;}
                 badgeCounts[badge]=count+1;
             }
-            var item=new ItemInstance{Instance=++sequence,Key=key,Owner=owner};items.Add(item);if(countBudget){if(key.Length==1&&"ABCDEF".Contains(key))equipmentGranted++;else if(FormationCampaignRules.AllItems.Any(x=>x.Id==key))equipmentGranted+=2;}RefreshV08Economy();return item;
+            var item = new ItemInstance { Instance = ++sequence, Key = key, Owner = owner };
+            items.Add(item);
+            if (countBudget) equipmentGranted += EquipmentWeight(key);
+            RefreshV08Economy();
+            AchievementTracker?.RecordGearAcquired(item);
+            return item;
         }
         public static string BadgeTrait(string key)=>key!=null&&key.StartsWith("徽章:")?key.Split(':')[1]:null;
         public static string ItemName(string key)=>key.StartsWith("徽章:")?key.Split(':')[1]+"徽章":key==CopierKey?"完美复制器":key==RemoverKey?"装备拆卸器":FormationCampaignRules.FindRecord(key)?.Name??key;
@@ -1040,10 +1292,10 @@ namespace YesterdayConvoy
             var equipped = Equipment(piece.Instance);
             if (equipped.Count >= 3) return Fail("每名角色最多三件装备");
             string badge = BadgeTrait(key);
+            if (badge != null && !BadgeTraits.Contains(badge))
+                return Fail("该羁绊不提供转职徽章");
             if (badge != null && (HasNativeTrait(piece.Id, badge) || equipped.Any(x => BadgeTrait(x.Key) != null)))
                 return Fail("已有该标签或已装备徽章");
-            if (key.Length > 1 && equipped.Any(x => x.Key == key))
-                return Fail("同名进阶装备不可重复装备");
             return Ok("装备已交给" + shop.Definition(piece.Id).Name);
         }
         public ShopTrialModel.Result Unequip(int itemInstance)
@@ -1069,6 +1321,7 @@ namespace YesterdayConvoy
             items.Remove(second);
             var equipped = AddItemWithOwner(key, countBudget: false, owner: pieceInstance);
             equippedItemInstance = equipped.Instance;
+            AchievementTracker?.RecordCombination(equipped);
             return new ShopTrialModel.Result
             {
                 Success = true, Message = $"已合成并装备：{equipped.Name}",
@@ -1104,9 +1357,11 @@ namespace YesterdayConvoy
             int owner=x.Owner==y.Owner?x.Owner:0;
             items.Remove(x);items.Remove(y);var next=AddItem(key,false);
             var piece=shop.Bench.FirstOrDefault(p=>p.Instance==owner);
-            if(owner!=0&&piece!=null&&Equipment(owner).Count<3&&!Equipment(owner).Any(i=>i.Key==key)&&
+            if(owner!=0&&piece!=null&&Equipment(owner).Count<3&&
                 (BadgeTrait(key)==null||!HasNativeTrait(piece.Id,BadgeTrait(key))&&!Equipment(owner).Any(i=>BadgeTrait(i.Key)!=null)))next.Owner=owner;
-            RefreshV08Economy();return Ok("合成："+next.Name);
+            RefreshV08Economy();
+            AchievementTracker?.RecordCombination(next);
+            return Ok("合成："+next.Name);
         }
 
         ShopTrialModel.Result ValidateCombination(ItemInstance x,ItemInstance y,out string key)
@@ -1115,25 +1370,39 @@ namespace YesterdayConvoy
             if(HasBlockingChoice)return Fail("请先完成待选事项");
             if(x==null||y==null||x==y)return Fail("选择两个不同物品");
             if(x.Owner!=y.Owner)return Fail("请先使用拆卸器，或选择同一角色身上的两件材料");
-            bool Base(string s)=>s.Length==1&&"ABCDEF".Contains(s);
-            if(Base(x.Key)&&Base(y.Key))key=string.Concat(new[]{x.Key[0],y.Key[0]}.OrderBy(c=>c));
-            else if(x.Key.EndsWith("宝石")&&y.Key.EndsWith("宝石"))
-                key=x.Key==y.Key?(x.Key=="赤宝石"?"CROWN":"AEGIS"):"CLOAK";
-            else
-            {
-                var gem=x.Key.EndsWith("宝石")?x:y.Key.EndsWith("宝石")?y:null;var component=gem==x?y:x;
-                if(gem!=null&&Base(component.Key))
-                {string[] traits=gem.Key=="赤宝石"?new[]{"整合","雪怪","泥岩","深池","萨卡兹","海嗣"}:new[]{"连击","迅攻","复苏","接棒","同频","提词"};string trait=traits["ABCDEF".IndexOf(component.Key,StringComparison.Ordinal)];if(badgeCounts.GetValueOrDefault(trait)>=2)return Fail("同类徽章整局最多两枚");key="徽章:"+trait+":"+component.Key;}
-            }
-            if(key==null)return Fail("这两件物品没有合成配方");
-            string recipeKey=key;
-            if(x.Owner!=0&&Equipment(x.Owner).Except(new[]{x,y}).Any(i=>i.Key==recipeKey))
-                return Fail("目标已有同名进阶装备，请先使用拆卸器再合成");
-            if(x.Owner!=0&&BadgeTrait(key) is { } resultTrait&&shop.Bench.FirstOrDefault(p=>p.Instance==x.Owner) is { } wearer&&
-                (HasNativeTrait(wearer.Id,resultTrait)||Equipment(x.Owner).Except(new[]{x,y}).Any(i=>BadgeTrait(i.Key)!=null)))
+            string recipeKey = CombinationKey(x.Key, y.Key);
+            if (recipeKey == null) return Fail("这两件物品没有合成配方");
+            string badge = BadgeTrait(recipeKey);
+            if (badge != null && badgeCounts.GetValueOrDefault(badge) >= 2) return Fail("同类徽章整局最多两枚");
+            key = recipeKey;
+            if(x.Owner!=0&&badge!=null&&shop.Bench.FirstOrDefault(p=>p.Instance==x.Owner) is { } wearer&&
+                (HasNativeTrait(wearer.Id,badge)||Equipment(x.Owner).Except(new[]{x,y}).Any(i=>BadgeTrait(i.Key)!=null)))
                 return Fail("该角色不能穿戴此徽章，请先使用拆卸器");
             return Ok(ItemName(key));
         }
+
+        static readonly string[] RedGemTraits = { "整合", "雪怪", "泥岩", "深池", "萨卡兹", "海嗣" };
+        static readonly string[] BlueGemTraits = { "连击", "迅攻", "复苏", "接棒", "同频", "提词" };
+
+        internal static string CombinationKey(string first, string second)
+        {
+            const string componentKeys = "ABCDEF";
+            bool IsComponent(string key) => key.Length == 1 && componentKeys.Contains(key);
+            if (IsComponent(first) && IsComponent(second))
+                return string.Concat(new[] { first[0], second[0] }.OrderBy(letter => letter));
+
+            bool firstGem = first.EndsWith("宝石"), secondGem = second.EndsWith("宝石");
+            if (firstGem && secondGem) return null;
+            if (!firstGem && !secondGem) return null;
+
+            string gem = firstGem ? first : second;
+            string component = firstGem ? second : first;
+            if (!IsComponent(component)) return null;
+
+            string[] traits = gem == "赤宝石" ? RedGemTraits : BlueGemTraits;
+            return "徽章:" + traits[componentKeys.IndexOf(component, StringComparison.Ordinal)] + ":" + component;
+        }
+
         public ShopTrialModel.Result UseCopier(int itemInstance,int pieceInstance)
         {
             if(HasBlockingChoice)return Fail("请先完成待选事项");var item=items.Find(x=>x.Instance==itemInstance&&x.Key=="复制器");var piece=shop.Bench.FirstOrDefault(p=>p.Instance==pieceInstance);
@@ -1141,7 +1410,10 @@ namespace YesterdayConvoy
             var oldOwners=shop.Bench.Where(p=>p.Id==piece.Id).Select(p=>p.Instance).ToArray();
             var result=shop.Duplicate(piece.Id);if(!result.Success)return result;
             PreserveCopiedMergeEquipment(oldOwners,result.Instance);
-            items.Remove(item);OnShopChanged();return result;
+            items.Remove(item);
+            AchievementTracker?.RecordCopier(result);
+            OnShopChanged();
+            return result;
         }
         public void NotifySkillCast(int pieceInstance)
         {

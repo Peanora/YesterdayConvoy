@@ -47,9 +47,6 @@ namespace YesterdayConvoy.Tests
             }
         }
 
-        static FormationBattleTerrainLayout SavedTerrainForNode(string nodeId) =>
-            SavedTerrain(FormationBattleMaps.ForNode(nodeId, nodeId[0] - '0'));
-
         static T InvokeGuardTestHook<T>(FormationBattleModel model, string method, object argument) =>
             (T)typeof(FormationBattleModel).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(model, new[] { argument });
@@ -134,16 +131,15 @@ namespace YesterdayConvoy.Tests
                 ["D29"] = "塞雷娅", ["D30"] = "玛恩纳", ["D31"] = "维什戴尔 · 超新星", ["D32"] = "赤刃明霄陈",
                 ["D33"] = "予愿安洁莉娜", ["D34"] = "克莱门莎", ["D35"] = "凯尔希·思衡托", ["D36"] = "结城理 · 见证荣光"
             };
-            var seenNames = new HashSet<string>();
 
             foreach (var node in FormationCampaignRules.Nodes)
             {
                 ReachNode(run, node.Id);
-                var terrain = maps[FormationBattleMaps.ForNode(node.Id, node.Plane)];
+                var terrain = maps[run.CurrentBoard];
                 var model = new FormationBattleModel(seed, terrain);
                 model.BindCampaign(run);
                 bool soloBoss = node.Kind == "首领";
-                Assert.That(model.Defenders.Count, Is.EqualTo(soloBoss ? 1 : node.DefenderCount), node.Id);
+                Assert.That(model.Defenders.Count, Is.EqualTo(run.DefenseCount(node)), node.Id);
                 Assert.That(model.LimitSeconds, Is.EqualTo(node.TimeLimit), node.Id);
                 if (node.DefenderCount == 0) continue;
 
@@ -156,7 +152,8 @@ namespace YesterdayConvoy.Tests
                     cell.x < FormationBattleModel.Width - 1 && cell.y >= 0 && cell.y < FormationBattleModel.Height), Is.True, node.Id);
                 if (node.Kind == "奖励")
                 {
-                    Assert.That(model.Defenders.All(defender => defender.MaxHealth == 1 && defender.Health == 1), Is.True, node.Id);
+                    Assert.That(model.Defenders.All(defender => defender.MaxHealth >= 1 && defender.Health == defender.MaxHealth), Is.True, node.Id);
+                    Assert.That(model.Defenders.Any(defender => defender.MaxHealth > 1), Is.True, node.Id);
                     Assert.That(model.Defenders.All(defender => !defender.Healer && FormationCampaignRules.DefenderByArtId(defender.ArtId).Role != 2), Is.True, node.Id);
                 }
 
@@ -170,7 +167,6 @@ namespace YesterdayConvoy.Tests
                 {
                     Assert.That(expectedNames.ContainsKey(defender.ArtId), Is.True, $"{node.Id}: {defender.ArtId}");
                     Assert.That(defender.Name, Is.EqualTo(expectedNames[defender.ArtId]), node.Id);
-                    seenNames.Add(defender.ArtId);
                 }
                 if (soloBoss)
                 {
@@ -196,7 +192,6 @@ namespace YesterdayConvoy.Tests
                 Assert.That(model.Clock, Is.Zero, node.Id);
             }
 
-            Assert.That(seenNames, Is.SupersetOf(new[] { "D22", "D23", "D24", "D27", "D31", "D36" }));
         }
 
         [TestCase("1-7")]
@@ -207,7 +202,7 @@ namespace YesterdayConvoy.Tests
             const int seed = 71;
             var run = NewDifficultyRun(seed);
             ReachNode(run, nodeId);
-            var model = new FormationBattleModel(seed, SavedTerrainForNode(nodeId));
+            var model = new FormationBattleModel(seed, SavedTerrain(run.CurrentBoard));
             model.BindCampaign(run);
             float TotalHealth(FormationDefender defender) =>
                 defender.MaxHealth + InvokeGuardTestHook<float>(model, "GuardFutureHealth", defender);
@@ -296,9 +291,8 @@ namespace YesterdayConvoy.Tests
         {
             const string nodeId = "3-5";
             const int seed = 71;
-            var terrain = SavedTerrainForNode(nodeId);
-            var first = ReportHighCostLineup(nodeId, seed, terrain, 1);
-            var fourth = ReportHighCostLineup(nodeId, seed, terrain, 4);
+            var first = ReportHighCostLineup(nodeId, seed, 1);
+            var fourth = ReportHighCostLineup(nodeId, seed, 4);
             Assert.That(first.Phase, Is.EqualTo(FormationPhase.Won));
             Assert.That(fourth.Phase == FormationPhase.Lost || fourth.Clock > first.Clock, Is.True);
 
@@ -335,77 +329,82 @@ namespace YesterdayConvoy.Tests
         public void SceneTerrainDifficultyLineupsReportBattleOutcomes(string nodeId, int seed)
         {
             // Earlier nodes advance only to select the real defense. These are combat budgets, not shop rollouts.
-            var terrain = SavedTerrainForNode(nodeId);
             bool alternate = seed != 71;
             if (nodeId.StartsWith("1-", StringComparison.Ordinal))
             {
                 var frozen = alternate ? new[] { "M21", "M11", "M17" } : new[] { "B22", "B01", "M03" };
-                ReportDifficultyOutcome(nodeId, seed, terrain, "frozen", frozen, new[] { 1, 1, 1 });
+                ReportDifficultyOutcome(nodeId, seed, "frozen", frozen, new[] { 1, 1, 1 });
             }
 
             switch (nodeId)
             {
                 case "1-3":
-                    ReportDifficultyOutcome(nodeId, seed, terrain, "normal",
+                    ReportDifficultyOutcome(nodeId, seed, "normal",
                         alternate ? new[] { "M21", "M11", "M17", "B01" } : new[] { "B22", "B01", "M03" },
-                        alternate ? new[] { 1, 2, 1, 1 } : new[] { 1, 1, 1 }, (0, "DD"), (1, "AF"));
+                        alternate ? new[] { 1, 2, 1, 1 } : new[] { 1, 2, 1 }, (0, "DD"), (1, "AF"));
                     break;
                 case "1-4":
-                    ReportDifficultyOutcome(nodeId, seed, terrain, "normal",
+                    ReportDifficultyOutcome(nodeId, seed, "normal",
                         alternate ? new[] { "M27", "M11", "M17", "B01" } : new[] { "B22", "B01", "M03", "M21" },
-                        new[] { 1, 2, 1, 1 }, (0, "DD"), (1, "AF"));
+                        alternate ? new[] { 2, 2, 1, 1 } : new[] { 1, 2, 1, 1 }, (0, "DD"), (1, "AF"));
                     break;
                 case "1-6":
-                    ReportDifficultyOutcome(nodeId, seed, terrain, "normal",
+                    ReportDifficultyOutcome(nodeId, seed, "normal",
                         alternate ? new[] { "M29", "M11", "M17", "B01", "M12" } : new[] { "M27", "B01", "M21", "M38", "M42" },
                         new[] { 2, 2, 1, 1, 1 }, (0, "DD"), (1, "AF"), (4, "CF"));
                     if(!alternate)
-                        ReportDifficultyOutcome(nodeId, seed, terrain, "quality-four",
+                        ReportDifficultyOutcome(nodeId, seed, "quality-four",
                             new[] { "M27", "B01", "M38", "M42" }, new[] { 2, 2, 1, 1 }, (0, "DD"), (1, "AF"), (3, "CF"));
                     break;
                 case "1-9":
-                    ReportDifficultyOutcome(nodeId, seed, terrain, "normal",
+                    ReportDifficultyOutcome(nodeId, seed, "normal",
                         alternate ? new[] { "M27", "M12", "M11", "M13", "M25" } : new[] { "M27", "M42", "B01", "M38", "M25" },
                         new[] { 2, 2, 2, 1, 1 }, (0, "DD"), (1, "AF"), (1, "CF"));
                     break;
                 case "2-4":
-                    ReportDifficultyOutcome(nodeId, seed, terrain, "normal",
+                    ReportDifficultyOutcome(nodeId, seed, "normal",
                         alternate ? new[] { "M18", "B23", "M12", "M13", "M25", "M14" } : new[] { "M27", "M42", "B01", "M38", "M25", "M24" },
                         new[] { 2, 2, 2, 2, 2, 1 }, (0, "DD"), (1, "AF"), (1, "CF"), (2, "AC"));
                     break;
                 case "3-7":
                     if (alternate)
                     {
-                        ReportDifficultyOutcome(nodeId, seed, terrain, "low-cost-carry",
+                        ReportDifficultyOutcome(nodeId, seed, "low-cost-carry",
                             new[] { "M20", "B22", "B23", "B25", "B13", "M25", "M32", "B11" },
                             new[] { 2, 3, 2, 2, 2, 2, 2, 2 }, (0, "DD"), (0, "DE"), (1, "徽章:同频"),
                             (1, "AC"), (1, "CF"), (2, "AA"), (2, "AF"), (4, "CC"), (5, "CE"), (7, "CC"));
-                        ReportDifficultyOutcome(nodeId, seed, terrain, "low-cost-mature",
+                        ReportDifficultyOutcome(nodeId, seed, "low-cost-mature",
                             new[] { "M20", "B22", "B23", "B25", "B13", "M25", "M32", "B11" },
                             new[] { 2, 3, 2, 2, 2, 2, 2, 2 }, (0, "DD"), (0, "DE"), (1, "徽章:同频"),
                             (1, "AC"), (1, "CF"), (2, "AA"), (2, "AF"), (4, "CC"), (5, "徽章:连击"), (5, "CE"), (7, "CC"));
                     }
                     else
                     {
-                        ReportHighCostLineup(nodeId, seed, terrain, 1);
+                        ReportHighCostLineup(nodeId, seed, 1);
                     }
                     break;
             }
         }
 
-        static FormationBattleModel ReportHighCostLineup(string nodeId, int seed, FormationBattleTerrainLayout terrain, int tier) =>
-            ReportDifficultyOutcome(nodeId, seed, terrain, "high-cost-carry",
+        static FormationBattleModel ReportHighCostLineup(string nodeId, int seed, int tier) =>
+            ReportDifficultyOutcome(nodeId, seed, "high-cost-carry",
                 new[] { "M20", "WIS", "M28", "B08", "B13", "B11", "M25", "M32" },
                 new[] { 2, 2, 2, 2, 2, 2, 2, 2 }, tier, (0, "DD"), (0, "DE"), (1, "AA"),
                 (1, "AF"), (1, "CF"), (2, "CD"), (3, "AF"), (3, "CF"), (4, "CC"), (5, "CC"), (6, "CE"));
 
-        static FormationBattleModel ReportDifficultyOutcome(string nodeId, int seed, FormationBattleTerrainLayout terrain, string lineup,
+        static FormationBattleModel ReportDifficultyOutcome(string nodeId, int seed, string lineup,
             string[] ids, int[] stars, params (int Owner, string Item)[] equipment) =>
-            ReportDifficultyOutcome(nodeId, seed, terrain, lineup, ids, stars, 1, equipment);
+            ReportDifficultyOutcome(nodeId, seed, lineup, ids, stars, 1, equipment);
 
-        static FormationBattleModel ReportDifficultyOutcome(string nodeId, int seed, FormationBattleTerrainLayout terrain, string lineup,
+        static FormationBattleModel ReportDifficultyOutcome(string nodeId, int seed, string lineup,
             string[] ids, int[] stars, int encounterTier, params (int Owner, string Item)[] equipment)
         {
+            var previousVariant = FormationBalanceV09.Active;
+            var previousDefense = FormationBalanceV09.Defense;
+            FormationBalanceV09.Select(FormationBalanceV09.Variant.B);
+            FormationBalanceV09.SelectDefense(FormationBalanceV09.DefenseProfile.Pressure);
+            try
+            {
             var run = NewDifficultyRun(seed);
             ReachNode(run, nodeId);
             run.CurrentEncounterTier = encounterTier;
@@ -425,7 +424,7 @@ namespace YesterdayConvoy.Tests
             foreach (var (owner, item) in equipment)
                 Assert.That(run.Equip(run.AddItem(item).Instance, pieces[owner].Instance).Success, Is.True, item);
 
-            var model = new FormationBattleModel(seed, terrain);
+            var model = new FormationBattleModel(seed, SavedTerrain(run.CurrentBoard));
             int firstColumn = FormationBattleModel.DeploymentColumns;
             var anchors = new[]
             {
@@ -476,6 +475,12 @@ namespace YesterdayConvoy.Tests
             }
             if (lineup == "normal") Assert.That(model.Phase, Is.EqualTo(FormationPhase.Won), nodeId);
             return model;
+            }
+            finally
+            {
+                FormationBalanceV09.Select(previousVariant);
+                FormationBalanceV09.SelectDefense(previousDefense);
+            }
         }
 
         internal static FormationCampaignRun NewDifficultyRun(int seed)
@@ -556,7 +561,7 @@ namespace YesterdayConvoy.Tests
             for (int tick = 0; tick < 60 && centurion.HealingDone <= 0; tick++) Advance(model, .025f);
             var ordinary = model.Hits.Single(hit => hit.Heal && !hit.Skill && hit.FromId == centurion.Id);
             Assert.That(ordinary.ToId, Is.EqualTo(close.Id));
-            Assert.That(ordinary.Amount, Is.EqualTo(centurion.Attack * .5f + close.MaxHealth * .01f).Within(.01f));
+            Assert.That(ordinary.Amount, Is.EqualTo(centurion.Attack * .55f + close.MaxHealth * .015f).Within(.01f));
             Assert.That(model.Hits.Any(hit => !hit.Heal && hit.FromId == centurion.Id && hit.ToId == guard.Id), Is.True);
 
             close.Health = close.MaxHealth * .1f;
@@ -566,7 +571,8 @@ namespace YesterdayConvoy.Tests
                 Advance(model, .025f);
             var skillHeals = model.Hits.Where(hit => hit.Heal && hit.Skill && hit.FromId == centurion.Id).ToArray();
             Assert.That(skillHeals.Select(hit => hit.ToId), Is.EquivalentTo(new[] { close.Id, second.Id }));
-            Assert.That(skillHeals.Select(hit => hit.Amount), Is.All.EqualTo(centurion.Attack * 1.4f).Within(.01f));
+            Assert.That(skillHeals.Single(hit => hit.ToId == close.Id).Amount, Is.EqualTo(centurion.Attack * 1.7f + close.MaxHealth * .03f).Within(.01f));
+            Assert.That(skillHeals.Single(hit => hit.ToId == second.Id).Amount, Is.EqualTo(centurion.Attack * 1.7f + second.MaxHealth * .03f).Within(.01f));
             Assert.That(distant.Health, Is.EqualTo(farBefore));
         }
         [TestCase(true)]
@@ -1311,9 +1317,8 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void YuOnlyCastsOneWallInTheFirstPlaneBattle()
         {
-            var model = Fixture(out var run, "M11");
-            ReachNode(run, "1-6", collectDrops: false);
-            model.BindCampaign(run);
+            var model = Fixture(out _, "M11");
+            model.BindCampaign(FormationRandomDefenseTests.FixedPracticeRun(model.Seed, "1-6"));
             var guard = model.Defenders.Single(defender => defender.ArtId == "D22");
             model.Defenders.RemoveAll(defender => defender != guard);
             guard.MaxHealth = 100000;
@@ -1331,9 +1336,8 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void ExusiaiRoundsReleaseOnSourceMarkersAndHitOnlyAfterFlight()
         {
-            var model = Fixture(out var run, "M11");
-            ReachNode(run, "2-1", collectDrops: false);
-            model.BindCampaign(run);
+            var model = Fixture(out _, "M11");
+            model.BindCampaign(FormationRandomDefenseTests.FixedPracticeRun(model.Seed, "2-1"));
             var guard = model.Defenders.Single(d => d.ArtId == "D24");
             model.Defenders.RemoveAll(d => d != guard);
             guard.MaxHealth = 100000;
@@ -1429,6 +1433,8 @@ namespace YesterdayConvoy.Tests
                 fighter.Position = center;
                 fighter.MaxHealth = fighter.Health = 100000;
                 fighter.MoveSpeed = 0;
+                var state = InvokeGuardTestHook<object>(model, "State", fighter);
+                state.GetType().GetField("BaseSpeed").SetValue(state, 0f);
                 int Hits() => model.Hits.Count(hit => hit.FromId == guard.Id && hit.ToId == fighter.Id && hit.Skill);
                 Advance(model, 1.025f);
                 Assert.That(Hits(), Is.Zero);

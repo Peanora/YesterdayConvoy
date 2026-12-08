@@ -13,7 +13,7 @@ namespace YesterdayConvoy
 
         IEnumerator VerifyBattlePresentation()
         {
-            result.scope = "Visible formal campaign. Starts 1-1 and 1-3 through the production opening action and continues after the win. Uses physical mouse input when the Player owns the foreground, otherwise invokes the same controller actions. 1-1 is natural speed. 1-2 and most of 1-3 fast-forward the real model; the end of 1-3 and both settlements play in real time.";
+            result.scope = "Visible formal campaign. Starts 1-1 and 1-3 through the production opening action and continues after the win. Uses physical mouse input when the Player owns the foreground, otherwise invokes the same controller actions. 1-1 is uninterrupted at natural speed. The 1-3 opening checks a pause through the live model state. 1-2 and most of 1-3 combat fast-forward the real model; the end of 1-3 and both settlements play in real time.";
             yield return WaitForOpeningDelivery();
             yield return ResolveChoices();
             DeployOpeningRecruits();
@@ -61,7 +61,7 @@ namespace YesterdayConvoy
             }
             yield return ReadyArt();
             Assert(controller.Model.EnabledCount == 1, "Only one starter is deployed for the loss example");
-            yield return CaptureBattleOpening("03-opening-loss");
+            yield return CaptureBattleOpening("03-opening-loss", verifyPause: true);
 
             var timed = controller.Model;
             for (int slice = 0; IsBattleRunning && timed.Clock < timed.LimitSeconds - 1.1 && slice < 120; slice++)
@@ -87,7 +87,7 @@ namespace YesterdayConvoy
 
         bool IsBattleRunning => controller.Model.Phase is FormationPhase.Fighting or FormationPhase.Exiting;
 
-        IEnumerator CaptureBattleOpening(string folder)
+        IEnumerator CaptureBattleOpening(string folder, bool verifyPause = false)
         {
             controller.SetFormationView(false);
             yield return WaitForScoutingView(false);
@@ -103,6 +103,7 @@ namespace YesterdayConvoy
             Assert(controller.FormationBattleOpeningActive && controller.Model.Phase == FormationPhase.Fighting,
                 "The start action enters the opening with the combat model ready");
             Assert(!controller.StartFormationBattleOpening(), "A repeated start cannot restart the active opening");
+            if (verifyPause) yield return VerifyBattleOpeningPause(left, starts);
             bool movedDuringOpening = false;
             bool combatAdvancedDuringOpening = false;
             bool sawRunningCombat = false;
@@ -121,6 +122,30 @@ namespace YesterdayConvoy
                 "The camera crosses intermediate board positions before reaching the right pose");
             Assert(!combatAdvancedDuringOpening && sawRunningCombat && !controller.FormationBattleOpeningActive,
                 "Units and clock stay at their starting values through the opening, then real combat advances");
+        }
+
+        IEnumerator VerifyBattleOpeningPause(float left, Vector2[] starts)
+        {
+            var model = controller.Model;
+            var camera = controller.battleCamera.transform;
+            yield return WaitForStrategyUi(() => controller.FormationBattleOpeningActive &&
+                camera.position.x > left + .35f && camera.position.x < left + 5,
+                "The pause check starts while the opening camera is in transit");
+
+            model.Paused = true;
+            var heldPosition = camera.position;
+            var heldRotation = camera.rotation;
+            double heldClock = model.Clock;
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert(model.Paused && controller.FormationBattleOpeningActive &&
+                camera.position == heldPosition && camera.rotation == heldRotation && model.Clock == heldClock &&
+                starts.SequenceEqual(model.Units.Where(unit => unit.Enabled).Select(unit => unit.Position)),
+                "Pausing the opening holds the camera pose, combat clock and unit positions in the live Player");
+
+            model.Paused = false;
+            yield return WaitForStrategyUi(() => controller.FormationBattleOpeningActive &&
+                camera.position.x > heldPosition.x + .1f,
+                "The opening camera continues across the board after resuming");
         }
 
         IEnumerator CaptureBattleSettlement(string folder, int previousLife)

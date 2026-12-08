@@ -93,6 +93,7 @@ namespace YesterdayConvoy
                         point+=battleCamera.transform.up*Mathf.Min(.85f,ActorPresentationHeight(carrier)*.48f)-battleCamera.transform.right*.22f;
                 }
             }
+            point += FormationImpactRecoilOffset(actor);
             return point;
         }
     }

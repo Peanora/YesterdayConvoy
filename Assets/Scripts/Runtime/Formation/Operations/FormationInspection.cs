@@ -5,27 +5,35 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        const float InspectionWidth = 300, InspectionHeight = 224;
+        const float InspectionWidth = 362, InspectionHeight = 324;
+        const float TraitInspectionWidth = 378, TraitInspectionHeight = 414;
+        const float InspectionEquipmentTop = 173f, InspectionEquipmentSize = 34f;
         int formationInspectedInstance;
         string formationInspectionCard;
+        bool formationInspectionFromTrait;
         Vector2 formationInspectionScroll;
 
         public string FormationInspectedCardId => FormationInspectionAvailable ? formationInspectionCard : null;
 
         bool FormationInspectionAvailable => Campaign != null && Model.Phase == FormationPhase.Preparation &&
-            formationInspectionCard != null && FormationPieceRect(formationInspectedInstance).width > 0;
+            formationInspectionCard != null && (formationInspectionFromTrait
+                ? formationInspectedTag != null : FormationInspectionTarget.width > 0);
 
-        Rect FormationInspectionTarget => FormationPieceRect(formationInspectedInstance);
+        Rect FormationInspectionTarget => formationInspectionFromTrait
+            ? FormationTraitDetailsRect : FormationPieceRect(formationInspectedInstance);
 
         Rect FormationInspectionRect
         {
             get
             {
                 var anchor = FormationInspectionTarget;
+                if (formationInspectionFromTrait)
+                    return new Rect(anchor.xMax + 10, anchor.yMin, TraitInspectionWidth, TraitInspectionHeight);
+
                 float x = anchor.center.x > 640 ? anchor.xMin - InspectionWidth - 9 : anchor.xMax + 9;
                 float y = anchor.yMin >= FormationExperienceRect.yMin - 2 ? anchor.yMin - InspectionHeight - 9 : anchor.yMin + 4;
                 return new Rect(Mathf.Clamp(x, 170, 1261 - InspectionWidth),
-                    Mathf.Clamp(y, MarketVisible ? FormationMarketRect.yMax + 7 : 87,
+                    Mathf.Clamp(y, MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + 7 : FormationTraitDetailsRect.yMin,
                         FormationExperienceRect.yMin - InspectionHeight - 5), InspectionWidth, InspectionHeight);
             }
         }
@@ -39,6 +47,7 @@ namespace YesterdayConvoy
             CloseFormationEquipmentDetails();
             formationInspectionCard = null;
             formationInspectedInstance = 0;
+            formationInspectionFromTrait = false;
             formationInspectionScroll = Vector2.zero;
             return true;
         }
@@ -51,21 +60,33 @@ namespace YesterdayConvoy
             bool wasOpen = formationInspectedInstance == instance;
             CloseFormationInspection();
             if (wasOpen) return;
-            OpenFormationInspection(piece.Id);
-            formationInspectedInstance = instance;
+            OpenFormationInspection(piece.Id, instance);
         }
 
-        void OpenFormationInspection(string id)
+        bool IsFormationTraitMemberInspected(FormationTraitMemberView member) => formationInspectionFromTrait &&
+            formationInspectionCard == member.CardId && formationInspectedInstance == member.Instance;
+
+        internal void ToggleFormationTraitMemberInspection(FormationTraitMemberView member)
+        {
+            if (formationInspectedTag == null) return;
+            bool wasOpen = IsFormationTraitMemberInspected(member);
+            CloseFormationInspection();
+            if (!wasOpen) OpenFormationInspection(member.CardId, member.Instance, fromTrait: true);
+        }
+
+        void OpenFormationInspection(string id, int instance, bool fromTrait = false)
         {
             CloseFormationRouteDetails();
-            CloseFormationTraitDetails();
+            if (!fromTrait) CloseFormationTraitDetails();
             CancelFormationEquipmentInteraction();
             CloseFormationEquipmentDetails();
             formationInspectionCard = id;
+            formationInspectedInstance = instance;
+            formationInspectionFromTrait = fromTrait;
         }
 
         static Rect FormationInspectionEquipmentSlot(Rect panel, int index) =>
-            new Rect(panel.x + 52 + index * 30, panel.y + 139, 26, 26);
+            new Rect(panel.x + 61 + index * 39, panel.y + InspectionEquipmentTop, InspectionEquipmentSize, InspectionEquipmentSize);
 
         internal bool TryFormationInspectedEquipmentSlot(int itemInstance, out Rect slot)
         {
@@ -91,33 +112,47 @@ namespace YesterdayConvoy
             _ => spec.Effect
         };
 
+        void DrawInspectionStat(float x, float y, string label, string value)
+        {
+            OperationsLabel(new Rect(x, y, 40, 22), label, 12, FormationHudChrome.MutedText);
+            OperationsLabel(new Rect(x + 40, y, 69, 22), value, 15, FormationHudChrome.IvoryText, true);
+        }
+
         void DrawFormationInspection()
         {
             if (!FormationInspectionAvailable) return;
             string card = formationInspectionCard;
             var spec = FormationCampaignRules.Find(card);
             var piece = Shop.Bench.FirstOrDefault(entry => entry.Instance == formationInspectedInstance);
-            var actor = Model.Units.FirstOrDefault(unit => unit.Instance == formationInspectedInstance);
+            var actor = piece == null ? null : Model.Units.FirstOrDefault(unit => unit.Instance == piece.Instance);
             var r = FormationInspectionRect;
             int star = piece?.Star ?? 1;
-
-            Fill(r, OperationsSurface);
-            ApprovedUi.Border(r, OperationsEdge);
-            Fill(new Rect(r.x, r.y, 2, r.height), OperationsFocus);
-            string location = actor == null ? "备战席" : "已上阵";
             int cost = Shop.Definition(card).Cost;
-            OperationsLabel(new Rect(r.x + 11, r.y + 6, 244, 17), $"{location} · {cost}费 · {spec.Role}", 11, OperationsMuted);
-            string stars = piece == null ? "" : "  " + new string('★', piece.Star);
-            OperationsLabel(new Rect(r.x + 11, r.y + 22, 245, 26), spec.Name + stars,
-                spec.Name.Length <= 10 ? 18 : 15, OperationsInk, true);
-            if (OperationsButton(new Rect(r.xMax - 31, r.y + 7, 23, 23), "×"))
-            { CloseFormationInspection(); return; }
-            OperationsLabel(new Rect(r.x + 11, r.y + 49, 275, 17),
-                string.Join(" / ", spec.Factions.Concat(spec.Styles)), 11, OperationsFocus);
-            Fill(new Rect(r.x + 11, r.y + 69, r.width - 22, 1), OperationsEdge);
+            Color feeColor = FormationHudChrome.FeeColor(cost);
 
-            var portrait = new Rect(r.x + 11, r.y + 76, 62, 55);
-            Fill(portrait, new Color32(205, 211, 224, 255));
+            if (Event.current.type == EventType.Repaint)
+            {
+                var bezel = FormationHudChrome.NavyConsoleBezel("unit-inspect-bezel", 378, 414, 4f, 14f, 4f, 14f);
+                FormationHudChrome.DrawTinted(r, bezel, Color.white);
+                Fill(new Rect(r.x + 1, r.y + 4, 3, r.height - 8), feeColor);
+            }
+            string location = piece == null ? "未拥有" : actor == null ? "备战席" : "已上阵";
+            OperationsLabel(new Rect(r.x + 14, r.y + 8, r.width - 60, 22), $"{location} · {cost}费 · {spec.Role}", 13, feeColor, true);
+            int nameSize = spec.Name.Length <= 10 ? 21 : 18;
+            float starsWidth = piece == null ? 0 : piece.Star * 17 + 4;
+            float nameWidth = Mathf.Min(r.width - 28 - starsWidth, spec.Name.Length * nameSize + 6);
+            OperationsLabel(new Rect(r.x + 14, r.y + 29, nameWidth, 30), spec.Name, nameSize, FormationHudChrome.IvoryText, true);
+            if (piece != null)
+                OperationsLabel(new Rect(r.x + 14 + nameWidth, r.y + 30, starsWidth, 28), new string('★', piece.Star), 16, FormationHudChrome.WarmGold, true);
+            if (FormationDetailClosePressed(r, "关闭"))
+            { CloseFormationInspection(); return; }
+            OperationsLabel(new Rect(r.x + 14, r.y + 59, r.width - 28, 21),
+                string.Join(" / ", spec.Factions.Concat(spec.Styles)), 13, FormationHudChrome.TechCyan);
+            FormationHudChrome.DrawDivider(r.x + 14, r.y + 83, r.width - 28);
+
+            var portrait = new Rect(r.x + 14, r.y + 91, 86, 74);
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(portrait, FormationHudChrome.BenchOccupiedBackdrop(cost, 172, 148), Color.white);
             DrawFormationPortrait(portrait, card);
             string hp = (actor?.MaxHealth ?? FormationCampaignRules.BaseHealthAtStar(spec, star, Campaign.TalulahCost)).ToString("0");
             bool riftbeast = spec.Id == "B22";
@@ -127,47 +162,57 @@ namespace YesterdayConvoy
             string attack = (actor?.Attack ?? baseAttack * FormationCampaignRules.AttackStarMultiplier(spec,star,Campaign.TalulahCost) * (1 + growthAttack)).ToString("0");
             string armor = (actor?.Armor ?? (spec.Id=="TAL"?(Campaign.TalulahCost==5?26:Campaign.TalulahCost==4?18:12):spec.Armor)+(finalFive?50:0)).ToString("0");
             string resist = (actor?.MagicResistance ?? Mathf.Min(80,(spec.Id=="TAL"?(Campaign.TalulahCost==5?40:Campaign.TalulahCost==4?30:25):spec.MagicResistance)+(finalFive?30:0))).ToString("0");
-            OperationsLabel(new Rect(r.x + 83, r.y + 75, 203, 17), $"生命 {hp}   攻击 {attack}", 12, OperationsInk);
-            OperationsLabel(new Rect(r.x + 83, r.y + 94, 203, 17), $"护甲 {armor}   法抗 {resist}", 12, OperationsInk);
-            OperationsLabel(new Rect(r.x + 83, r.y + 113, 203, 17), spec.RequiredSP <= 0 ? spec.Recovery :
+            DrawInspectionStat(r.x + 115, r.y + 90, "生命", hp);
+            DrawInspectionStat(r.x + 228, r.y + 90, "攻击", attack);
+            DrawInspectionStat(r.x + 115, r.y + 114, "护甲", armor);
+            DrawInspectionStat(r.x + 228, r.y + 114, "法抗", resist);
+            OperationsLabel(new Rect(r.x + 115, r.y + 138, r.width - 129, 23), spec.RequiredSP <= 0 ? spec.Recovery :
                 $"技力 {actor?.SkillCharge ?? spec.InitialSP:0.#}/{actor?.SkillRequired ?? spec.RequiredSP:0.#} · {spec.Recovery}回复",
-                11, OperationsMuted);
+                12, FormationHudChrome.WarmGold);
             var equipped = piece == null ? null : Campaign.Equipment(piece.Instance);
-            float offset = 139;
+            float offset = InspectionEquipmentTop;
             if (piece != null)
             {
-                OperationsLabel(new Rect(r.x + 11, r.y + offset, 40, 26), "装备", 11, OperationsMuted);
+                OperationsLabel(new Rect(r.x + 14, r.y + offset, 42, InspectionEquipmentSize), "装备", 13, FormationHudChrome.MutedText, true);
                 for (int i = 0; i < 3; i++)
                 {
                     var slot = FormationInspectionEquipmentSlot(r, i);
                     var item = i < equipped.Count ? equipped[i] : null;
-                    DrawEquippedItemSlot(slot, item, item != null && item.Instance == FormationInspectedItemId);
-                    if (item != null && TraitHit(slot, "查看 " + item.Name))
+                    DrawEquippedItemSlot(slot, item, item != null && item.Instance == FormationInspectedItemId, onPaper: false);
+                    if (item != null && TraitHit(slot, item.Name))
                         ToggleFormationEquipmentDetails(item.Instance, slot);
                 }
                 if (riftbeast)
-                    OperationsLabel(new Rect(r.x + 148, r.y + offset, 139, 26),
-                        $"成长 {Campaign.RiftbeastGrowthLayers}/12 · 攻击 +{growthAttack:P0}", 11, OperationsFocus);
-                offset += 32;
+                    OperationsLabel(new Rect(r.x + 188, r.y + offset, r.width - 202, InspectionEquipmentSize),
+                        $"成长 {Campaign.RiftbeastGrowthLayers}/12 · 攻击 +{growthAttack:P0}", 12, FormationHudChrome.TechCyan);
+                offset += InspectionEquipmentSize + 10;
             }
-            if(piece!=null&&Campaign.HasTrait(piece,"蒸汽"))
-            {
-                int tier=Campaign.TraitCount("蒸汽");
-                OperationsLabel(new Rect(r.x+11,r.y+offset,r.width-22,16),"机甲模块 · 独立栏，不占装备格",10,OperationsMuted);
-                string[] modules={"蒸汽重拳","高压护甲","过载炉芯","肩炮"};
-                for(int index=0;index<modules.Length;index++)
-                    OperationsLabel(new Rect(r.x+11+index*68,r.y+offset+16,67,19),modules[index],10,tier>=(index<2?index+1:3)?OperationsFocus:OperationsMuted);
-                offset+=38;
-            }
-            var area = new Rect(r.x + 11, r.y + offset, r.width - 22, r.height - offset - 8);
-            var style = new GUIStyle(approvedShop.LoopText(11, TextAnchor.UpperLeft, OperationsInk)){wordWrap=true};
+            var area = new Rect(r.x + 14, r.y + offset, r.width - 28, r.height - offset - 10);
+            FormationHudChrome.DrawDivider(area.x, area.y - 4, area.width);
+            var style = new GUIStyle(approvedShop.LoopText(14, TextAnchor.UpperLeft, FormationHudChrome.IvoryText)){wordWrap=true,richText=true};
             var hero=FormationBalanceV09.Heroes.FirstOrDefault(entry=>entry.Id==Campaign.HeroAugment&&entry.Extra==spec.Id);
-            var description = new GUIContent(FormationInspectionSkill(spec)+(hero==null?"":"\n\n专属战备 · "+hero.Name+"\n"+hero.Effect));
+            string skill = FormationInspectionSkill(spec);
+            int end = skill.IndexOf('：');
+            if (end > 0 && end <= 8 && skill.IndexOfAny(new[] {'。', '，', '；'}, 0, end) < 0)
+                skill = "<b><color=#" + ColorUtility.ToHtmlStringRGB(FormationHudChrome.WarmGoldLight) + ">" +
+                    skill.Substring(0, end + 1) + "</color></b>" + skill.Substring(end + 1);
+            var description = new GUIContent(skill+(hero==null?"":"\n\n专属战备 · "+hero.Name+"\n"+hero.Effect));
             float bodyWidth = area.width - 18;
-            float bodyHeight = Mathf.Max(area.height, style.CalcHeight(description, bodyWidth) + 2);
+            float moduleHeight = piece != null && Campaign.HasTrait(piece, "蒸汽") ? 46 : 0;
+            float bodyHeight = Mathf.Max(area.height, moduleHeight + style.CalcHeight(description, bodyWidth) + 2);
             formationInspectionScroll = ApprovedUi.BeginDragScrollView(area, formationInspectionScroll,
                 new Rect(0, 0, bodyWidth, bodyHeight));
-            GUI.Label(new Rect(0, 0, bodyWidth, bodyHeight), description, style);
+            if (moduleHeight > 0)
+            {
+                int tier = Campaign.TraitCount("蒸汽");
+                OperationsLabel(new Rect(0, 0, bodyWidth, 19), "机甲模块", 12, FormationHudChrome.WarmGold, true);
+                string[] modules = { "蒸汽重拳", "高压护甲", "过载炉芯", "肩炮" };
+                float step = bodyWidth / modules.Length;
+                for (int index = 0; index < modules.Length; index++)
+                    OperationsLabel(new Rect(index * step, 20, step, 21), modules[index], 12,
+                        tier >= Mathf.Min(index + 1, 3) ? FormationHudChrome.TechCyan : FormationHudChrome.DimText, true);
+            }
+            GUI.Label(new Rect(0, moduleHeight, bodyWidth, bodyHeight - moduleHeight), description, style);
             GUI.EndScrollView();
         }
     }

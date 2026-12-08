@@ -22,17 +22,17 @@ namespace YesterdayConvoy
             ViewingDefenders ? PreparationCameraSafeRect : LeftPreparationCameraSafeRect;
         public bool ViewingDefenders { get; private set; }
         public bool CameraTransitioning => formationPanElapsed < FormationPanDuration;
-        public bool CanEditFormationView => Ready && Model != null && Model.Phase == FormationPhase.Preparation &&
+        public bool CanEditFormationView => Ready && !PvpCombatViewActive && Model != null && Model.Phase == FormationPhase.Preparation &&
             !FormationBoardUnfoldActive && !ViewingDefenders && !CameraTransitioning;
         bool formationCameraInitialized, formationCameraWasPreparing;
         bool formationCameraHasSetPiece;
         int formationCameraRound;
         float formationPanElapsed = FormationPanDuration;
         Vector3 formationPanOrigin;
-        Vector3 formationLeftPreparationPose, formationRightPreparationPose, formationRightBattlePose;
+        Vector3 formationLeftPreparationPose, formationRightPreparationPose, formationRightBattlePose, formationPvpBattlePose;
         readonly List<Vector3> formationCameraPoints = new List<Vector3>();
-        bool UseFormationBattleCamera => Model != null &&
-            (Model.Phase == FormationPhase.Fighting || Model.Phase == FormationPhase.Exiting || CampaignSettlementKeepsBattleView);
+        bool UseFormationBattleCamera => PvpCombatViewActive || (Model != null &&
+            (Model.Phase == FormationPhase.Fighting || Model.Phase == FormationPhase.Exiting || CampaignSettlementKeepsBattleView));
 
         public bool FormationPointVisibleInView(Vector2 point)
         {
@@ -119,14 +119,38 @@ namespace YesterdayConvoy
             }
             else ApplyFormationCamera(FormationCameraTarget);
         }
-        Vector3 FormationCameraTarget => UseFormationBattleCamera ? formationRightBattlePose :
+        Vector3 FormationCameraTarget => PvpCombatViewActive ? formationPvpBattlePose : UseFormationBattleCamera ? formationRightBattlePose :
             ViewingDefenders ? formationRightPreparationPose : formationLeftPreparationPose;
         void RebuildFormationCameraPoses()
         {
             formationCameraHasSetPiece=HasFormationSetPiece();
             formationRightPreparationPose=FixedGuardPose(false);
             formationRightBattlePose=FixedGuardPose(true);
+            formationPvpBattlePose=FixedFullArenaPose();
             formationLeftPreparationPose=LeftPreparationPose(formationRightBattlePose);
+        }
+
+        Vector3 FixedFullArenaPose()
+        {
+            formationCameraPoints.Clear();
+            float first = -.5f;
+            float last = FormationBattleModel.Width - .5f;
+            const float horizontalMargin = 1.6f;
+            const float topMargin = 3.2f;
+            foreach (float col in new[] { first, last })
+                foreach (float row in new[] { -.5f, FormationBattleModel.Height - .5f })
+                {
+                    var foot = WorldPoint(new Vector2(col, row));
+                    foreach (float side in new[] { -horizontalMargin, horizontalMargin })
+                    {
+                        var edge = foot + FormationCameraRight * side;
+                        formationCameraPoints.Add(edge - FormationCameraUp * .2f);
+                        formationCameraPoints.Add(edge);
+                        formationCameraPoints.Add(edge + FormationCameraUp * topMargin);
+                    }
+                }
+            return FitFormationCamera(WorldPoint(new Vector2((first + last) * .5f, (FormationBattleModel.Height - 1) * .5f)),
+                BattleCameraSafeRect);
         }
         bool HasFormationSetPiece()=>Model.Units.Any(u=>u.Enabled&&u.ArtId=="B08"&&u.NativePhase>0);
 
@@ -205,7 +229,7 @@ namespace YesterdayConvoy
             battleCamera.usePhysicalProperties = false;
             battleCamera.fieldOfView = FormationCameraFov;
             battleCamera.lensShift = Vector2.zero;
-            battleCamera.transform.SetPositionAndRotation(position+SteamImpactCameraOffset(), FormationCameraRotation);
+            battleCamera.transform.SetPositionAndRotation(position + FormationImpactCameraOffset(), FormationCameraRotation);
         }
     }
 }

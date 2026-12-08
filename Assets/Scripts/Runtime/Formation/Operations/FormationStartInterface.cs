@@ -15,26 +15,27 @@ namespace YesterdayConvoy
         static readonly string[] StartStrengthNames = { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ" };
         static readonly Dictionary<(int, Color32, int, TextAnchor, bool), GUIStyle> StartLabelStyles = new();
 
-        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides }
-
-        static readonly Color TitlePrimarySurface = new Color32(31, 27, 23, 255);
-        static readonly Color TitleSecondarySurface = new Color32(28, 26, 24, 230);
-        static readonly Color TitleRule = new Color32(102, 87, 65, 255);
+        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides, Compendium, Achievements, MatchHistory, PvpLobby }
 
         FormationDifficultyProgress formationProgress;
+        FormationAchievementArchive formationAchievementArchive;
         FormationStartPage formationStartPage;
-        Texture2D formationTitleArtwork;
+        bool confirmingTitleExit;
 
         internal bool FormationStartOverlayVisible => formationStartPage != FormationStartPage.Closed;
         bool CanContinueFormation => Ready && Campaign?.Finished != true;
         FormationDifficultyProgress FormationProgress => formationProgress ??= FormationDifficultyProgress.Load();
+        internal FormationAchievementArchive AchievementArchive =>
+            formationAchievementArchive ??= FormationAchievementArchive.Load(FormationProgress);
 
         internal void OpenFormationStart(int? suggestedDifficulty = null)
         {
+            CaptureFormationDiscoveryBeforeLeavingPreparation();
             CloseFormationMenu();
             CancelFormationDrag();
             CancelFormationDifficultyPointer();
             formationDifficultyRail.Select(suggestedDifficulty ?? FormationProgress.HighestUnlocked);
+            confirmingTitleExit = false;
             formationStartPage = FormationStartPage.Title;
         }
 
@@ -44,8 +45,11 @@ namespace YesterdayConvoy
 
             CancelFormationDifficultyPointer();
             int newSeed = Guid.NewGuid().GetHashCode();
-            SetNewFormationSession(FormationShopSession.StartChallenge(newSeed, FormationProgress, difficulty),
-                fullCampaign: true);
+            var formalSession = FormationShopSession.StartChallenge(newSeed, FormationProgress, difficulty);
+            formalSession.Run?.AttachAchievementArchive(AchievementArchive);
+            RememberFormationAchievementGuide(formalSession.Run);
+            ResetFormationAchievementNotice();
+            SetNewFormationSession(formalSession, fullCampaign: true);
             formationStartPage = Campaign.DifficultyTags.Count > 0
                 ? FormationStartPage.Brief : FormationStartPage.Closed;
             return true;
@@ -58,14 +62,32 @@ namespace YesterdayConvoy
             switch (formationStartPage)
             {
                 case FormationStartPage.Title:
+                    if (confirmingTitleExit)
+                    {
+                        if (cancel) confirmingTitleExit = false;
+                        else if (confirm) Application.Quit();
+                        break;
+                    }
                     if (confirm) formationStartPage = FormationStartPage.Difficulty;
                     else if (cancel && CanContinueFormation) formationStartPage = FormationStartPage.Closed;
                     break;
                 case FormationStartPage.LineupGuides:
                     if (cancel) BackFromFormationLineupGuide();
                     break;
+                case FormationStartPage.Compendium:
+                    if (cancel) CloseFormationCompendium();
+                    break;
+                case FormationStartPage.Achievements:
+                    if (cancel) CloseFormationAchievements();
+                    break;
+                case FormationStartPage.MatchHistory:
+                    if (cancel) CloseFormationMatchHistory();
+                    break;
+                case FormationStartPage.PvpLobby:
+                    if (cancel) CloseFormationPvpLobby(true);
+                    break;
                 case FormationStartPage.Training:
-                    if (cancel) formationStartPage = FormationStartPage.Title;
+                    TickFormationHandbookTrainingInput();
                     break;
                 case FormationStartPage.Difficulty:
                     if (cancel)
@@ -111,10 +133,11 @@ namespace YesterdayConvoy
             GUI.Label(rect, text, style);
         }
 
-        static bool StartButton(Rect rect, string text, bool available = true, bool accent = false)
+        bool StartButton(Rect rect, string text, bool available = true, bool accent = false)
         {
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && available;
+            TrackFormationUiHover(rect, GUI.enabled);
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
             var surface = accent && available ? StartGold : StartSurface;
             if (hover) surface = Color.Lerp(surface, StartInk, .12f);
@@ -123,6 +146,7 @@ namespace YesterdayConvoy
             StartLabel(rect, text, 17, !available ? StartMuted :
                 accent ? StartBackground : StartInk, 650, TextAnchor.MiddleCenter);
             bool pressed = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (pressed) PlayFormationPrintActionSound(text);
             GUI.enabled = enabled;
             return pressed;
         }
@@ -137,6 +161,18 @@ namespace YesterdayConvoy
                 case FormationStartPage.LineupGuides:
                     DrawFormationLineupGuide(outsideRun: true);
                     return;
+                case FormationStartPage.Compendium:
+                    DrawFormationCompendium();
+                    return;
+                case FormationStartPage.Achievements:
+                    DrawFormationAchievements();
+                    return;
+                case FormationStartPage.MatchHistory:
+                    DrawFormationMatchHistory();
+                    return;
+                case FormationStartPage.PvpLobby:
+                    DrawFormationPvpLobby();
+                    return;
                 case FormationStartPage.Brief:
                     DrawFormationDifficultyBrief();
                     return;
@@ -147,79 +183,91 @@ namespace YesterdayConvoy
 
         void DrawFormationTitle()
         {
-            if (formationTitleArtwork == null)
-                formationTitleArtwork = Resources.Load<Texture2D>("UI/Title/formation-opening");
-            if (formationTitleArtwork != null)
-                GUI.DrawTexture(BattleRect, formationTitleArtwork, ScaleMode.StretchToFill, false);
-            else
-            {
-                Fill(BattleRect, StartBackground);
-                StartLabel(new Rect(60, 215, 820, 155), "昨日圆车", 91, StartGold, 700);
-            }
+            FormationPrint.Image(BattleRect, "cover", ScaleMode.ScaleAndCrop);
+            FormationPrint.Image(new Rect(47, 83, 356, 117), "title-ink");
+            FormationPrint.Text(new Rect(54, 204, 348, 20), "Y E S T E R D A Y   C O N V O Y", 12, FormationPrint.Ink, true);
 
-            // The opaque main button covers the preview's placeholder while leaving the approved artwork intact.
-            if (TitleButton(new Rect(60, 484, 270, 52), "开始游戏", primary: true))
+            if (confirmingTitleExit)
             {
-                formationStartPage = FormationStartPage.Difficulty;
+                var panel = new Rect(67, 245, 310, 150);
+                Fill(panel, FormationPrint.Paper);
+                FormationPrint.RuleLine(panel.x, panel.y, panel.width, 2);
+                FormationPrint.Text(new Rect(85, 258, 256, 50), "退出游戏？", 30, FormationPrint.Ink, true);
+                if (FormationPrint.Action(new Rect(85, 330, 100, 42), "返回", 19, FormationPrint.Blue)) confirmingTitleExit = false;
+                if (FormationPrint.Action(new Rect(220, 330, 144, 42), "确认退出", 19, FormationPrint.Red)) Application.Quit();
                 return;
             }
+
+            if (FormationPrint.Action(new Rect(55, 15, 95, 36), "‹ 退出游戏", 15, FormationPrint.Ink))
+                confirmingTitleExit = true;
+
+            if (TitleEntry(new Rect(52, 240, 242, 87), "ink-start", "开始游戏",
+                $"已开放难度  {FormationProgress.HighestUnlocked} / {FormationDifficulty.MaxLevel}", true))
+                formationStartPage = FormationStartPage.Difficulty;
 
             int points = FormationProgress.AvailablePoints;
-            string training = points > 0 ? $"属性加点  ·  {points} 点" : "属性加点";
-            if (TitleButton(new Rect(60, 544, 270, 40), training))
-            {
+            if (TitleEntry(new Rect(73, 333, 235, 49), "ink-training", "属性加点",
+                points > 0 ? $"{points} 点可分配" : "查看训练与专项"))
                 formationStartPage = FormationStartPage.Training;
-                return;
-            }
 
-            if (TitleButton(new Rect(60, 592, 270, 40), "退出游戏"))
-                Application.Quit();
-
-            if (TitleButton(FormationTitleGuideButtonRect, "阵容攻略"))
-            {
+            if (TitleEntry(FormationTitleGuideButtonRect, "ink-guide", "阵容攻略", "成员与配装"))
                 OpenFormationLineupGuide(outsideRun: true);
-                return;
-            }
 
-            if (CanContinueFormation && TitleButton(new Rect(342, 484, 156, 52), "继续本局"))
+            if (TitleEntry(FormationTitleCompendiumButtonRect, "ink-guide", "图鉴", "角色、羁绊与装备"))
+                OpenFormationCompendium();
+
+            if (TitleEntry(FormationTitleAchievementButtonRect, "battle-order-seal", "成就",
+                $"已获得 {AchievementArchive.Count} / {FormationAchievements.All.Count} 枚印章"))
+                OpenFormationAchievements();
+
+            if (TitleEntry(FormationTitleMatchHistoryButtonRect, "ink-guide", "对局记录",
+                MatchHistoryArchive.Count > 0
+                    ? $"已记录 {MatchHistoryArchive.Count} 局 · 通关 {MatchHistoryArchive.VictoryCount} 局"
+                    : "阵容、配装与输出排行榜"))
+                OpenFormationMatchHistory();
+
+            if (TitleEntry(FormationTitlePvpButtonRect, "ink-start", "双人对战", "局域网联机 · AI 演练"))
+                OpenFormationPvpLobby();
+
+            if (CanContinueFormation && FormationPrint.Action(new Rect(55, 652, 132, 40), "继续本局  ›", 19, FormationPrint.Blue))
                 formationStartPage = FormationStartPage.Closed;
         }
 
-        static bool TitleButton(Rect rect, string text, bool primary = false)
+        bool TitleEntry(Rect row, string stamp, string label, string note, bool primary = false)
         {
-            bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
-            Color surface = primary ? TitlePrimarySurface : TitleSecondarySurface;
-            Fill(rect, hover ? Color.Lerp(surface, StartGold, .19f) : surface);
-            ApprovedUi.Border(rect, hover ? StartGold : TitleRule);
-            if (primary)
-                Fill(new Rect(rect.x + 4, rect.y + 10, 5, rect.height - 20), StartGold);
-
-            StartLabel(new Rect(rect.x + 24, rect.y, rect.width - 34, rect.height), text,
-                primary ? 25 : 19, StartInk, primary ? 700 : 650);
-            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            TrackFormationUiHover("title:" + label, row, GUI.enabled);
+            bool hover = row.Contains(Event.current.mousePosition);
+            float size = primary ? 81 : 43;
+            float textX = row.x + (primary ? 96 : 58);
+            FormationPrint.Image(new Rect(row.x + 2, row.center.y - size / 2 - (hover ? 2 : 0), size, size), stamp);
+            FormationPrint.Text(new Rect(textX, row.y + (primary ? 7 : 0), row.xMax - textX, primary ? 46 : 30),
+                label, primary ? 33 : 23, hover ? FormationPrint.Red : FormationPrint.Ink, true);
+            FormationPrint.Text(new Rect(textX, row.y + (primary ? 52 : 29), row.xMax - textX, 19),
+                note, 13, FormationPrint.Ink);
+            bool pressed = GUI.Button(row, GUIContent.none, GUIStyle.none);
+            if (pressed) PlayFormationUiSound(FormationUiSound.Click);
+            return pressed;
         }
 
         void DrawFormationDifficultyBrief()
         {
-            Fill(BattleRect, StartBackground);
+            FormationPrint.Page();
             var rules = FormationDifficulty.Get(Campaign.Difficulty);
-            var panel = new Rect(236, 94, 808, 532);
-            Fill(panel, StartSurface);
-            Fill(new Rect(panel.x, panel.y, panel.width, 3), StartGold);
-            StartLabel(new Rect(261, 114, 753, 49), $"难度 {rules.Level:00}  ·  作战环境", 32, StartInk, 700);
-            StartLabel(new Rect(263, 168, 750, 26), FormationDifficultyMultipliers(rules), 18, StartMuted);
+            FormationPrint.Text(new Rect(75, 45, 1110, 67), $"难度 {rules.Level:00}  ·  作战环境", 43, FormationPrint.Ink, true);
+            FormationPrint.Text(new Rect(77, 123, 1100, 38), FormationDifficultyMultipliers(rules), 23, FormationPrint.Blue);
+            FormationPrint.RuleLine(75, 180, 1130, 2);
             if (Campaign.DifficultyTags.Count == 0)
-                StartLabel(new Rect(263, 236, 750, 34), "本局无负面标签", 19, StartMuted);
+                FormationPrint.Text(new Rect(77, 217, 850, 48), "本局无负面标签", 23, FormationPrint.Muted);
             for (int i = 0; i < Campaign.DifficultyTags.Count; ++i)
             {
                 var tag = Campaign.DifficultyTags[i];
-                float y = 212 + i * 65;
-                Fill(new Rect(263, y, 754, 1), StartLine);
-                StartLabel(new Rect(264, y + 8, 145, 47), tag.Name, 19, StartGold, 650);
-                StartLabel(new Rect(412, y + 8, 604, 47), tag.Effect, 17, StartInk, wrap: true);
+                float y = 207 + i * 67;
+                FormationPrint.Text(new Rect(78, y, 245, 51), tag.Name, 24, FormationPrint.Red, true);
+                FormationPrint.Text(new Rect(330, y, 847, 51), tag.Effect, 20, FormationPrint.Ink, wrap: true);
+                FormationPrint.RuleLine(75, y + 56, 1130);
             }
-            if (StartButton(new Rect(817, 554, 201, 48), Ready && !FormationBoardUnfoldActive ? "返回" : "进入整备",
-                accent: true))
+            if (FormationPrint.Action(new Rect(991, 606, 212, 61), Ready && !FormationBoardUnfoldActive ? "返回  ›" : "进入整备  ›",
+                26, FormationPrint.Red, align: TextAnchor.MiddleRight))
                 formationStartPage = FormationStartPage.Closed;
         }
     }

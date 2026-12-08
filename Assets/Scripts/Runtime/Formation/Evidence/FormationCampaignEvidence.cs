@@ -26,6 +26,8 @@ namespace YesterdayConvoy
             public MakotoBossReplay makotoBoss;
             public List<PlaneBossOpening> planeBossOpenings = new List<PlaneBossOpening>();
             public PopulationUpgradeReplay populationUpgrade;
+            public BossOpeningReplay pramanixOpening;
+            public List<BossOpeningReplay> bossOpenings = new List<BossOpeningReplay>();
         }
         [Serializable] sealed class DefenseStage
         {
@@ -47,7 +49,7 @@ namespace YesterdayConvoy
         static bool started;
         readonly Report result=new Report{scope="Production v0.7 choices, shop, deployments, equipment, ground rewards and the first three battles on the joined board. Left preparation uses the same tile scale as combat. Screenshots come from the Windows Player. Accelerated battles use normal simulation time through the campaign controller."};
         FormationBattleController controller;string directory;bool done;
-        internal static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationCampaignSmokeTest")>=0 || DefenseRequested || SynergyRequested || SnowBossRequested || SupernovaBossRequested || MakotoBossRequested || PlaneBossesRequested || MapVariantsRequested || SupplyRequested || OpeningUnfoldRequested || DecisionDrawerRequested || RiftbeastTrialRequested || PopulationUpgradeRequested;
+        internal static bool Requested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationCampaignSmokeTest")>=0 || DefenseRequested || SynergyRequested || SnowBossRequested || SupernovaBossRequested || MakotoBossRequested || PlaneBossesRequested || MapVariantsRequested || SupplyRequested || OpeningUnfoldRequested || DecisionDrawerRequested || RiftbeastTrialRequested || PopulationUpgradeRequested || PramanixOpeningRequested || BossOpeningsRequested || BackgroundMusicRequested || ShopRefreshRequested;
         static bool DefenseRequested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationDefenseSmokeTest")>=0;
         static bool DefenseSkillProbe=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationDefenseSkillProbe")>=0;
         static bool SynergyRequested=>Array.IndexOf(Environment.GetCommandLineArgs(),"-formationSynergySmokeTest")>=0;
@@ -71,7 +73,11 @@ namespace YesterdayConvoy
         IEnumerator Start()
         {
             var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-formationEvidenceDir");
-            var fallback = PopulationUpgradeRequested ? "artifacts/formation-population-upgrade/player" :
+            var fallback = ShopRefreshRequested ? "artifacts/formation-shop-refresh/player" :
+                BackgroundMusicRequested ? "artifacts/formation-background-music/player" :
+                BossOpeningsRequested ? "artifacts/formation-boss-openings/player" :
+                PramanixOpeningRequested ? "artifacts/formation-pramanix-opening/player" :
+                PopulationUpgradeRequested ? "artifacts/formation-population-upgrade/player" :
                 PlaneBossesRequested ? "artifacts/formation-plane-bosses/player" :
                 RiftbeastTrialRequested ? "artifacts/formation-riftbeast-trial/player" :
                 DecisionDrawerRequested ? "artifacts/formation-decision-drawer/player" :
@@ -105,7 +111,7 @@ namespace YesterdayConvoy
         IEnumerator Frame(string name)
         {yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(directory,name+".png"));yield return null;}
         IEnumerator CaptureInterfaceClip(string name, int frames, string flag = "-formationUiClips",
-            Func<bool> continueRecording = null, Action<int> beforeFrame = null)
+            Func<bool> continueRecording = null, Action<int> beforeFrame = null, double framesPerSecond = 24)
         {
             if (Array.IndexOf(Environment.GetCommandLineArgs(), flag) < 0) yield break;
             string target = Path.Combine(directory, name);
@@ -113,7 +119,7 @@ namespace YesterdayConvoy
             double start = Time.realtimeSinceStartupAsDouble;
             for (int i = 0; i < frames; i++)
             {
-                while (Time.realtimeSinceStartupAsDouble < start + i / 24d) yield return null;
+                while (Time.realtimeSinceStartupAsDouble < start + i / framesPerSecond) yield return null;
                 if (continueRecording != null && !continueRecording()) break;
                 yield return new WaitForEndOfFrame();
                 beforeFrame?.Invoke(i);
@@ -199,6 +205,26 @@ namespace YesterdayConvoy
             {controller=FindAnyObjectByType<FormationBattleController>();if(controller!=null&&controller.Ready)break;yield return null;}
             Assert(controller!=null&&controller.Ready,"Full campaign controller became ready");
             Assert(controller.Campaign!=null&&!controller.Shop.UnlimitedGold,"Default formation mode uses finite v0.7 economy");
+            if (ShopRefreshRequested)
+            {
+                yield return VerifyShopRefresh();
+                yield break;
+            }
+            if (BackgroundMusicRequested)
+            {
+                yield return VerifyBackgroundMusic();
+                yield break;
+            }
+            if (BossOpeningsRequested)
+            {
+                yield return VerifyBossOpenings();
+                yield break;
+            }
+            if (PramanixOpeningRequested)
+            {
+                yield return VerifyPramanixOpening();
+                yield break;
+            }
             if (PlaneBossesRequested)
             {
                 yield return VerifyPlaneBosses();
@@ -370,7 +396,7 @@ namespace YesterdayConvoy
                 yield return ResolveChoices();
                 string defense = controller.Model.GuardFormationName;
                 var scouted = controller.Model.Defenders.Select(guard => (guard.ArtId, guard.Position, guard.MaxHealth)).ToArray();
-                Assert(!string.IsNullOrEmpty(defense) && scouted.Length == controller.Campaign.CurrentNode.DefenderCount,
+                Assert(!string.IsNullOrEmpty(defense) && scouted.Length == controller.Campaign.DefenseCount(controller.Campaign.CurrentNode),
                     $"{controller.Campaign.CurrentNode.Id} scouts {defense} with {scouted.Length} guards");
                 if(battle==2)yield return VerifyEquipmentDragCombination();
                 yield return Market(true);
@@ -958,8 +984,10 @@ namespace YesterdayConvoy
             Assert(controller.Shop.Bench.Select(piece => piece.Id).SequenceEqual(recruits.Select(recruit => recruit.CardId)) &&
                 controller.Shop.Bench.All(piece => piece.Star == 1 && controller.Session.Seats.For(piece.Instance) is { Lineup: false } &&
                     controller.Shop.ReservedRewards(piece.Id) == 0) && controller.Model.EnabledCount == 0 &&
-                run.Inventory.Count == 1 && run.Inventory[0].Key == component && run.PendingBalls.Count == 0 && run.BallRewards.Count == 0,
-                "Landing places the three recruits in reserve and the component in inventory while the board stays empty");
+                run.Inventory.Count == 2 && run.Inventory.Count(item => item.Key == component) == 1 &&
+                run.Inventory.Count(item => item.Key == FormationCampaignRun.RemoverKey) == 1 &&
+                run.PendingBalls.Count == 0 && run.BallRewards.Count == 0,
+                "Landing places three recruits in reserve and one component and one remover in inventory while the board stays empty");
             Assert(run.Choices.Count == 3 && run.Choices.All(choice => choice.Strategy?.Tier == "") && !controller.Session.CanShop,
                 "Landing immediately opens the original three ungraded preplans and keeps trading locked");
             controller.Shop.Validate();
@@ -1205,12 +1233,6 @@ namespace YesterdayConvoy
                 string name = FormationCampaignRules.FindRecord(trait).Name;
                 string id = SynergyBadgePresentation.IconId(name);
                 var art = FormationBattleController.SupplyItemArt("徽章:" + trait);
-                if (trait is "伊比利亚" or "蒸汽")
-                {
-                    Assert(art != null && art == SynergyBadgePresentation.IconFor(name),
-                        "v0.8 badge equipment reuses its approved trait texture: " + name);
-                    continue;
-                }
                 Assert(art != null && art == Resources.Load<Texture2D>("UI/FormationSupplies/Badges/" + id) &&
                     art != SynergyBadgePresentation.IconFor(name) && art.width == 256 && art.height == 256,
                     "Badge equipment loads its own approved texture: " + name);
@@ -1686,7 +1708,9 @@ namespace YesterdayConvoy
         {
             done=true;result.error=error?.ToString();result.exceptionCount=result.exceptions.Count;result.assertions=result.checks.Count;
             result.passed=error==null&&result.exceptionCount==0;
-            string report = PopulationUpgradeRequested ? "population-upgrade-smoke.json" :
+            string report = BossOpeningsRequested ? "boss-openings-smoke.json" :
+                PramanixOpeningRequested ? "pramanix-opening-smoke.json" :
+                PopulationUpgradeRequested ? "population-upgrade-smoke.json" :
                 PlaneBossesRequested ? "plane-bosses-smoke.json" :
                 RiftbeastTrialRequested ? "riftbeast-trial-smoke.json" :
                 DecisionDrawerRequested ? "decision-drawer-smoke.json" :
@@ -1698,7 +1722,9 @@ namespace YesterdayConvoy
                 OpeningDeliveryRequested ? "opening-delivery-smoke.json" : StrategyHistoryRequested ? "strategy-history-smoke.json" :
                 ReserveRequested ? "reserve-smoke.json" : "campaign-smoke.json";
             File.WriteAllText(Path.Combine(directory,report),JsonUtility.ToJson(result,true));
-            string marker = PopulationUpgradeRequested ? "FORMATION_POPULATION_UPGRADE_SMOKE_" :
+            string marker = BossOpeningsRequested ? "FORMATION_BOSS_OPENINGS_SMOKE_" :
+                PramanixOpeningRequested ? "FORMATION_PRAMANIX_OPENING_SMOKE_" :
+                PopulationUpgradeRequested ? "FORMATION_POPULATION_UPGRADE_SMOKE_" :
                 PlaneBossesRequested ? "FORMATION_PLANE_BOSSES_SMOKE_" :
                 RiftbeastTrialRequested ? "FORMATION_RIFTBEAST_TRIAL_SMOKE_" :
                 DecisionDrawerRequested ? "FORMATION_DECISION_DRAWER_SMOKE_" :

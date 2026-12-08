@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using System.Linq;
 using UnityEngine;
 
@@ -12,7 +13,8 @@ namespace YesterdayConvoy
         IEnumerator VerifyMapVariants()
         {
             result.scope = "Windows Player. The formal controller advances fixture settlements through all three planes. " +
-                "Each new map is visited through map practice, scouted, fought at 1x through first contact and then cleared with a legal preset army.";
+                "All ten authored maps are deployed on and scouted in practice. Their preset armies fight at 1x through first contact and pause; " +
+                "the remaining battle is advanced through clearance and entry into the blue gate.";
             AssertFormalBoard("1-1");
             yield return WaitForOpeningDelivery("00-opening");
             yield return ResolveChoices();
@@ -89,14 +91,8 @@ namespace YesterdayConvoy
                 yield return Frame(sample.node + "-deploy");
                 controller.StartBattle();
                 Assert(model.Phase == FormationPhase.Fighting && model.Speed == 1, sample.node + " starts at normal speed");
-                yield return CaptureInterfaceClip(sample.node + "-advance", 72, "-formationMapClips");
-                double deadline = Time.realtimeSinceStartupAsDouble + 30;
-                while (!model.Hits.Any(hit => hit.Amount > 0) && Time.realtimeSinceStartupAsDouble < deadline)
-                {
-                    model.Paused = false;
-                    yield return null;
-                }
-                Assert(model.Clock > 0 && model.Hits.Any(hit => hit.Amount > 0) &&
+                yield return CaptureMapFirstContact(sample.node, sample.node + "-advance", 72);
+                Assert(model.Clock > 0 &&
                     model.Units.Where(unit => unit.Enabled && unit.Alive).All(unit => model.Terrain.IsWalkable(unit.Position)),
                     sample.node + " reaches real combat without traversing blocked ground");
                 yield return Frame(sample.node + "-battle");
@@ -123,9 +119,10 @@ namespace YesterdayConvoy
             {
                 FormationBattleMaps.Board.ElevatedInterchange, FormationBattleMaps.Board.Saltworks,
                 FormationBattleMaps.Board.BasaltHeatExchange, FormationBattleMaps.Board.StormSubstation,
-                FormationBattleMaps.Board.SubterraneanArchive, FormationBattleMaps.Board.NightFreight
+                FormationBattleMaps.Board.SubterraneanArchive, FormationBattleMaps.Board.NightFreight,
+                FormationBattleMaps.Board.Canyon
             })
-                yield return VerifyNewMapPractice(board);
+                yield return VerifyMapPractice(board);
 
             controller.SelectPracticeBattle(0);
             Assert(controller.maps.ActiveBoard == FormationBattleMaps.Board.Canyon &&
@@ -143,7 +140,7 @@ namespace YesterdayConvoy
                 $"{node} loads the formal draw {expected}");
         }
 
-        IEnumerator VerifyNewMapPractice(FormationBattleMaps.Board board)
+        IEnumerator VerifyMapPractice(FormationBattleMaps.Board board)
         {
             controller.SelectMapPractice(board);
             string name = board.ToString();
@@ -173,10 +170,7 @@ namespace YesterdayConvoy
             controller.StartBattle();
             Assert(model.Phase == FormationPhase.Fighting && model.Speed == 1,
                 $"{name} starts combat at 1x");
-            yield return CaptureInterfaceClip(name + "-approach-1x", 48, "-formationMapClips");
-            yield return WaitForStrategyUi(() => model.Hits.Any(hit => hit.Amount > 0),
-                $"{name} reaches real first contact", timeoutSeconds: 35);
-            yield return Frame(name + "-contact");
+            yield return CaptureMapFirstContact(name, name + "-approach-1x", 48);
             yield return CaptureInterfaceClip(name + "-combat-1x", 48, "-formationMapClips");
             model.Paused = true;
             double pausedAt = model.Clock;
@@ -198,6 +192,38 @@ namespace YesterdayConvoy
             controller.ResetDemo();
             Assert(controller.Model.Phase == FormationPhase.Preparation && controller.maps.ActiveBoard == board,
                 $"{name} retries on the selected scene");
+        }
+
+        IEnumerator CaptureMapFirstContact(string name, string approachClip, int approachFrames)
+        {
+            var model = controller.Model;
+            int firstHitFrame = -1;
+            bool HasDamage() => model.Hits.Any(hit => hit.Amount > 0);
+
+            // Reuse the clip frame if damage lands during recording. Some Players
+            // retain only one ScreenCapture request per rendered frame.
+            yield return CaptureInterfaceClip(approachClip, approachFrames, "-formationMapClips", beforeFrame: index =>
+            {
+                if (firstHitFrame < 0 && HasDamage())
+                    firstHitFrame = index;
+            });
+            double deadline = Time.realtimeSinceStartupAsDouble + 35;
+            if (firstHitFrame >= 0)
+            {
+                string frame = Path.Combine(directory, approachClip, firstHitFrame.ToString("D3") + ".png");
+                while ((!File.Exists(frame) || new FileInfo(frame).Length == 0) && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Assert(File.Exists(frame) && new FileInfo(frame).Length > 0, $"{name} reaches real first contact at 1x");
+                File.Copy(frame, Path.Combine(directory, name + "-contact.png"), true);
+                yield break;
+            }
+            while (!HasDamage() && Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                model.Paused = false;
+                yield return null;
+            }
+            Assert(HasDamage(), $"{name} reaches real first contact at 1x");
+            yield return Frame(name + "-contact");
         }
 
         static bool UsesAuthoredCorridor(FormationBattleTerrainLayout layout, RectInt[] ground, Vector2 position, Vector2 goal)

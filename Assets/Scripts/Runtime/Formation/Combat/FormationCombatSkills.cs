@@ -41,15 +41,17 @@ namespace YesterdayConvoy
             if(k=="TAL"&&Campaign.TalulahCost==5)
                 foreach(var pending in presentationActions)
                     if(pending.ActorId==u.Id&&!pending.Skill&&pending.ContactAt>Clock+1e-8)pending.Cancelled=true;
-            float skillBonus=1+Buff(u,"skill_bonus")+Buff(u,"king_damage")+Buff(u,"revival_skill")+Buff(u,"ember");
+            float ember = Buff(u, "ember");
+            var achievementEvidence = CaptureAchievementSkillEvidence(s, ember);
+            float skillBonus=1+Buff(u,"skill_bonus")+Buff(u,"king_damage")+Buff(u,"revival_skill")+ember;
             if(Campaign.HasAugment("CG1")&&IsResonanceMember(u))skillBonus+=.1f;
             if(Campaign.TalulahEnhanced&&k=="TAL"&&Campaign.TalulahCost==3)skillBonus+=.25f;
             s.Stacks["cast_multiplier"]=skillBonus;s.Buffs.Remove("skill_bonus");s.Buffs.Remove("revival_skill");s.Buffs.Remove("ember");
-            if(HasItem(u,"CF")&&!AttackRecovery(u))AddStack(u,"manual",1,5);
-            if(HasItem(u,"CC")&&!AttackRecovery(u))AddStack(u,"reactor",1,10);
+            int cfCount = ItemCount(u, "CF"); if(cfCount>0&&!AttackRecovery(u))AddStack(u,"manual",cfCount,4*cfCount);
+            int ccCount = ItemCount(u, "CC"); if(ccCount>0)AddStack(u,"reactor",ccCount,8*ccCount);
             if((k=="B23"||k=="B25")&&Tagged(u,"伊比利亚")&&Level("伊比利亚")>=2&&Stack(u,"evidence")>=12){s.Stacks["evidence"]-=12;s.Stacks["cast_multiplier"]+=.35f;}
             var firstSuiStrike = k=="B21" ? PrepareSuiClawStrike(u,presentation,0,target,presentation.ContactAt) : null;
-            QueueSkillAction(u,presentation,()=>
+            QueueSkillAction(u,presentation,achievementEvidence,()=>
             {
             if(TryV08Skill(u,target,presentation,firstSuiStrike))return;
             switch(k)
@@ -87,9 +89,15 @@ namespace YesterdayConvoy
                     SkillArea(u,target,3.2f,1,2,5);foreach(var d in frozen)CombatDamage(u,d,u.Attack*Power(u),1,true,false);foreach(var d in Nearby(target.Position,AreaRadius(u,2),5,target))Cold(d);break;
                 case "M13":
                     bool broken=Buff(target,"freeze")>0;float ice=broken?6.5f:4;
-                    if(Hero(u,"H13"))ice=broken?FormationBalanceV09.Hero(6.5f,8.5f):(Buff(target,"cold")>0||Buff(target,"hero_frost")>0)?FormationBalanceV09.Hero(4,6):FormationBalanceV09.Hero(4,4.5f);
-                    SkillSingle(u,target,ice,0);
-                    if(broken){State(target).Buffs.Remove("freeze");if(Level("雪怪")>=4&&Clock-State(target).LastSnowBreak>=4){State(target).LastSnowBreak=Clock;foreach(var f in Units.Where(f=>f.Enabled&&Tagged(f,"雪怪")))GainSP(f,3);}}
+                    bool hasIceBreakSpecialty = Hero(u,"H13");
+                    if(hasIceBreakSpecialty)ice=broken?FormationBalanceV09.Hero(6.5f,8.5f):(Buff(target,"cold")>0||Buff(target,"hero_frost")>0)?FormationBalanceV09.Hero(4,6):FormationBalanceV09.Hero(4,4.5f);
+                    float iceDamage = SkillSingle(u,target,ice,0);
+                    if (broken)
+                    {
+                        State(target).Buffs.Remove("freeze");
+                        if (iceDamage > 0 && hasIceBreakSpecialty) AchievementBattleEvidence |= FormationAchievementBattleEvidence.IceBreak;
+                        if(Level("雪怪")>=4&&Clock-State(target).LastSnowBreak>=4){State(target).LastSnowBreak=Clock;foreach(var f in Units.Where(f=>f.Enabled&&Tagged(f,"雪怪")))GainSP(f,3);}
+                    }
                     break;
                 case "M16": SkillSequence(u,target,5,Hero(u,"H16")?FormationBalanceV09.Hero(.95f,1.1f):.95f,0,action);break;
                 case "M25":
@@ -102,34 +110,34 @@ namespace YesterdayConvoy
                 case "M30": s.Stacks["fireautos"]=3;break;
                 case "M38":
                     var highest=Defenders.Where(d=>d.Alive).OrderByDescending(d=>d.Attack).FirstOrDefault();
-                    if(highest!=null){if(State(highest).Boss)GiveBuff(highest,"move_slow",.3f,3);else Stun(highest,3);GiveBuff(highest,"vulnerable",.15f,8);SkillSingle(u,highest,.6f,1);}break;
+                    if(highest!=null){Face(u,highest.Position);if(State(highest).Boss)GiveBuff(highest,"move_slow",.3f,3);else Stun(highest,3);GiveBuff(highest,"vulnerable",.15f,8);SkillSingle(u,highest,.6f,1);}break;
                 case "B03": BlinkBehind(u,target,.8f);Shield(u,u,u.MaxHealth*.25f,4,"native");SkillSequence(u,target,3,1.6f,0,action);break;
                 case "B05": SkillArea(u,target,3.3f,0,2,5);break;
                 case "M18":
-                    GiveBuff(u,"taunt",1,5);Shield(u,u,u.MaxHealth*.5f,8,"native");if(main!=null)GiveBuff(main,"shieldguard",.15f,8);PromptSupport(u);break;
-                case "M24": SkillSequence(u,target,4,1.1f,1,action,1.6f,3);break;
+                    GiveBuff(u,"taunt",1,5);Shield(u,u,u.MaxHealth*.55f,8,"native");if(main!=null){GiveBuff(main,"shieldguard",.20f,8);GiveBuff(main,"shieldguard_attack",.12f,8);}PromptSupport(u);break;
+                case "M24": SkillSequence(u,target,4,1.3f,1,action,1.6f,3);break;
                 case "M42":
-                    NativeSegment(u,Nearby(target.Position,AreaRadius(u,2),5,target),u.Attack*5.2f,1,true,0,true);foreach(var d in Nearby(target.Position,AreaRadius(u,2),5,target))Stun(d,1);break;
-                case "M31": SkillSequence(u,target,6,Hero(u,"H31")?FormationBalanceV09.Hero(1,1.3f):1,1,action,2.3f,Hero(u,"H31")?3:5,12);break;
-                case "M34": SkillSequence(u,target,4,1.5f,1,action,2.2f,4,15,false);break;
+                    NativeSegment(u,Nearby(target.Position,AreaRadius(u,2),5,target),u.Attack*5.6f,1,true,0,true);foreach(var d in Nearby(target.Position,AreaRadius(u,2),5,target))Stun(d,1);break;
+                case "M31": SkillSequence(u,target,6,Hero(u,"H31")?FormationBalanceV09.Hero(1.1f,1.35f):1.1f,1,action,2.3f,Hero(u,"H31")?3:5,12);break;
+                case "M34": SkillSequence(u,target,4,1.55f,1,action,2.2f,4,15,false);break;
                 case "TAL":
                     int cost=Campaign.TalulahCost;
-                    if(cost==3){SkillArea(u,target,5,1,2,5);AddZone(u,target.Position,AreaRadius(u,2),.2f,6,5,"burn");}
+                    if(cost==3){SkillArea(u,target,5.5f,1,2,5);AddZone(u,target.Position,AreaRadius(u,2),.25f,6,5,"burn");}
                     else
                     {
                         int n=cost==5?6:Campaign.TalulahEnhanced?4:3;
-                        SkillSequence(u,target,n,cost==5?2f:2.8f,1,action,cost==5?100:2.5f,cost==5?8:6,allBoard:cost==5);
-                        AddZone(u,target.Position,cost==5?100:AreaRadius(u,2.5f),cost==5?.4f:.35f,cost==5?TalulahRainDuration:6,cost==5?8:6,"burn");
+                        SkillSequence(u,target,n,cost==5?2.5f:2.6f,1,action,cost==5?100:2.5f,cost==5?8:6,allBoard:cost==5);
+                        AddZone(u,target.Position,cost==5?100:AreaRadius(u,2.5f),cost==5?.45f:.30f,cost==5?TalulahRainDuration:6,cost==5?8:6,"burn");
 
                         if(cost==4&&Campaign.TalulahEnhanced)Shield(u,u,u.MaxHealth*.2f,8,"talulah");
                     }break;
                 case "B09":
-                    if(main!=null){s.RecordOwner=main;s.RecordUntil=Clock+8;s.RecordDamage=0;GiveBuff(main,"skill_bonus",.15f,999);}PromptSupport(u);break;
-                case "B14":SkillArea(u,target,3.5f,0,2,3);break;
+                    if(main!=null){s.RecordOwner=main;s.RecordUntil=Clock+8;s.RecordDamage=0;GiveBuff(main,"skill_bonus",.25f,999);}PromptSupport(u);break;
+                case "B14":Shield(u,u,u.MaxHealth*.2f,6,"native");SkillArea(u,target,4.4f,0,2,3);break;
                 case "B23":
                     bool hero=Hero(u,"HB23");int beats=hero?8:6;
                     float ramp=hero?.06f:.08f;
-                    float baseHit=hero?FormationBalanceV09.Hero(.675f,.8f):.9f;
+                    float baseHit=hero?FormationBalanceV09.Hero(.7875f,.92f):1.05f;
                     float slash=baseHit+Mathf.Min(8,s.Casts-1)*ramp;
                     SkillSequence(u,target,beats,slash,0,action);
                     if(s.Casts%3==0){var extra=Defenders.FirstOrDefault(d=>d.Alive&&d!=target);
@@ -138,18 +146,18 @@ namespace YesterdayConvoy
                             if(target.Alive&&s.SkillDamage.TryGetValue(target.Id,out var dealt))CombatDamage(u,target,dealt*FormationBalanceV09.Hero(0,.25f),0,true,false);
                         });}break;
                 case "M14":
-                    SkillArea(u,target,6.5f,1,3,6);foreach(var d in Nearby(target.Position,AreaRadius(u,3),6,target)){Cold(d);if(s.Stage>0)Schedule(Clock+.5,()=>Cold(d));}
-                    AddZone(u,target.Position,AreaRadius(u,3),.55f,6,6,"snow");break;
+                    SkillArea(u,target,5.2f,1,2.6f,5);foreach(var d in Nearby(target.Position,AreaRadius(u,2.6f),5,target)){Cold(d);if(s.Stage>0)Schedule(Clock+.5,()=>Cold(d));}
+                    AddZone(u,target.Position,AreaRadius(u,2.6f),.40f,6,5,"snow");break;
                 case "M28":
-                    NativeSegment(u,Nearby(target.Position,AreaRadius(u,2),5,target),u.Attack*5+u.MaxHealth*.12f,0,true,0,true);
+                    NativeSegment(u,Nearby(target.Position,AreaRadius(u,2),5,target),u.Attack*4.8f+u.MaxHealth*.12f,0,true,0,true);
                     Shield(u,u,u.MaxHealth*.3f,8,"native");break;
                 case "M32":
                     foreach(var f in (main==null?LowAllies(2):new[]{main}.Concat(LowAllies(3).Where(f=>f!=main).Take(2))))Shield(u,f,f.MaxHealth*.35f,8,"mandragora");
-                    if(main!=null){GiveBuff(main,"attack",.35f,8);var enemy=FighterTarget(main);if(enemy!=null){GiveBuff(enemy,"mandra_armor",-20,8);GiveBuff(enemy,"mandra_mr",-10,8);}}PromptSupport(u);break;
+                    if(main!=null){GiveBuff(main,"attack",.30f,8);var enemy=FighterTarget(main);if(enemy!=null){GiveBuff(enemy,"mandra_armor",-20,8);GiveBuff(enemy,"mandra_mr",-10,8);}}PromptSupport(u);break;
                 case "M36":
                     SkillSequence(u,target,5,.5f,1,action,2.5f,5,20,false);
                     foreach(var d in Nearby(target.Position,AreaRadius(u,2.5f),5,target))GiveBuff(d,"skill_vulnerable",.3f,8);break;
-                case "B04":SkillSpread(u,target,8,1.1f,action);break;
+                case "B04":SkillSpread(u,target,8,1.22f,action);break;
                 case "B07":
                     var marked=main==null?target:FighterTarget(main)??target;
                     foreach(var d in Nearby(marked.Position,100,2,marked))GiveBuff(d,"arts_vulnerable",.3f,8);
@@ -157,14 +165,14 @@ namespace YesterdayConvoy
                 case "B15":
                     AddZone(u,target.Position,1.55f,0,10,100,"kingdom");if(main!=null)GiveBuff(main,"kingdom_damage",.25f,10);PromptSupport(u);break;
                 case "B24":
-                    float trench=1.5f*(Buff(u,"next_trench")>0?1.5f:1);s.Buffs.Remove("next_trench");
+                    float trench=1.12f*(Buff(u,"next_trench")>0?1.5f:1);s.Buffs.Remove("next_trench");
                     AddZone(u,target.Position,100,trench,6,100,"trench");break;
                 case "B25":
-                    SkillSequence(u,target,8,1.05f,0,action);
-                    if(s.Casts%3==0)ScheduleOwned(u,Clock+action-.05,()=>{if(u.Alive)SkillArea(u,target,3,1,1.8f,3);});break;
+                    SkillSequence(u,target,8,1.12f,0,action);
+                    if(s.Casts%3==0)ScheduleOwned(u,Clock+action-.05,()=>{if(u.Alive)SkillArea(u,target,3.0f,1,1.8f,3);});break;
                 case "B26":
                     SkillSingle(u,main==null?target:FighterTarget(main)??target,2.5f,1);
-                    if(main!=null){double duration=10+Buff(u,"yi_duration");GiveBuff(main,"yi_power",.3f,duration);GiveBuff(main,"yi_sp",1.2f,duration);}
+                    if(main!=null){double duration=10+Buff(u,"yi_duration");GiveBuff(main,"yi_power",.3f,duration);GiveBuff(main,"yi_sp",1.0f,duration);}
                     var sui=Named("B21");if(sui!=null&&Level("岁影")>=2){AddStack(sui,"chess",1,4);GainSP(u,3);}PromptSupport(u);break;
                 case "M20":
                     GiveBuff(u,"taunt",1,6);foreach(var f in Units.Where(f=>f.Enabled&&f.Alive))Shield(u,f,u.MaxHealth*.15f*(s.Stage>0?1.5f:1),8,"patriot");
@@ -228,8 +236,9 @@ namespace YesterdayConvoy
                 state.SkillDamage.TryGetValue(candidate.Id, out float damage) && damage > 0;
             var target = StillInRangeAndHit(originalTarget) ? originalTarget : Defenders.FirstOrDefault(StillInRangeAndHit);
             if (target == null) return;
-            CombatDamage(fighter, target, fighter.Attack * RiftbeastHeavyStrikeMultiplier, 0, true, false, out bool landed);
+            float heavyStrikeDamage = CombatDamage(fighter, target, fighter.Attack * RiftbeastHeavyStrikeMultiplier, 0, true, false, out bool landed);
             if (landed) state.RiftbeastHeavyStrikes++;
+            if (heavyStrikeDamage > 0) AchievementBattleEvidence |= FormationAchievementBattleEvidence.ResonanceSkill;
         }
 
         float SkillSingle(FormationFighter u,FormationDefender target,float mult,int type)
@@ -284,20 +293,35 @@ namespace YesterdayConvoy
             }
             if (Key(u) == "M24" && s.SkillTargets.Count > 0)
             {
-                float amount = u.Attack * 1.4f * Power(u);
+                float attackPart = u.Attack * 1.7f * Power(u);
                 foreach (var ally in WoundedAlliesInRange(u, 2.5f).Take(2).ToArray())
-                    CombatHeal(u, ally, amount, true, true);
+                    CombatHeal(u, ally, attackPart + ally.MaxHealth * .03f, true, true);
             }
             if(HasItem(u,"BF"))s.Stacks["coil"]=0;
-            if(HasItem(u,"FF")&&s.Casts%4==0)
+            int afCount = ItemCount(u, "AF");
+            if(afCount>0&&s.SkillTargets.Count>0)
             {
-                foreach(var hit in s.SkillDamage){var target=Defenders.FirstOrDefault(d=>d.Id==hit.Key&&d.Alive);if(target!=null)CombatDamage(u,target,hit.Value*.4f,2,true,false);}
-                foreach(var heal in s.SkillHealing){var ally=Units.FirstOrDefault(f=>f.Id==heal.Key&&f.Alive);if(ally!=null)CombatHeal(u,ally,heal.Value*.4f,true,false);}
-                foreach(var shield in s.SkillShields){var ally=Units.FirstOrDefault(f=>f.Id==shield.Key&&f.Alive);if(ally!=null)Shield(u,ally,shield.Value*.4f,8,"mirror");}
+                float missing = 2f * afCount - Stack(u, "af_cast_added");
+                if(missing > 0) AddStack(u, "measure", missing, 8 * afCount);
+            }
+            int acFinishCount = ItemCount(u, "AC");
+            if(acFinishCount>0&&s.SkillTargets.Count>0&&s.SkillSPReturned<2f*acFinishCount)
+            {
+                float topUp = 2f * acFinishCount - s.SkillSPReturned;
+                GainSP(u, topUp);
+                s.SkillSPReturned += topUp;
+            }
+            int ffCount = ItemCount(u, "FF");
+            if(ffCount>0&&s.Casts%3==0)
+            {
+                float mirrorScale = .5f * ffCount;
+                foreach(var hit in s.SkillDamage){var target=Defenders.FirstOrDefault(d=>d.Id==hit.Key&&d.Alive);if(target!=null)CombatDamage(u,target,hit.Value*mirrorScale,2,true,false);}
+                foreach(var heal in s.SkillHealing){var ally=Units.FirstOrDefault(f=>f.Id==heal.Key&&f.Alive);if(ally!=null)CombatHeal(u,ally,heal.Value*mirrorScale,true,false);}
+                foreach(var shield in s.SkillShields){var ally=Units.FirstOrDefault(f=>f.Id==shield.Key&&f.Alive);if(ally!=null)Shield(u,ally,shield.Value*mirrorScale,8,"mirror");}
             }
             var partner=ResonancePartner();if(ResonanceLeader()==u&&partner?.Alive==true)
             {
-                if(Key(partner)=="M25"&&Clock-State(partner).LastHealSP>=1){State(partner).LastHealSP=Clock;CombatHeal(partner,u,u.MaxHealth*.04f,true,false);}
+                if(Key(partner)=="M25"&&Clock-State(partner).LastMephistoResHeal>=1){State(partner).LastMephistoResHeal=Clock;CombatHeal(partner,u,u.MaxHealth*.04f,true,false);}
                 if(Key(partner)=="B09"){var t=FighterTarget(u);if(t!=null)CombatDamage(partner,t,Stack(u,"last_skill_raw")*.3f,2,true,false);}
                 if(Campaign.HasAugment("CP3")&&Stack(u,"resonant_cast")>0){GainSP(partner,2);s.Stacks["resonant_cast"]=0;}
             }
@@ -326,7 +350,7 @@ namespace YesterdayConvoy
         void HealCenturionOrdinary(FormationFighter source)
         {
             var ally = WoundedAlliesInRange(source, 2.5f).FirstOrDefault();
-            if (ally != null) CombatHeal(source, ally, source.Attack * .5f + ally.MaxHealth * .01f, false, false);
+            if (ally != null) CombatHeal(source, ally, source.Attack * .55f + ally.MaxHealth * .015f, false, false);
         }
 
         void BlinkBehind(FormationFighter u,FormationActor target,float distance)
@@ -334,6 +358,7 @@ namespace YesterdayConvoy
             if(SnowBossFreezeRemaining(u)>0)return;
             Vector2 desired=target.Position+new Vector2(distance,0);desired.x=Mathf.Clamp(desired.x,BattleAreaStart,Width-1);desired.y=Mathf.Clamp(desired.y,0,Height-1);
             if(Terrain==null||Terrain.CanTravel(u.Position,desired))u.Position=desired;
+            Face(u, target.Position);
         }
     }
 }

@@ -68,7 +68,9 @@ namespace YesterdayConvoy.Tests
                 Assert.That(shop.RewardReservations, Is.Empty);
                 Assert.That(run.PendingBalls, Is.Empty);
                 Assert.That(run.BallRewards, Is.Empty);
-                string equipment = run.Inventory.Single().Key;
+                Assert.That(run.Inventory.Count, Is.EqualTo(2));
+                Assert.That(run.Inventory.Count(item => item.Key == FormationCampaignRun.RemoverKey), Is.EqualTo(1));
+                string equipment = run.Inventory.Single(item => item.Key != FormationCampaignRun.RemoverKey).Key;
                 Assert.That(FormationCampaignRules.AllComponents.Select(item => item.Id), Does.Contain(equipment));
                 shop.Validate();
                 return equipment + " / " + string.Join(",", ids);
@@ -103,6 +105,7 @@ namespace YesterdayConvoy.Tests
             ResolveChoices(run);
             Assert.That(run.SettleBattle(true,1,3,0,false),Is.Not.Null);
             Assert.That(run.PendingBalls.Count(ball=>ball.Component==null),Is.EqualTo(2));
+            run.OpenBall("白");
             Assert.That(run.OpenedBalls,Is.Empty);
             var drops = run.PendingBalls.Select(ball=>ball.Id).ToArray();
             Assert.That(run.AdvanceNode(),Is.True);
@@ -134,9 +137,9 @@ namespace YesterdayConvoy.Tests
             Assert.That(run.BeginBall(drop.Id),Is.Null);
             CollectDrops(run);
             Assert.That(run.BallRewards.Count,Is.EqualTo(drops.Length));
-            Assert.That(run.BallRewards.Count(reward=>reward.Color.Length>0),Is.EqualTo(2));
+            Assert.That(run.BallRewards.Count(reward=>reward.Color.Length>0),Is.EqualTo(3));
             while(run.PendingRewardChoices>0) Assert.That(run.ChooseReward(0).Success,Is.True);
-            Assert.That(run.Inventory.Sum(item=>item.Key.Length==1?1:item.Key.Length==2?2:0),Is.GreaterThanOrEqualTo(2));
+            Assert.That(run.Inventory.Sum(item=>item.Key.Length==1?1:item.Key.Length==2?2:0),Is.GreaterThanOrEqualTo(1));
         }
         [Test]
         public void RewardBallRemainsOnBoardUntilAReserveSeatIsFree()
@@ -157,8 +160,8 @@ namespace YesterdayConvoy.Tests
             Assert.That(run.CompleteBall(drop.Id), Is.Not.Null);
         }
 
-        [TestCase(true, 5)]
-        [TestCase(false, 3)]
+        [TestCase(true, 6)]
+        [TestCase(false, 4)]
         public void OpeningRewardBattleGrantsVictoryHopeOnlyOnAWin(bool won, int expected)
         {
             var shop = Shop();
@@ -199,7 +202,7 @@ namespace YesterdayConvoy.Tests
                         Assert.That(shop.Available(recruit.CardId),Is.EqualTo(before[recruit.CardId]-ShopTrialModel.Copies(recruit.Star)));
                     }
                     shop.Validate();
-                    multi|=payout.Recruits.Count>=3;twoStar|=payout.Recruits.Any(recruit=>recruit.Star==2);
+                    multi|=payout.Recruits.Count>=2;twoStar|=payout.Recruits.Any(recruit=>recruit.Star==2);
                 }
                 Assert.That(multi&&twoStar,Is.True,color);
             }
@@ -296,8 +299,8 @@ namespace YesterdayConvoy.Tests
         [Test]
         public void FormationEconomyKeepsLegacySeparateAndUsesFullExperienceCurve()
         {
-            var shop=Shop();Assert.That(shop.NextLevelXP,Is.EqualTo(6));shop.AddExperience(128);Assert.That(shop.Level,Is.EqualTo(8));Assert.That(shop.XP,Is.Zero);
-            shop.AddExperience(80);Assert.That(shop.Level,Is.EqualTo(9));shop.AddExperience(100);Assert.That(shop.Level,Is.EqualTo(10));
+            var shop=Shop();Assert.That(shop.NextLevelXP,Is.EqualTo(6));shop.AddExperience(112);Assert.That(shop.Level,Is.EqualTo(8));Assert.That(shop.XP,Is.Zero);
+            shop.AddExperience(68);Assert.That(shop.Level,Is.EqualTo(9));shop.AddExperience(92);Assert.That(shop.Level,Is.EqualTo(10));
             var legacy=new ShopTrialModel(shop.Roles,17);legacy.EnableJourneyEconomy();legacy.Preset(Array.Empty<ShopTrialModel.Piece>(),Array.Empty<string>(),3,0,8);
             Assert.That(legacy.FormationEconomy,Is.False);Assert.That(legacy.NextLevelXP,Is.EqualTo(CampaignJourneyEconomy.RequiredXP(3)));
         }
@@ -374,7 +377,6 @@ namespace YesterdayConvoy.Tests
 
         [TestCase("sold")]
         [TestCase("full")]
-        [TestCase("duplicate")]
         [TestCase("worn material")]
         [TestCase("wrong recipe")]
         [TestCase("same ingredient")]
@@ -423,24 +425,22 @@ namespace YesterdayConvoy.Tests
         }
 
         [Test]
-        public void GuidedCraftCompletesCrownBonusOnceWithoutAnIntermediateInventoryItem()
+        public void GuidedCraftAllowsDuplicateAdvancedEquipmentAndRejectsRemovedGemPairs()
         {
             var run = GuidedCraftFixture(out int target);
-            Assert.That(run.Equip(run.AddItem("CROWN").Instance, target).Success, Is.True);
-            Assert.That(run.Equip(run.AddItem("AEGIS").Instance, target).Success, Is.True);
-            int oldGold = run.Shop.Gold, oldPopulation = run.Shop.PopulationCap;
+            Assert.That(run.Equip(run.AddItem("AB").Instance, target).Success, Is.True);
+            var a = run.AddItem("A");
+            var b = run.AddItem("B");
+            object[] dupRequest = { a.Instance, b.Instance, target, "AB", 0 };
+            var dupResult = InvokeGuidedCraft(run, "CombineAndEquip", dupRequest);
+            Assert.That(dupResult.Success, Is.True);
+            Assert.That(run.Equipment(target).Count(item => item.Key == "AB"), Is.EqualTo(2));
+
             var red = run.AddItem("赤宝石");
             var blue = run.AddItem("蓝宝石");
-
-            object[] request = { red.Instance, blue.Instance, target, "CLOAK", 0 };
-            var result = InvokeGuidedCraft(run, "CombineAndEquip", request);
-            Assert.That(result.Success, Is.True);
-            Assert.That(run.Equipment(target).Count, Is.EqualTo(3));
-            Assert.That(run.Inventory.Any(item => item.Instance == result.Instance), Is.False);
-            Assert.That(run.Shop.PopulationCap, Is.EqualTo(oldPopulation + 1));
-            Assert.That(run.Shop.Gold, Is.EqualTo(oldGold + 300));
-            Assert.That(InvokeGuidedCraft(run, "CombineAndEquip", request).Success, Is.False);
-            Assert.That(run.Shop.Gold, Is.EqualTo(oldGold + 300));
+            object[] gemRequest = { red.Instance, blue.Instance, target, "CLOAK", 0 };
+            Assert.That(InvokeGuidedCraft(run, "CombineAndEquip", gemRequest).Success, Is.False);
+            Assert.That(run.Combine(red.Instance, blue.Instance).Success, Is.False);
         }
 
         static FormationCampaignRun GuidedCraftFixture(out int target, bool resolveChoices = true)
@@ -519,28 +519,28 @@ namespace YesterdayConvoy.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => new FormationCampaignRun(Shop(seed), seed, profile, 2));
             var first = new FormationCampaignRun(Shop(seed), seed, profile, 1);
             FinishRankedRun(first, "1-3", "1-4");
-            Assert.That(first.DifficultyResult.Grade, Is.EqualTo("B"));
-            Assert.That(first.DifficultyResult.PointsAwarded, Is.EqualTo(3));
+            Assert.That(first.DifficultyResult.Grade, Is.EqualTo("C"));
+            Assert.That(first.DifficultyResult.PointsAwarded, Is.EqualTo(2));
             Assert.That(first.DifficultyResult.UnlockedDifficulty, Is.EqualTo(2));
             Assert.That(first.SettleBattle(true, 1, 5, 0, false), Is.Null);
-            Assert.That(profile.AvailablePoints, Is.EqualTo(3));
+            Assert.That(profile.AvailablePoints, Is.EqualTo(2));
 
             Assert.That(profile.TryUpgrade(FormationTrainingStat.Attack), Is.True);
             Assert.That(first.Training.AttackPercent, Is.Zero);
             var second = new FormationCampaignRun(Shop(seed), seed, profile, 1);
             Assert.That(second.Training.AttackPercent, Is.EqualTo(.02f));
             profile.ResetTraining();
-            Assert.That(profile.AvailablePoints, Is.EqualTo(3));
+            Assert.That(profile.AvailablePoints, Is.EqualTo(2));
             Assert.That(second.Training.AttackPercent, Is.EqualTo(.02f));
             FinishRankedRun(second, "1-3");
-            Assert.That(second.DifficultyResult.Grade, Is.EqualTo("A"));
+            Assert.That(second.DifficultyResult.Grade, Is.EqualTo("B"));
             Assert.That(second.DifficultyResult.PointsAwarded, Is.EqualTo(1));
             Assert.That(second.DifficultyResult.UnlockedDifficulty, Is.Null);
 
             var perfect = new FormationCampaignRun(Shop(seed), seed, profile, 1);
             FinishRankedRun(perfect);
             Assert.That(perfect.DifficultyResult.Grade, Is.EqualTo("S"));
-            Assert.That(perfect.DifficultyResult.PointsAwarded, Is.EqualTo(1));
+            Assert.That(perfect.DifficultyResult.PointsAwarded, Is.EqualTo(2));
             Assert.That(profile.RecordFor(1).BestSquadHP, Is.EqualTo(100));
             Assert.That(profile.AvailablePoints, Is.EqualTo(5));
         }

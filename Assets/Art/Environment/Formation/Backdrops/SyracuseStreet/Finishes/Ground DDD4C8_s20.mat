@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Ground DDD4C8_s20
+  m_Shader: {fileID: 4800000, guid: 34ffba25e66d4ec45a60e372890b3d51, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 34e8245635b4c4345a2b0f5aa01cad31, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TopTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AoBottomY: -0.45
+    - _AoStrength: 0.26
+    - _AoTopY: 1.25
+    - _FogBottomY: -1.25
+    - _FogStrength: 0.16
+    - _FogTopY: 0.35
+    - _Glossiness: 0.16
+    - _MacroStrength: 0.15
+    - _Metallic: 0.03
+    - _PuddleScale: 0.14
+    - _ReliefStrength: 0.14
+    - _TopSharpness: 6
+    - _TopWorldScale: 0.184
+    - _UseTopTex: 0
+    - _Wetness: 0
+    - _WorldScale: 0.2
+    m_Colors:
+    - _Color: {r: 0.8666667, g: 0.83137256, b: 0.78431374, a: 1}
+    - _FogColor: {r: 0.6117647, g: 0.57254905, b: 0.5176471, a: 1}
+    - _PuddleColor: {r: 0.5568628, g: 0.5254902, b: 0.47058824, a: 1}
+    - _TopColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -96,9 +96,15 @@ namespace YesterdayConvoy
             _ => throw new ArgumentOutOfRangeException(nameof(board), board, null)
         };
 
-        public IEnumerator LoadScenes()
+        public IEnumerator LoadScenes() => LoadScenes(null);
+
+        public IEnumerator LoadScenes(Action<int, int, Board> onStep)
         {
-            if (scenesLoaded) yield break;
+            if (scenesLoaded)
+            {
+                onStep?.Invoke(Boards.Length, Boards.Length, ActiveBoard);
+                yield break;
+            }
             if (sunlight == null) throw new InvalidOperationException("The formation host is missing its sunlight.");
             canyonLight = sunlight.color;
             canyonDirection = sunlight.transform.rotation;
@@ -106,8 +112,10 @@ namespace YesterdayConvoy
 
             // Campaign and practice transitions select scenery and terrain together
             // synchronously after these saved scenes are available.
-            foreach (Board board in Boards)
+            for (int index = 0; index < Boards.Length; index++)
             {
+                Board board = Boards[index];
+                onStep?.Invoke(index, Boards.Length, board);
                 string path = ScenePath(board);
                 var scene = SceneManager.GetSceneByPath(path);
                 if (!scene.isLoaded)
@@ -129,6 +137,7 @@ namespace YesterdayConvoy
 
                 map.gameObject.SetActive(false);
                 maps[(int)board] = map;
+                onStep?.Invoke(index + 1, Boards.Length, board);
             }
             scenesLoaded = true;
         }

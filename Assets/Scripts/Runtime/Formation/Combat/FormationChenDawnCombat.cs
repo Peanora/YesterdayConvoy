@@ -102,7 +102,7 @@ namespace YesterdayConvoy
                     kit.ActiveUntil = Clock + ChenSkillSeconds;
                     guard.NextAttackAt = action.EndAt;
                     kit.ChenDawn = new ChenDawnCast { Action = action, Until = kit.ActiveUntil,
-                        NextWaveSample = action.LaunchedAt, WaveAttack = guard.Attack * ChenAttackSpeed };
+                        NextWaveSample = action.LaunchedAt, WaveAttack = guard.Attack };
                     BuildChenWave(kit.ChenDawn, guard.Facing);
                     return;
                 }
@@ -119,7 +119,7 @@ namespace YesterdayConvoy
             var attack = BeginChenAction(guard, active ? "skill_attack" : "attack", ChenAttackDuration,
                 active ? 16d / 30 : ChenAttackContact, ChenAttackSpeed * speed, primary);
             guard.NextAttackAt = Clock + guard.Interval / speed;
-            float raw = guard.Attack * ChenAttackSpeed * (active ? 1.8f : 1);
+            float raw = guard.Attack * (active ? .65f : 1);
             var context = CaptureActionContext(State(guard));
             context.Presentation = attack;
             for (int hit = 0; hit < (active ? 3 : 1); hit++)
@@ -173,17 +173,14 @@ namespace YesterdayConvoy
                 var point = cast.WaveAt(cast.NextWaveSample);
                 cast.NextWaveSample += ChenWaveSample;
                 if (point.Turn != cast.LastWaveTurn)
-                {
                     cast.LastWaveTurn = point.Turn;
-                    cast.WaveVictims.Clear();
-                }
                 foreach (var target in GuardVictims(point.Position, 1.3f, int.MaxValue))
                 {
                     if (!guard.Alive) break;
                     if (!cast.WaveVictims.Add(target.Id)) continue;
                     var context = CaptureActionContext(State(guard));
                     context.Presentation = cast.Action;
-                    ChenDamage(guard, target, Mathf.Max(cast.WaveAttack * 5.5f, target.Health * .06f), true, 3, context);
+                    ChenDamage(guard, target, Mathf.Max(cast.WaveAttack * 2.2f, target.Health * .04f), true, 3, context);
                 }
             }
         }

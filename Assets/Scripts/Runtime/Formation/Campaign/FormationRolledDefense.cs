@@ -25,6 +25,27 @@ namespace YesterdayConvoy
     {
         readonly Dictionary<int, (FormationBattleTerrainLayout Terrain, FormationRolledDefense Plan)> rolledDefenses = new();
 
+        internal FormationAuthoredDefense AuthoredDefenseFor(FormationCampaignRules.NodeDefinition node)
+        {
+            if (IsPractice || !UsesAuthoredDefense(node)) return null;
+
+            var pool = FormationAuthoredDefenseCatalog.ForBoard(campaignBoards[node.Plane - 1]);
+            int order = FormationCampaignRules.Nodes.TakeWhile(earlier => earlier.Id != node.Id)
+                .Count(earlier => earlier.Plane == node.Plane && UsesAuthoredDefense(earlier));
+            var indices = Enumerable.Range(0, pool.Count).ToArray();
+            var random = new System.Random(unchecked(DefenseSeed ^ (node.Plane * 0x7f4a7c15)));
+            for (int i = indices.Length - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                (indices[i], indices[j]) = (indices[j], indices[i]);
+            }
+
+            return pool[indices[order % indices.Length]];
+        }
+
+        static bool UsesAuthoredDefense(FormationCampaignRules.NodeDefinition node) =>
+            node.Id != "3-5" && node.Kind is "战斗" or "战斗战备" or "遭遇";
+
         internal FormationRolledDefense DefenseFor(FormationBattleTerrainLayout terrain, Func<string, FormationRolledDefense> roll)
         {
             if (rolledDefenses.TryGetValue(NodeIndex, out var saved) && ReferenceEquals(saved.Terrain, terrain))
@@ -89,6 +110,16 @@ namespace YesterdayConvoy
         FormationRolledDefense RollDefense(FormationCampaignRules.NodeDefinition node,
             FormationCampaignRules.BossDefinition boss, string previous)
         {
+            if (Campaign.AuthoredDefenseFor(node) is { } authored)
+            {
+                var choice = new FormationDefenseChoice(authored.Id, authored.Name, 1, 1f, 1f);
+                var artIds = authored.Layout.Guards.Select(guard => guard.ArtId).ToArray();
+                var health = artIds.Select(id => GuardBaseHealth(node, FormationCampaignRules.DefenderByArtId(id))).ToArray();
+                AssignHealthBudget(health, Enumerable.Range(0, health.Length),
+                    FormationRandomDefenseRules.HealthBudget(node.Id));
+                return new FormationRolledDefense(choice, authored.Layout, artIds, health);
+            }
+
             var random = new FormationRandom(unchecked((uint)Campaign.DefenseSeed ^
                 ((uint)(Campaign.NodeIndex + 1) * 0x9e3779b9u) ^ 0x75b81e29u));
             bool flex = random.Next(100) < FormationRandomDefenseRules.FlexChance;
@@ -156,26 +187,31 @@ namespace YesterdayConvoy
         static int[] AllocateGuardHealth(FormationCampaignRules.NodeDefinition node,
             FormationCampaignRules.BossDefinition boss, FormationDefenseChoice choice, string[] artIds)
         {
-            if (node.Kind == "奖励") return Enumerable.Repeat(1, artIds.Length).ToArray();
+            if (node.Kind == "奖励")
+                return artIds.Select(artId => Math.Max(1, (int)Math.Round(GuardBaseHealth(node,
+                    FormationCampaignRules.DefenderByArtId(artId)) * .01, MidpointRounding.AwayFromZero))).ToArray();
             var health = new int[artIds.Length];
             var ordinary = new List<int>();
             int budget = (int)FormationCampaignRules.RoundedGuardStat(FormationRandomDefenseRules.HealthBudget(node.Id), choice.HealthScale, 1m);
-            int weight = 0;
             for (int index = 0; index < artIds.Length; index++)
             {
                 var guard = FormationCampaignRules.DefenderByArtId(artIds[index]);
                 health[index] = boss?.ArtId == guard.ArtId ? (int)boss.Health : GuardBaseHealth(node, guard);
                 if (guard.Rarity == 6) budget -= health[index];
-                else
-                {
-                    ordinary.Add(index);
-                    weight += health[index];
-                }
+                else ordinary.Add(index);
             }
 
+            AssignHealthBudget(health, ordinary, budget);
+            return health;
+        }
+
+        static void AssignHealthBudget(int[] health, IEnumerable<int> selected, int budget)
+        {
+            var indices = selected.ToArray();
+            int weight = indices.Sum(index => health[index]);
             int remaining = budget;
             var remainders = new List<(int Index, long Remainder)>();
-            foreach (int index in ordinary)
+            foreach (int index in indices)
             {
                 long numerator = (long)budget * health[index];
                 health[index] = (int)(numerator / weight);
@@ -184,7 +220,6 @@ namespace YesterdayConvoy
             }
             foreach (var entry in remainders.OrderByDescending(entry => entry.Remainder).Take(remaining))
                 health[entry.Index]++;
-            return health;
         }
     }
 }

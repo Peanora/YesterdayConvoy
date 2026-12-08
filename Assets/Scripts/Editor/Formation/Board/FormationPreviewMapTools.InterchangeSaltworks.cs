@@ -259,6 +259,7 @@ namespace YesterdayConvoy.Editor
                     new Vector3(.85f, 2.04f, .76f), concrete);
                 pier.localRotation = Quaternion.Euler(-7, 0, 0);
             }
+            ClearSaltworkFrontPit(deck);
 
             var conveyors = Group(root, "Red oxide salt works");
             AddSaltConveyor(conveyors, -2.65f, 6.42f, 5.38f, 1.34f, redOxide, steel, silo, salt);
@@ -280,6 +281,25 @@ namespace YesterdayConvoy.Editor
                 new Vector3(1.75f, .83f, 1.30f), -12);
             AddNativeQuarryRock(deck, "S_Outworld_rock_680", new Vector3(3.70f, -.48f, -5.65f),
                 new Vector3(2.19f, .87f, 1.17f), 8);
+        }
+
+        static void ClearSaltworkFrontPit(Transform deck)
+        {
+            // The collapsed pit occupies world X [6, 8] beside the front edge at Z -4.
+            // Keep the exterior sediment behind the pit wall so it cannot hide the rubble.
+            foreach (Transform part in deck)
+            {
+                if (part.name != "Foreground sediment undercut")
+                    continue;
+                var center = part.localPosition;
+                var scale = part.localScale;
+                if (center.x + scale.x * .5f <= 6f || center.x - scale.x * .5f >= 8f)
+                    continue;
+                center.z = -4.845f;
+                scale.z = 1.67f;
+                part.localPosition = center;
+                part.localScale = scale;
+            }
         }
 
         static void AddNativeQuarryRock(Transform root, string partName, Vector3 top, Vector3 size, float yaw)

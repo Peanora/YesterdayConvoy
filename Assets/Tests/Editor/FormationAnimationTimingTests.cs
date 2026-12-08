@@ -63,10 +63,11 @@ namespace YesterdayConvoy.Tests
             Advance(model, 6);
             var actions = model.PresentationActions.Where(a => a.ActorId == actor.Id && !a.Skill && !a.ProjectileOnly).ToArray();
             Assert.That(actions.Length, Is.GreaterThanOrEqualTo(3));
-            Assert.That(actions[0].Rate, Is.EqualTo(2 * 1.15f).Within(.001));
-            Assert.That(actions[0].EndAt - actions[0].At, Is.EqualTo(3 / (2 * 1.15f)).Within(.001));
+            Assert.That(actions[0].Rate, Is.EqualTo(2 * 1.20f).Within(.001));
+            Assert.That(actions[0].EndAt - actions[0].At, Is.EqualTo(3 / (2 * 1.20f)).Within(.001));
+            double expectedGap = FormationCampaignRules.Find("B09").Interval / 1.20;
             foreach (var gap in actions.Skip(1).Zip(actions, (later, earlier) => later.At - earlier.At))
-                Assert.That(gap, Is.InRange(2.4 / 1.15 - .001, 2.4 / 1.15 + .026));
+                Assert.That(gap, Is.InRange(expectedGap - .001, expectedGap + .026));
         }
 
         [Test]
@@ -340,10 +341,10 @@ namespace YesterdayConvoy.Tests
         public void CurrentOwnerDeathPolicyCancelsWisadelReleasedFlightAndAllLaterShells()
         {
             var model=Fixture(out _,"WIS");model.SetAnimationProfile("WIS",WisadelProjectileProfile());Enter(model);
-            var actor=model.Units.Single();actor.Position=new Vector2(13,3);actor.SkillCharge=actor.SkillRequired;Advance(model,.725f);
+            var actor=model.Units.Single();var guard=model.Defenders.Single();guard.Range=4;guard.Interval=.1f;actor.Position=new Vector2(13,3);actor.SkillCharge=actor.SkillRequired;Advance(model,.725f);
             var projectile=model.PresentationActions.Single(action=>action.ProjectileOnly);
             Assert.That(projectile.LaunchedAt,Is.LessThan(model.Clock));Assert.That(projectile.ContactAt,Is.GreaterThan(model.Clock));
-            model.Defenders.Single().Attack=100000;model.Defenders.Single().Range=10;Advance(model,1);
+            guard.Attack=100000;guard.Range=10;Advance(model,1);
             Assert.That(actor.Alive,Is.False);Assert.That(projectile.Cancelled,Is.True);Assert.That(actor.DamageDone,Is.Zero);
             Assert.That(model.PresentationActions.Count(action=>action.ProjectileOnly),Is.EqualTo(1));
             Assert.That(model.SkillCasts.Count,Is.EqualTo(1));

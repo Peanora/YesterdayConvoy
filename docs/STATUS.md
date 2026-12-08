@@ -1,5 +1,179 @@
 # 当前工程状态
 
+## 2026-12-08 暖纸印刷风全局外页面统一（双人大厅 / PvE 终局结算 / 对局记录）与十图高清全景 `board-index.png` 重绘
+
+- **全十图完整高清全景预览重绘**：新增 [FormationBoardIndexCaptureTools.cs](../Assets/Scripts/Editor/Formation/Board/FormationBoardIndexCaptureTools.cs)，在 Unity D3D11 下按 60° 完整全景机位逐一渲染全十张现役棋盘场景，重建 [board-index.png](../Assets/Art/UI/Title/Resources/UI/Handbook/board-index.png) 为 **`1920×2000`** 无压缩 `RGBA32` 图集（单图 `960×400` 完整 `22×8` 棋盘 + 3D 围景，彻底替代原先模糊的局部角落裁切），同步提升双人大厅、启动加载页及局内地图试玩的预览清晰度。
+- **双人大厅、PvE 终局结算与局外对局记录统一为暖纸印刷风（`FormationPrint`）**：[FormationPvpInterface.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpInterface.cs) 局外双人大厅恢复暖纸印刷排版并配 `456×190` 完整全景地图预览；[FormationRunSummaryPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationRunSummaryPresentation.cs) 将 PvE 三面通关/挑战结束终局结算与局外「对局记录」整体重绘为暖纸印刷档案风格（暖纸肌理底图、朱红/墨黑双线评级印章、印刷体排行与战绩读数、暖纸配装卡与羁绊徽章、红线印刷筛选标签页），与标题页其他局外界面保持视觉一致；并同步 [FormationCampaignTools.cs](../Assets/Scripts/Editor/Formation/FormationCampaignTools.cs) 高阶经验曲线校验至当前生效值 `68 / 92`。
+- Windows D3D11 全量构建（`BaselineTools.BuildWindows`）**1,668,478,891 字节、0 错误**。定向 EditMode **26/26**，Unity Editor D3D11 PlayMode **3/3**（实拍 `1280×720` 截图逐张复核双人大厅全景地图、PvE 终局结算与局外对局记录，并修正了对局记录详情页顶栏右侧 `军团等级` 贴边裁切）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-08-暖纸印刷风全局外页面统一双人大厅-pve-终局结算-对局记录与十图高清全景-board-indexpng-重绘)
+
+## 2026-12-08 双人对战实机反馈精修（打击特效音效 / 对称平地竞技场 / 原地野怪 / 同规格动效结算 / 纸本大厅）
+
+- **恢复完整伤害跳字、打击感、特效与原声音效**：在 [FormationPvpBattleModel.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpBattleModel.cs) 与 [FormationPvpCombatSkills.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpCombatSkills.cs) 补齐 `PresentationActions`、完整命中归属与 `IsOutgoingDamage` 标记；在 [FormationCombatFeedback.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatFeedback.cs)、[FormationCombatAudio.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatAudio.cs) 与 [FormationBossEffectPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationBossEffectPresentation.cs) 建立统一的 `ActiveFeedback*` 管线与 `PresentPvpNativeEffects()`，完整恢复三档描边抛物线伤害/治疗跳字、延迟白条防叠血条、受击闪白/微退/挤压回弹/创伤震屏、远程弹道、原生角色技能特效与全 47 卡原声攻击/受击/击杀音效。
+- **防线补给战保留 PvE 形态与守军原尺寸，双阵对决切为左右对称无门无地形平地**：防线补给战中守军 `MoveSpeed = 0` 原地固守、完整保留原地图地形与红蓝门，并在 [FormationActorPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationActorPresentation.cs) 中使 `FormationPvpUnit { IsCreep: true }` 复用 PvE 守军 `GuardWorldUnitsPerSourceUnit` 1:1 体型比例；新增 [FormationPvpArenaPresentation.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpArenaPresentation.cs)，在双阵对决回合自动隐藏红蓝门及盘面内高台/水域/木桥/石块等全部非对称地形，铺设 `22×8` 左右完全对称的战术平地棋盘（左蓝石 10 列 / 中立 2 列金线 / 右红石 10 列），切回防线补给战或退出双人对战时无损还原原地图。
+- **同规格结算动效、深蓝金边大厅与原创术语统一**：在 [FormationPvpInterface.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpInterface.cs) 中，回合结算与终局结算复用 `FormationCampaignSettlementPresentation` 暗金光晕、扫光、弹落盖章印记、MVP 立绘与伤害占比卡、队伍生命条、4 张滚动计数收益卡及胜负音效；局外双人大厅按用户偏好保留深蓝金边战术框风格（`NavyConsoleBezel` + 左下战场缩略预览卡），去除大段小字说明并全面统一原创术语（战略战备 / 队伍生命 / 防线补给战 / 军械征调 / 对决全胜）。 [设计说明](design/FORMATION_PVP_DUEL.md)
+- Windows D3D11 增量构建（`FormationBalanceBuildTools.BuildCodeOnly`）0 错误。全量 EditMode **1,524/1,524**（含新增 `CreepRoundDefendersRemainStationaryLikePve` 与跳字/动作断言），Unity Editor D3D11 PlayMode **5/5**（实机 1280×720 截图逐张复核纸本大厅、原地防线补给战、对称无门平地双阵交锋与动效结算）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-08-双人对战实机反馈精修打击特效音效-对称平地竞技场-原地野怪-同规格动效结算-纸本大厅)
+
+## 2026-12-08 双人对战（局域网联机 / 房间码直连 / AI 演练）初版落地
+
+- **参考《金铲铲之战》的完整双人流程**：新增 `Assets/Scripts/Runtime/Formation/Pvp/`（[FormationPvpRules.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpRules.cs)、[FormationPvpProtocol.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpProtocol.cs)、[FormationPvpBattleModel.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpBattleModel.cs)、[FormationPvpCombatSkills.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpCombatSkills.cs)、[FormationPvpNetwork.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpNetwork.cs)、[FormationPvpAiOpponent.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpAiOpponent.cs)、[FormationPvpMatchSession.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpMatchSession.cs)、[FormationPvpInterface.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpInterface.cs)），从标题页「双人对战」进入，支持**本机演练（vs AI）**、**创建房间（房主）**与**加入房间（局域网自动发现 / 房间码 `YC-XXXXXXXX-XXXX` / `IP:端口` 直连）**；双方使用独立牌库（不抢卡），按金铲铲节奏依次推进 `1-1~1-3` 野怪发育关、`2-1 / 3-2 / 4-2` 同档海克斯三选一（含 1 次免费重抽）、`2-4 / 3-4 / 4-4` 战备选秀（含低血量 +2 金补贴）及 `2-6 / 3-6 / 4-6 / x-6` 周期野怪关（免扣小小英雄血量、不断连胜/连败）。
+- **对称怪物双阵引擎与金铲铲数值重标定**：实现 `0.025s` 确定性固定步长对称双阵战斗引擎，覆盖全 47 张进攻卡技能、全部主要阵营/流派羁绊、全套装备与 18 项双人海克斯；采用金铲铲双曲线防抗公式 `100 / (100 + 防御)`、生命增速高于攻击的星级倍率（`1.0 / 1.8 / 3.24 / 4.86` 血 vs `1.0 / 1.5 / 2.25 / 3.15` 攻）、普攻/承伤回蓝、连胜/连败双轨经济、阶段+存活单位扣血与 `30s` 加时赛（攻速 +150%、伤害 +80%、治疗护盾 -66%），全 `22×8` 对决镜头同屏呈现红蓝双阵交锋、双阵血条/蓝条与可切换双阵输出榜。 [设计说明](design/FORMATION_PVP_DUEL.md)
+- Windows D3D11 增量构建（`FormationBalanceBuildTools.BuildCodeOnly`）0 错误。全量 EditMode **1,523/1,523**（含新增 `FormationPvpTests` 7 项，覆盖 47 卡 PvP 身材、星级/TTK/加时平衡、房间码、真实本机回环 TCP 双端多回合哈希一致联机及完整 AI 对局至终局），Unity Editor D3D11 PlayMode **4/4**（含新增 `FormationPvpPlayModeTests` 实机 1280×720 截图逐张复核）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-08-双人对战局域网联机-房间码直连-ai-演练与金铲铲节奏玩法)
+
+## 2026-12-07 货币战争风三面通关终局胜利页与局外「对局记录」
+
+- **三面通关终局结算重绘**：新增 [FormationRunSummaryPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationRunSummaryPresentation.cs) 并接入 [FormationCampaignInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCampaignInterface.cs)，将整局三个位面完结后的「挑战通关 / 挑战结束」页面升级为全屏 `1280×720` 货币战争风终局展板：顶部含金框综合评级徽章（`S`/`A`/`B`）、难度/终局节点/首领名与用时、剩余队伍生命/属性点/新难度解锁徽章、放射金光与扫光动效；左侧为**最终关输出排行榜**（MVP 冠军焦点卡 + 可滚动伤害条与占比排行）；右侧为**本局完整上阵阵容与配装**（2×5 费用色头像卡 + 星级 + 3 槽实景装备图标）、实景四档位**激活羁绊**徽章栏与战略预案/战备/负面标签档案。
+- **持久化对局记录与局外浏览器**：新增 [FormationMatchHistory.cs](../Assets/Scripts/Runtime/Formation/Campaign/FormationMatchHistory.cs)（`PlayerPrefs` JSON 持久化，按最新优先去重保存最多 40 局正式挑战，完整留存阵容、装备、激活羁绊与最终关输出排行榜），并在 [FormationStartInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationStartInterface.cs) 标题页新增「对局记录」入口与全屏局外历史浏览器（支持 `全部 / 仅通关 / 未通关` 筛选、左侧带缩略头像条的对局列表与右侧完整货币战争战报回看）。
+- Windows D3D11 增量构建（`FormationBalanceBuildTools.BuildCodeOnly`）**1,653,475,747 字节、0 错误**。全量 EditMode **1,512/1,512**（含新增 `MatchHistoryArchivePersistsDeduplicatesCapsAndRoundTripsJson`），Unity Editor D3D11 PlayMode **9/9**（含新增 `ThreePlaneCampaignFinishShowsCurrencyWarsSummaryAndOutOfRunMatchHistory` 实机截图与 1280×720 30fps 视频核验）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-货币战争风三面通关终局胜利页与局外对局记录)
+
+## 2026-12-07 开始场景加载界面重构与关卡胜利结算视觉升级
+
+- **开始场景加载优化**：新增 [FormationStartupLoadingPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationStartupLoadingPresentation.cs) 并改造 [FormationBattleMaps.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleMaps.cs)、[FormationBattleController.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs)、[FormationActorPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationActorPresentation.cs) 与 [FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs)，以复用既有封面插画、十图缩略图与金蓝战术框体的「战场部署档案」替代原先的纯暗底青字加载页；接通十张独立地图加载与初始角色动作预热的真实单调进度条、百分比与旋转菱形指示符，将 `B01`/`D04` 等内部编号统一映射为可读中文单位与地图名，补充首战地形预览卡与可轮播「战术备忘」，并在就绪切入 3D 棋盘展开时加入 `0.42s` 平滑淡出过渡。
+- **关卡胜利结算升级**：重绘 [FormationCampaignSettlementPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCampaignSettlementPresentation.cs) 并同步升级 [FormationCampaignInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCampaignInterface.cs) 与 [FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs) 中的正式战役、演练试玩、全三面通关及旧模式胜利结算；在保留原三拍渐进揭示契约（`0.30s` / `2.00s` / `2.90s`）前提下，为胜利态引入暗金放射光晕、开场金光扫束、漂浮微光粒子、金属斜扫高光与弹落盖章式「无损完胜 / 作战胜利」印记；首拍左右分栏展示本场 MVP 头像/星级/伤害占比与用时/阵亡统计，以及翠绿防线生命条与连胜/首领击破徽章；二拍升级为三张带数字滚动计数动画的切角收益卡、实收总金徽章、彩色经济/评级芯片及按白/蓝/金/彩分色描边的战利品筹码，底栏配金色渐变高光主按钮与点击音效。
+- Windows D3D11 增量构建（`FormationBalanceBuildTools.BuildCodeOnly`）**1,653,441,099 字节、0 错误**。全量 EditMode **1,511/1,511**（含新增 `FormationStartupAndSettlementUiTests` 3 项），Unity Editor D3D11 PlayMode **8/8**（含新增 `FormationStartupAndSettlementPlayModeTests` 实机多态 1280×720 截图逐张复核）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-开始场景加载界面重构与关卡胜利结算视觉升级)
+
+## 2026-12-07 战斗打击感（P1）、防重叠接敌（P2）与起手预警动势（P3.1）
+
+- **P1 打击感与受击表现**：在正式战役中启用分级 `_ContactPulse` 受击闪白（按普攻/技能与高额爆发/护盾吸收/法伤/真伤/击杀分级染色）并放开缺失原生命中特效时的通用斩击与火花反馈；以全局衰减创伤震屏 `CameraTrauma` 统一替代仅蒸汽骑士专属震屏（普攻不震、技能/重击微震、精英首领击杀与转段强震，系统菜单新增「关闭/开启震屏」开关，暂停与准备态严格归零）；在 `FormationDisplayPoint` 与角色缩放接入纯表现受击微退、挤压回弹与高权重局部视觉顿帧（不改逻辑坐标与时间倍率）；血条新增暖白延迟缓冲掉血条与护盾条，伤害跳字按刮痧/常规/技能爆发与击杀三档分级弹出，重击瞬间联动 BGM 轻闪避。
+- **P2 防重叠定位与血条排版**：在 [FormationBattleModel.cs](../Assets/Scripts/Runtime/Formation/Combat/FormationBattleModel.cs) 引入防扎堆目标分摊权重、守军八向环绕接敌槽位与高台边缘精确弦长多点分槽、二次方拥挤惩罚、扩大 `PersonalSpace` 至 `0.95`（`2×2` 大体型额外 `+0.24`）、远程单位保行高推进，以及站定攻击期间不穿墙、不推出射程的切向软分离；战斗态头顶血条新增屏幕空间纵向防重叠排版与拥挤场景弱化非关键杂兵名字。
+- **P3.1 技能预警与接敌动势**：敌我关键技能施放时绘制地面高对比度双环蓄力预警与目标锁定环并叠加起手亮边；近战进场与转火接敌时触发短促前倾与脚底扬尘，击杀守军与清空防线时触发扩散冲击波与破阵脉动。
+- Windows D3D11 增量构建（`FormationBalanceBuildTools.BuildCodeOnly`）**1,653,400,619 字节、0 错误**。全量 EditMode **1,508/1,508**（含新增 `FormationCombatImpactAndSpacingTests` 6 项），Unity Editor D3D11 PlayMode **9/9**（含新增 `FormationCombatImpactPlayModeTests` 实机多近战分流包夹与打击感截图核对）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-战斗打击感p1防重叠接敌p2与起手预警动势p31)
+
+## 2026-12-07 十图真三维围景、手绘 UV 贴图集与高度雾精修
+
+- 按用户确认的「盐蚀采掘场 + 高架换乘站」真 3D 定标预览（含 60° 侦察、51°/14° 开场展开斜视角及 1:1 贴图集样张），全面升级全部十张现役棋盘地图的 `Painted surroundings`：保留所有 `22×8` 棋盘地形、连续铺面、纸本障碍、红蓝立体门、守军寻路与 5.5 秒三维折叠展开动画，不改用平面 2D 背景。
+- 升级 [PaintedSurroundings.shader](../Assets/Art/Environment/Formation/Backdrops/PaintedSurroundings.shader)（新增全彩顶/侧双贴图分离、抗平铺变化、底部接触阴影 AO、高度大气雾与雨后积水反射）并新增 [PaintedArchitecture.shader](../Assets/Art/Environment/Formation/Backdrops/PaintedArchitecture.shader)（支持 UV 映射全彩手绘建筑/设施贴图集、切线空间法线贴图与暖窗自发光）。
+- 通过 [FormationBackdropTools.cs](../Assets/Scripts/Editor/Formation/Board/FormationBackdropTools.cs) 重建十图真 3D 围景并保存场景：盐蚀弧形阶梯矿坑环与碎盐岩堆、高架都市 HVAC/水箱楼群与暮色高度雾、玄岩六棱柱状岩壁与铆接铜管、夜货酒红瓦楞棚与夜轨高杆灯、雨幕积水反光与翅片变压器、档案库红砖券廊与铁卷帘门、石谷层状暖砂岩与木栈道、冰谷结晶蓝冰棱柱、叙拉古古典石灰岩街屋及金饰哥特铅框蓝窗回廊。 [来源记录](art/source-records/formation-preview-map-pool.md#2026-12-07-十图真三维围景手绘-uv-贴图集与高度雾精修)
+- Windows D3D11 全量构建 **1,653,338,839 字节、0 错误**。定向 EditMode **31/31**，Unity Editor D3D11 PlayMode 十图三视角图形验收 **2/2**（全十图 30 张 1280×720 侦察/布阵/51°开场截图已逐张核对）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-十图真三维围景与手绘-uv-贴图集精修)
+
+## 2026-12-07 音频响度重平衡与全场景原声交互音效接入
+
+- 按用户选型确认结果，保持战斗打击基础音量 **`0.36`** 不变，并将背景音乐整体下调至 **局外 `0.16` / 备战 `0.16` / 常规战 `0.18` / 三首领战 `0.20`**（同步下调首领语音压低系数），解决音效相对 BGM 偏小的问题。
+- 从《明日方舟》与自走棋模式《卫戍协议》官方原包提取并接入用户逐项选定的 **26 项真实原声交互音效**（25 个 44.1 kHz 立体声 WAV，`DecompressOnLoad`，统一响度至 `-15 LUFS`），通过 [FormationUiAudio.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationUiAudio.cs) 4 声道复用池覆盖按钮悬停（带对象去重与 55ms 防连发节流）、点击、取消/Esc、抽屉与羁绊展开收起、无效提示、刷新商店、全费用统一买牌、卖牌、二星/三星合成、锁定/解锁商店、棋子抓起/落盘/撤回、装备穿戴与二合合成、三消耗品使用、战略抉择确认、连捡奖励球递进音阶、常规开战与胜负结算。 [来源记录](art/source-records/formation-ui-sfx-2026-12-07.json)
+- Windows 构建对应 `c12d5ba0`，1,634,697,935 字节、零错误。定向 EditMode **21/21**，独立 Windows Player 音频专项 **75/75**（零异常）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-音频响度重平衡与全场景原声交互音效接入)
+
+## 2026-12-07 局外、备战选牌与多样化局内战斗背景音乐接入
+
+- 按用户确认的都市潮流二次元歌单接入 7 首 44.1 kHz 立体声 Streaming Ogg Vorbis 音轨（统一线性响度至 `-10.8` 至 `-11.2 LUFS`）：局外开始页/菜单循环 **`60% Daily`**，备战/商店/选牌切换 **`60% Daily - Freedom`**，局内按节点与十张地图气质自动切换 5 首战斗曲（奖励战 **`Meow~`**、遭遇/非常驻首领战 **`Four-Armed Sword`**、工业四图 **`Endless Construction Day - Day`**、都市三图 **`Last Surprise`**、档案/雪谷/峡谷三图 **`Chaos Alpha`**），圣聆初雪、维什戴尔·超新星、结城理三首领战及首领开场仍完整让位于既有专属配乐与开场音效。 [来源记录](art/source-records/formation-background-music-2026-12-07.json)
+- Windows 构建对应 `144afa8b`，1,634,043,334 字节、零错误。定向 EditMode **18/18**，独立 Windows Player 音乐专项（`-batchmode -formationBackgroundMusicSmokeTest`）**71/71**（零异常，覆盖 7 轨切换、暂停冻结与恢复、音效静音开关及结城理首领战交接）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-07-局外备战选牌与多样化局内战斗背景音乐接入)
+
+## 2026-12-06 消耗品装备 UI 图标重绘接入
+
+- 按用户确认的预览稿，将**装备拆卸器、重铸炉（炼金炉）、完美复制器**替换为与现役散件／宝石一致的 256×256 RGBA 透明底贴图（`equipment-remover.png`、`equipment-reforger.png`、`equipment-duplicator.png`），统一用于右上固定工具栏、物品栏、地面掉落起飞、开局补给纸本卡、详情顶栏和图鉴。 [规则说明](design/V09_CONSUMABLES.md#表现来源和验证) · [美术来源](art/source-records/formation-supplies-ui.json)
+- Windows 构建对应 `9dfa4a02`，1,613,007,183 字节、零错误。定向 EditMode **127/127**，独立 Windows Player 消耗品专项 **94/94**（零异常，已逐张核对 1280×720 实机截图）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-06-消耗品装备-ui-图标重绘接入)
+
+## 2026-12-06 十三项棋盘战斗、经济、装备与界面修订
+
+- **羁绊与装备清理**：移除远见、奇迹两条经济羁绊及其成员标签与成就项，移除冠冕、护盾、披风三件双宝石人口装备（保留宝石+基础件的 12 种羁绊徽章合成），并同步更新内置推荐攻略文案。
+- **同名进阶装备与前期经济**：放开同名进阶装备重复穿戴与合成，被动效果按件数叠加（破阵弹保留非叠加上限规则）。开局金币由 8 调至 4，前两关奖励球数与保底装备减量，1-1/1-2/1-3 基础金币调整为 2/3/4 金，战败扣血曲线调整为第一位面 18–32、第二位面 30–49、第三位面 44–68。
+- **战斗与表现**：奖励关守军生命由固定 1 点改为同关正常生命的 1%（1-1 至 3-6 总生命依次为 7/13/48/219/696）；大幅提高我方各费生命及星级生命倍率并缓和第三位面敌方攻击加成；我方攻击目标时须走入目标射程内；修复竖向目标、闪现背刺与召唤物等朝向错误；伤害跳字显示每一次实际伤害；敌我双方头顶血条下方均显示技力条；战斗顶栏新增开战 20 秒解锁的「跳过战斗」按钮。
+- **整备界面**：商店推荐阵容星标在已持有角色达到推荐目标星级后自动隐藏；地图上的上阵/上限标识改为专用 `Queue=Overlay (4000)` 顶层着色器渲染，不再被角色遮挡。
+- Windows 构建对应 `246777e9`，1,612,222,771 字节、零错误。Unity EditMode 1,448/1,448，D3D11 PlayMode 定向 4/4。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-06-十三项棋盘战斗经济装备与界面修订)
+
+## 2026-12-04 十图守军与位面首领难度
+
+- 正式挑战接入十张地图各三套的 30 套站位。每个位面轮完三套再复用，侦察公开固定名单、坐标和技能预留格，换遭遇档时更新血量与攻击。3-5 双精英、奖励关与固定试玩各走对应流程。
+- 正式首领按同位面后段参照战给预算。难度 1 下三个首领关的总生命为 11,560／65,086／211,777，原开场、转段、技能和进门判定继续生效。 [阵型和首领规则](design/FORMATION_DEFENSE_CURVE.md)
+- Windows 构建对应 `f724450c`，零错误。定向 EditMode 48/48，Player 正式前三战 148/148、首领开场 169/169，两组零托管异常。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-04-十图守军与位面首领难度)
+
+## 2026-12-04 开局补给纸本演出
+
+- 首次进入挑战和重新开始时，「开局补给」用暖纸补给单和费用色卡片展示，棋盘与整备界面保留正常亮度。三张角色卡、一件基础装备和装备拆卸器依次飞到对应栏位，落位时标亮槽位。冷启动卡顿后，补给会接着播放。 [玩法说明](FORMATION_BATTLE.md#正式开局与战略战备) · [实机验证](QA.md#2026-12-04-开局补给纸本演出)
+
+## 2026-12-04 超新星与结城理首领开场
+
+- 维什戴尔·超新星和结城理·见证荣光在独立试玩、正式挑战抽中的首领关使用同一套 3.65 秒演出流程。超新星以原声和炮组、红瞳近景登场，结城理以日语原声、剑柄与眼神近景登场。标题取实际棋盘，过场结束后才进入对局和角色的战斗配乐。
+- 初雪沿用已确认的台词与镜头。3-5 的两名精英走普通战斗开场。 [玩法说明](FORMATION_BATTLE.md#首领开场) · [资源来源](art/source-records/formation-remaining-boss-openings-2026-12-04.md) · [实机验证](QA.md#2026-12-04-超新星与结城理首领开场)
+
+## 2026-12-04 圣聆初雪首领开场
+
+- 正式挑战抽到圣聆初雪、或在「首领试玩 · 圣聆初雪」开战时，播放确认稿的 3.65 秒开场。普通话原声「你们只可到此……」配轻风，镜头从圣铃与眼神快闪过渡到立绘和首领名，雪幕退去后回到本关棋盘。
+- 演出与暂停共用时钟。结束后才启用战斗时钟和配乐，二阶段继续使用原有战斗语音。 [操作说明](FORMATION_BATTLE.md#圣聆初雪首领试玩) · [资源来源](art/source-records/formation-pramanix-opening-2026-12-04.md)
+
+## 2026-12-04 配方物品详情与预览放大
+
+- 点击配方中的材料或成品可查看其属性和效果。返回时保留原配方列表、滚动位置和可用搭配标记。
+- 放大装备详情、合成确认、拖装和重铸反馈，以及羁绊和角色资料的面板与文字。 [操作说明](FORMATION_BATTLE.md#整备羁绊装备与奖励球) · [验证记录](QA.md#2026-12-04-配方物品详情与预览放大)
+
+## 2026-12-04 装备合成预览与羁绊成员资料
+
+- 整备时点击散件或宝石，装备详情显示可搭配的材料和对应成品。装备栏中当前可用的搭配有白框，同名合成需要另一件同名材料。拖放并确认后才合成。
+- 羁绊成员和徽章成员都可点开角色详情。已拥有成员显示本局星级、技能和装备，未拥有成员显示一星资料。角色详情与羁绊列表可并排查看。 [操作说明](FORMATION_BATTLE.md#整备羁绊装备与奖励球) · [验证记录](QA.md#2026-12-04-装备合成预览与羁绊成员资料)
+
+## 2026-12-04 十图外围重绘
+
+- 确认稿已接入十张现役地图。暖砂岩河岸、叙拉古小巷、金饰侧廊、雪谷冰脊和六组工业围景保存在各自场景的 Painted surroundings，布阵、侦察、实战及开场展开共用同一套三维场景。
+- 沿用原棋盘地形、铺面、守军站位、红蓝门和奖励托架。单图试玩入口为「菜单 → 地图试玩」，正式挑战照常从同一地图池抽取。 [美术来源与编辑入口](art/source-records/formation-preview-map-pool.md#2026-12-04-十图外围重绘) · [验证记录](QA.md#2026-12-04-十图外围重绘)
+
+## 2026-12-04 装备工具栏与位面补给
+
+- 整备装备栏右上方固定显示重铸炉和装备拆卸器，从左到右排列，各显示持有数量。装备和复制器继续使用下方物品格。
+- 正式挑战开局发 1 个拆卸器，首次进入 2-1 时掉落拆卸器与重铸炉各 1 个。拾取后数量在对应槽位更新。
+- 重铸炉可将单件普通装备换成随机同档装备，也能批量重铸角色的普通装备并退回装备栏。批量操作保留角色的徽章和人口装备。 [现行规则](design/V09_CONSUMABLES.md) · [验证记录](QA.md#2026-12-04-装备工具栏与位面补给)
+
+## 2026-12-04 成就册扩至 54 项
+
+- 标题页成就册加入两轮追加设计的 32 项，正式目录共 54 项。既有 22 项的存档编号继续可读，已有印章随原存档显示。
+- 成就接入锁店跨节点商品、复制合成、补给实际入库、进阶训练发放、行商交易、开战阵容与专属技能的实际命中。局内沿用整备与战报的朱印提示。
+- 「五城留印」「三案可行」「军械图册」分别按实际获胜地图、获胜预案和获得装备种类去重，新增累计从本版正式挑战开始记录。成就册显示跨局进度。 [验证记录](QA.md#2026-12-04-成就册扩至-54-项)
+
+## 2026-12-04 局外成就册与局内落印
+
+- 标题页「成就」可分组查阅 22 项征程、运营、阵容、招牌打法和挑战成就。锁定时可查条件，解锁后记录难度和首获日期。既有正式通关档案可回填四项通关／评级成就，标记为历史达成。
+- 正式挑战取开战阵容、实际交易和唯一关卡结算记成就。奖励关和补给跳过连胜计数，独立试玩不入档。印章跨局保留。
+- 整备中的解锁与战报展开后的解锁使用纸本提示，朱印落下后逐渐消退。同一时段获得多项可展开查看。 [验证记录](QA.md#2026-12-04-局外成就册与局内落印) · [视觉对照](art/source-records/formation-opening-title.md#2026-12-04-成就册与解锁朱印)
+
+## 2026-12-03 图鉴全收集预览
+
+- 局外图鉴默认按「已获取」显示全部五类条目，展示角色费用色、战备档位色和预案分类色。名称、插图和效果均可查阅，预览状态与实际收藏记录独立。 [验证记录](QA.md#2026-12-03-图鉴全收集预览)
+
+## 2026-12-03 图鉴默认可查阅
+
+- 首次进入即显示五个分类全部条目的名称、图标和详情，搜索可查到尚未获得的角色、羁绊、装备、战略战备和预案。
+- 未获取项沿用灰度，正式挑战中获得后显示彩色。默认查阅只改变图鉴显示，获取记录仍来自本局实际进度并跨局保存。 [验证记录](QA.md#2026-12-03-图鉴默认可查阅)
+
+## 2026-12-03 局外图鉴
+
+- 标题页可查阅 47 名可招募角色、24 条羁绊、51 项装备和道具、45 项战略战备及 16 份战略预案。支持分类、费用或档位、获取状态筛选，以及已发现条目的搜索。角色、羁绊成员、徽章和配方可以互相跳转。
+- 未发现的条目保留费用或档位色，只显示占位。已见未得的条目使用灰色底和灰度图。已获取条目显示彩色。战略战备和预案使用现有墨稿及图标加名称的排版，复用纸本手册的版式。
+- 正式挑战里显示过的内容记为已见。角色或装备到手、选定预案或战备、羁绊首次激活后记为已获取，记录跨局保存。图鉴从本版开始累计。 [验证记录](QA.md#2026-12-03-局外图鉴) · [界面素材来源](art/source-records/formation-opening-title.md#2026-12-03-局外图鉴)
+
+## 2026-12-03 纸本战令开场
+
+- 点击「开始进攻」后，镜头沿棋盘越过红门，墨蓝刻度随横移推进。纸本战令显示本关编号、地图和「作战开始」，朱印落下后战令退场。
+- 开场主段仍为 2.40 秒。暂停冻结镜头与战令，演出完成才推进单位、技力与倒计时。
+- Windows D3D11 构建完成。开场和结算专项 **53/53**，两场开场均查看了实机连续帧。 [验证与录像](QA.md#2026-12-03-纸本战令开场) · [美术来源](art/source-records/formation-opening-title.md#2026-12-03-纸质作战令)
+
+## 2026-12-03 十图连续铺面
+
+- 十张地图接入用户确认的地表方向。连续纹理跨格铺设，原有 22×8 格位、高低差、守军配置、路线数据和红蓝门位置经逐对象核对。
+- 高架和工业地图保留设备边缘与细格线，盐场的岩台和坑口接回同一盐地，街庭与冰谷格线加深，石谷和回廊保留各自的道路标识，档案库重新分出红褐装货面。布阵人口按地面的明度采用深墨或浅色地漆。
+- 从「菜单 → 地图试玩」选择地图。铺面随保存场景加载，开场展开时随格子运动。 [来源与再编辑](art/source-records/formation-preview-map-pool.md#2026-12-03-十图连续铺面) · [实机核对](QA.md#2026-12-03-十图连续铺面)
+
+## 2026-12-02 局内纸本 UI
+
+- 正式棋盘的路线、布阵与侦察、十格备战席和顶部招募抽屉保留原位置。招募、备战与补给卡直接在卡面显示费用，右下金币和利息与备战席共用纸面，保留原点击范围。
+- 角色、羁绊、装备、怪物信息、军阵抉择、战略战备、补给、战斗、暂停和战报沿用局外手册的纸纹、墨蓝和朱红。守军情报使用对应的正式头像。地图试玩菜单显示十张实机地表缩略图。
+- 正常 Windows 挑战已用鼠标完成招募、收店、守军情报与地图菜单操作。[实机与验证范围](QA.md#2026-12-02-局内纸本-ui)
+
+## 2026-12-02 三图纸本障碍
+
+- 高架换乘站采用格栅检修台和风机设备台。盐蚀采掘场有风蚀盐脊、断裂盐台、分层采坑和落石塌坑。地下档案库采用黄铜抽屉柜和露出卷宗的收纳槽。
+- 八处障碍随各自的正式地图场景保存。现役 22×8 棋盘的通行、地形高差和守军站位仍从场景的地形配置读取。可从「菜单 → 地图试玩」分别查看。 [美术来源](art/source-records/formation-preview-map-pool.md#2026-12-02-纸本障碍)
+- Windows 试玩已构建。D3D11 PlayMode **1/1**，独立 Player 地图专项 **204/204**、开场展开专项 **24/24**。 [验证与实机录像](QA.md#2026-12-02-三图纸本障碍)
+
+## 2026-12-01 纸本开场与战前手册
+
+- 正式棋盘入口采用已确认的塔露拉与初雪封面。落子手、仪表、编队册分别进入难度、永久属性和阵容攻略。挑战中的标题页提供「继续本局」。
+- 难度页可切换同源石谷版画、棋盘全览和战前实机照片，档号、守军倍率和通关记录跟随选档更新。属性页按实际等级显示朱针、当前与下级收益、花费和两个专项目标。
+- 战前手册列出全部二十套推荐和本机自编阵容。标题页支持查阅与编辑，战前整备支持选用与取消。三套主将采用确认的木刻插画，其余读取实际主 C 卡面。
+- Windows 版本已经从正常入口逐页操作。定向 EditMode 91/91、D3D11 PlayMode 8/8。 [实机与验证范围](QA.md#2026-12-01-纸本开场与战前手册) · [美术来源](art/source-records/formation-opening-title.md#2026-12-01-纸本封面与战前手册)
+
+## 2026-12-01 现役羁绊阵容攻略
+
+- 「远见炉芯四提词队」用传令兵、游击队狙击手和酒神过渡，成型仍有四提词，给出远见两档折扣的持有与星级条件。
+- 「奇迹伊比利亚连击队」与「奇迹圣徒赐福队」分别适合八人口与九人口，均从 W 加萨卡兹术师启动。攻略补充了上阵叠层、备战留牌和 325 层续刷条件，另更新深池、裂兽、锏和机甲的对应运营说明。
+- 八、九人口仍各十套。专项 EditMode 57/57，正式棋盘 D3D11 PlayMode 7/7。 [检查范围](QA.md#2026-12-01-现役羁绊阵容攻略) · [Windows 构建记录](../Builds/Windows/SOURCE.txt)
+
 ## 2026-12-01 六图原作材质与立体门
 
 - 六图重新选用 LS-5、叙拉古街庭、同源石谷和金饰回廊的原作网格与配套材质。侧景分别采用高架城市、分层盐坑、碎岩铜管、湿地配电设备、地下拱廊和楼顶货棚。 [素材选择](art/source-records/formation-preview-map-pool.md#2026-12-01-实机美术返工)

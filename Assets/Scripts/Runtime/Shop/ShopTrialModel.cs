@@ -31,7 +31,7 @@ namespace YesterdayConvoy
             new[]{45,33,20,2,0},new[]{30,40,25,5,0},new[]{19,30,40,10,1},new[]{18,25,32,22,3},
             new[]{15,20,25,30,10},new[]{5,10,20,40,25} };
         public static readonly int[] Experience = {0,2,4,6,10,20,32,48,70,90,0};
-        static readonly int[] FormationExperience={0,2,4,6,10,20,36,56,80,100,0};
+        static readonly int[] FormationExperience={0,2,4,6,10,18,30,48,68,92,0};
         const int CopiesToMerge = 3;
         readonly Dictionary<string,Role> roles;
         readonly Dictionary<string,int> pool;
@@ -85,7 +85,8 @@ namespace YesterdayConvoy
         }
         public void BeginPreparation(){CommissionUsed=false;}
         int ReserveCount(IReadOnlyList<Piece> pieces) => pieces.Count - lineup.Count(id => pieces.Any(piece => piece.Id == id));
-        internal bool ReserveFull => ReserveCount(bench) >= ShopSeatLayout.ReserveCapacity;
+        internal int ReservePieceCount => ReserveCount(bench);
+        internal bool ReserveFull => ReservePieceCount >= ShopSeatLayout.ReserveCapacity;
         internal int ReserveOverflowCount => Math.Max(0, ReserveCount(bench) - ShopSeatLayout.ReserveCapacity);
         internal string GuaranteedRefreshOffer {get;set;}
         internal string HeroRecruitId;
@@ -285,7 +286,7 @@ namespace YesterdayConvoy
             int rewardScale=JourneyEconomy?CampaignJourneyEconomy.RewardGoldMultiplier:1;
             bool paysStreak = won && countsForStreak;
             int specialtyStreakBonus = FormationEconomy && increasedStreakPayout && paysStreak && WinStreak >= 6 ? 1 : 0;
-            int streak = FormationEconomy ? (WinStreak >= 6 ? 3 : WinStreak >= 4 ? 2 : WinStreak >= 2 ? 1 : 0) :
+            int streak = FormationEconomy ? (WinStreak >= 5 ? 3 : WinStreak >= 3 ? 2 : WinStreak >= 2 ? 1 : 0) :
                 JourneyEconomy ? CampaignJourneyEconomy.StreakBonus(WinStreak) : Math.Min(3, Math.Max(0, WinStreak - 1));
             var receipt=new RoundReward{Key=key,Won=won,Base=baseGold,GoldBefore=Gold,Interest=Math.Min(FormationEconomy?InterestCap:5,Gold/(FormationEconomy?InterestDivisor:10))*rewardScale,
                 Streak=paysStreak ? streak * rewardScale + specialtyStreakBonus : 0,

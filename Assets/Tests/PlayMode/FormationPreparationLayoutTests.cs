@@ -18,9 +18,12 @@ namespace YesterdayConvoy.Tests
         public void FreezeFixture()
         { if (controller?.Model != null) controller.Model.Paused = true; }
 
-        IEnumerator OpenFinitePreparation()
+        // These two floor-paint checks inspect Canyon's authored mesh and shader by name.
+        const int CanyonOpeningSeed = 20261125;
+
+        IEnumerator OpenFinitePreparation(int seed = 20261117)
         {
-            FormationShopSession.StartNew(20261117, fullCampaign: true);
+            FormationShopSession.StartNew(seed, fullCampaign: true);
             yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
             double deadline = Time.realtimeSinceStartupAsDouble + 600;
             while (Time.realtimeSinceStartupAsDouble < deadline)
@@ -31,6 +34,8 @@ namespace YesterdayConvoy.Tests
             }
             Assert.That(controller, Is.Not.Null); Assert.That(controller.Ready, Is.True);
             Assert.That(controller.Campaign, Is.Not.Null); Assert.That(controller.Shop.UnlimitedGold, Is.False);
+            if (seed == CanyonOpeningSeed)
+                Assert.That(controller.Campaign.CurrentBoard, Is.EqualTo(FormationBattleMaps.Board.Canyon));
             yield return FormationFullGameSceneTests.WaitForOpeningDelivery(controller);
             int choices = 0;
             while (controller.Campaign.HasBlockingChoice)
@@ -53,20 +58,30 @@ namespace YesterdayConvoy.Tests
 
         Vector2 Project(Vector3 point) => TacticalViewport.Current.FromScreen(controller.battleCamera.WorldToScreenPoint(point));
 
+        MeshRenderer FindPopulationOverlay() =>
+            controller.GetComponentsInChildren<MeshRenderer>(true)
+                .SingleOrDefault(renderer => renderer.name == "FormationPopulationMarkerOverlay");
+
         void AssertPopulationPaint(params float[] glyphs)
         {
-            var tile = controller.maps.ActiveMap.GetComponentsInChildren<MeshRenderer>()
-                .Single(renderer => renderer.name == "Tile 04,05");
-            var properties = new MaterialPropertyBlock();
-            tile.GetPropertyBlock(properties);
-            var rect = properties.GetVector("_PopulationPaintRect");
+            var overlay = FindPopulationOverlay();
             if (glyphs.Length == 0)
             {
-                Assert.That(rect, Is.EqualTo(Vector4.zero));
+                if (overlay == null) return;
+                Assert.That(overlay.enabled, Is.False);
+                var hidden = new MaterialPropertyBlock();
+                overlay.GetPropertyBlock(hidden);
+                Assert.That(hidden.GetVector("_PopulationPaintRect"), Is.EqualTo(Vector4.zero));
                 return;
             }
 
-            Assert.That(tile.sharedMaterial.shader.name, Is.EqualTo("YesterdayConvoy/Formation Canyon Surface"));
+            Assert.That(overlay, Is.Not.Null);
+            Assert.That(overlay.enabled, Is.True);
+            Assert.That(overlay.sharedMaterial.shader.name, Is.EqualTo("YesterdayConvoy/Formation Population Overlay"));
+            Assert.That(overlay.sharedMaterial.renderQueue, Is.GreaterThanOrEqualTo(4000));
+            var properties = new MaterialPropertyBlock();
+            overlay.GetPropertyBlock(properties);
+            var rect = properties.GetVector("_PopulationPaintRect");
             Assert.That(properties.GetTexture("_PopulationPaintAtlas"), Is.Not.Null);
             Assert.That(properties.GetFloat("_PopulationPaintCount"), Is.EqualTo(glyphs.Length));
             Assert.That(properties.GetFloatArray("_PopulationPaintGlyphs").Take(glyphs.Length), Is.EqualTo(glyphs));
@@ -172,7 +187,7 @@ namespace YesterdayConvoy.Tests
         [UnityTest]
         public IEnumerator CoinDrawerAndReserveOnlyLayoutSupportRealPurchaseUpgradeAndDirectDeployment()
         {
-            yield return OpenFinitePreparation();
+            yield return OpenFinitePreparation(CanyonOpeningSeed);
             Assert.That(FormationBattleModel.Width * FormationBattleModel.Height, Is.EqualTo(176));
             Assert.That(FormationBattleModel.DeploymentColumns, Is.EqualTo(10));
             Assert.That(FormationBattleModel.Width - FormationBattleModel.DeploymentColumns - 2, Is.EqualTo(10));
@@ -366,7 +381,7 @@ namespace YesterdayConvoy.Tests
             yield return RosterReady();
             AssertPopulationPaint(11, 4, 10, 4);
             yield return Capture("playmode-currency-four-population");
-            controller.Campaign.AddItem("CROWN");
+            controller.Shop.AddExperience(10);
             Assert.That(controller.Shop.PopulationCap, Is.EqualTo(5));
             yield return null;
             yield return new WaitForEndOfFrame();
@@ -376,12 +391,11 @@ namespace YesterdayConvoy.Tests
         [UnityTest]
         public IEnumerator ExperiencePurchaseAndPopulationIncreaseUseSeparateFeedback()
         {
-            yield return OpenFinitePreparation();
+            yield return OpenFinitePreparation(CanyonOpeningSeed);
             Assert.That(controller.Shop.Level, Is.EqualTo(3));
             Assert.That(controller.Shop.XP, Is.Zero);
             controller.Shop.AddGold(8 - controller.Shop.Gold);
-            var tile = controller.maps.ActiveMap.GetComponentsInChildren<MeshRenderer>()
-                .Single(renderer => renderer.name == "Tile 04,05");
+            var tile = FindPopulationOverlay();
             var paint = new MaterialPropertyBlock();
 
             var normalPurchase = controller.BuyExperience();
@@ -577,6 +591,100 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.CloseFormationTraitDetails(), Is.True);
             Assert.That(controller.FormationTraitDetailsOpen, Is.False);
             Assert.That(controller.SelectedFormationTraitId, Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator ShopRefreshSlideAnimationPreservesLayoutAudioAndRendersFiveCost()
+        {
+            yield return OpenFinitePreparation(CanyonOpeningSeed);
+            typeof(FormationBattleController).GetMethod("SelectPracticeBattle",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                .Invoke(controller, new object[] { 20 });
+            yield return new WaitUntil(() => controller.Ready);
+            while (controller.Campaign.HasBlockingChoice)
+            {
+                Assert.That(controller.ChooseCampaignOption(0).Success, Is.True);
+                yield return null;
+            }
+            yield return new WaitUntil(() => !(bool)typeof(FormationBattleController)
+                .GetProperty("FormationBoardUnfoldActive", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                .GetValue(controller));
+
+            var animatingProp = typeof(FormationBattleController).GetProperty("ShopRefreshAnimating",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            var clearAudioLog = typeof(FormationBattleController).GetMethod("ClearFormationUiPlayLog",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            var audioLogProp = typeof(FormationBattleController).GetProperty("FormationUiPlayLog",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+
+            controller.SetMarketVisible(true);
+            yield return Market(true);
+            yield return Capture("shop-redesign-01-open");
+
+            clearAudioLog?.Invoke(controller, null);
+            Assert.That(controller.RefreshMarket().Success, Is.True);
+            Assert.That((bool)animatingProp.GetValue(controller), Is.True, "Refresh starts Preset C slide animation.");
+            var played = audioLogProp?.GetValue(controller) as System.Collections.IEnumerable;
+            Assert.That(played != null && played.Cast<object>().Any(e => e.ToString() == "ShopRefresh"), Is.True,
+                "Refresh keeps original ShopRefresh audio cue untouched.");
+
+            yield return new WaitForSecondsRealtime(0.055f);
+            yield return Capture("shop-redesign-02-slide-early");
+            yield return new WaitForSecondsRealtime(0.065f);
+            yield return Capture("shop-redesign-03-slide-mid");
+            yield return new WaitForSecondsRealtime(0.095f);
+            yield return Capture("shop-redesign-04-slide-landing");
+
+            // Test rapid spam-interrupt double refresh
+            Assert.That(controller.RefreshMarket().Success, Is.True);
+            yield return new WaitForSecondsRealtime(0.07f);
+            Assert.That(controller.RefreshMarket().Success, Is.True);
+            Assert.That((bool)animatingProp.GetValue(controller), Is.True);
+
+            for (int lv = 0; lv < 80 && controller.Shop.Level < 9; lv++)
+                controller.BuyExperience();
+            bool sawFiveCost = false;
+            for (int tries = 0; tries < 40; tries++)
+            {
+                if (controller.Shop.Offers.Any(id => id != null && controller.Shop.Definition(id).Cost >= 5))
+                {
+                    sawFiveCost = true;
+                    break;
+                }
+                controller.RefreshMarket();
+            }
+            Assert.That(sawFiveCost, Is.True, "Level 9 shop naturally rolls a 5-cost card.");
+            yield return new WaitUntil(() => !(bool)animatingProp.GetValue(controller));
+            yield return Capture("shop-redesign-05-five-cost-steady");
+            controller.Session.SetLocked(true);
+            yield return Capture("shop-redesign-06-locked");
+            controller.Session.SetLocked(false);
+        }
+
+        [UnityTest]
+        public IEnumerator CurrencyWarsOddsAndCombatHudCapture()
+        {
+            yield return OpenFinitePreparation();
+            controller.SetMarketVisible(true);
+            yield return Market(true);
+            var openOdds = typeof(FormationBattleController).GetMethod("OpenFormationOdds",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(openOdds, Is.Not.Null);
+            openOdds.Invoke(controller, null);
+            yield return null;
+            yield return Capture("cw-batch2-odds-popup");
+
+            var oddsField = typeof(FormationBattleController).GetField("shopOddsVisible",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            oddsField.SetValue(controller, false);
+            controller.SetMarketVisible(false);
+            yield return Market(false);
+
+            controller.StartBattle();
+            controller.Model.Paused = true;
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.That(controller.CombatViewActive, Is.True);
+            yield return Capture("cw-batch2-combat-paused");
         }
 
         IEnumerator Capture(string name)

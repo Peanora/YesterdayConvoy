@@ -122,11 +122,11 @@ namespace YesterdayConvoy
                 null, run.TraitCount("海嗣") < 2 ? "需上阵2名海嗣成员" : null);
 
             int iberia=run.TraitCount("伊比利亚");
-            Add("v08-iberia","伊比利亚 · 全队誓约",iberia>=4?"可选择两项":"可选择一项","pact",()=>BuildV08IberiaDecision(run,iberia),iberia<2?"需上阵2名伊比利亚成员":null);
+            Add("v08-iberia","伊比利亚 · 全队誓约","可选择一项","pact",()=>BuildV08IberiaDecision(run,iberia),iberia<2?"需上阵2名伊比利亚成员":null);
             Add("v08-trade","行商 · 军需交易",run.MilitaryTradeAvailable?"8金币 · 本位面1次":"本位面已用或未上阵","mark",()=>BuildV08TradeDecision(run),!run.MilitaryTradeAvailable?"需行商上阵且本位面未成交":null);
             Add("v08-sui","画中天地 · 画境中心",run.SuiCentre.HasValue?run.SuiCentre.Value.ToString():"默认岁起始格","mark",()=>BuildV08SuiDecision(run),run.TraitCount("画中天地")<1?"需岁上阵":null);
-            AddRole("v08-steam","蒸汽骑士 · 主驾驶","普通装备触发只继承主驾驶；所有驾驶员保留羁绊计数。","mark",Members("蒸汽"),run.SteamMainDriver,value=>run.SteamMainDriver=value,unavailable:run.TraitCount("蒸汽")==0?"需蒸汽成员上阵":null);
-            Add("v08-population","人口来源",$"等级{Shop.Level} + 战备{(run.HasAugment("CP1")?1:0)} + 冠冕{run.CrownPopulation} = {Shop.PopulationCap}","mark",()=>BuildV08PopulationDecision(run));
+            AddRole("v08-steam","蒸汽骑士 · 驾驶员","开战由蒸汽骑士驾驶员进入单台机甲，继承其装备。","mark",Members("蒸汽"),run.SteamMainDriver,value=>run.SteamMainDriver=value,unavailable:run.TraitCount("蒸汽")==0?"需蒸汽成员上阵":null);
+            Add("v08-population","人口来源",$"等级{Shop.Level} + 战备{(run.HasAugment("CP1")?1:0)} = {Shop.PopulationCap}","mark",()=>BuildV08PopulationDecision(run));
 
             var page = entries.Find(entry => entry.Key == tacticalDecisionPage);
             if (page?.Build != null && !page.MenuOption.Disabled) return page.Build();
@@ -135,8 +135,7 @@ namespace YesterdayConvoy
             return new DecisionRequest
             {
                 Key = "tactical-menu",
-                Title = "军阵抉择",
-                Subtitle = "选一项调整下场作战配置",
+                Title = "搭档配置",
                 Navigation = true,
                 Options = entries.Select(entry => entry.MenuOption).ToArray(),
                 Confirm = index =>
@@ -168,7 +167,7 @@ namespace YesterdayConvoy
                 options.Add(new DecisionOption
                 {
                     Name = role.Name,
-                    Outcome = $"{piece.Star}星",
+                    Outcome = $"{piece.Star}星 · {role.Cost}费",
                     Description = describe?.Invoke(piece),
                     Icon = icon,
                     ArtId = piece.Id,
@@ -228,7 +227,6 @@ namespace YesterdayConvoy
             {
                 Key = "tactical:hitch:" + slots,
                 Title = "搭个便车",
-                Subtitle = "已指定搭档优先，剩余名额自动配对",
                 Navigation = true,
                 Back = true,
                 Options = options,
@@ -262,7 +260,7 @@ namespace YesterdayConvoy
                 var passenger = Shop.Definition(pair.Passenger.Id);
                 options.Add(new DecisionOption
                 {
-                    Name = "乘客", Outcome = passenger.Name, ArtId = pair.Passenger.Id, Cost = passenger.Cost,
+                    Name = $"乘客 · {passenger.Cost}费", Outcome = passenger.Name, ArtId = pair.Passenger.Id, Cost = passenger.Cost,
                     Description = "载具 · " + Shop.Definition(pair.Carrier.Id).Name,
                     Current = pair == current
                 });
@@ -273,8 +271,7 @@ namespace YesterdayConvoy
             {
                 Key = $"tactical:hitch-slot:{slot}:{optionIds}",
                 Title = $"搭个便车 · 编组 {slot + 1}",
-                Subtitle = "便车成员搭乘一名重型队友",
-                Footer = candidates.Length == 0 ? "暂无可配对乘客与载具" : null,
+                Footer = candidates.Length == 0 ? "暂无可配对成员" : null,
                 Back = true,
                 Options = options,
                 Confirm = index =>

@@ -30,7 +30,7 @@ namespace YesterdayConvoy
         // Verified OnAttack events in the retained A/B Skill_Loop clips, in source seconds.
         static readonly double[] SuiStompContacts = {44d/60, 68d/60, 116d/60};
         const double SuiStompSourceSeconds = 3;
-        const float SuiPeriodicMultiplier = 6;
+        const float SuiPeriodicMultiplier = 4.8f;
         readonly List<FormationSuiClawStrike> suiClawStrikes = new List<FormationSuiClawStrike>();
 
         double SuiClawEnd(FormationSuiClawStrike strike) => strike.LiftAt + SuiClawLiftSourceSeconds / strike.Cast.Rate;
@@ -161,14 +161,18 @@ namespace YesterdayConvoy
             double firstContact = Clock;
             float radius = AreaRadius(owner,3);
             var victims = Nearby(opening.Center,radius,100,target);
-            if (victims.Length==0)
+            bool foundVictimInClawArea = victims.Length > 0;
+            if (!foundVictimInClawArea)
             {
                 var next = Defenders.Where(defender=>defender.Alive)
                     .OrderBy(defender=>(defender.Position-target.Position).sqrMagnitude).ThenBy(defender=>defender.Id).FirstOrDefault();
                 if (next!=null) victims=Nearby(next.Position,radius,100,next);
             }
             SettleSuiClawStrike(owner,opening,opening.Center,true);
-            NativeSegment(owner,victims,owner.Attack*(18*(1+chess*.3f)),0,true,0,true);
+            float damage = NativeSegment(owner,victims,owner.Attack*(18*(1+chess*.3f)),0,true,0,true);
+            if (owner.Star is 1 or 2 && foundVictimInClawArea && chess > 0 && damage > 0 &&
+                Campaign.SuiCentre is Vector2Int center && !owner.DeploymentCells.Contains(center))
+                AchievementBattleEvidence |= FormationAchievementBattleEvidence.SuiChessClaw;
             if (opening.Landed) ScheduleSuiStomp(owner,opening,firstContact+4);
 
             int lastLanding = owner.Star>=3 ? 16 : 8;

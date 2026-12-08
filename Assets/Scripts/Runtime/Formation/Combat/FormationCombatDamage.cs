@@ -42,16 +42,21 @@ namespace YesterdayConvoy
                     float loss=CombatDamage(source,t,saintExtra,Stack(source,"saint_v08")>0?2:type,skill,false);
                     if(Campaign.SynergyTrial?.IsRiftbeastTrial==true)s.TrialSaintDamage+=loss;
                 }
-                if(skill&&HasItem(source,"AF")&&s.MeasuredTargets.Add(t.Id))AddStack(source,"measure",1,8);
+                int afCount = ItemCount(source, "AF");
+                if(skill&&afCount>0&&s.MeasuredTargets.Add(t.Id)){AddStack(source,"measure",afCount,8*afCount);AddStack(source,"af_cast_added",afCount);}
+                if(skill&&HasItem(source,"AD")){AddStack(t,"armorbreak",1,5);GiveBuff(t,"armorbreak",1,6);}
             }
             if((Key(source)=="B23"||Key(source)=="B25")&&Tagged(source,"伊比利亚")&&Level("伊比利亚")>=2)AddStack(source,"evidence",1,24);
-            if(HasItem(source,"AA")&&(int)Stack(source,"native_segments")%3==0)AddStack(source,"saw",1,10);
+            int aaCount = ItemCount(source, "AA");
+            if(aaCount>0&&(int)Stack(source,"native_segments")%2==0)AddStack(source,"saw",aaCount,10*aaCount);
             if (!skill && landed && s.ActionHits == 1 && source.Alive && centurion)
                 HealCenturionOrdinary(source);
             if(Key(source)=="B25")CombatHeal(source,source,total*.15f,skill,false);
+            if(Key(source)=="M34"&&skill)CombatHeal(source,source,total*.15f,true,false);
             if(skill)
             {
-                if(HasItem(source,"AC")&&s.SkillSPReturned<4){float n=Mathf.Min(.5f,4-s.SkillSPReturned);GainSP(source,n);s.SkillSPReturned+=n;}
+                int acCount = ItemCount(source, "AC");
+                if(acCount>0&&s.SkillSPReturned<3.5f*acCount){float n=Mathf.Min(.45f*acCount,3.5f*acCount-s.SkillSPReturned);GainSP(source,n);s.SkillSPReturned+=n;}
                 PromptDamage(source);
                 var partner=ResonancePartner();
                 if(ResonanceLeader()==source&&partner?.Alive==true&&Key(partner)=="B13"&&s.SkillBeats<6){s.SkillBeats++;Beat(source,1,true);}
@@ -68,11 +73,13 @@ namespace YesterdayConvoy
                     if (riftbeast) s.RiftbeastComboTriggers++;
                     Beat(source, .5f, false);
                     if (combo >= 6) GainSP(source, (combo >= 8 ? 2 : 1) + (riftbeast ? RiftbeastComboSPBonus : 0));
-                    if(HasItem(source,"AC")&&Stack(source,"tape_auto")<1){GainSP(source,.25f);AddStack(source,"tape_auto",.25f,1);}
+                    int acCombo = ItemCount(source, "AC");
+                    if(acCombo>0&&Stack(source,"tape_auto")<acCombo){GainSP(source,.25f*acCombo);AddStack(source,"tape_auto",.25f*acCombo,acCombo);}
                 }
             }
             foreach(var recorder in Units.Where(u=>u.Enabled&&Key(u)=="B09"))
-            {var r=State(recorder);if(r.RecordOwner==source&&r.RecordUntil>Clock)r.RecordDamage=Mathf.Min(recorder.Attack*24,r.RecordDamage+total*.25f);}
+            {var r=State(recorder);if(r.RecordOwner==source&&r.RecordUntil>Clock)r.RecordDamage=Mathf.Min(recorder.Attack*32,r.RecordDamage+total*.30f);}
+            if (skill && total > 0) AchievementBattleEvidence |= ActiveAchievementSkillEvidence(source);
             return total;
         }
         static float DamageAfterDefense(float raw, int type, float armor, float mr)
@@ -89,7 +96,7 @@ namespace YesterdayConvoy
             CombatDamage(source,target,raw,type,skill,native,out _,guardArea:guardArea,guardPeriodic:guardPeriodic,guardAction:guardAction);
 
         float CombatDamage(FormationActor source,FormationActor target,float raw,int type,bool skill,bool native,
-            out bool landed,bool transferred=false,bool showPeriodicDamage=false,bool guardArea=false,bool guardPeriodic=false,int guardAction=0)
+            out bool landed,bool transferred=false,bool showPeriodicDamage=false,bool guardArea=false,bool guardPeriodic=false,int guardAction=0,float extraArmorIgnore=0)
         {
             landed = target != null && target.Alive && raw > 0 &&
                 !(target is FormationDefender boss && (SnowBossTransitionActive(boss) || SupernovaBossTransitionActive(boss) ||
@@ -98,9 +105,11 @@ namespace YesterdayConvoy
             if(Buff(target,"v08_invulnerable")>0)return 0;
             var t=State(target);var s=State(source);
             float armor=target.Armor+Buff(target,"mandra_armor")+Buff(target,"blast_armor")+Buff(target,"kingdom_armor");
-            if(Buff(target,"armorbreak")>0)armor-=Mathf.Min(5,Stack(target,"armorbreak"))*2;
+            float breakStacks=Buff(target,"armorbreak")>0?Mathf.Min(5,Stack(target,"armorbreak")):0;
+            if(breakStacks>0)armor-=breakStacks*4;
             armor-=Stack(target,"guard_corrosion_defense");
-            if(source is FormationFighter sf&&HasItem(sf,"AA")&&armor>0)armor*=1-Stack(source,"saw")*.02f;
+            float armorIgnore=(source is FormationFighter sf&&HasItem(sf,"AA")?Mathf.Min(.6f,Stack(source,"saw")*.03f):0f)+extraArmorIgnore;
+            if(armorIgnore>0&&armor>0)armor*=1-Mathf.Min(.75f,armorIgnore);
             float mr=target.MagicResistance+Buff(target,"mandra_mr")+Buff(target,"blast_mr")+Buff(target,"kingdom_mr")+Buff(target,"king_mr")+Buff(target,"burn_mr");
             if(Buff(target,"v08_king_mr")>0)mr=-50;
             if (type == MakotoWeakPointDamage)
@@ -110,8 +119,10 @@ namespace YesterdayConvoy
             float expectedDamage=DamageAfterDefense(source.Attack,type,armor,mr);
             bool inKingdom=zones.Any(z=>z.Kind=="kingdom"&&z.Until>Clock&&z.Cells!=null&&z.Cells.Contains(Vector2Int.RoundToInt(source.Position)));
             float amp=Buff(source,"theatre_damage")+(inKingdom?Buff(source,"kingdom_damage"):0)+Buff(target,"vulnerable")+(type==1?Buff(target,"arts_vulnerable"):0)+(skill&&native?Buff(target,"skill_vulnerable"):0);
+            if(type==0&&breakStacks>0)amp+=breakStacks*.04f;
             if(source is FormationFighter)
             {
+                if(HasItem(source,"AA"))amp+=Stack(source,"saw")*.015f;
                 if(Hero(source,"H16")&&Stack(source,"hero_target")==target.Id&&!HeroFocusExpired(source))amp+=Stack(source,"hero_focus")*FormationBalanceV09.Hero(0,.06f);
                 int l=Level("接棒");amp+=s.HandoffStacks*(l>=6?.18f:l>=4?.12f:.08f);
                 if(Tagged(source,"雪怪")&&Level("雪怪")>=2&&Buff(target,"cold")>0)amp+=.15f;
@@ -120,11 +131,11 @@ namespace YesterdayConvoy
                 if(s.RidingCarrier!=0&&Level("便车")>=6)amp+=.25f;
             }
             if(target is FormationDefender&&Level("海嗣")>=6&&seaCells.Any(cell=>(target.Position-cell).sqrMagnitude<=.36f))amp+=.3f;
-            float reduction=Buff(target,"patriot_dr");
+            float reduction=Buff(target,"patriot_dr")+t.DamageReduction+Stack(target,"fold")*.008f;
             if(target is FormationFighter && Units.Any(owner=>owner.Enabled&&owner.Alive&&Key(owner)=="B21"&&State(owner).BusyUntil>Clock&&Vector2.Distance(owner.Position,target.Position)<=3))reduction+=.1f;
             if (type != 2 && target is FormationDefender recoveringBoss && MakotoBossRecovering(recoveringBoss))
                 reduction += MakotoRecoveryReduction;
-            if(Buff(target,"shieldguard")>0&&Units.Any(u=>Key(u)=="M18"&&u.Alive&&u.Shield>0))reduction+=.15f;
+            if(Buff(target,"shieldguard")>0&&Units.Any(u=>Key(u)=="M18"&&u.Alive&&u.Shield>0))reduction+=Buff(target,"shieldguard");
             if(Tagged(target,"海嗣")&&Level("海嗣")>=2&&seaCells.Any(c=>(target.Position-c).sqrMagnitude<=.36f))reduction+=Level("海嗣")>=6?.2f:Level("海嗣")>=4?.15f:.1f;
             if(t.RidingCarrier!=0&&source is FormationDefender&&skill&&Campaign.HasAugment("CP4"))reduction+=.25f;
             float amount=baseDamage*(1+amp)*(1-Mathf.Min(.85f,reduction));
@@ -157,8 +168,8 @@ namespace YesterdayConvoy
                 if(target is FormationFighter f&&absorbed>0)
                 {
                     t.ShieldAbsorbed+=absorbed;t.ReflectAbsorbed+=absorbed;
-                    if(HasItem(f,"CD")&&t.ShieldAbsorbed>=f.MaxHealth*.08f&&Clock-t.LastShieldSP>=4){t.ShieldAbsorbed-=f.MaxHealth*.08f;t.LastShieldSP=Clock;GainSP(f,2);}
-                    if(HasItem(f,"BD")&&t.ReflectAbsorbed>=f.MaxHealth*.15f&&Clock-t.LastReflect>=2){t.ReflectAbsorbed-=f.MaxHealth*.15f;t.LastReflect=Clock;CombatDamage(f,source,f.Attack*.8f,0,false,false,true);}
+                    int cdCount = ItemCount(f, "CD"); if(cdCount>0&&t.ShieldAbsorbed>=f.MaxHealth*.08f&&Clock-t.LastShieldSP>=3){t.ShieldAbsorbed-=f.MaxHealth*.08f;t.LastShieldSP=Clock;GainSP(f,2.5f*cdCount);}
+                    int bdCount = ItemCount(f, "BD"); if(bdCount>0&&t.ReflectAbsorbed>=f.MaxHealth*.12f&&Clock-t.LastReflect>=1.5){t.ReflectAbsorbed-=f.MaxHealth*.12f;t.LastReflect=Clock;CombatDamage(f,source,(f.Attack*1.2f+f.MaxHealth*.08f)*bdCount,1,false,false,true);}
                     if(shield.Renewal&&Campaign.HasAugment("CG5")&&Clock-t.LastResShield>=4&&absorbed>0)
                     {float n=AddStack(f,"res_reflect",absorbed);if(n>=f.MaxHealth*.15f){t.Stacks["res_reflect"]=0;t.LastResShield=Clock;CombatDamage(shield.Source??f,source,(shield.Source??f).Attack*.8f,1,false,false,true);}}
                 }
@@ -172,7 +183,10 @@ namespace YesterdayConvoy
             {
                 RecordTaken(fighter,healthLoss,type,originalAmount);
                 if(Key(fighter)=="B04"&&fighter.Health<fighter.MaxHealth*.5f&&t.Stage==0){t.Stage=1;fighter.PhaseStage=1;NativePhasePresentation(fighter);GiveBuff(fighter,"stage_as",.3f,999);GainSP(fighter,6);RelayReturned(fighter);}
-                if(HasItem(fighter,"BE")&&!t.EmergencyUsedThisLife&&fighter.Health<fighter.MaxHealth*.3f&&Stack(fighter,"emergency")<2&&fighter.Health>0){t.EmergencyUsedThisLife=true;AddStack(fighter,"emergency",1,2);Shield(fighter,fighter,fighter.MaxHealth*.2f,6,"emergency");GiveBuff(fighter,"move",.4f,4);}
+                int beCount = ItemCount(fighter, "BE");
+                if(beCount>0&&!t.EmergencyUsedThisLife&&fighter.Health<fighter.MaxHealth*.35f&&Stack(fighter,"emergency")<2*beCount&&fighter.Health>0){t.EmergencyUsedThisLife=true;AddStack(fighter,"emergency",beCount,2*beCount);Shield(fighter,fighter,fighter.MaxHealth*.3f*beCount,6,"emergency");GiveBuff(fighter,"move",.4f,4);GainSP(fighter,4*beCount);}
+                if(fighter.Health>0&&fighter.Health<fighter.MaxHealth*.35f&&!Summons.Contains(fighter)&&lowHealthRescues.Add(fighter.Id))
+                    TriggerRescueMedic(fighter);
             }
             if(target is FormationFighter saved)V08PreventLethal(saved);
             if(native&&source is FormationFighter executor&&target is FormationDefender victim&&target.Health>0)V08Execute(executor,victim);
@@ -211,10 +225,10 @@ namespace YesterdayConvoy
         void RecordTaken(FormationFighter f,float loss,int type,float includingShield)
         {
             var s=State(f);s.DamageStored+=loss;s.FurnaceStored+=loss;
-            if(HasItem(f,"AE"))while(s.DamageStored>=f.MaxHealth*.2f){s.DamageStored-=f.MaxHealth*.2f;AddStack(f,"blooddebt",1,6);}
-            if(HasItem(f,"EF"))while(s.FurnaceStored>=f.MaxHealth*.2f){s.FurnaceStored-=f.MaxHealth*.2f;AddStack(f,"furnace",1,6);}
-            if(HasItem(f,"DF")&&type==1){s.ArtsStored+=includingShield;while(s.ArtsStored>=f.MaxHealth*.08f){s.ArtsStored-=f.MaxHealth*.08f;AddStack(f,"prism",1,6);}}
-            if(HasItem(f,"DD")&&includingShield>0&&Clock-s.LastFold>=1){s.LastFold=Clock;AddStack(f,"fold",1,10);}
+            int aeCount = ItemCount(f, "AE"); if(aeCount>0)while(s.DamageStored>=f.MaxHealth*.12f){s.DamageStored-=f.MaxHealth*.12f;AddStack(f,"blooddebt",aeCount,6*aeCount);}
+            int efCount = ItemCount(f, "EF"); if(efCount>0)while(s.FurnaceStored>=f.MaxHealth*.12f){s.FurnaceStored-=f.MaxHealth*.12f;AddStack(f,"furnace",efCount,6*efCount);}
+            int dfCount = ItemCount(f, "DF"); if(dfCount>0&&includingShield>0){s.ArtsStored+=type==1?includingShield*2f:includingShield;while(s.ArtsStored>=f.MaxHealth*.08f){s.ArtsStored-=f.MaxHealth*.08f;AddStack(f,"prism",dfCount,6*dfCount);}}
+            int ddCount = ItemCount(f, "DD"); if(ddCount>0&&includingShield>0&&Clock-s.LastFold>=.8){s.LastFold=Clock;AddStack(f,"fold",ddCount,10*ddCount);}
             if(Key(f)=="M33")
             {
                 s.CrawlerStored+=loss;
@@ -243,8 +257,8 @@ namespace YesterdayConvoy
                 bool gained=Shield(source,target,shield,8,"renewal:"+source.Id,true);
                 if(gained&&renewal>=6&&Carry==target)GiveBuff(target,"revival_skill",Mathf.Min(.24f,Buff(target,"revival_skill")+.12f),999);
             }
-            if(native&&source is FormationFighter f&&HasItem(f,"CE"))
-            {var s=State(f);s.HealStored+=actual;if(s.HealStored>=f.MaxHealth*.1f&&Clock-s.LastHealSP>=3){s.LastHealSP=Clock;s.HealStored-=f.MaxHealth*.1f;GainSP(f,3);}}
+            if(native&&source is FormationFighter f&&ItemCount(f,"CE") is int ceCount&&ceCount>0)
+            {var s=State(f);s.HealStored+=actual;if(s.HealStored>=f.MaxHealth*.1f&&Clock-s.LastHealSP>=2.5){s.LastHealSP=Clock;s.HealStored-=f.MaxHealth*.1f;GainSP(f,3.5f*ceCount);}}
         }
         bool Shield(FormationActor source,FormationFighter target,float amount,double seconds,string key,bool renewal=false)
         {
@@ -301,6 +315,9 @@ namespace YesterdayConvoy
         void AddZone(FormationActor source,Vector2 center,float radius,float multiplier,double duration,int cap,string kind)
         {
             var z=new CombatZone{Source=source,Center=center,Radius=radius,Multiplier=multiplier,StartedAt=Clock,Until=Clock+duration,Next=Clock+1,Cap=cap,Kind=kind};
+            // Main-skill zones deal separate periodic damage without using the cast's ember multiplier.
+            if (kind is "snow" or "burn" or "trench" or "kingdom")
+                z.AchievementEvidence = ActiveAchievementSkillEvidence(source) & FormationAchievementBattleEvidence.ThirdHandoffSkill;
             if(kind=="kingdom")z.Cells=Enumerable.Range(DeploymentColumns+1,Width-DeploymentColumns-2).SelectMany(x=>Enumerable.Range(0,Height).Select(y=>new Vector2Int(x,y))).OrderBy(c=>((Vector2)c-center).sqrMagnitude).ThenBy(c=>c.x).ThenBy(c=>c.y).Take(7).ToArray();
             zones.Add(z);
         }
@@ -316,16 +333,22 @@ namespace YesterdayConvoy
                     foreach(var d in Defenders.Where(d=>d.Alive&&z.Cells.Contains(Vector2Int.RoundToInt(d.Position))).ToArray())
                     {
                         GiveBuff(d,"kingdom_armor",-15,1.1);GiveBuff(d,"kingdom_mr",-15,1.1);
-                        if(d.Health<d.MaxHealth*.12f&&Stack(d,"execution")==0){AddStack(d,"execution",1,1);CombatDamage(z.Source,d,State(d).Boss||State(d).Elite?z.Source.Attack*3:d.Health+100,2,true,false);}
+                        if(d.Health<d.MaxHealth*.12f&&Stack(d,"execution")==0)
+                        {
+                            AddStack(d,"execution",1,1);
+                            float damage = CombatDamage(z.Source,d,State(d).Boss||State(d).Elite?z.Source.Attack*3:d.Health+100,2,true,false);
+                            if (damage > 0) AchievementBattleEvidence |= z.AchievementEvidence;
+                        }
                     }continue;
                 }
-                if(z.Kind=="trench")victims=Defenders.Where(d=>d.Alive&&new[]{-.8f,0,.8f}.Any(offset=>Mathf.Abs(d.Position.y-z.Center.y-offset)<=.6f)).ToArray();
+                if(z.Kind=="trench")victims=Defenders.Where(d=>d.Alive&&new[]{-.55f,0,.55f}.Any(offset=>Mathf.Abs(d.Position.y-z.Center.y-offset)<=.6f)).ToArray();
                 bool rainBurn = z.Kind == "burn" && z.Source.ArtId == "TALULAH_TRIAL" && Campaign.TalulahCost == 5;
                 if(rainBurn)victims=TalulahRainVictims(z.Cap);
                 foreach(var d in victims)
                 {
-                    float mult=z.Multiplier*(z.Kind=="trench"?Math.Min(2,new[]{-.8f,0,.8f}.Count(offset=>Mathf.Abs(d.Position.y-z.Center.y-offset)<=.6f)):1);
-                    CombatDamage(z.Source,d,z.Source.Attack*mult*Power(z.Source),1,true,false,out _,showPeriodicDamage:rainBurn);
+                    float mult=z.Multiplier*(z.Kind=="trench"?Math.Min(2,new[]{-.55f,0,.55f}.Count(offset=>Mathf.Abs(d.Position.y-z.Center.y-offset)<=.6f)):1);
+                    float damage = CombatDamage(z.Source,d,z.Source.Attack*mult*Power(z.Source),1,true,false,out _,showPeriodicDamage:rainBurn);
+                    if (damage > 0) AchievementBattleEvidence |= z.AchievementEvidence;
                     if(z.Kind=="trench"&&Level("国度")>=2&&Buff(d,"kingdom_mr")<0)GiveBuff(d,"kingdom_mr",-30,1.1);
                 }
             }

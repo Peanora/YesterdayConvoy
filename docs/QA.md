@@ -1,5 +1,224 @@
 # 验证证据与回归
 
+## 2026-12-08 暖纸印刷风全局外页面统一（双人大厅 / PvE 终局结算 / 对局记录）与十图高清全景 `board-index.png` 重绘
+
+- **改动范围**：新增 [FormationBoardIndexCaptureTools.cs](../Assets/Scripts/Editor/Formation/Board/FormationBoardIndexCaptureTools.cs) 并重绘 [board-index.png](../Assets/Art/UI/Title/Resources/UI/Handbook/board-index.png)（`1920×2000` 无压缩 `RGBA32`，单图 `960×400` 完整 `22×8` 全景）；更新 [FormationPvpInterface.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpInterface.cs)（恢复暖纸印刷 `FormationPrint` 双人大厅并配 `456×190` 完整全景地图预览）、[FormationRunSummaryPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationRunSummaryPresentation.cs)（PvE 终局结算与局外对局记录全面切换为暖纸印刷档案风）及 [FormationCampaignTools.cs](../Assets/Scripts/Editor/Formation/FormationCampaignTools.cs)（对齐 `797b3551` 生效经验曲线 `68 / 92`）。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationPvpPlayModeTests;FormationStartupAndSettlementPlayModeTests`）**3/3** 通过，逐张复核 `1280×720` 实拍截图：暖纸双人大厅中 `同源石谷` 全景清晰完整无裁切、启动加载页缩略图同步清晰化、暖纸 PvE 终局结算与局外对局记录排版均衡，并修复了首轮复核中发现的对局记录详情顶栏 `军团等级 9级 · 38金` 右侧轻度裁切后复拍确认零裁切。
+- Unity 6000.6.5f1 定向 EditMode（`FormationPvpTests;FormationStartupAndSettlementUiTests;FormationBattleTests`）**26/26** 通过（0 失败、0 跳过）。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 全量构建（`BaselineTools.BuildWindows`）**1,668,478,891 字节、0 错误、退出码 0**（已执行 `git checkout -- ProjectSettings/ProjectSettings.asset` 还原临时图形 API 改动）；Runtime DLL SHA-256 为 `4765B1B3FAC487933AF2E1F70F514B061A364D51E38A93FFEDA6487CD9EC35B6`，EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`。
+
+## 2026-12-08 双人对战实机反馈精修（打击特效音效 / 对称平地竞技场 / 原地野怪 / 同规格动效结算 / 纸本大厅）
+
+- **改动范围**：新增 [FormationPvpArenaPresentation.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpArenaPresentation.cs)，更新 [FormationPvpBattleModel.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpBattleModel.cs)、[FormationPvpCombatSkills.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpCombatSkills.cs)、[FormationPvpRules.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpRules.cs)、[FormationPvpMatchSession.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpMatchSession.cs)、[FormationPvpInterface.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpInterface.cs)、[FormationCombatFeedback.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatFeedback.cs)、[FormationCombatAudio.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatAudio.cs)、[FormationBossEffectPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationBossEffectPresentation.cs)、[FormationBattleController.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs) 与 [FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs)。
+- **2026-12-08 二次微调（补给战守军 1:1 PvE 体型 + 改回深蓝金边大厅）**：在 [FormationActorPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationActorPresentation.cs) 新增 `FormationCreepGuardBodyScale` 与 `ActorPresentationHeight` 守军分支，使防线补给战守军与 PvE 守军保持完全一致的世界比例与头顶标签高度；在 [FormationPvpInterface.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpInterface.cs) 将局外双人大厅切回原版深蓝金边战术框风格（保留精简排版、战场缩略图与原创术语）。定向 EditMode（`FormationPvpTests;FormationBattleTests;FormationStartupAndSettlementUiTests`）**26/26** 通过，D3D11 PlayMode `FormationPvpPlayModeTests` **1/1** 通过并逐张复核 `pvp-shots-v8` 截图（确认深蓝金边大厅与 1:1 放大后的巡逻护卫/巡逻先锋清晰呈现）；`BuildCodeOnly` 构建 **0 错误**，Runtime DLL SHA-256 为 `CB49E66B49E2AF1490512BCAE02A1DAD4D8221C1E9E9CB4510DA044458A2F6F9`。
+- Unity 6000.6.5f1 全量 EditMode 测试 **1,524/1,524** 通过（0 失败、0 跳过），含 [FormationPvpTests.cs](../Assets/Tests/Editor/FormationPvpTests.cs) 8 项（新增 `CreepRoundDefendersRemainStationaryLikePve` 校验补给战守军全程零位移，以及双阵交锋产生完整 `PresentationActions` 与非零伤害命中记录）。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationPvpPlayModeTests;FormationCombatImpactPlayModeTests;FormationBattleCameraTests;FormationStartupAndSettlementPlayModeTests`）**5/5** 通过（0 失败、0 跳过）；多轮实拍 `1280×720` D3D11 截图并逐张复核：
+  - `02-pvp-lobby.png`：暖纸印刷风 `FormationPrint` 大厅、无大段小字与外部术语，修复了深灰输入框底色为暖纸底色；
+  - `04-pvp-creep-combat.png`：`1-1` 防线补给战保留正常 PvE 地图、红蓝门与地形，守军原地固守；
+  - `06-pvp-monster-battle.png`：`2-1` 双阵对决中确认 `PvpSymmetricFlatDeck` 激活且完整覆盖全 `22×8` 对称平地（左蓝石 10 列 / 中立 2 列金线 / 右红石 10 列），红蓝门、水坑、木桥、高台与盘面碎石草丛全部隐藏，蓝红双方角色、描边伤害/治疗跳字（`54` / `-5` / `+50`）、血条与输出榜清晰呈现（迭代中定位并修复了 `MeshRenderer + Sprites/Default` 缺少 `_RendererColor` 导致 D3D11 下平地透明的问题，切换为原生 `SpriteRenderer` 默认材质后实拍确认）；
+  - `07-pvp-round-summary.png`：复现 PvE 同规格结算动画（扫光、弹落红章、MVP 立绘与伤害占比、队伍生命条与 4 张滚动计数收益卡）。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 纯代码构建（`FormationBalanceBuildTools.BuildCodeOnly`）**0 错误、退出码 0**（已执行 `git checkout -- ProjectSettings/ProjectSettings.asset` 还原临时改动）；Runtime DLL SHA-256 为 `BEE59D27D6021A319E2F664FC797A09706C1A4151EDE1DB492EA4B619DEFC4DF`，EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`。
+- 未测项与说明：跨物理机实网联机与独立窗口化 EXE 长时间手玩未在自动化中执行，建议直接双击 `Builds/Windows/YesterdayConvoy.exe` 实机体验双阵特效、音频与结算动画连贯手感。
+
+## 2026-12-08 双人对战（局域网联机 / 房间码直连 / AI 演练）与金铲铲节奏玩法
+
+- **功能与架构**：新增 `Assets/Scripts/Runtime/Formation/Pvp/` 8 个核心脚本及极小侵入接线（`FormationStartInterface`、`FormationBattleController`、`FormationBattleCamera`、`FormationBattleInterface`、`FormationCampaignInterface`、`FormationShopMarket`、`FormationActorPresentation`、`FormationShopSession`、`FormationCampaignRun`、`FormationBattleModel`），零第三方网络依赖（纯 `.NET` `TcpListener`/`TcpClient` + `UdpClient` 局域网广播），现役 PvE 正式挑战完全隔离不受影响。设计口径见 [FORMATION_PVP_DUEL.md](design/FORMATION_PVP_DUEL.md)。
+- Unity 6000.6.5f1 全量 EditMode 测试 **1,523/1,523** 通过（0 失败、0 跳过），含新增 [FormationPvpTests.cs](../Assets/Tests/Editor/FormationPvpTests.cs) 7 项：`TftRulesStageScheduleCoversCreepsAugmentsAndDrafts`、`AllFortySevenUnitsHaveBalancedTftPvpStats`、`SymmetricMirrorDuelIsDeterministicAndProducesIdenticalHashes`、`PvpBalanceVerifiesHigherStarWinsAndTtkAvoidsOneShotOrStall`、`RoomCodeEncodesAndDecodesIpv4AndDirectAddresses`、`LanHostAndClientExchangeFullPvpRoundsOverLoopbackTcp`（真实本机 `127.0.0.1` TCP 房主/访客双端握手、打通 `1-1~1-3` 野怪关与 `2-1` 海克斯 + 真实怪物 PvP 回合，校验双端 `StateHash` 与血量逐位一致）、`LocalVsAiMatchPlaysCompleteTftGameToFinish`（完整跑通野怪、海克斯、选秀、PvP 至一方归零分出胜负）。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationPvpPlayModeTests;FormationStartupAndSettlementPlayModeTests;FormationBattleCameraTests`）**4/4** 通过（0 失败、0 跳过）；通过新增 [FormationPvpPlayModeTests.cs](../Assets/Tests/PlayMode/FormationPvpPlayModeTests.cs) 实拍 7 张 1280×720 D3D11 截图并逐张检视（标题页「双人对战」入口、双人大厅配置页、`1-1` 野怪关整备与战斗、`2-1` 海克斯三选一弹窗、`2-1` 蓝红怪物双阵全棋盘正面交锋与回合结算卡片）；首轮实拍中发现并修复了标题前大厅 `OperationsLabel` 空引用、战斗期地面人数漆字残留、加时条与回合结算卡轻微贴边及 PvP 顶栏冗余按钮四项细节后复测全绿。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 纯代码构建（`FormationBalanceBuildTools.BuildCodeOnly`）**0 错误、退出码 0**（已确认无 `ProjectSettings/ProjectSettings.asset` 残留改动）；Runtime DLL SHA-256 为 `FFFE2DEBCD38207A8E3FEC9AE4E8000B240B7FE4B00038F257AE4585010521E1`（`3,715,072` 字节），EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`。
+- 未测项与说明：跨物理机/跨路由器公网穿透未实测（本实现定位为同局域网或 ZeroTier / Tailscale / Radmin 虚拟局域网房间码/IP 直连）；本机回环 TCP 双端同步已由自动化测试实跑验证，建议两台同局域网电脑直接双击 `Builds/Windows/YesterdayConvoy.exe` 抽检局域网广播发现与实战手感。
+
+## 2026-12-07 货币战争风三面通关终局胜利页与局外「对局记录」
+
+- **实现与持久化**：新增 [FormationMatchHistory.cs](../Assets/Scripts/Runtime/Formation/Campaign/FormationMatchHistory.cs) 与 [FormationRunSummaryPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationRunSummaryPresentation.cs)，接入 [FormationCampaignInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCampaignInterface.cs)、[FormationStartInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationStartInterface.cs)、[FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs) 与 [FormationBattleController.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs)。每局正式挑战结束时自动快照最终关输出排行榜、上阵阵容星级与装备键、激活羁绊档位、战略预案/战备与负面标签并持久化至 `formation.match.history.v1`（上限 40 条、按 ID 去重）；终局结算页与局外「对局记录」复用同一套货币战争风渲染组件，且全屏展示时隐藏局内右上菜单避免遮挡。
+- Unity 6000.6.5f1 全量 EditMode 测试 **1,512/1,512** 通过（0 失败、0 跳过），含新增 `MatchHistoryArchivePersistsDeduplicatesCapsAndRoundTripsJson` 校验去重、40 条上限、最新置顶与完整 JSON 往返反序列化。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationStartupAndSettlementPlayModeTests;FormationBattleSceneTests;FormationBattleCameraTests`）**9/9** 通过（0 失败、0 跳过），含新增 `ThreePlaneCampaignFinishShowsCurrencyWarsSummaryAndOutOfRunMatchHistory` 实拍 1280×720 D3D11 截图并逐张检视（8 人满配终局通关页、标题页「对局记录」入口、局外多局切换历史浏览器），同时输出 268 帧（8.9 秒、1280×720 30fps）H.264 实机演示录像。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 纯代码构建（`FormationBalanceBuildTools.BuildCodeOnly`）**1,653,475,747 字节、0 错误、退出码 0**（已回退 `ProjectSettings/ProjectSettings.asset` 临时改动）；Runtime DLL SHA-256 为 `1B8DA0C537285C79109FBA0C8EA971DD3B736C6419829512F95D25AF10067F20`，EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`。
+
+## 2026-12-07 开始场景加载界面重构与关卡胜利结算视觉升级
+
+- **加载页与结算表现**：新增 [FormationStartupLoadingPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationStartupLoadingPresentation.cs)，修改 [FormationBattleMaps.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleMaps.cs)、[FormationBattleController.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs)、[FormationActorPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationActorPresentation.cs)、[FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs)、[FormationCampaignSettlementPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCampaignSettlementPresentation.cs) 与 [FormationCampaignInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCampaignInterface.cs)。加载阶段复用已核验的 `cover.png`、`board-index.png`、`battle-order-seal.png` 与 `FormationHudChrome` 程序化切角框体，完整接通十图场景加载（`0.06–0.60`）与初始动作预热（`0.66–0.96`）的真实进度反馈、中文角色/地图名映射、战术备忘轮播与 `0.42s` 淡出切入；关卡胜利结算保留既有三拍揭示时序与右侧伤害榜净空（`xMax = 1008 < 1014`），新增金色光晕与印记弹落、MVP 战功卡片、防线生命与连胜徽章、三张滚动计数收益卡、分色战利品筹码及金色 CTA 主按钮，并同步升级试玩与全通关结算页。
+- Unity 6000.6.5f1 全量 EditMode 测试 **1,511/1,511** 通过（0 失败、0 跳过），含新增 [FormationStartupAndSettlementUiTests.cs](../Assets/Tests/Editor/FormationStartupAndSettlementUiTests.cs) 3 项（全部角色/守军编号中文解析不漏原始 ID、十图地形风味文案去重校验、`LoadScenes` 双重载兼容校验）。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationStartupAndSettlementPlayModeTests;FormationBattleSceneTests;FormationBattleCameraTests`）**8/8** 通过（0 失败、0 跳过）；通过新增 [FormationStartupAndSettlementPlayModeTests.cs](../Assets/Tests/PlayMode/FormationStartupAndSettlementPlayModeTests.cs) 三轮迭代实拍 1280×720 D3D11 截图并逐张检视（加载中 `45%` 实机页、1-1 胜利 Beat 1 印记与 MVP 焦点、1-1 胜利 Beat 3 完整收益与战利品面板、1-2 战败结算对照），迭代中定位并修复了旋转指示环虚拟视口矩阵偏移、加载进度条响应延迟、1-1 无额外芯片空档以及奖励关超时免扣血文案。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 纯代码构建（`FormationBalanceBuildTools.BuildCodeOnly`）**1,653,441,099 字节、0 错误、退出码 0**（已回退 `ProjectSettings/ProjectSettings.asset` 临时改动）；Runtime DLL SHA-256 为 `539A755E38C9B548431BD894D2C92C242CC481523E7A03325AFB93C961604AA4`，EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`。
+- 未测项与说明：未在非交互命令行下拉起独立窗口化 EXE（受既有 `WINDOW_ASPECT_HOOK_FAILED: 3` 限制），真实 D3D11 画面已由 Unity Editor `-force-d3d11` PlayMode 实拍验收；动态加载淡出与胜利印记落章/数字滚动的连贯观感建议直接双击 `Builds/Windows/YesterdayConvoy.exe` 实机体验。
+
+## 2026-12-07 战斗打击感（P1）、防重叠接敌（P2）与起手预警动势（P3.1）
+
+- **P1/P3.1 表现与音频联动**：修改 [FormationCombatFeedback.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatFeedback.cs)、[FormationBattleCamera.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleCamera.cs)、[FormationBattleController.cs](../Assets/Scripts/Runtime/Formation/Board/FormationBattleController.cs)、[FormationActorPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationActorPresentation.cs)、[FormationAnimationPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationAnimationPresentation.cs)、[FormationBackgroundMusic.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationBackgroundMusic.cs) 与 [FormationBattleInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationBattleInterface.cs)，接入正式战役分级 `_ContactPulse` 受击闪白与缺失原生命中特效时的克制通用受击火花、全局衰减式创伤震屏 `CameraTrauma`（及系统菜单震屏开关）、纯表现受击微退与挤压回弹、高权重命中局部视觉顿帧、血条延迟缓冲白条与防重叠排版、三档抛物线伤害跳字、重击 BGM 轻闪避、技能起手地面预警环与目标锁定环、接敌转火扬尘及击杀/破阵冲击波。
+- **P2 防重叠定位**：修改 [FormationBattleModel.cs](../Assets/Scripts/Runtime/Formation/Combat/FormationBattleModel.cs) 与 [FormationCombatV07.cs](../Assets/Scripts/Runtime/Formation/Combat/FormationCombatV07.cs)，实现防扎堆目标分摊权重、地面守军八向环绕接敌槽位、高台守军按几何弦长多点分槽、二次方拥挤惩罚、`PersonalSpace` 扩大至 `0.95`（大体型 `+0.24`）、远程保行高推进以及站定攻击期间严格受 `Terrain.CanTravel` 与 `EffectiveAttackRange` 约束的切向软分离。
+- Unity 6000.6.5f1 全量 EditMode 测试 **1,508/1,508** 通过（0 失败、0 跳过），含新增 [FormationCombatImpactAndSpacingTests.cs](../Assets/Tests/Editor/FormationCombatImpactAndSpacingTests.cs) 6 项（近战环绕包夹、站定叠点软分离不掉射程、远程分路保行高、高台边缘近战分槽不穿墙、多前排防扎堆分摊、伤害/击杀分层判定）。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationCombatImpactPlayModeTests;FormationBattleCameraTests;FormationNativeRestorationTests.CampaignContactAppliesGradedHitPulseToRecipientOnly;FormationBattleSceneTests`）**9/9** 通过（0 失败、0 跳过）；两轮实拍 2-1 萨卡兹 8 人军阵 1280×720 实机截图对比确认：首轮暴露的 6 近战扎堆单前排与窄高台边线性惩罚逆转已修正，二轮截图中全队自然分流至上/中/下三路守军（W 绕至米格鲁背身侧翼），受击闪白、血条防叠与延迟白条、三档伤害跳字均清晰可读，暂停与关闭震屏时震屏严格归零。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 纯代码构建（`FormationBalanceBuildTools.BuildCodeOnly`）**1,653,400,619 字节、0 错误、退出码 0**（已回退 `ProjectSettings/ProjectSettings.asset` 临时改动）；Runtime DLL SHA-256 为 `AF877FBBCF101EFF63CED1190466FE6F8C2C5DD054491BD09E5B9E8F2447AD7A`，EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`。
+- 未测项与既有说明：未对独立窗口化 EXE 执行人工连续游玩试玩（桌面窗口震屏手感、高频技能密集爆发时的地面预警环密度与音画听感建议直接双击 `Builds/Windows/YesterdayConvoy.exe` 抽检）；另 `FormationSteamSceneTests` 存在自 `246777e9` 射程规则变更遗留的 `1.1f > 1.0f` 固定站位预期，本轮未改动该历史测试。
+
+## 2026-12-07 十图真三维围景与手绘 UV 贴图集精修
+
+- 经项目外真 3D 定标预览（盐蚀采掘场 + 高架换乘站，含 60° 侦察、51°/14° 开场展开斜视角与 1:1 UV 贴图集样张）获用户确认并授权全部十图直接接入实机。全十图均切换为全彩手绘切片贴图 + Scharr 法线贴图（`*_N.png`，Trilinear + Aniso 8），并由 `PaintedSurroundings.shader`（顶/侧双贴图、抗平铺、垂直接触 AO、高度大气雾、雨后积水反射）与 `PaintedArchitecture.shader`（UV 映射 + 法线 + 暖窗自发光 + 高度雾）统一渲染。
+- 通过 `YesterdayConvoy.Editor.FormationBackdropTools.Apply` 在 Unity 6000.6.5f1 中无报错重建并保存全部十张独立地图场景（`FORMATION_BACKDROP_AUTHOR_PASS`，十图均通过棋盘净空 `CheckFootprint` 与零碰撞体校验，总计 1,700+ 外围 3D 渲染件）。
+- Unity 6000.6.5f1 EditMode 定向测试（`FormationBattleTerrainTests;FormationBattleTests`）**31/31** 通过（0 失败、0 跳过）。
+- Unity 6000.6.5f1 D3D11 PlayMode（`-force-d3d11`，`FormationOriginalMapPresentationTests`）**2/2** 通过（0 失败、0 跳过）：覆盖既有六图立体门/铺面/纸本障碍校验，以及新增 `AllTenMapsRenderUpgradedPaintedSurroundingsWithSupportedShaders` 校验全十图 `Painted surroundings` 材质/着色器支持与无碰撞体，并输出全部 10 张地图 × 3 视角（侦察 60° / 布阵 60° / 51°/14° 开场展开斜视角）共 30 张 1280×720 D3D11 实机截图。首轮逐图复看后针对盐蚀弧形矿坑不规则起伏与蓝门外贴地岩、玄岩六棱柱提亮、夜货铁道暖光高杆灯完成第二轮精修并复拍确认。
+- Unity 6000.6.5f1 Windows x64 Development D3D11 全量构建（`BaselineTools.BuildWindows`）**1,653,338,839 字节、0 错误、退出码 0**（构建后已 `git checkout -- ProjectSettings/ProjectSettings.asset` 还原临时图形 API 改动）；EXE SHA-256 为 `B70442F90F50CD91F7AF7BF2272602645FC5D02C4D3156FB221FC27C328D2436`，Runtime DLL SHA-256 为 `E1B6200A0E5E7D5F4103AC7BBCCEF7C72BE59C3838F3F6BE11330C831C43C544`。
+- 独立 Windows Player 命令行核对说明：非交互桌面下带窗口运行 `-formationMapVariantsSmokeTest` 触发既有环境限制 `WINDOW_ASPECT_HOOK_FAILED: 3`；`-batchmode` 下地图专项在触发 `ScreenCapture` 前通过全部 65 项加载/阵型/寻路逻辑断言、开场展开专项在 `ScreenCapture` 前通过全部 5 项展开时序断言。全部 10 图真实 D3D11 画面已由上述 Unity Editor `-force-d3d11` PlayMode 实拍逐图验收；建议直接双击 `Builds/Windows/YesterdayConvoy.exe` 在真实桌面下抽检开场 5.5 秒折叠展开动态观感。 [来源与编辑入口](art/source-records/formation-preview-map-pool.md#2026-12-07-十图真三维围景手绘-uv-贴图集与高度雾精修)
+
+## 2026-12-07 音频响度重平衡与全场景原声交互音效接入
+
+- 经项目外独立浏览器试听台逐项试听确认后，按最终选型清单从《明日方舟》与《卫戍协议》官方热更包解码并校准响度（`-15 LUFS / -2.0 dBTP`，44.1 kHz 立体声 16-bit PCM WAV，Unity `DecompressOnLoad`）导入 25 个文件对应 26 项交互音效至 `Assets/Audio/SFX/Resources/FormationUi/`，来源与权利状态登记于 `docs/art/source-records/formation-ui-sfx-2026-12-07.json`。
+- 音量重平衡：`FormationBackgroundMusic` 局外 `0.16` / 备战 `0.16` / 常规战 `0.18`，`FormationBossPhaseAudio` 三专属首领战 `0.20`（语音压低 `0.11 / 0.08`），`FormationCombatAudio` 战斗打击保持 `0.36`，UI 交互音效在 `0.30–0.56`（倍率 `1.0×`），并全部受系统菜单静音开关统一控制；悬停音带每帧最顶层命中去重与 `55ms` 防连发冷却，拖拽棋子时不误触发底层按钮悬停。
+- Unity 6000.6.5f1 EditMode 定向测试（`FormationUiAudioTests;FormationBackgroundMusicTests;FormationBattleTests`）**21/21** 通过（0 失败、0 跳过），覆盖 26 项 UI 音效加载与 `DecompressOnLoad` 导入参数、5 项 BGM/战斗音量常数配比及来源记录完整性。
+- 源码 `c12d5ba0`（本地分支 `codex/gameplay-polish-20261206`），Unity 6000.6.5f1 Windows x64 Development D3D11 全量构建（`BaselineTools.BuildWindows`）**1,634,697,935 字节、0 错误、退出码 0**；Runtime DLL SHA-256 为 `113545C9919C941A75D47DEDD7F355AE607E6B22470F5D4661E840A97F14C4A3`。
+- 独立 Windows Player 音频专项（`-batchmode -formationBackgroundMusicSmokeTest`）**75/75** 通过、0 托管异常、退出码 0：验证备战 BGM 稳定于 `0.16`、商店展开/刷新/买牌/卖牌/收起与悬停/点击均实际触发对应 UI 原声、5 场常规/奖励/遭遇战切曲与暂停/静音正常，以及结城理首领战以 `0.20` 接管且通用配乐停止。
+- 未测项：专项在 `-batchmode` 下验证；建议双击 `Builds/Windows/YesterdayConvoy.exe` 在真实桌面扬声器下抽检连续悬停、刷牌买牌、二合装备与三首领开场时的听感。
+
+## 2026-12-07 局外备战选牌与多样化局内战斗背景音乐接入
+
+- 接入 7 首统一响度（线性 2-pass EBU R128，成品 `-10.8` 至 `-11.2 LUFS`，44.1 kHz 立体声 Ogg Vorbis，Unity `AudioClipLoadType.Streaming`）至 `Assets/Audio/BGM/Resources/FormationMusic/`，并登记来源与权利状态至 `docs/art/source-records/formation-background-music-2026-12-07.json`；调度逻辑位于 `Assets/Scripts/Runtime/Formation/Presentation/FormationBackgroundMusic.cs`，与 `FormationBossPhaseAudio` 和 `FormationBossOpening` 互斥交接，并同步系统菜单音效静音开关与战斗暂停时钟。
+- Unity 6000.6.5f1 EditMode 定向测试（`FormationBackgroundMusicTests;FormationBattleTests`）**18/18** 通过（0 失败、0 跳过），校验 10 张地图普通战映射、奖励/遭遇/首领节点覆写优先级、7 个 Streaming 立体声资源导入与时长，以及来源记录完整性。
+- 源码 `144afa8b`（本地分支 `codex/gameplay-polish-20261206`），Unity 6000.6.5f1 Windows x64 Development D3D11 全量构建（`BaselineTools.BuildWindows` 打包 7 首新音轨，随后纯代码增量确认 `1,634,043,334` 字节、0 错误、退出码 0）；Runtime DLL SHA-256 为 `B627A2213CB514393185680C257759F73FDB0CE56C69E412B3E9E2B6F9304FE2`。
+- 独立 Windows Player 专项（`-batchmode -formationBackgroundMusicSmokeTest`）**71/71** 通过、0 托管异常、退出码 0：验证开始页循环播放 `sixty-percent-daily` 且播放指针推进、进入正式备战切至 `sixty-percent-daily-freedom`、奖励战切至 `meow`（含暂停冻结 `timeSamples`、恢复推进、静音/取消静音即时生效）、`NightFreight` / `SyracuseStreet` / `SubterraneanArchive` 分别切至 `endless-construction-day` / `last-surprise` / `chaos-alpha`、遭遇战切至 `four-armed-sword`、结城理首领试玩开战自动停用通用配乐并交接 `master-of-shadow-reload`、返回开始页停止首领曲并恢复 `sixty-percent-daily`。
+- 未测项：受非交互式命令行窗口钩子（`WINDOW_ASPECT_HOOK_FAILED: 3`）影响，独立 Player 专项以 `-batchmode` 运行；常规双击带窗口游玩时的人耳听感平衡与淡入过渡建议在 `Builds/Windows/YesterdayConvoy.exe` 中直接试听抽检。
+
+## 2026-12-06 消耗品装备 UI 图标重绘接入
+
+- 项目外预览经用户确认后，将 3 枚 256×256 RGBA 透明底 PNG（`equipment-remover.png`、`equipment-reforger.png`、`equipment-duplicator.png`，最长边 224px 居中、无压缩 RGBA32、与 `A.png`/`red-gem.png` 导入参数一致）接入 `Assets/Art/UI/FormationSupplies/Resources/UI/FormationSupplies/Items/`，由 `FormationConsumableArt.Icon` 统一通过 `Resources.Load<Texture2D>` 加载，`FormationOpeningDelivery` 取消旧版单独裁剪代码图形路径。
+- Unity 6000.6.5f1 EditMode 定向测试（`FormationConsumableTests;FormationV08Tests;FormationCampaignRunTests`）**127/127** 通过（0 失败、0 跳过），含新增 `ConsumablesLoadPackagedEquipmentStyleTextures` 校验三枚贴图名称、256×256 尺寸及与 `RemoverGlyph()` 一致性。
+- 源码 `9dfa4a02`（本地分支 `codex/gameplay-polish-20261206`），Unity 6000.6.5f1 Windows x64 Development D3D11 全量构建 **1,613,007,183 字节、0 错误**，退出码 0；Runtime DLL SHA-256 为 `BFB61E8B238B2B2F3BFE85561A088AF627F1CB990B3203729CD3942908B663C0`。
+- 1280×720 独立 Windows Player 消耗品专项（`-formationConsumableSmoke`）**94/94** 通过、0 托管异常、退出码 0；逐张核对实机截图：2-1 地面掉落起飞（`00b-tools-in-flight.png`）、右上固定工具栏持有/零数量状态（`00c-plane-two-tool-counts.png`、`08-character-reforged-and-zero-count.png`）、商店展开态（`06-fixed-slots-shop-open.png`）与装备栏完美复制器（`01-original-pacts-and-consumables.png`），三枚新图标在实机中与现有装备风格一致、边缘无白边。
+- 未测项：未单独执行开局补给演出专项截图和图鉴整页人工点击复看（两者均通过同一 `SupplyItemArt` 接口加载，已由 EditMode 与 `FormationOpeningDelivery` 静态接线覆盖）。
+
+## 2026-12-06 十三项棋盘战斗、经济、装备与界面修订
+
+- Unity 6000.6.5f1 EditMode `Formation` 全量测试 **1,448/1,448** 通过（0 失败、0 跳过），含新增 `FormationPolishBatchTests` 10 项，覆盖奖励关 1% 血量、全量伤害跳字判定、三位面战败扣血曲线、攻击目标必须走入敌方射程、竖向朝向保持、20 秒后确定性跳过结算、同名进阶装备三件穿戴与面板叠加、推荐阵容达星隐藏星标、开局/前期经济与奖励球收紧、以及后期我方血量成长。
+- D3D11 PlayMode 定向 **4/4** 通过（图形模式 2/2：`ExperiencePurchaseAndPopulationIncreaseUseSeparateFeedback` 验证 `FormationPopulationOverlay` 着色器零编译错误且 `renderQueue >= 4000`、`ShopShowsHeldAndGroupedUpgradeCues` 验证商店推荐与升星提示；批处理 2/2：`RecipePreviewAndCombination` 与 `TraitMemberInspectionPreservesTraitAndSupportsOwnedAndMissingCards` 验证移除双宝石人口装备与远见羁绊后的配方与羁绊面板）。
+- 源码 `246777e9`（本地分支 `codex/gameplay-polish-20261206`），Unity 6000.6.5f1 Windows x64 Development D3D11 构建 **1,612,222,771 字节、0 错误**，退出码 0；Runtime DLL SHA-256 为 `D45394C1CE4E4ED9352E3B54226CD5E99969B20FA8F1D32DE02FB629390B2BE4`。
+- 未测项：尚未对新构建独立 EXE 进行人工完整三面自然运营试玩与全量实机录像复看（如敌我技力条视觉排布、高频多段伤害跳字密集时的可读性及跳过按钮实机点击体验建议在 EXE 中直接抽检）。
+
+## 2026-12-04 十图守军与位面首领难度
+
+- 游戏内目录逐条比对确认稿，30 套名单与坐标一致，共 185 个守军席位与四处技能预留。十图校验覆盖落点、接敌射程、蓝门可达。正式流程检查同位面三套顺序、遭遇档位变化、重试、奖励和固定试玩。最终定向 EditMode 48/48，退出码 0。全量运行在早期无结果时结束。
+- 固定同一进攻阵容、装备和地图做九组战斗模拟对照，三个位面各覆盖三种首领。普通战与首领战七组均胜、两组均超时。相同胜局里首领多用约 1.5–11.1 秒。对照覆盖 1-7、2-5 一档遭遇及 3-4 常规战。难度 1 和 20 核对首领各条生命与实际进入蓝门；另计算 12 组平衡版本和压力配置。固定阵容结果用于检查难度断层，整局自然运营尚待独立试玩。
+- 源码 `f724450c`，Unity 6000.6.5f1 Windows x64 Development D3D11 构建 1,612,216,975 字节、零错误、退出码 0。独立 Player 正式前三战 148/148，首领开场 169/169，均为退出码 0、零托管异常。开场专项用夹具推进正式位面。隐藏窗口截图未取得画面证据，自动检查覆盖状态、时钟和入口。构建、XML、Player JSON 保存在 `D:/Codex/2026-12-04/昨日圆车-关卡接入`。
+
+## 2026-12-04 开局补给纸本演出
+
+- 以用户确认的项目外看稿为准。复用整备界面的纸纹、费色、现役角色卡面和装备图标。拆卸器动画单独绘制现有扳手符号的透明版。正常帧率下按 2.10 秒补给时钟播放。补给动画每帧最多推进 0.05 秒，冷启动加载停顿后仍按顺序亮相、起飞和落位。
+- 仓库检查覆盖 20,223 个跟踪文件。Unity 6000.6.5f1 Windows x64 Development、D3D11 构建 **1,612,205,560 字节、0 错误**。末轮在同一套已严格核验的美术输入上复用素材缓存，完成场景、角色与导出检查。构建对应提交见 `Builds/Windows/SOURCE.txt`。
+- 1280×720 Windows Player 首次挑战和重开专项 **24/24**，零托管异常、退出 0。走正式补给与战略预案逻辑，重开由专项调用正式重开入口。核对三名角色进备战席、基础装备和拆卸器到账、自动进入预案及确认后恢复交易。玩家偏好与屏幕设置均保持原值。
+- 首开和重开均逐项查看五件补给亮相、浅色卡片飞行及对应栏位。四个采样区的棋盘正常亮度无变化。首开和重开的截图、帧时间与窗口录像见 `D:/Codex/2026-12-04/昨日圆车-开局补给接入/Player-Final/opening/`。
+
+## 2026-12-04 超新星与结城理首领开场
+
+- 仓库检查覆盖 20,223 个跟踪文件。Unity 6000.6.5f1 Windows x64 Development Player 使用 D3D11，BuildReport 为 **1,612,204,112 字节、0 错误**。本次复用前次严格核验且未改动的角色与特效缓存，新开场资源随 Player 重新打包。
+- 独立 Player 专项 **169/169**，三场首领试玩，零托管异常。正式挑战以固定种子和结算样本推进，核对 1-9 地下档案库触发超新星、2-7 叙拉古街庭触发结城理、3-7 高架换乘站触发初雪，3-5 高架换乘站的双精英继续使用普通作战令。试玩由生产控制器动作触发，验收前后游戏与屏幕偏好一致。
+- 核对超新星炮组红色传感器、红瞳和玫瑰色斜切立绘，以及结城理剑柄、眼神和蓝色斜切立绘。三场均检查了真实地图名和回到战斗 HUD，演出期间战斗计时、单位位置与技力冻结，暂停和恢复同步音轨，音效开关同步影响演出与战斗配乐。初雪、超新星、结城理的引擎开场钟在 3.655、3.712、3.707 秒交接，三个角色均无重叠的首阶段随机开场台词。
+- 实机原速录像与同期 Unity 监听器录音位于本机 `D:/Codex/2026-12-04/other-boss-openings/evidence/clips/`。两段新台词录音与各自运行 WAV 对齐后的相关系数均为 1.000，视频和音频完整解码通过。断言和关键帧见同目录上一级的 `live/`，构建源码提交见 `Builds/Windows/SOURCE.txt`。 [原作对照与素材来源](art/source-records/formation-remaining-boss-openings-2026-12-04.md)
+
+## 2026-12-04 圣聆初雪首领开场
+
+- 最终 Unity 6000.6.5f1 Windows x64 Development Player 使用 D3D11。BuildReport **1,568,098,552 字节、0 错误**。末轮验收脚本调整复用了上一轮严格核验的运行美术缓存，并通过场景、角色配置与资源导出检查。
+- 初雪 Windows Player 专项 **82/82**、零托管异常。正式挑战用固定种子推进到 3-7，触发高架换乘站上的初雪开场。蓝冰雪谷试玩以正式菜单调用的控制器动作开战，两次鼠标尝试因 Windows 安全中心占据前台而中断。实测演出期间单位与战斗钟冻结，交接时引擎开场钟为 3.672 秒。暂停中的语音采样点保持 2048，恢复后推进至 3072。关闭音效同时作用于开场和随后战斗曲。配乐在演出结束后开始，第一阶段随机语音触发次数为 0。
+- 对照确认稿检查了实机圣铃、眼神停留、立绘和地图名、雪幕及战斗 HUD。最终 Player 监听器录音与确认音轨台词段的相关系数为 1.000。普通战斗纸本开场和结算专项 **53/53**、三场战斗、零托管异常。两轮验收前后的游戏偏好值相同，验收后屏幕偏好值恢复到原值。
+- 实机与报告见本机 `D:/Codex/2026-12-04/pramanix-boss-cut-in/integration/`。实际场景与监听器同录回放为 `trial-pramanix-verified-actual.mp4`，专项结果位于 `pramanix-verified/pramanix-opening-smoke.json` 和 `paper-regression-verified/campaign-smoke.json`。本地 Player 对应提交见 `Builds/Windows/SOURCE.txt`。 [演出与素材记录](art/source-records/formation-pramanix-opening-2026-12-04.md)
+
+## 2026-12-04 配方物品详情与预览放大
+
+- 仓库检查覆盖 20,171 个跟踪文件。Unity 6000.6.5f1 D3D11 定向 PlayMode **4/4**，覆盖缺少的材料与成品也可查阅、返回配方保留选中物品和白框、库存和金币不变、两层 Esc、原装备拖装、羁绊成员详情及扩大后面板的指针阻挡。
+- Windows x64 Development、Direct3D 11，构建源码 `2f4c7ace`，BuildReport 为 **1,548,934,344 字节、0 个错误**。
+- 1280×720 独立 Player 在难度试玩中点开钢刃的 8 条配方，分别查阅未拥有的源能晶片和复诵磁带，并点「返回配方」。将钢刃拖给游击队猎犬后，从羁绊成员的装备格打开已穿戴物品。实看放大的羁绊和未拥有角色详情，拖动羁绊滚动条后保留当前成员，关闭羁绊时两层收起。Player 日志无托管异常，`formation.*` 偏好值一致。证据位于本机 `D:/Codex/2026-12-04/昨日圆车-预览放大与装备详情/实机/手动入口`。
+
+## 2026-12-04 装备合成预览与羁绊成员资料
+
+- 仓库检查覆盖 20,171 个跟踪文件。Unity 6000.6.5f1 定向 EditMode **85/85**，覆盖配方、装备道具和羁绊成员数据。D3D11 PlayMode **3/3**，覆盖单件与双件同名散件、缺料配方、双色宝石与徽章上限、白框资格、预览期间库存、确认合成及原有拖装。羁绊检查覆盖已上阵和未拥有成员、装备槽、父面板滚动保留、Esc 分层关闭及开战收起。
+- Windows x64 Development、Direct3D 11，构建源码 `a09cdfea`，BuildReport 为 **1,548,932,319 字节、0 个错误**。
+- 1280×720 独立 Player 在难度试玩中实际点击钢刃，核对 8 条配方、点击行后物品仍在、已上阵与未拥有成员的详情，以及关闭成员后继续查看羁绊。定向拖放专项 **64/64**，实际画面核对白框仅标记兼容材料，并显示合成确认。点击选中后的白框资格与父面板滚动位置由 PlayMode 检查。两次 Player 的 `formation.*` 偏好值一致。证据位于本机 `D:/Codex/2026-12-04/昨日圆车-合成预览与羁绊详情/实机`。
+
+## 2026-12-04 十图外围重绘
+
+- 逐对象对照十个保存场景。原楼群、岩壁等被替换的围景可见性、石谷外河材质及新增围景层发生变化。原有地形配置、守军站位、铺面对象、碰撞、门和共享 Prefab 的引用与基线一致。新增围景通过编辑器脚印与无碰撞检查。地图作者校验通过，定向地形 EditMode **17/17**。
+- Unity 6000.6.5f1 Windows x64 Development Player，D3D11，BuildReport **1,548,928,392 字节、0 个错误**。最终版本在普通桌面跑十图专项 **223/223**，十场均清场后由本体进入蓝门。开场展开专项 **24/24**，两个专项均零托管异常，前后 `formation.*` 偏好哈希一致。第一轮备用桌面在进入关卡前出现 `WINDOW_ASPECT_HOOK_FAILED: 3`，后改用普通桌面完成验收。
+- 每张保存 1280×720 的布阵、侦察、首击、暂停原帧，以及 48 张原速战斗帧。用这些画面核对角色、格线和红蓝门的读图，回看石谷连续岩层、金饰侧廊净空、玄岩铜管落地、雨幕门架和夜货红棚。实机的湿反光和远景细节相对确认稿更简化。原作参考为规程静态场地图，无动态时码。
+- 本机实机证据 `D:/Codex/2026-12-04/昨日圆车-地图背景接入/实机/交付实机`。 [围景来源与接入](art/source-records/formation-preview-map-pool.md#2026-12-04-十图外围重绘)
+
+## 2026-12-04 装备工具栏与位面补给
+
+- 仓库检查通过，覆盖 19,739 个跟踪文件。Unity 定向 EditMode **114/114**，包含道具 **19/19**。核对开局拆卸器、2-1 各发一个、满备战席可拾取纯道具、拾取幂等、同档换装、特殊装备保留、无效目标及战斗锁定、奖励随机序列不受重铸影响。Direct3D 11 PlayMode **2/2**，覆盖实际开局和装备栏对上阵及备战角色的拖装。
+- Unity 6000.6.5f1 Windows x64 Development、Direct3D 11，BuildReport 为 **1,545,738,183 字节、0 错误**。1280×720 独立 Player 专项 **94/94**，零托管异常，退出 0。正式开局发放采用默认流程，1-1 至 1-9 通过结算样本推进，2-1 用正式指针路径拾取地面补给。2-7 用明确预设道具验收固定位置、拆卸、单件和批量重铸、失败保留、商店开合和开战禁用。
+- 已查看 2-1 补给起飞与入栏、商店展开、单件和角色重铸及零数量实机画面。证据位于本机 `D:/Codex/2026-12-04/昨日圆车-装备工具实机`。未进行一整局自然通关。
+
+## 2026-12-04 成就册扩至 54 项
+
+- 仓库检查覆盖 19,739 个跟踪文件，定向 EditMode **212/212**，其中成就专项 **19/19**，另覆盖棋盘战斗、动作时序、v0.8 与图鉴。专项核对旧档编号和回读、跨局去重、锁店商品与刷新反例、满备战席交易、复制合成、维维美实际命中和机甲实际进门。
+- Direct3D 11 PlayMode **3/3**，含成就正式入口与两项图鉴回归。通过有限库存预设阵容及普通成装穿戴推进到 1-3。我方本体实际进入蓝门后，新成就「三人成装」与同场另三项合并显示，战报完成后落印。返回标题成就册显示 4/54，最近获得列出「三人成装」。
+- 逐帧查看新条目随原纸本提示落印及停留的画面。图形取证和测试原件位于本机 `D:/Codex/2026-12-04/昨日圆车-54项成就实机`。这次未用自然发牌逐项达成全部 54 项。
+- Unity 6000.6.5f1 Windows x64 Development Player 使用 Direct3D 11，BuildReport 为 **1,545,718,716 字节、0 错误**。从独立 Player 标题实际点开 54 项成就册，选择「征程」并点开「五城留印」，显示真实累计进度 0/5。
+
+## 2026-12-04 局外成就册与局内落印
+
+- 仓库检查通过，覆盖 19,735 个跟踪文件。定向 EditMode **5/5**，覆盖 22 项目录、四项历史回填与档案往返、同节点幂等、奖励场跳过及满息后付费升等级的正反例。
+- Direct3D 11 PlayMode **3/3**，包含一项成就流程和两项图鉴回归。成就用例通过难度 01 正式入口，用有限库存配置的合法预设阵容打完 1-1 至 1-3。我方本体实际进入蓝门，前两场奖励战保持 0/22，1-3 结算中先获得三项成就，展开战报后出现合并提示，再从标题成就册查到 3/22 和首获记录。
+- 连续画面查看了纸条进入、朱印下压回稳和停留阶段。朱印位于战报右侧，三项合并提示与继续按钮均可读。图形记录位于本机 `D:/Codex/2026-12-04/昨日圆车-成就实机`。该用例提供触发与显示证据，尚未用自然招募逐项打完全部成就。
+- Unity 6000.6.5f1 Windows x64 Development Player 采用 Direct3D 11，BuildReport 为 **1,545,697,952 字节、0 错误**。实机从标题点开「成就」，查询招牌打法四项条件后点返回，正常回到标题。
+
+## 2026-12-03 图鉴全收集预览
+
+- Unity 6000.6.5f1 的 D3D11 Windows x64 构建成功，BuildReport 为 1,545,667,688 字节，零错误。D3D11 PlayMode 的两项图鉴回归与一次五页取证共 **3/3**。空收藏时，五个分类默认显示已获取，「已获取」「未获取」按预览状态筛选，图鉴开合和检索后实际收藏记录一致。
+- Windows Player 已启动至窗口，五页全彩截图取自同版 Unity 游戏视图，位于本机 `D:/Codex/2026-12-03/昨日圆车-图鉴全收集预览/预览截图`。核对角色费用色、战备银／金／彩档色、预案分类色和装备图标。
+
+## 2026-12-03 图鉴默认可查阅
+
+- Unity 6000.6.5f1 的 D3D11 Windows x64 构建成功，BuildReport 为 1,545,667,688 字节，零错误。D3D11 PlayMode **2/2**，验证空档案下五类条目默认为已发现、可搜索，真实获取前后的筛选结果，以及从图鉴返回原挑战。
+- 无收藏记录的 1280×720 独立 Player 从标题页打开五个分类，逐页核对灰度图标、名称和详情，查看「已获取」空列表后返回标题。浏览前后的收藏档案和 `formation.*` 偏好摘要一致。实机证据位于 `D:/Codex/2026-12-03/昨日圆车-图鉴默认可查阅/实机`。
+
+## 2026-12-03 局外图鉴
+
+- Unity 6000.6.5f1 的 Windows x64 Development Player 使用 D3D11，BuildReport 为 1,545,667,152 字节，零错误。仓库检查通过，覆盖 19,725 个跟踪文件。定向 EditMode **130/130**，覆盖三态存档、预案选择前后、已购角色、已领装备、首次激活羁绊与原合成规则。D3D11 PlayMode **4/4**，覆盖无对局时的隐藏搜索、已有对局返回标题及阵容攻略入口回归。
+- 1280×720 独立 Player 从标题打开五个分类。空记录的角色、羁绊、装备、战备和预案只显示带色占位，搜索「维维美」未出现隐藏条目。通过难度 01 的正常商店查看并购买狂躁异质裂兽，报价出现时记为已见，购买后进入已获取。角色页同时显示灰度的宿主士兵、彩色的裂兽和未发现的费用占位。
+- 开场的三份预案先记为已见，选定进阶训练后为一条已获取、两条已见。正常打完 1-1、1-2，进入 1-3 金档战备，选定整合编制后显示金色底和对应图标。同批的转岗培训、同声异响保持灰色，未出现的金档内容继续用占位。战备奖励的角色和徽章也进入已获取。
+- 从整备返回标题查看图鉴，再点「继续本局」回到同一挑战。退出再启动后，已选预案和战备仍能从「已获取」筛选打开，图鉴档案哈希一致，原有 `formation.*` 偏好一致。截图、窗口操作和图鉴状态记录位于本机 `D:/Codex/2026-12-03/昨日圆车-局外图鉴/收集实机`。独立 Player 推进至 1-3，羁绊首次激活的收录由定向 EditMode 用例覆盖。
+
+## 2026-12-03 纸本战令开场
+
+- Unity 6000.6.5f1 Windows x64 Development Player、D3D11，BuildReport 为 **1,545,616,959 字节、0 错误**。开场和结算专项 **53/53**、三场战斗、零托管异常，退出 0。核对开场期间单位与战斗时钟保持初始值，1-3 横移途中暂停 0.4 秒时镜头、站位和时钟冻结，恢复后继续，1-1 胜利和 1-3 超时结算均可正常提交。前后 `formation.*` 偏好一致。
+- 同版 1280×720 原速录像取自地下档案库。1-1 第 19 帧红门经过画面，第 34 帧纸面展开，第 40 帧落印，第 48 帧稳住，第 54 帧淡出，第 60 帧恢复战斗界面。1-3 第 40 帧读到本关编号和同一张实机地图。纸面沿横向裁切展开，以墨蓝刻度和朱印衔接原运镜。保持红蓝门和守军可读。82 帧、24 fps 的静音 MP4 完整解码通过。
+- 备用桌面的窗口初始化在旧版和本构建都报 `WINDOW_ASPECT_HOOK_FAILED: 3`。最终改用正常 Windows 窗口启动取证，原生窗口比例钩子正常挂载。交付证据位于 `D:/Codex/2026-12-03/昨日圆车-纸本战令实机`，连续帧和断言见 `Player-Live`。 [预览与原作对照](art/source-records/formation-opening-title.md#2026-12-03-纸质作战令)
+
+## 2026-12-03 十图连续铺面
+
+- 将十张地图场景和 Prefab 与 `b6e96d6a` 的存盘对象逐一比较。新增 1,600 片平地铺面，并把盐场四处岩台及采坑的原有裙边材质接入同一张盐地。原有场景对象、地形区域、守军格位、红蓝门、通行和路线权重数据一致。
+- Unity 6000.6.5f1 通过十图、三个位面抽图及蓝门路径的存盘校验，地形 EditMode **17/17**。Windows x64 Development Player 使用 D3D11，BuildReport 为 **1,543,648,860 字节、0 个错误**。
+- 布阵逐图检查人口地漆、可用格线和高低差。战斗逐图查看原速接敌、首次有效伤害、暂停和角色脚点。十图专项 **223/223**，十场均清空守军后有存活角色进入实际蓝门，已由测试推进全场结算。开场展开专项 **24/24**，从普通挑战开局和重新挑战核对铺面随棋盘展开，两项零异常，前后 `formation.*` 偏好一致。
+- 原作静态关卡参考用于核对路线提示、格缝和高差。实机逐图核对盐坑边缘、街庭和雪谷的格线、石谷的折线拼花、档案库的红褐地板。证据位于本机 `D:/Codex/2026-12-03/昨日圆车-十图地表/QA/交付实机`。每图有布阵、侦察、首击、暂停四张 1280×720 原帧和 48 张原速战斗帧，场景使用原有光照。 [贴图来源与再编辑](art/source-records/formation-preview-map-pool.md#2026-12-03-十图连续铺面)
+
+## 2026-12-02 局内纸本 UI
+
+- Unity 6000.6.5f1，Windows x64 Development Player，D3D11。BuildReport 为 1,497,760,148 字节，0 个错误。证据根目录为 `D:/Codex/2026-12-02/FormationPrintLive`。
+- 普通入口通过系统鼠标从标题、难度 01、战略预案进入整备。点击金币展开五卡商店，购买一费「宿主士兵」，原槽变为空缺，余额由 8 变 7，备战由 3/10 变 4/10。再点金币收店，查看怪物信息和系统菜单中的十张地图。前后 `formation.*` 账户偏好一致。截图见 `normal/07-shop-hover.png`、`08-shop-bought.png`、`10-intel.png`、`12-map-menu.png` 以及同目录的《费用与金币-实机局部对照》。
+- 正式 Player 三场战役专项 156/156，补给领取专项 28/28。逐帧查看了战前、商店、羁绊档位、角色详情、装备确认、战斗、暂停与单关胜利战报。见 `player-20261202-215329-664788/campaign` 和 `supply`。抉择专项复测 180/180，截图来自实际 Player，报告注明使用生产控制器处理选项及确认；第一次使用桌面鼠标时塔露拉预选成功、确认未触发。策略记录的 Windows 全程实鼠标专项在 1-3 完成战备选择，打开记录未通过，重试时桌面焦点转到另一应用。
+- 定向 EditMode 109/109，覆盖战役、羁绊、商店及难度选档。见 `editmode.xml`。
+- 非 batch、D3D11 图形 Editor PlayMode 最终 11/11。八条常规用例覆盖推荐阵容、商店买卡、备战拖放、出售、升级反馈、羁绊及装备。原来两条地面人口用例用随机地图查找同源石谷的指定地块，现固定抽到同源石谷的开局种子，并断言地图身份。首轮 batch 等待渲染结束未产生完整结果，最终报告见 `playmode-final.xml`。
+- 另三条临时取证用例使用内存难度档案和真实游戏绘制。通过控制器选择预案与战备，程序化展开记录后核对阶段 1-3 的两条实际记录。通过受控战斗末帧结算后，程序化展示正式通关与生命耗尽两个终局，实录为 94 生命、A级、4 点及解锁难度 02，或 0 生命、0 点。证据在 `ending-qa/history-preplan-and-augment.png`、`ending-victory.png`、`ending-failure.png`。这些终局截图验证实际读数与呈现，完整挑战流程的人工通关和终局按钮的物理点击留待试玩。
+
+## 2026-12-02 三图纸本障碍
+
+- 核对三张场景的序列化差异。原地形区域、守军位置、路径权重及完整红蓝门预制体引用逐字节一致。每张仍有 176 个原铺面对象。八处障碍使用独立网格，盐场缩回了会遮住近坑的两段外围岩层。
+- 最终场景的 D3D11 PlayMode 地图图形用例 **1/1**，覆盖六张地图的原门和铺面引用，以及三张地图的新障碍材质、占格、高差和盐场近坑前沿净空。
+- Unity 6000.6.5f1 的 Windows x64 Development/D3D11 构建成功，1,497,182,435 字节，零构建错误，退出 0。在该独立 Player 上完成地图专项 **204/204**、九场战斗及开场展开专项 **24/24**，两项均为零托管异常。地图专项覆盖三个位面的切图和六张地图试玩中的出战、首击、暂停、清场及实际进门。
+- 查看三图侦察、暂停、首次伤害前后和结算。高架格栅与风机的分布和确认稿对应，盐场近坑中可见坑壁及落石，档案库卷宗槽和抽屉柜分开可辨。遮挡随正常镜头和角色站位变化。实机整体亮度与静态纸本稿有差别，场景使用现役环境和照明。实机证据位于 `D:/Codex/2026-12-02/昨日圆车-障碍实机/Player`。首击连续录像每张 4 秒，按高架、盐场、档案库顺序排列，首次伤害约在 2.5、6.5 和 10.5 秒。 [来源和接入范围](art/source-records/formation-preview-map-pool.md#2026-12-02-纸本障碍)
+
+## 2026-12-01 纸本开场与战前手册
+
+- 用 Unity 6000.6.5f1 从正式 `FormationBattle` 场景构建 Windows x64 Development Player，D3D11，BuildReport 1,494,656,030 字节、0 错误。正常桌面以 1280×720 打开项目的 `Builds/Windows/YesterdayConvoy.exe`。下面的 F 开头截图和连续视频来自这份 EXE。
+- 开场和难度：确认塔露拉与初雪的封面和三个画印入口。难度 01 可开始，02 显示锁档且不能开局。检查地形版画、棋盘全览和战前截图。正常进入 1-1、选开场预案、领角色、回到整备。检查 `F01-all`、`F03-difficulty`、`F04b-blocked`、`F05-overview`、`F06-scout` 和 `F14-prep`。
+- 属性：独立 Player 使用本机真实的 0 可用点，检查火力和复归的不同收益与零点禁购。正式场景 PlayMode 使用独立进度，从 46 已投入、8 可用升到 51 已投入、3 可用，启用连胜奖金并重置。沿正常挑战节点结算到 2-1，第六胜奖励分别为 4 金和 3 金。专项截图在 `passed-training/training-specialty.png`。
+- 阵容：实际标题页逐一切换三幅木刻像，检查运营、角色与装备详情。正式整备从已选攻略取消，改选泥岩，再恢复原选用。前后核对选用 ID 和自编阵容内容摘要相同。实测滚轮能翻到配装说明。检查 `F15-selected-previous` 至 `F22-item`、`G0-position` 和 `G1-scroll`。完整 20 套及 8/9 人筛选、末页、自编保存、商店推荐与遮挡由正式场景测试覆盖。
+- `final-edit.xml` 91/91，`passed-play.xml` 8/8。构建与独立 Player 日志、四页截图和约 28 秒实录位于本机 `D:/Codex/2026-12-01/昨日圆车-战前手册实机`。本轮复验止于战前菜单和相关挑战回归，未重打整场三个位面。
+
+## 2026-12-01 现役羁绊阵容攻略
+
+- 定向 EditMode **57/57**，退出 0。现有攻略仍满足二十套、八九人口交错、现役角色和星级校验。新用例用实际经济规则核对三套攻略的过渡和成型成员、同名去重、两人启动、三人档和远见二星练度。
+- D3D11 PlayMode **7/7**，退出 0，覆盖标题攻略、正式整备选择、自编阵容、商店推荐标记及场景整备操作。另按现行成员和最低档位逐套核对，两个阶段合计覆盖 47 张现役卡，24 条羁绊均可在至少一套成型名单中自然激活。
+- 仓库静态检查通过，覆盖 19,556 个跟踪文件。独立 Player 结果随本机 [构建记录](../Builds/Windows/SOURCE.txt) 交付。阵容校验覆盖推荐可点亮的羁绊与过渡条件，整局运营和自然胜率未测。
+
 ## 2026-12-01 六图原作材质与立体门
 
 - Unity 6000.6.5f1 保存六张可编辑场景。按 YAML 逐图对比地形高低、守军落点、路线代价和门列。编辑器生成器检查周边新增场景物体不侵入棋盘上方，并检查每座门的四层渲染组件完整开启。材质使用现役原作 Mesh 和对应图集，LS-5 保留法线、金属度、环境图 UV2 和反射，人口地漆沿用现有计算。 [原作来源及适配](art/source-records/formation-preview-map-pool.md#2026-12-01-实机美术返工)

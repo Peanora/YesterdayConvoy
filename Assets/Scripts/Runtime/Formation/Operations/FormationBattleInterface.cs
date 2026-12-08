@@ -26,20 +26,18 @@ namespace YesterdayConvoy
         GUIStyle Text(int size,Color color,TextAnchor align=TextAnchor.MiddleLeft)=>ApprovedUi.Text(null,size,align,color,size>=22?650:400);
         static void Fill(Rect rect,Color color)=>ApprovedUi.Fill(rect,color);
         void Label(Rect rect,string text,int size=16,Color? color=null,TextAnchor align=TextAnchor.MiddleLeft)=>GUI.Label(rect,text,Text(size,color??White,align));
-        bool Button(Rect rect,string text,bool active=true,bool accent=false)
-        {
-            bool old=GUI.enabled;GUI.enabled=old&&active;
-            bool clicked=approvedShop.LoopButton(rect,text,accent);GUI.enabled=old;return clicked;
-        }
+        bool Button(Rect rect,string text,bool active=true,bool accent=false) =>
+            FormationHudChrome.DarkAction(rect, text, active, accent);
         public static Rect RosterRect(int slot)=>FormationLineupRect(slot);
         void OnGUI()
         {
             var input=Event.current;
             if (input?.type == EventType.KeyDown && input.keyCode == KeyCode.Escape) ApprovedUi.ReleaseScrollDrag();
+            if (input?.type == EventType.Layout) TickFormationAchievementNotices();
             if(Ready&&!FormationStartOverlayVisible&&!FormationBoardUnfoldActive&&input!=null&&input.button==0&&(input.type==EventType.MouseDown||input.type==EventType.MouseDrag||input.type==EventType.MouseUp))
             {
                 var point=TacticalViewport.Current.FromTopLeft(input.mousePosition);
-                if (!CampaignSettlementBlocksPoint(point))
+                if (!CampaignSettlementBlocksPoint(point) && !FormationAchievementToastBlocksPoint(point))
                 {
                     if (!ProcessFormationEquipmentPointer(input.type, point) &&
                         !ProcessFormationRewardPointer(input.type, point)) ProcessPointer(input.type,point);
@@ -47,11 +45,18 @@ namespace YesterdayConvoy
                 }
             }
             var previous=GUI.matrix;bool enabled=GUI.enabled;GUI.matrix=TacticalViewport.Current.Matrix;
+            BeginFormationUiHoverFrame();
+            FormationPrint.OnActionHover = TrackFormationUiHover;
+            FormationPrint.OnActionClicked = PlayFormationPrintActionSound;
             try
             {
                 if (FormationStartOverlayVisible) { DrawFormationStartOverlay(); return; }
-                if(!Ready){Fill(new Rect(0,0,1280,720),Dark);Label(new Rect(150,250,980,80),loading,23,Cyan,TextAnchor.MiddleCenter);return;}
-                if (FormationBoardUnfoldActive) return;
+                if(!Ready){DrawFormationStartupLoading(1f);return;}
+                if (FormationBoardUnfoldActive)
+                {
+                    if (StartupLoadingFadeAlpha > 0f) DrawFormationStartupLoading(StartupLoadingFadeAlpha);
+                    return;
+                }
                 if (formationLineupGuideOpen)
                 {
                     DrawFormationLineupGuide(outsideRun: false);
@@ -72,11 +77,21 @@ namespace YesterdayConvoy
                 }
                 if(CombatViewActive)
                 {
+                    if (PvpModeActive)
+                    {
+                        DrawPvpCombatWorldLabels();
+                        GUI.enabled = enabled && !formationMenuOpen;
+                        DrawPvpCombatHudAndRanking();
+                        DrawPvpOverlays();
+                        GUI.enabled = enabled;
+                        DrawFormationMenuControls();
+                        return;
+                    }
                     if (FormationBattleOpeningActive)
                     {
                         if (FormationOpeningReachedDefenders) DrawWorldLabels();
                         DrawFormationBattleOpening();
-                        if (FormationOpeningReachedDefenders) DrawFormationCombatHud();
+                        if (FormationOpeningHudVisible) DrawFormationCombatHud();
                         else if (Button(new Rect(1174, 12, 42, 36), Model.Paused ? "继续" : "暂停"))
                             Model.Paused = !Model.Paused;
                         DrawFormationPauseOverlay();
@@ -94,7 +109,8 @@ namespace YesterdayConvoy
                     return;
                 }
                 GUI.enabled=enabled&&!shopOddsVisible&&!formationMenuOpen&&!CampaignInteractionBlocked&&shopInputBlockedFrame!=Time.frameCount &&
-                    !FormationEquipmentDetailsRect.Contains(input.mousePosition);
+                    !FormationInspectionBlocksPoint(input.mousePosition) && !FormationEquipmentDetailsRect.Contains(input.mousePosition) &&
+                    !(EquipmentCombinationPending && EquipmentCombinationRect.Contains(input.mousePosition));
                 DrawWorldLabels();DrawFormationTraitActivation();DrawFormationHeader();DrawFormationSidebars();
                 DrawCampaignToolbar();
                 DrawFormationSupplies();
@@ -105,7 +121,7 @@ namespace YesterdayConvoy
                 approvedShop.DrawShopFlows();
                 if (preparing && Campaign?.HasBlockingChoice != true && !FormationDecisionClosing)
                     DrawFormationMarket();
-                if(!FormationStrategyHistoryOpen)DrawFormationStrategyHistoryToggle();
+                if(!PvpModeActive&&!FormationStrategyHistoryOpen)DrawFormationStrategyHistoryToggle();
                 DrawTrialLineupGuideButton();
                 if(pointerHeld&&shopDragInstance>0&&Vector2.Distance(formationShopPointer,pointerStart)>6)DrawFormationSaleTargets();
                 if(Model.Phase==FormationPhase.Won||Model.Phase==FormationPhase.Lost)
@@ -123,24 +139,35 @@ namespace YesterdayConvoy
                 {
                     DrawCampaignTraitOverlay();
                     DrawFormationRouteDetails();
+                    bool overlaysEnabled = GUI.enabled;
+                    GUI.enabled = overlaysEnabled && !FormationEquipmentDetailsRect.Contains(input.mousePosition);
                     DrawFormationInspection();
+                    GUI.enabled = overlaysEnabled;
                     DrawFormationEquipmentOverlay();
                 }
                 if (!showingSupply && !FormationDecisionVisible && !FormationDecisionClosing) DrawFormationRewardFlights();
                 DrawHeldFormationActor();
                 DrawFormationOpeningDelivery();
+                DrawFormationReunionFeedbackOverlay();
                 DrawFormationExitConfirmation();
                 GUI.enabled=enabled;
-                if (!formationExitOpen) DrawFormationMenuControls();
+                if (PvpModeActive) DrawPvpOverlays();
+                if (!formationExitOpen && !CampaignFinishedSummaryVisible) DrawFormationMenuControls();
+                DrawFormationAchievementToast();
+                if (StartupLoadingFadeAlpha > 0f) DrawFormationStartupLoading(StartupLoadingFadeAlpha);
             }
             finally
             {
+                CommitFormationUiHoverFrame();
+                FormationPrint.OnActionHover = null;
+                FormationPrint.OnActionClicked = null;
                 if (input?.rawType == EventType.MouseUp && input.button == 0) ApprovedUi.ReleaseScrollDrag();
                 GUI.enabled=enabled;GUI.matrix=previous;TacticalViewport.Current.DrawBars();
             }
         }
         void DrawFormationHeader()
         {
+            if (PvpModeActive) { DrawPvpTopHeader(); return; }
             if (Campaign != null) { DrawFormationOperationsHeader(); return; }
             bool prep=Model.Phase==FormationPhase.Preparation;
             string phase=prep?"整备阶段":Model.Paused?"已暂停":Model.Phase==FormationPhase.Fighting?"战斗进行中":Model.Phase==FormationPhase.Exiting?"前往蓝门":"本关结束";
@@ -184,8 +211,8 @@ namespace YesterdayConvoy
             bool combat = CombatViewActive;
             string state = combat ? (Model.Paused ? "已暂停" : "实时统计") : "本场结算";
             Vector2? panelPosition = combat ? new Vector2(ApprovedUi.RecruitList.x, 72) : null;
-            ApprovedShopWidgets.DrawRanking(rows, rows.Sum(row => row.Damage), state, ApprovedUi.Font(null),
-                ref formationRankingScroll, ref formationRankingScrollbar, panelPosition, showCaption: false);
+            ApprovedShopWidgets.DrawPrintedRanking(rows, rows.Sum(row => row.Damage), state, ApprovedUi.Font(null),
+                ref formationRankingScroll, ref formationRankingScrollbar, panelPosition);
         }
 
         internal ApprovedShopWidgets.RankingRow[] FormationDamageRankingRows()
@@ -246,11 +273,22 @@ namespace YesterdayConvoy
             CancelFormationDrag();
         }
 
+        internal void SetFormationSoundEnabled(bool enabled)
+        {
+            soundEnabled = enabled;
+            SyncFormationBackgroundMusicMute();
+        }
+
+        internal void SetFormationScreenShakeEnabled(bool enabled)
+        {
+            screenShakeEnabled = enabled;
+        }
+
         void DrawFormationMenuControls()
         {
             bool operations = Ready && Campaign != null && !CombatViewActive;
-            var toggle=operations?OperationsMenuRect:new Rect(1222,CombatViewActive?12:8,42,CombatViewActive?36:42);
-            if(operations?OperationsButton(toggle,"菜单",formationMenuOpen):Button(toggle,"菜单"))
+            var toggle=operations?OperationsMenuRect:new Rect(1222,CombatViewActive?12:8,42,CombatViewActive?38:42);
+            if(operations?PrintedOperationsButton(toggle,"菜单",formationMenuOpen):Button(toggle,"菜单",true,formationMenuOpen))
             {
                 if(formationMenuOpen)CloseFormationMenu();
                 else
@@ -274,12 +312,19 @@ namespace YesterdayConvoy
             bool preparation = operations && Model.Phase == FormationPhase.Preparation && !CampaignInteractionBlocked;
             bool history = operations && Campaign.BallRewards.Count > 0;
             r.height=420+(preparation?37:0)+(history?37:0);
-            Fill(r,ApprovedUi.Paper);ApprovedUi.Border(r,ApprovedUi.Rule);
-            GUI.Label(new Rect(r.x+12,r.y+9,r.width-60,27),"系统菜单",approvedShop.LoopText(19,TextAnchor.MiddleLeft,null,700));
+            if (Event.current.type == EventType.Repaint)
+                FormationHudChrome.DrawTinted(r,
+                    FormationHudChrome.NavyConsoleBezel("system-menu-panel", 252, 494, 4f, 12f, 4f, 12f), Color.white);
+            OperationsLabel(new Rect(r.x+14,r.y+9,r.width-60,27),"菜单",18,FormationHudChrome.IvoryText,true);
+            FormationHudChrome.DrawDivider(r.x+12,r.y+38,r.width-24);
             if(Button(new Rect(r.xMax-36,r.y+9,24,24),"×"))CloseFormationMenu();
-            if(Button(new Rect(r.x+12,r.y+44,r.width-24,30),soundEnabled?"关闭音效":"开启音效"))soundEnabled=!soundEnabled;
-            if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试当前关卡":"重新开始本次挑战")){ResetDemo();return;}
-            if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"难度试玩 · 无限金币"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
+            float halfMenuButton = (r.width - 30) * .5f;
+            if (Button(new Rect(r.x + 12, r.y + 44, halfMenuButton, 30), soundEnabled ? "关闭音效" : "开启音效"))
+                SetFormationSoundEnabled(!soundEnabled);
+            if (Button(new Rect(r.x + 18 + halfMenuButton, r.y + 44, halfMenuButton, 30), screenShakeEnabled ? "关闭震屏" : "开启震屏"))
+                SetFormationScreenShakeEnabled(!screenShakeEnabled);
+            if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试本关":"重新开始")) { ResetDemo(); return; }
+            if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"关卡试玩"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
             if(Button(new Rect(r.x+12,r.y+155,r.width-24,30),"羁绊试玩"))OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);
             if(Button(new Rect(r.x+12,r.y+192,r.width-24,30),"首领试玩 · 圣聆初雪")){SelectPramanixBossTrial();return;}
             if(Button(new Rect(r.x+12,r.y+229,r.width-24,30),"首领试玩 · 维什戴尔·超新星")){SelectSupernovaBossTrial();return;}
@@ -302,39 +347,48 @@ namespace YesterdayConvoy
 
         void DrawMapTrialPicker()
         {
-            var r = CampaignWindow("地图试玩", "使用 1-4 的守军与无限金币。换图或重试时保留当前试玩阵容、装备和站位。", false);
+            var r = CampaignWindow("地图试玩", null, false);
             if (Button(new Rect(r.xMax - 57, r.y + 15, 38, 30), "×")) { CloseFormationMenu(); return; }
             var boards = (FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board));
+            var thumbnails = FormationPrint.Asset("board-index");
             for (int i = 0; i < boards.Length; i++)
             {
                 var board = boards[i];
-                var button = new Rect(r.x + 24 + i % 2 * 444, r.y + 94 + i / 2 * 56, 416, 42);
+                var button = new Rect(r.x + 24 + i % 2 * 444, r.y + 82 + i / 2 * 56, 416, 42);
                 bool current = Campaign?.IsMapTrial == true && Campaign.CurrentBoard == board;
-                if (Button(button, FormationBattleMaps.DisplayName(board), true, current))
-                { SelectMapPractice(board); return; }
+                bool clicked = Button(button, string.Empty, true, current);
+                if (Event.current.type == EventType.Repaint && thumbnails != null && (int)board < 10)
+                {
+                    int index = (int)board;
+                    var uv = new Rect(index % 2 * .5f, (4 - index / 2) * .2f, .5f, .2f);
+                    GUI.DrawTextureWithTexCoords(new Rect(button.x+4,button.y+4,102,34), thumbnails, uv);
+                }
+                Color ink = current ? (Color)FormationHudChrome.WarmGoldLight : (Color)FormationHudChrome.IvoryText;
+                OperationsLabel(new Rect(button.x+120,button.y,button.width-154,button.height),
+                    FormationBattleMaps.DisplayName(board),15,ink,true);
+                OperationsLabel(new Rect(button.xMax-29,button.y,20,button.height),"›",18,ink,true,TextAnchor.MiddleCenter);
+                if (clicked) { SelectMapPractice(board); return; }
             }
         }
 
         void DrawPracticePicker()
         {
             bool practice = Campaign?.IsDifficultyTrial == true;
-            var r=CampaignWindow("难度试玩 · 无限金币",practice
-                ?"换关和重试保留阵容、装备及站位。"
-                :"选择战斗关卡后会新开一局难度试玩。",false);
+            var r=CampaignWindow("关卡试玩", null, false);
             if(Button(new Rect(r.xMax-57,r.y+15,38,30),"×")){CloseFormationMenu();return;}
             for(int plane=1;plane<=3;plane++)
             {
-                float x=r.x+22+(plane-1)*300,y=r.y+88;
-                CampaignLabel(new Rect(x,y,280,24),$"位面 {plane}",16,true);
+                float x=r.x+22+(plane-1)*300,y=r.y+78;
+                OperationsLabel(new Rect(x,y,280,24),$"位面 {plane}",16,FormationHudChrome.WarmGold,true);
                 y+=27;
                 for(int i=0;i<FormationCampaignRules.Nodes.Length;i++)
                 {
                     var node=FormationCampaignRules.Nodes[i];
                     if(node.Plane!=plane||node.DefenderCount==0)continue;
                     bool current=practice&&i==Campaign.NodeIndex;
-                    string time=float.IsPositiveInfinity(node.TimeLimit)?"不限时":$"{node.TimeLimit:0} 秒";
+                    string time=float.IsPositiveInfinity(node.TimeLimit)?"不限时":$"{node.TimeLimit:0}秒";
                     var board = FormationBattleMaps.DisplayName(FormationBattleMaps.ForNode(node.Id, node.Plane));
-                    if(Button(new Rect(x,y,284,39),$"{node.Id}  {node.Kind}   ·   {board}   ·   {node.DefenderCount} 守军   ·   {time}",true,current))
+                    if(Button(new Rect(x,y,284,39),$"{node.Id} {node.Kind} · {board} · {node.DefenderCount}敌 · {time}",true,current))
                     {SelectPracticeBattle(i);return;}
                     y+=47;
                 }
@@ -343,36 +397,100 @@ namespace YesterdayConvoy
 
         void DrawGuardTrialPicker()
         {
-            var r = CampaignWindow("六星守军试玩", "选一名守军，在同源石谷观察普攻与技能。", false);
+            var r = CampaignWindow("六星守军试玩", null, false);
             if (Button(new Rect(r.xMax - 57, r.y + 15, 38, 30), "×")) { CloseFormationMenu(); return; }
             for (int i = 0; i < 15; i++)
             {
                 string id = "D" + (21 + i);
                 var guard = FormationCampaignRules.DefenderByArtId(id);
                 if (guard == null) continue;
-                var button = new Rect(r.x + 24 + i / 8 * 444, r.y + 88 + i % 8 * 45, 416, 37);
+                var button = new Rect(r.x + 24 + i / 8 * 444, r.y + 78 + i % 8 * 45, 416, 37);
                 if (Button(button, guard.Name, true, Campaign?.GuardTrialArt == id)) { SelectGuardTrial(id); return; }
             }
         }
 
         void DrawSynergyTrialPicker()
         {
-            var r=CampaignWindow("羁绊试玩", "选择羁绊进入预设军阵。可直接开战，也可先调整角色、搭档与站位。选择关卡会新开一局。", false);
+            var r=CampaignWindow("羁绊试玩", null, false);
             if(Button(new Rect(r.xMax-57,r.y+15,38,30),"×")){CloseFormationMenu();return;}
             int i=0;
             foreach(var trial in FormationSynergyTrial.All.Concat(FormationSynergyTrial.RiftbeastTrials))
             {
-                var card=new Rect(r.x+22+i%3*300,r.y+90+i/3*62,287,55);
+                var card=new Rect(r.x+22+i%3*300,r.y+78+i/3*62,287,55);
                 bool current=Campaign?.SynergyTrial?.Id==trial.Id;
                 bool clicked=Button(card,string.Empty,true,current);
-                string subtitle=trial.Id==FormationSynergyTrial.RiftbeastLinkId ? "四星 · 12 层 · 6 连击 ＋ 2 同频" :
-                    trial.IsRiftbeastTrial ? "四星 · 单人上阵 · 0 层" : "人数档位  "+string.Join(" / ",trial.Trait.Levels);
-                CampaignLabel(new Rect(card.x+12,card.y+5,card.width-24,19),trial.Title,15,true);
-                CampaignLabel(new Rect(card.x+12,card.y+29,card.width-24,19),subtitle,11);
+                string subtitle=trial.Id==FormationSynergyTrial.RiftbeastLinkId ? "四星 · 12层 · 6连击 2同频" :
+                    trial.IsRiftbeastTrial ? "四星 · 单人" : "档位 " + string.Join("/",trial.Trait.Levels);
+                Color ink = current ? (Color)FormationHudChrome.WarmGoldLight : (Color)FormationHudChrome.IvoryText;
+                OperationsLabel(new Rect(card.x+12,card.y+6,card.width-24,20),trial.Title,15,ink,true);
+                OperationsLabel(new Rect(card.x+12,card.y+30,card.width-24,18),subtitle,11,current ? FormationHudChrome.WarmGold : FormationHudChrome.MutedText);
                 if(clicked){SelectSynergyTrial(trial.Id);return;}
                 i++;
             }
         }
+        struct HealthGhostState
+        {
+            public float Fraction;
+            public double HoldUntil;
+            public double UpdatedAt;
+            public double LastRefillAt;
+        }
+
+        struct WorldLabelEntry
+        {
+            public FormationActor Actor;
+            public FormationDefender Guard;
+            public bool IsBoss;
+            public Vector2 Anchor;
+            public Vector2 Point;
+            public bool Crowded;
+        }
+
+        readonly Dictionary<int, HealthGhostState> formationHealthGhost = new Dictionary<int, HealthGhostState>();
+        readonly List<WorldLabelEntry> formationWorldLabels = new List<WorldLabelEntry>(32);
+        FormationBattleModel formationHealthGhostModel;
+
+        float ResolveDelayedHealthGhost(FormationActor actor, FormationDefender guard, float currentFraction)
+        {
+            if (!ActiveFeedbackInBattle) return currentFraction;
+            if (!PvpCombatViewActive && formationHealthGhostModel != Model)
+            {
+                formationHealthGhostModel = Model;
+                formationHealthGhost.Clear();
+            }
+            double now = ActiveFeedbackClock;
+            double refillAt = guard != null ? guard.BossHealthRefillAt : double.NegativeInfinity;
+            if (!formationHealthGhost.TryGetValue(actor.Id, out var state) || state.UpdatedAt > now + 1e-4 ||
+                state.LastRefillAt != refillAt || currentFraction > state.Fraction + .001f)
+            {
+                state = new HealthGhostState
+                {
+                    Fraction = currentFraction,
+                    HoldUntil = now,
+                    UpdatedAt = now,
+                    LastRefillAt = refillAt
+                };
+            }
+            else if (currentFraction < state.Fraction - .001f)
+            {
+                if (state.Fraction - currentFraction >= .015f && now >= state.HoldUntil)
+                    state.HoldUntil = now + .16;
+                if (now >= state.HoldUntil)
+                {
+                    float dt = Mathf.Clamp((float)(now - state.UpdatedAt), 0f, .1f);
+                    state.Fraction = Mathf.MoveTowards(state.Fraction, currentFraction, dt * 1.35f);
+                }
+                state.UpdatedAt = now;
+            }
+            else
+            {
+                state.Fraction = currentFraction;
+                state.UpdatedAt = now;
+            }
+            formationHealthGhost[actor.Id] = state;
+            return Mathf.Max(currentFraction, state.Fraction);
+        }
+
         Vector2 FormationWorldLabelPoint(FormationActor actor)
         {
             float top = formationLabelHeights.TryGetValue(actor.Id, out var labelTop) ? labelTop : ActorPresentationHeight(actor);
@@ -383,6 +501,8 @@ namespace YesterdayConvoy
         void DrawWorldLabels()
         {
             var labelFrame=CombatViewActive?new Rect(0,64,1280,656):BoardInputRect;
+            if (Model.Phase == FormationPhase.Preparation) formationHealthGhost.Clear();
+            formationWorldLabels.Clear();
             foreach(var actor in Model.Units.Where(u=>u.Enabled).Cast<FormationActor>().Concat(Model.Defenders).Concat(Model.Summons))
             {
                 if(!actor.Alive||!FormationActorVisibleInView(actor))continue;
@@ -390,6 +510,58 @@ namespace YesterdayConvoy
                 bool isBoss = guard != null && Model.IsBossDefender(guard);
                 var p = FormationWorldLabelPoint(actor);
                 if(p.y<labelFrame.yMin+5||p.y>labelFrame.yMax-3)continue;
+                formationWorldLabels.Add(new WorldLabelEntry
+                {
+                    Actor = actor,
+                    Guard = guard,
+                    IsBoss = isBoss,
+                    Anchor = p,
+                    Point = p
+                });
+            }
+            if (CombatViewActive && formationWorldLabels.Count > 1)
+            {
+                // Anti-overlap pass for combat health bars: keep Boss bars pinned, gently spread crowded regular bars vertically.
+                formationWorldLabels.Sort((a, b) => a.Point.y.CompareTo(b.Point.y));
+                const float barHorizontalSpan = 50f;
+                const float barVerticalMinSep = 13f;
+                const float maxVerticalDrift = 28f;
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    for (int i = 0; i < formationWorldLabels.Count; i++)
+                    {
+                        var a = formationWorldLabels[i];
+                        if (a.IsBoss) continue;
+                        for (int j = i + 1; j < formationWorldLabels.Count; j++)
+                        {
+                            var b = formationWorldLabels[j];
+                            if (b.IsBoss) continue;
+                            float dx = Mathf.Abs(a.Point.x - b.Point.x);
+                            if (dx >= barHorizontalSpan) continue;
+                            float dy = b.Point.y - a.Point.y;
+                            if (dy >= barVerticalMinSep) continue;
+                            a.Crowded = true;
+                            b.Crowded = true;
+                            float push = (barVerticalMinSep - dy) * .52f;
+                            a.Point.y = Mathf.Clamp(a.Point.y - push,
+                                Mathf.Max(labelFrame.yMin + 8f, a.Anchor.y - maxVerticalDrift),
+                                Mathf.Min(labelFrame.yMax - 12f, a.Anchor.y + maxVerticalDrift));
+                            b.Point.y = Mathf.Clamp(b.Point.y + push,
+                                Mathf.Max(labelFrame.yMin + 8f, b.Anchor.y - maxVerticalDrift),
+                                Mathf.Min(labelFrame.yMax - 12f, b.Anchor.y + maxVerticalDrift));
+                            formationWorldLabels[j] = b;
+                        }
+                        formationWorldLabels[i] = a;
+                    }
+                }
+            }
+            for (int index = 0; index < formationWorldLabels.Count; index++)
+            {
+                var entry = formationWorldLabels[index];
+                var actor = entry.Actor;
+                var guard = entry.Guard;
+                bool isBoss = entry.IsBoss;
+                var p = entry.Point;
                 float width = isBoss ? 260 : 46;
                 float height = isBoss ? 12 : 5;
                 var bar = new Rect(p.x - width * .5f, p.y, width, height);
@@ -401,12 +573,45 @@ namespace YesterdayConvoy
                     fraction = Mathf.Min(fraction, Mathf.SmoothStep(0, 1, refill));
                     Fill(new Rect(bar.x + 1, bar.y + 1, bar.width - 2, bar.height - 2), new Color32(54, 17, 21, 255));
                 }
+                float ghostFraction = ResolveDelayedHealthGhost(actor, guard, fraction);
+                if (ghostFraction > fraction + .004f)
+                    Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * ghostFraction, bar.height - 2),
+                        new Color(1f, .94f, .78f, .92f));
                 Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * fraction, bar.height - 2),
                     isBoss ? BossHealthRed : guard != null ? DefenderHealthRed : Cyan);
+                if (actor.Shield > .5f)
+                {
+                    float shieldFraction = Mathf.Clamp01(actor.Shield / actor.MaxHealth);
+                    float shieldWidth = Mathf.Min(bar.width - 2, (bar.width - 2) * shieldFraction);
+                    Fill(new Rect(bar.x + 1, bar.y + 1, shieldWidth, Mathf.Max(2f, (bar.height - 2) * .45f)),
+                        new Color(.68f, .92f, 1f, .88f));
+                }
+                if (actor.SkillRequired > 0 && !float.IsInfinity(actor.SkillRequired))
+                {
+                    float spHeight = isBoss ? 5 : 3;
+                    var spBar = new Rect(bar.x, bar.yMax + 1, bar.width, spHeight);
+                    float spFraction = Mathf.Clamp01(actor.SkillCharge / actor.SkillRequired);
+                    Fill(spBar, new Color(.02f, .025f, .04f, .86f));
+                    if (spFraction > 0)
+                        Fill(new Rect(spBar.x + 1, spBar.y + 1, (spBar.width - 2) * spFraction, Mathf.Max(1, spBar.height - 2)),
+                            spFraction >= .999f ? new Color(1f, .92f, .35f, .98f) : new Color(.94f, .72f, .16f, .96f));
+                }
                 bool showPhase = guard is { HasBossHealthPhases: true } && !isBoss && CombatViewActive;
-                string name = showPhase ? $"{actor.Name} {guard.BossHealthPhase}/{guard.BossHealthPhaseCount}" : actor.Name;
-                float nameWidth = showPhase ? 164 : 130;
-                Label(new Rect(p.x - nameWidth * .5f, p.y - 18, nameWidth, 18),name,isBoss?13:11,White,TextAnchor.MiddleCenter);
+                bool recentlyCasting = CombatViewActive && actor.LastSkillAt >= 0 && Model.Clock - actor.LastSkillAt < .65;
+                bool showName = !CombatViewActive || isBoss || showPhase || recentlyCasting || !entry.Crowded;
+                if (showName)
+                {
+                    string name = showPhase ? $"{actor.Name} {guard.BossHealthPhase}/{guard.BossHealthPhaseCount}" : actor.Name;
+                    float nameWidth = showPhase ? 164 : 130;
+                    var nameRect = new Rect(p.x - nameWidth * .5f, p.y - 18, nameWidth, 18);
+                    int nameSize = isBoss ? 13 : 11;
+                    float nameAlpha = CombatViewActive && !isBoss && !showPhase && !recentlyCasting ? .74f : 1f;
+                    Label(new Rect(nameRect.x + 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.92f * nameAlpha), TextAnchor.MiddleCenter);
+                    Label(new Rect(nameRect.x - 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.72f * nameAlpha), TextAnchor.MiddleCenter);
+                    Color ink = isBoss ? (Color)FormationHudChrome.WarmGoldLight : recentlyCasting ? new Color(1f, .93f, .62f, 1f) : FormationHudChrome.IvoryText;
+                    ink.a *= nameAlpha;
+                    Label(nameRect, name, nameSize, ink, TextAnchor.MiddleCenter);
+                }
                 if (Model.Phase == FormationPhase.Preparation && actor is FormationFighter fighter)
                     DrawEquippedItemStrip(fighter.Instance, BoardEquipmentStrip(p));
             }
@@ -418,39 +623,73 @@ namespace YesterdayConvoy
                     Label(new Rect(p.x-44,p.y-6,88,22),new string('★',u.Star),11,Gold,TextAnchor.MiddleCenter);
                 }
             if(Event.current.type!=EventType.Repaint)return;
-            foreach(var h in Model.Hits)
+            for(int i=0;i<Model.Hits.Count;i++)
             {
-                double age=Model.Clock-h.At;if(age<0||age>.8)continue;
+                var h=Model.Hits[i];
+                double age=Model.Clock-h.At;if(age<0||age>.82)continue;
                 if(!FormationPointVisibleInView(h.To))continue;
-                if(h.ShowDamageNumber||h.Heal)DrawFormationHealthPopup(h,(float)age,labelFrame);
+                if(h.ShowDamageNumber||h.Heal)DrawFormationHealthPopup(h,(float)age,labelFrame,i);
             }
         }
 
-        void DrawFormationHealthPopup(FormationHit hit, float age, Rect labelFrame)
+        void DrawFormationHealthPopup(FormationHit hit, float age, Rect labelFrame, int hitIndex = 0)
         {
+            int tier = hit.Heal ? 1 : FormationImpactTier(hit);
+            float lifetime = tier >= 2 ? .82f : tier == 1 ? .70f : .56f;
+            if (age >= lifetime) return;
             var anchor=FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId),hit.To,.68f);
             var point=TacticalViewport.Current.FromScreen(battleCamera.WorldToScreenPoint(anchor));
             if(!labelFrame.Contains(point))return;
-            float remaining=1-age/.8f;
-            float rise=12+48*(1-remaining*remaining);
-            int lane=(int)Mathf.Repeat((int)Math.Round(hit.At*20)+hit.FromId*2,3)-1;
-            const float width=208, height=50;
-            float x=Mathf.Clamp(point.x+lane*25-width*.5f,labelFrame.xMin+2,labelFrame.xMax-width-2);
+
+            float norm = Mathf.Clamp01(age / lifetime);
+            int lane=(int)Mathf.Repeat(hitIndex+hit.FromId*2,5)-2;
+            float spreadX = lane * (tier >= 2 ? 22f : 14f) * (.55f + .65f * norm);
+            float launchV = tier >= 3 ? 128f : tier >= 2 ? 108f : tier == 1 ? 82f : 56f;
+            float gravity = tier >= 2 ? 135f : 105f;
+            float rise = 10f + launchV * age - .5f * gravity * age * age + (hitIndex % 3) * 6f;
+            const float width=216, height=56;
+            float x=Mathf.Clamp(point.x+spreadX-width*.5f,labelFrame.xMin+2,labelFrame.xMax-width-2);
             float y=Mathf.Clamp(point.y-rise-height*.5f,labelFrame.yMin+2,labelFrame.yMax-height-2);
             var rect=new Rect(x,y,width,height);
 
-            float size=age<.10f ? Mathf.SmoothStep(28,39,age/.10f)
-                : Mathf.SmoothStep(39,32,Mathf.InverseLerp(.10f,.24f,age));
-            float alpha=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.43f,.8f,age));
+            float startSize = tier >= 3 ? 30 : tier >= 2 ? 26 : tier == 1 ? 18 : 14;
+            float peakSize = tier >= 3 ? 44 : tier >= 2 ? 37 : tier == 1 ? 25 : 18;
+            float settleSize = tier >= 3 ? 33 : tier >= 2 ? 29 : tier == 1 ? 20 : 15;
+            float size;
+            if (age < .085f)
+            {
+                float t = age / .085f;
+                float overshoot = 1f + 1.35f * Mathf.Pow(t - 1f, 3) + 1.35f * Mathf.Pow(t - 1f, 2);
+                size = Mathf.LerpUnclamped(startSize, peakSize, overshoot);
+            }
+            else
+            {
+                size = Mathf.SmoothStep(peakSize, settleSize, Mathf.InverseLerp(.085f, .22f, age));
+            }
+            float baseAlpha = tier == 0 && !hit.Heal ? .76f : 1f;
+            float alpha = baseAlpha * (1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(lifetime * .52f, lifetime, age)));
             formationDamageNumberStyle??=ApprovedUi.Text(null,32,TextAnchor.MiddleCenter,Color.white,650);
             var style=formationDamageNumberStyle;
-            style.fontSize=Mathf.RoundToInt(size);
+            style.fontSize=Mathf.Clamp(Mathf.RoundToInt(size), 12, 52);
             string amount=hit.Amount is > 0 and < 1 ? hit.Amount.ToString("0.0#") : hit.Amount.ToString("0");
-            string number=hit.Heal?"+"+amount:amount;
-            style.normal.textColor=hit.Heal?new Color(.035f,.13f,.045f,alpha):new Color(.13f,.025f,.035f,alpha);
+            string number=hit.Heal?"+"+amount : hit.Killed && hit.IsOutgoingDamage ? amount + "!" : amount;
+            style.normal.textColor=hit.Heal?new Color(.035f,.13f,.045f,alpha):new Color(.11f,.02f,.03f,alpha);
             foreach(var offset in DamageNumberOutline)
                 GUI.Label(new Rect(rect.position+offset,rect.size),number,style);
-            style.normal.textColor=hit.Heal?new Color(.35f,1f,.43f,alpha):new Color(1f,.30f,.28f,alpha);
+            Color fillColor;
+            if (hit.Heal)
+                fillColor = new Color(.35f, 1f, .43f, alpha);
+            else if (!hit.IsOutgoingDamage)
+                fillColor = tier >= 2 ? new Color(1f, .52f, .20f, alpha) : new Color(1f, .68f, .32f, alpha);
+            else if (hit.Killed)
+                fillColor = new Color(1f, .90f, .34f, alpha);
+            else if (hit.DamageType == 2)
+                fillColor = new Color(1f, .98f, .92f, alpha);
+            else if (hit.DamageType == 1)
+                fillColor = tier >= 2 ? new Color(.86f, .66f, 1f, alpha) : new Color(.78f, .62f, .96f, alpha);
+            else
+                fillColor = tier >= 2 ? new Color(1f, .78f, .28f, alpha) : new Color(1f, .34f, .28f, alpha);
+            style.normal.textColor = fillColor;
             GUI.Label(rect,number,style);
         }
 
@@ -458,14 +697,50 @@ namespace YesterdayConvoy
         {
             if(Campaign?.IsPractice==true){DrawPracticeResult();return;}
             if(Campaign!=null){if(CampaignSettlementResultVisible)DrawCampaignResult();return;}
-            bool won=Model.Phase==FormationPhase.Won;Fill(new Rect(380,172,520,324),Dark);ApprovedUi.Border(new Rect(380,172,520,324),won?Cyan:Gold,2);
-            Label(new Rect(405,191,470,45),won?"防线肃清 · 蓝门突破":"进攻未完成",29,won?Cyan:Gold,TextAnchor.MiddleCenter);
-            Label(new Rect(410,245,460,32),won?$"剩余 {Model.TimeRemaining:0.0} 秒":$"仍有 {Model.Defenders.Count(d=>d.Alive)} 名守军，或未及时进门",16,White,TextAnchor.MiddleCenter);
+            bool won=Model.Phase==FormationPhase.Won;
+            var r = new Rect(340, 152, 600, 386);
+            if (Event.current.type == EventType.Repaint)
+            {
+                FormationHudChrome.DrawTinted(BattleRect, SettlementBackdropVignette(), new Color(1f, 1f, 1f, .76f));
+                if (won)
+                    FormationHudChrome.DrawTinted(new Rect(r.center.x - 360, r.y - 70, 720, 230),
+                        SettlementVictoryAura(), new Color(1f, 1f, 1f, .72f));
+                Fill(new Rect(r.x + 4, r.y + 8, r.width, r.height), new Color(.01f, .02f, .05f, .62f));
+                FormationHudChrome.DrawTinted(r,
+                    FormationHudChrome.NavyConsoleBezel("legacy-settle-bezel", 600, 386, 6f, 16f, 6f, 16f), Color.white);
+                FormationHudChrome.DrawTinted(new Rect(r.x + 2, r.y + 2, r.width - 4, 88),
+                    SettlementHeaderBanner(won), Color.white);
+            }
+            Label(new Rect(r.x + 28, r.y + 14, r.width - 56, 18),
+                won ? "OPERATION CLEARED  ·  蓝门突破" : "OPERATION FAILED", 11,
+                won ? (Color)FormationHudChrome.WarmGold : FormationHudChrome.CrimsonAccent, TextAnchor.MiddleLeft);
+            Label(new Rect(r.x + 28, r.y + 34, r.width - 56, 44),
+                won ? "防线肃清 · 蓝门突破" : "进攻未完成", 30,
+                won ? (Color)FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText, TextAnchor.MiddleLeft);
+            Label(new Rect(r.x + 28, r.y + 104, r.width - 56, 28),
+                won ? $"用时 {Model.Clock:0.0} 秒  ·  剩余 {Model.TimeRemaining:0.0} 秒"
+                    : $"仍有 {Model.Defenders.Count(d=>d.Alive)} 名守军，或未及时进门",
+                15, FormationHudChrome.TechCyan, TextAnchor.MiddleLeft);
             var top=Model.Units.OrderByDescending(u=>u.DamageDone).FirstOrDefault();
-            if(top!=null)Label(new Rect(410,287,460,25),$"本关输出：{top.Name} {top.DamageDone:0}  ·  全队阵亡 {Model.Units.Sum(u=>u.Deaths)} 次",15,Muted,TextAnchor.MiddleCenter);
-            Label(new Rect(410,327,460,43),won?"领取通关金币与经验，带着已有军阵继续整备。":"返回同关调整军阵；重试保留购买成果，不重复发奖。",14,Muted,TextAnchor.MiddleCenter);
-            if(Button(new Rect(410,400,220,47),"同关整备重试"))Retry();
-            if(Button(new Rect(650,400,220,47),Model.Round<5?"领取奖励 · 下一关":finalRewardClaimed?"开始新挑战":"领取奖励 · 完成挑战",won,true))
+            if(top!=null)
+            {
+                var card = new Rect(r.x + 28, r.y + 144, r.width - 56, 80);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    FormationHudChrome.DrawTinted(card,
+                        FormationHudChrome.RecessedWell("legacy-mvp-well", 544, 80, 4f, 10f, 4f, 10f, FormationHudChrome.MutedGold), Color.white);
+                    Fill(new Rect(card.x + 1, card.y + 8, 3, card.height - 16), FormationHudChrome.WarmGold);
+                }
+                DrawFormationPortrait(new Rect(card.x + 14, card.y + 12, 56, 56), top.ArtId);
+                Label(new Rect(card.x + 82, card.y + 12, 300, 24), $"◆ 本场 MVP  ·  {top.Name}", 16, FormationHudChrome.WarmGoldLight);
+                Label(new Rect(card.x + 82, card.y + 42, 340, 24),
+                    $"输出 {top.DamageDone:N0}  ·  全队阵亡 {Model.Units.Sum(u=>u.Deaths)} 次", 14, FormationHudChrome.IvoryText);
+            }
+            Label(new Rect(r.x + 28, r.y + 242, r.width - 56, 42),
+                won ? "领取通关金币与经验，带着已有军阵继续整备。" : "返回同关调整军阵；重试保留购买成果，不重复发奖。",
+                14, FormationHudChrome.MutedText, TextAnchor.MiddleLeft);
+            if(Button(new Rect(r.x + 28, r.yMax - 68, 258, 46),"同关整备重试"))Retry();
+            if(Button(new Rect(r.x + 306, r.yMax - 68, 266, 46),Model.Round<5?"领取奖励 · 下一关":finalRewardClaimed?"开始新挑战":"领取奖励 · 完成挑战",won,true))
             {
                 if(Model.Round<5)NextRound();else if(finalRewardClaimed)ResetDemo();
                 else {var reward=Session.SettleWin(Model.Round);finalRewardClaimed=reward!=null;notice=reward!=null?$"最终奖励 +{reward.Total}金币、+{reward.Experience}经验；新挑战前保留购买记录。":"奖励尚未结算。";}

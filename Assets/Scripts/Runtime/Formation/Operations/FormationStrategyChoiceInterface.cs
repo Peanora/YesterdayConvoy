@@ -14,7 +14,7 @@ namespace YesterdayConvoy
         static readonly Color StrategyLight = new Color32(246, 247, 244, 255);
         static readonly Color StrategyMuted = new Color32(193, 208, 215, 255);
         static readonly Color StrategyGold = new Color32(239, 203, 131, 255);
-        static readonly Color StrategySelection = new Color32(160, 238, 228, 255);
+        static readonly Color StrategySelection = FormationPrint.Red;
         static readonly Color[] StrategyInk = {
             new Color32(35, 44, 46, 255), new Color32(28, 47, 62, 255),
             new Color32(54, 41, 29, 255), new Color32(37, 39, 66, 255)
@@ -30,7 +30,7 @@ namespace YesterdayConvoy
         static readonly Regex StrategyNumbers = new Regex(StrategyNumber);
         static readonly Regex StrategyTextGroups = new Regex(
             "(?:" + StrategyNumber + @"|[A-Za-z]+|[（【《“]*.)[，。；、！？：）】》”]*");
-        static Texture2D strategyPlates, strategyProps, strategyVeil, strategyCardBack, strategyLightStreak;
+        static Texture2D strategyPlates, strategyProps, strategyVeil, strategyCardBack, strategyLightStreak, strategyCopyMask;
         IReadOnlyList<FormationCampaignRun.ChoiceOption> displayedStrategyOptions;
         (GUIContent Content, GUIStyle Style)[] strategyDescriptions;
         int selectedStrategyCard = -1;
@@ -77,7 +77,7 @@ namespace YesterdayConvoy
                 strategyRerolledAt = null;
                 strategyDescriptions = new (GUIContent, GUIStyle)[options.Count];
                 for (int i = 0; i < options.Count; i++)
-                    strategyDescriptions[i] = FitStrategyDescription(options[i].Description, StrategyInk[column]);
+                    strategyDescriptions[i] = FitStrategyDescription(options[i].Description, FormationPrint.Ink);
             }
             string title = preplan ? "选择战略预案" : "选择战略战备";
             string node = preplan ? (run.IsPractice ? "开局" : "1-1 开局") : run.CurrentNode.Id + " 战前";
@@ -113,6 +113,7 @@ namespace YesterdayConvoy
             for (int i = 0; i < options.Count; i++)
             {
                 var rect = new Rect(start + i * (StrategyCardWidth + StrategyCardGap), 217, StrategyCardWidth, StrategyCardHeight);
+                TrackFormationUiHover("strategy-card-" + i, rect, enabled && acceptingInput);
                 if (StrategyCardHit(rect, enabled && acceptingInput, out bool hovered, out bool pressed)) SelectStrategyCard(i, now);
                 bool selected = i == selectedStrategyCard;
                 double cardElapsed = dealElapsed - strategyDealLead - i * StrategyDealGap;
@@ -125,13 +126,18 @@ namespace YesterdayConvoy
             float actionsAlpha = StrategyProgress(dealElapsed - dealEnd + .14f, .14f)
                 * (1 - StrategyProgress(confirmElapsed, .15f)) * (1 - StrategyProgress(rerollElapsed, .16f));
             GUI.color *= new Color(1, 1, 1, actionsAlpha);
-            bool reroll = DrawStrategyAction(new Rect(468, 606, 160, 44),
+            var rerollRect = new Rect(468, 606, 160, 44);
+            var confirmRect = new Rect(638, 606, 174, 44);
+            TrackFormationUiHover("strategy-reroll", rerollRect, run.CanRerollChoice && acceptingInput);
+            TrackFormationUiHover("strategy-confirm", confirmRect, selectedStrategyCard >= 0 && acceptingInput);
+            bool reroll = DrawStrategyAction(rerollRect,
                 "免费重抽   " + (run.CanRerollChoice ? "1 / 1" : "0 / 1"), run.CanRerollChoice && acceptingInput);
-            bool confirm = DrawStrategyAction(new Rect(638, 606, 174, 44), preplan ? "确认预案" : "确认战备",
-                selectedStrategyCard >= 0 && acceptingInput, true, !preplan) || confirmFromKey;
+            bool confirm = DrawStrategyAction(confirmRect, preplan ? "确认预案" : "确认战备",
+                selectedStrategyCard >= 0 && acceptingInput, true) || confirmFromKey;
             GUI.color = color;
             if (reroll)
             {
+                PlayFormationUiSound(FormationUiSound.ShopRefresh);
                 strategyRerolledAt = now;
                 return true;
             }
@@ -142,6 +148,7 @@ namespace YesterdayConvoy
             }
             if (confirm)
             {
+                PlayFormationUiSound(FormationUiSound.DecisionConfirm);
                 strategyConfirmedAt = now;
                 strategyConfirmToHistory = FormationStrategyHistoryAvailable;
             }
@@ -159,6 +166,7 @@ namespace YesterdayConvoy
             if (selectedStrategyCard == index) return;
             selectedStrategyCard = index;
             strategyPickedAt = now;
+            PlayFormationUiSound(FormationUiSound.Click);
         }
 
         static bool StrategyCardHit(Rect rect, bool enable, out bool hovered, out bool pressed)
@@ -294,6 +302,8 @@ namespace YesterdayConvoy
             if (facing < 0) DrawStrategyCardBack(rect, StrategyGlints[column]);
             else
             {
+                if (facing >= .55f && GUI.enabled && Event.current.type == EventType.Repaint)
+                    SeeFormationDiscoveryChoice(option);
                 if (hovered && !selected)
                     Fill(new Rect(rect.x, rect.y - 1, rect.width - 21, 2), StrategyTint(new Color(.76f, .90f, .91f, .47f)));
                 DrawStrategyCard(rect, option, description, column, index, selected);
@@ -386,17 +396,18 @@ namespace YesterdayConvoy
         {
             if (strategyPlates != null)
             {
-                if (selected) Fill(new Rect(rect.x - 2, rect.y - 2, rect.width - 18, rect.height + 4), StrategyTint(new Color32(160, 238, 228, 34)));
+                var previous = GUI.color;
+                GUI.color *= new Color(1f, .96f, .86f, 1f);
                 GUI.DrawTextureWithTexCoords(rect, strategyPlates, StrategyTile(column, selected ? 1 : 0, 4, 2));
+                GUI.color = previous;
             }
             else
             {
-                Fill(rect, StrategyTint(ApprovedUi.Paper));
-                ApprovedUi.Border(rect, StrategyTint(selected ? StrategySelection : ApprovedUi.Rule), selected ? 2 : 1);
+                Fill(rect, StrategyTint(FormationPrint.PanelPaper));
+                ApprovedUi.Border(rect, StrategyTint(selected ? StrategySelection : FormationPrint.Rule), selected ? 2 : 1);
             }
 
             var record = option.Strategy;
-            var ink = StrategyInk[column];
             int art = StrategyIllustration(record.Id, record.Kind);
             if (strategyProps != null)
             {
@@ -405,30 +416,68 @@ namespace YesterdayConvoy
             }
             string kind = column == 0 ? record.Kind switch { "经济" => "军费", "装备" => "军械", _ => record.Kind } : record.Kind;
             StrategyLabel(new Rect(rect.x + 16, rect.y + 12, 140, 22), "◆ " + kind, 12, StrategyStamps[column], 650);
-            StrategyLabel(new Rect(rect.x + 20, rect.y + 214, 300, 41), option.Name, 29, ink, 700);
+            var copy = new Rect(rect.x, rect.y + 203, rect.width, rect.height - 203);
+            DrawStrategyCopyPaper(copy, selected);
+            var edge = selected ? StrategySelection : FormationPrint.Blue;
+            Fill(new Rect(rect.x, rect.y, rect.width - 20, selected ? 3 : 2), StrategyTint(edge));
+            Fill(new Rect(copy.x, copy.y, copy.width, 1), StrategyTint(FormationPrint.Hairline));
+            Fill(new Rect(copy.x + 20, copy.y - 2, 36, 3), StrategyTint(edge));
+            if (selected) Fill(new Rect(rect.x, rect.y, 3, rect.height), StrategyTint(edge));
+            FormationPrint.Text(new Rect(rect.x + 20, rect.y + 212, 300, 47), option.Name, 30, FormationPrint.Ink, true);
 
             GUI.Label(new Rect(rect.x + 20, rect.y + 263, 300, 73), description.Content, description.Style);
-            StrategyLabel(new Rect(rect.x + 20, rect.yMax - 26, 28, 21), (index + 1).ToString(), 11, StrategyStamps[column]);
-            if (selected) StrategyLabel(new Rect(rect.xMax - 34, rect.yMax - 30, 24, 21), "✓", 15, StrategyLight, 700, TextAnchor.MiddleCenter);
+            StrategyLabel(new Rect(rect.x + 20, rect.yMax - 26, 28, 21), (index + 1).ToString(), 12, FormationPrint.Blue, 650);
+            if (selected) StrategyLabel(new Rect(rect.xMax - 51, rect.yMax - 30, 36, 26), "✓", 19, StrategyLight, 700, TextAnchor.MiddleCenter);
+        }
+
+        // Only the writing area receives paper. Its lower edge follows the same 23 px cut as the plate.
+        static void DrawStrategyCopyPaper(Rect rect, bool selected)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            const int width = 340, height = 159, cut = 23;
+            if (strategyCopyMask == null)
+            {
+                var pixels = new Color32[width * height];
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width - Mathf.Max(0, cut - y); x++)
+                    {
+                        byte grain = (byte)(252 + (x * 11 + y * 17 + x * y) % 4);
+                        pixels[y * width + x] = new Color32(grain, grain, grain, 255);
+                    }
+                strategyCopyMask = new Texture2D(width, height, TextureFormat.RGBA32, false)
+                    { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                strategyCopyMask.SetPixels32(pixels);
+                strategyCopyMask.Apply(false, true);
+            }
+            var previous = GUI.color;
+            GUI.color = previous * FormationPrint.PanelPaper;
+            GUI.DrawTexture(rect, strategyCopyMask);
+            if (selected)
+            {
+                GUI.color = previous * StrategySelection;
+                GUI.DrawTextureWithTexCoords(new Rect(rect.xMax - 53, rect.yMax - 30, 53, 30), strategyCopyMask,
+                    new Rect(1 - 53f / width, 0, 53f / width, 30f / height));
+            }
+            GUI.color = previous;
         }
 
         static (GUIContent, GUIStyle) FitStrategyDescription(string text, Color ink)
         {
-            var style = ApprovedUi.Text(null, 15, TextAnchor.UpperLeft, ink);
+            var style = ApprovedUi.Text(null, 16, TextAnchor.UpperLeft, ink);
             style.richText = true;
             style.wordWrap = false;
             style.clipping = TextClipping.Clip;
             var groups = StrategyTextGroups.Matches(text);
             var content = new GUIContent();
             // Keep closing punctuation and numeric values together when forming Chinese lines.
-            for (int size = 15; size >= 12; size--)
+            for (int size = 16; size >= 12; size--)
             {
                 style.fontSize = size;
                 var lines = new StringBuilder();
                 string line = "";
                 foreach (Match group in groups)
                 {
-                    string word = StrategyNumbers.Replace(group.Value, "<b>$&</b>");
+                    string word = StrategyNumbers.Replace(group.Value, "<color=#873E30><b>$&</b></color>");
                     content.text = line + word;
                     if (line.Length > 0 && style.CalcSize(content).x > 300)
                     {
@@ -463,19 +512,18 @@ namespace YesterdayConvoy
             GUI.Label(rect, value, style);
         }
 
-        static bool DrawStrategyAction(Rect rect, string text, bool available, bool confirm = false, bool strategy = false)
+        static bool DrawStrategyAction(Rect rect, string text, bool available, bool confirm = false)
         {
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && available;
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
-            Color accent = strategy ? StrategySelection : StrategyGold;
-            Color accentHover = strategy ? new Color32(210, 255, 240, 255) : new Color32(249, 220, 161, 255);
-            Color face = confirm && available ? (hover ? accentHover : accent)
-                : (Color)(hover ? new Color32(40, 60, 73, 255) : new Color32(27, 41, 51, 255));
+            bool active = GUI.enabled;
+            Color face = active ? (confirm ? StrategySelection : FormationPrint.PanelPaper) : new Color32(37, 51, 58, 255);
+            if (hover) face = Color.Lerp(face, confirm ? FormationPrint.Ink : FormationPrint.Paper, .18f);
             Fill(rect, StrategyTint(face));
-            ApprovedUi.Border(rect, StrategyTint(confirm && available ? accent : (Color)new Color32(108, 129, 139, 184)));
-            StrategyLabel(rect, text, 14, !available ? StrategyMuted : confirm ? StrategyInk[2] : StrategyLight,
-                650, TextAnchor.MiddleCenter);
+            ApprovedUi.Border(rect, StrategyTint(!active ? (Color)new Color32(109, 119, 121, 255)
+                : confirm ? StrategySelection : FormationPrint.Rule));
+            StrategyLabel(rect, text, 14, !active ? StrategyMuted : confirm ? StrategyLight : FormationPrint.Blue, 650, TextAnchor.MiddleCenter);
             bool click = GUI.Button(rect, GUIContent.none, GUIStyle.none);
             GUI.enabled = enabled;
             return click;

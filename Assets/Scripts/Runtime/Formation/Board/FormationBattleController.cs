@@ -15,7 +15,7 @@ namespace YesterdayConvoy
         public FormationShopSession Session {get;private set;}
         public ShopTrialModel Shop=>Session?.Shop;
         public bool Ready {get;private set;}
-        public bool CombatViewActive=>Ready&&Model!=null&&(Model.Phase==FormationPhase.Fighting||Model.Phase==FormationPhase.Exiting);
+        public bool CombatViewActive=>Ready&&(PvpCombatViewActive||Model!=null&&(Model.Phase==FormationPhase.Fighting||Model.Phase==FormationPhase.Exiting));
         public bool FormationPreparationUiVisible=>Ready&&!FormationStartOverlayVisible&&!FormationBoardUnfoldActive&&!CombatViewActive&&!CampaignSettlementKeepsBattleView;
         public int SelectedSlot {get;private set;}=0;
         public static Rect BattleRect=>new Rect(0,0,1280,720);
@@ -35,9 +35,10 @@ namespace YesterdayConvoy
         string loading="正在准备战斗动作…";
         double lastSoundAt=-10;
         bool soundEnabled=true;
+        bool screenShakeEnabled=true;
         bool pointerHeld;
         Vector2 pointerStart;
-        string notice="拖动角色换位、上阵或返回备战席。";
+        string notice="";
 
         IEnumerator Start()
         {
@@ -56,18 +57,31 @@ namespace YesterdayConvoy
             Session = Session ?? FormationShopSession.Current ?? FormationShopSession.StartNew(
                 fullCampaign&&!FormationCampaignEvidence.Requested ? Guid.NewGuid().GetHashCode() : seed,fullCampaign:fullCampaign);
             seed=Session.Seed;
+            BeginFormationStartupLoading();
             if(Session.Run?.OpeningRewardsPending==true)notice=Session.Run.LastSummary;
             if (maps != null)
             {
                 // Keep the loading view while Unity activates the authored additive scenes.
                 bool cameraWasEnabled = battleCamera != null && battleCamera.enabled;
                 if (cameraWasEnabled) battleCamera.enabled = false;
-                try { yield return maps.LoadScenes(); }
+                try
+                {
+                    yield return maps.LoadScenes((loaded, total, board) =>
+                    {
+                        float p = .06f + .54f * (total > 0 ? (float)loaded / total : 1f);
+                        string mapName = FormationBattleMaps.DisplayName(board);
+                        int shown = Math.Min(loaded + 1, total);
+                        SetFormationStartupLoading(p, "地形场景",
+                            loaded < total ? $"正在载入战场地形 · {mapName} ({shown}/{total})" : $"战场地形载入完成 ({total}/{total})",
+                            $"已载入十图场景 {loaded}/{total}");
+                    });
+                }
                 finally { if (cameraWasEnabled && battleCamera != null) battleCamera.enabled = true; }
                 terrain = maps.Canyon.terrain;
                 foreach (var water in maps.Canyon.GetComponentsInChildren<FormationCanyonWater>(true))
                     water.Bind(this);
             }
+            SetFormationStartupLoading(.63f, "战场构建", "正在配置棋盘地势与战术材质…", "地形场景就绪 · 初始化渲染管线");
             Model=new FormationBattleModel(seed,SelectFormationTerrain(Session.Run));Session.ApplyTo(Model);
             if(Session.Run!=null)Model.BindCampaign(Session.Run);
             else {Model.LimitSeconds=roundSeconds;Model.ReviveSeconds=reviveSeconds;}
@@ -85,9 +99,22 @@ namespace YesterdayConvoy
             lineMaterial.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             lineMaterial.SetInt("_Cull",0);lineMaterial.SetInt("_ZWrite",0);
             // Metadata covers the roster; only current actors warm their actual action pages.
-            foreach(string id in RequiredFormationArtIds().ToArray())yield return WarmFormationArt(id);
+            if (PvpModeActive) RebuildPvpScoutPreview();
+            var requiredArt = RequiredFormationArtIds().ToArray();
+            for (int i = 0; i < requiredArt.Length; i++)
+            {
+                string id = requiredArt[i];
+                string unitName = ResolveFormationArtDisplayName(id);
+                float p = .66f + .30f * (requiredArt.Length > 0 ? (float)i / requiredArt.Length : 1f);
+                SetFormationStartupLoading(p, "作战整备",
+                    $"正在整备作战单位 · {unitName} ({i + 1}/{requiredArt.Length})",
+                    $"动作与特效预热 {i + 1}/{requiredArt.Length}");
+                yield return WarmFormationArt(id);
+            }
+            SetFormationStartupLoading(.98f, "部署完成", "正在展开战术棋盘与备战席…", "即将进入部署视图");
             Ready=true;EnsureOriginalShop();SelectFirstLineup();SyncActors();approvedShop.SyncShopBenchModels();
             InitializeFormationCamera();
+            CompleteFormationStartupLoading();
             BeginFormationBoardUnfold();
             Debug.Log(Session.Run!=null?"FORMATION_CAMPAIGN_READY: approved v0.8 full challenge, finite economy and authored board":"FORMATION_DEMO_READY: legacy formation test");
         }
@@ -99,22 +126,33 @@ namespace YesterdayConvoy
         }
         void Update()
         {
+            TickFormationDiscovery();
+            TickPvpSession(Time.unscaledDeltaTime);
             if (FormationStartOverlayVisible)
             {
+                if (bossPhaseAudioBattle != null) StopBossPhaseAudio();
+                UpdateFormationBackgroundMusic();
                 TickFormationStartInput();
                 return;
             }
-            if(!Ready)return;
+            if(!Ready)
+            {
+                TickFormationStartupLoading(Time.unscaledDeltaTime);
+                UpdateFormationBackgroundMusic();
+                return;
+            }
+            TickFormationStartupLoading(Time.unscaledDeltaTime);
             battleCamera.rect=TacticalViewport.Current.CameraRect(BattleRect);
             if (FormationBoardUnfoldActive)
             {
+                UpdateFormationBackgroundMusic();
                 TickFormationBoardUnfold(Time.unscaledDeltaTime);
                 if (FormationBoardUnfoldActive) return;
             }
             RefreshFormationAnimationProfiles();
             bool showcaseDrives = FormationShowcaseRecorder.Drives(this) || FormationBalanceEvidence.Drives || FormationEconomyEvidence.Drives;
             bool opening = FormationBattleOpeningActive;
-            if(!showcaseDrives)
+            if(!showcaseDrives && !PvpModeActive)
             {
                 if(!opening)Model.Advance(Time.unscaledDeltaTime);
                 TickCampaignSettlement();TickCampaignSupplyAdvance();
@@ -126,9 +164,17 @@ namespace YesterdayConvoy
             TickFormationOpeningDelivery(Time.unscaledDeltaTime);
             TickFormationRewards(Time.unscaledDeltaTime);
             TickFormationTraitFeedback(Time.unscaledDeltaTime);
+            TickFormationReunionFeedback(Time.unscaledDeltaTime);
             if(Input.GetKeyDown(KeyCode.Tab)&&Model.Phase==FormationPhase.Preparation&&!CampaignInteractionBlocked&&!formationMenuOpen)ToggleFormationMarket();
+            if(Input.GetKeyDown(KeyCode.D)&&marketVisible&&!ShopPanelTransitioning&&CanTrade&&!CampaignInteractionBlocked&&!formationMenuOpen&&!shopOddsVisible&&!formationExitOpen)RefreshMarket();
             if(!formationMenuOpen&&!CampaignInteractionBlocked&&Input.GetKeyDown(KeyCode.V))ToggleFormationView();
-            if(!formationMenuOpen&&!formationExitOpen&&Input.GetKeyDown(KeyCode.Space)&&Model.Phase!=FormationPhase.Preparation)Model.Paused=!Model.Paused;
+            if(!formationMenuOpen&&!formationExitOpen&&Input.GetKeyDown(KeyCode.Space))
+            {
+                if (PvpCombatViewActive && pvpSession?.Mode == PvpMatchMode.LocalVsAi && pvpSession.ActiveBattle != null)
+                    pvpSession.ActiveBattle.Paused = !pvpSession.ActiveBattle.Paused;
+                else if (!PvpModeActive && Model.Phase != FormationPhase.Preparation)
+                    Model.Paused = !Model.Paused;
+            }
             if(Input.GetKeyDown(KeyCode.Escape))
                 DismissFormationInteraction();
             EnsureFormationArt();UpdateDeploymentPreview();SyncActors();TickBattleRewardDrops();
@@ -138,6 +184,7 @@ namespace YesterdayConvoy
                 UpdateBossPhaseAudio();
                 UpdateSnowBossAudio();
             }
+            UpdateFormationBackgroundMusic();
         }
         void OnApplicationFocus(bool focus)
         {
@@ -151,22 +198,23 @@ namespace YesterdayConvoy
         void DismissFormationInteraction()
         {
             CancelFormationDrag();
-            if (formationLineupGuideOpen) { BackFromFormationLineupGuide(); return; }
-            if (formationMenuOpen) { CloseFormationMenu(); return; }
-            if (TryDismissFormationDecision()) return;
+            if (formationLineupGuideOpen) { PlayFormationUiSound(FormationUiSound.Cancel); BackFromFormationLineupGuide(); return; }
+            if (formationMenuOpen) { PlayFormationUiSound(FormationUiSound.Cancel); CloseFormationMenu(); return; }
+            if (TryDismissFormationDecision()) { PlayFormationUiSound(FormationUiSound.Cancel); return; }
             if (formationExitOpen || campaignInventoryOpen || campaignFormationOpen || campaignRouteOpen ||
                 campaignScoutingOpen || campaignRewardChoiceOpen || campaignResultSummaryOpen || FormationStrategyHistoryOpen)
-            { CloseCampaignPanels(); return; }
-            if (rewardHistoryOpen) { rewardHistoryOpen = false; return; }
-            if (shopOddsVisible) { shopOddsVisible = false; return; }
-            if (CancelFormationEquipmentDrag() || CancelFormationEquipmentInteraction() ||
+            { PlayFormationUiSound(FormationUiSound.Cancel); CloseCampaignPanels(); return; }
+            if (rewardHistoryOpen) { PlayFormationUiSound(FormationUiSound.Cancel); rewardHistoryOpen = false; return; }
+            if (shopOddsVisible) { PlayFormationUiSound(FormationUiSound.Cancel); shopOddsVisible = false; return; }
+            if (CancelFormationEquipmentDrag() || CancelFormationEquipmentInteraction() || CloseFormationRecipeItem() ||
                 CloseFormationEquipmentDetails() || CloseFormationRouteDetails() ||
-                CloseFormationInspection() || CloseFormationTraitDetails()) return;
+                CloseFormationInspection() || CloseFormationTraitDetails())
+            { PlayFormationUiSound(FormationUiSound.Cancel); return; }
             if (MarketVisible) SetMarketVisible(false);
-            else if (CombatViewActive) Model.Paused = true;
+            else if (CombatViewActive) { PlayFormationUiSound(FormationUiSound.Click); Model.Paused = true; }
         }
         public static Vector3 WorldPoint(Vector2 cell)=>new Vector3(cell.x-(FormationBattleModel.Width-1)*.5f,.12f,cell.y-(FormationBattleModel.Height-1)*.5f);
-        public Vector3 ActorWorldPoint(Vector2 cell)=>WorldPoint(cell)+Vector3.up*(Model?.Terrain?.HeightAt(cell)??0);
+        public Vector3 ActorWorldPoint(Vector2 cell)=>WorldPoint(cell)+Vector3.up*(PvpFlatArenaActive?.04f:(Model?.Terrain?.HeightAt(cell)??0));
         public Vector3 ActorWorldPoint(FormationActor actor)=>ActorWorldPoint(actor.Position);
         public static Vector2 CellScreen(Vector2 cell)=>TacticalViewport.Current.FromScreen(Camera.main.WorldToScreenPoint(WorldPoint(cell)));
         bool TryCell(Vector2 point,out Vector2Int cell)
@@ -237,6 +285,7 @@ namespace YesterdayConvoy
                 {
                     SelectedSlot=picked.Slot;selectedPiece=picked.Instance;shopDragInstance=picked.Instance;
                     PrepareFieldDeploymentGrab(picked,point);
+                    PlayFormationUiSound(FormationUiSound.BoardPickup);
                 }
             }
             if(type==EventType.MouseDrag)UpdateDeploymentPreview();
@@ -260,15 +309,19 @@ namespace YesterdayConvoy
         bool TryStartFormationBattle(bool playOpening)
         {
             if(!Ready||FormationStartOverlayVisible||Model.Phase!=FormationPhase.Preparation||CampaignInteractionBlocked||openingGroundBall!=null||Campaign!=null&&(!Session.CanShop||Campaign.CurrentNode.Kind=="补给"))return false;
-            if(OverflowCount>0){notice="备战席还有溢出角色，请先上阵或出售。";return false;}
-            if(!RosterArtReady){notice="正在准备上阵角色动作，请稍候。";return false;}
-            if(Campaign!=null&&!Model.ValidateSeaPlacement(out var seaReason)){notice=seaReason;return false;}
+            if(OverflowCount>0){notice="备战席还有溢出角色，请先上阵或出售。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
+            if(!RosterArtReady){notice="正在准备上阵角色动作，请稍候。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
+            if(Campaign!=null&&!Model.ValidateSeaPlacement(out var seaReason)){notice=seaReason;PlayFormationUiSound(FormationUiSound.Reject);return false;}
             Session.SavePositions(Model);Session.ApplyTo(Model);
-            if(!Model.StartBattle()){notice="请先将至少一名已购买角色加入上阵席位。";return false;}
+            if(!Model.StartBattle()){notice="请先将至少一名已购买角色加入上阵席位。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
+            CaptureFormationDiscoveryBeforeLeavingPreparation();
             campaignSeaPainting=false;rewardHistoryOpen=false;CloseFormationTraitDetails();CloseFormationInspection();CloseFormationRouteDetails();
-            CancelFormationEquipmentInteraction();CloseFormationEquipmentDetails();SetMarketVisible(false);CancelFormationDrag();RefreshFormationOperatingVisibility();notice="自动攻击与技能已开启；清空守军后前往蓝门。";SyncActors();
+            CancelFormationEquipmentInteraction();CloseFormationEquipmentDetails();SetMarketVisible(false);CancelFormationDrag();RefreshFormationOperatingVisibility();notice="";SyncActors();
             if (playOpening) BeginFormationBattleOpening();
             else SetFormationView(true);
+            UpdateFormationBackgroundMusic();
+            if (!FormationBossOpeningActive && !HasDedicatedBossMusic())
+                PlayFormationUiSound(FormationUiSound.BattleStart);
             return true;
         }
         public void Retry()
@@ -311,6 +364,7 @@ namespace YesterdayConvoy
 
         void SetNewFormationSession(FormationShopSession session, bool fullCampaign)
         {
+            CaptureFormationDiscoveryBeforeLeavingPreparation();
             Session = session;
             seed = session.Seed;
             if (!Ready) return;
@@ -403,11 +457,13 @@ namespace YesterdayConvoy
         void ResetFormationPreparation(string message)
         {
             CancelFormationBattleOpening();
+            WarmFormationBossOpening();
             EndFormationBoardUnfold();
             CloseFormationMenu();CloseCampaignPanels();CloseFormationTraitDetails();
             ResetFormationDecisionPresentation();
             finalRewardClaimed=false;selectedPiece=0;formationInspectedTag=null;lastSoundAt=-10;
             campaignResultSettled=false;campaignSeaPainting=false;
+            campaignRunSummaryWasOpen=false;activeFinishedMatchRecord=null;activeRecordedCampaignRun=null;
             SetMarketVisible(false);approvedShop?.ResetShopPresentation();approvedShop?.SyncShopBenchModels();
             SelectFirstLineup();notice=message;SyncActors();
             SetFormationView(false);
@@ -415,6 +471,7 @@ namespace YesterdayConvoy
         internal void SyncActors()
         {
             if(!Ready)return;
+            if(PvpModeActive){SyncPvpActors();return;}
             CollectFormationContactReactions();
             var current=new HashSet<int>();
             foreach(var unit in Model.Units){if(!unit.Enabled)continue;current.Add(unit.Id);Present(unit,false);}
@@ -436,10 +493,16 @@ namespace YesterdayConvoy
             if(!Ready||FormationStartOverlayVisible||FormationBoardUnfoldActive||Camera.current!=battleCamera)return;
             DrawDeploymentGrid();
             DrawCampaignSeaCells();
-            if (Campaign == null) DrawFormationContactFeedback();
+            DrawFormationContactFeedback();
         }
         void OnDestroy()
         {
+            DisposePvpArenaPresentation();
+            pvpSession?.Dispose();
+            DisposeBossOpening();
+            DisposePopulationOverlay();
+            CaptureFormationDiscoveryBeforeLeavingPreparation();
+            ReleaseCompendiumArtwork();
             EndFormationBoardUnfold();
             DisposeGroundRewards();
             DisposeFormationNativeEffects();
