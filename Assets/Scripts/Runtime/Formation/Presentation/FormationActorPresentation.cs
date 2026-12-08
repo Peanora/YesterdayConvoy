@@ -158,6 +158,12 @@ namespace YesterdayConvoy
         }
         public float ActorPresentationHeight(FormationActor actor)
         {
+            if (actor is FormationPvpUnit pvpCreep && pvpCreep.IsCreep)
+            {
+                float creepHeight = art.TryGetValue(FormationBodyArtId(actor), out var creepSource) && creepSource.Height > 0 ? creepSource.Height : 1.12f;
+                if (creepSource?.IdleVisibleTop > 0) creepHeight = creepSource.IdleVisibleTop;
+                return creepHeight * FormationCreepGuardBodyScale(pvpCreep.ArtId, creepSource);
+            }
             if(actor is FormationFighter)return FormationUnitCatalog.Find(actor.ArtId)?.VisualHeight??1.12f;
             float height = art.TryGetValue(FormationBodyArtId(actor),out var source)&&source.Height>0?source.Height:1.12f;
             if (actor is not FormationDefender guard) return height;
@@ -175,6 +181,14 @@ namespace YesterdayConvoy
             if (guard.IsMakotoBoss)
                 return Model.IsBossDefender(guard) ? MakotoBossBodyScale : 1.4f;
             if (source == null || source.IdleCaptureScale <= 0 || !source.Clips.TryGetValue("idle", out var idle)) return 1;
+            return idle.Ppu * GuardWorldUnitsPerSourceUnit / source.IdleCaptureScale;
+        }
+
+        static float FormationCreepGuardBodyScale(string artId, ArtCatalog source)
+        {
+            if (artId == "D31") return 1.65f;
+            if (artId == "D36") return 1.4f;
+            if (source == null || source.IdleCaptureScale <= 0 || !source.Clips.TryGetValue("idle", out var idle)) return 1.35f;
             return idle.Ppu * GuardWorldUnitsPerSourceUnit / source.IdleCaptureScale;
         }
 
@@ -442,7 +456,9 @@ namespace YesterdayConvoy
             body.transform.position=FormationDisplayPoint(actor);body.transform.rotation=battleCamera.transform.rotation;
             float scale = actor is FormationDefender presentedGuard
                 ? FormationGuardBodyScale(presentedGuard, art[bodyArtId])
-                : ActorPresentationHeight(actor) / Mathf.Max(.5f, sourceHeight > 0 ? sourceHeight : 1.4f);
+                : actor is FormationPvpUnit presentedCreep && presentedCreep.IsCreep
+                    ? FormationCreepGuardBodyScale(presentedCreep.ArtId, art[bodyArtId])
+                    : ActorPresentationHeight(actor) / Mathf.Max(.5f, sourceHeight > 0 ? sourceHeight : 1.4f);
             var impactScale = FormationImpactScaleMultiplier(actor);
             float uniformScale = scale * actionScale;
             body.transform.localScale = new Vector3(uniformScale * impactScale.x, uniformScale * impactScale.y, uniformScale);

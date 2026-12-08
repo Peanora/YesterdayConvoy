@@ -28,28 +28,28 @@ namespace YesterdayConvoy
             return style;
         }
 
-        static Texture2D pvpPrintFieldBg;
-        static GUIStyle PvpPrintFieldStyle()
+        static Texture2D pvpDarkFieldBg;
+        static GUIStyle PvpDarkFieldStyle()
         {
-            if (pvpPrintFieldBg == null)
+            if (pvpDarkFieldBg == null)
             {
-                pvpPrintFieldBg = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                var c = new Color32(246, 241, 229, 255);
-                pvpPrintFieldBg.SetPixels32(new[] { c, c, c, c });
-                pvpPrintFieldBg.Apply(false, false);
+                pvpDarkFieldBg = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                var c = new Color32(14, 21, 34, 255);
+                pvpDarkFieldBg.SetPixels32(new[] { c, c, c, c });
+                pvpDarkFieldBg.Apply(false, false);
             }
             var style = new GUIStyle(GUI.skin.textField);
             style.font = ApprovedUi.Font(null);
-            style.fontSize = 15;
+            style.fontSize = 14;
             style.alignment = TextAnchor.MiddleLeft;
             style.padding = new RectOffset(10, 10, 4, 4);
-            style.normal.background = pvpPrintFieldBg;
-            style.hover.background = pvpPrintFieldBg;
-            style.focused.background = pvpPrintFieldBg;
-            style.active.background = pvpPrintFieldBg;
-            style.normal.textColor = FormationPrint.Ink;
-            style.hover.textColor = FormationPrint.Ink;
-            style.focused.textColor = FormationPrint.Ink;
+            style.normal.background = pvpDarkFieldBg;
+            style.hover.background = pvpDarkFieldBg;
+            style.focused.background = pvpDarkFieldBg;
+            style.active.background = pvpDarkFieldBg;
+            style.normal.textColor = FormationHudChrome.IvoryText;
+            style.hover.textColor = FormationHudChrome.IvoryText;
+            style.focused.textColor = FormationHudChrome.WarmGoldLight;
             return style;
         }
 
@@ -359,53 +359,87 @@ namespace YesterdayConvoy
             }
         }
 
-        // ===================== OUT-OF-RUN PVP LOBBY (WARM PAPER PRINT STYLE) =====================
+        // ===================== OUT-OF-RUN PVP LOBBY (DARK TACTICAL STYLE) =====================
 
         void DrawFormationPvpLobby()
         {
             pvpSession ??= new FormationPvpMatchSession();
             BindPvpSessionEvents();
 
-            FormationPrint.Page();
+            // Dark obsidian tactical canvas
+            Fill(BattleRect, new Color32(14, 19, 28, 255));
+            if (Event.current.type == EventType.Repaint)
+            {
+                var panelTex = FormationHudChrome.NavyConsoleBezel("pvp-lobby-bg", 1220, 640, 8f, 20f, 8f, 20f);
+                FormationHudChrome.DrawTinted(new Rect(30, 40, 1220, 640), panelTex, Color.white);
+                FormationHudChrome.DrawDivider(54, 114, 1172);
+            }
 
-            if (FormationPrint.Action(new Rect(68, 9, 105, 36), "‹ 返回标题", 14, FormationPrint.Blue))
+            if (Button(new Rect(54, 56, 118, 38), "‹ 返回标题"))
             {
                 CloseFormationPvpLobby(returnToTitle: true);
                 return;
             }
 
-            // Top-right mode tabs in exact FormationPrint style (same as Difficulty / Handbook tabs)
-            DrawPvpPrintTab(new Rect(832, 9, 105, 36), PvpLobbyTab.LocalAi, "本机演练");
-            DrawPvpPrintTab(new Rect(956, 9, 105, 36), PvpLobbyTab.HostRoom, "创建房间");
-            DrawPvpPrintTab(new Rect(1080, 9, 115, 36), PvpLobbyTab.JoinRoom, "加入房间");
+            PvpLabel(new Rect(192, 50, 520, 32), "双人对战 · 双阵对决", 24, FormationHudChrome.WarmGoldLight, true);
+            PvpLabel(new Rect(192, 82, 760, 20),
+                "防线补给战 · 战略战备 · 军械征调 · 独立牌库 · 对称平地对决",
+                12, FormationHudChrome.MutedText);
 
-            FormationPrint.Text(new Rect(68, 54, 420, 64), "双人对战", 51, FormationPrint.Ink, true);
-            FormationPrint.RuleLine(68, 126, 1144, 2f);
+            // Left mode selector tabs
+            var tabRects = new[]
+            {
+                new Rect(56, 134, 240, 74),
+                new Rect(56, 220, 240, 74),
+                new Rect(56, 306, 240, 74)
+            };
+            DrawPvpLobbyTab(tabRects[0], PvpLobbyTab.LocalAi, "本机演练", "单机对抗演练编队");
+            DrawPvpLobbyTab(tabRects[1], PvpLobbyTab.HostRoom, "创建房间", "局域网 / 房间码直连");
+            DrawPvpLobbyTab(tabRects[2], PvpLobbyTab.JoinRoom, "加入房间", "局域网列表或房间码加入");
+
+            // Concise map preview card on bottom left
+            var previewCard = new Rect(56, 404, 240, 248);
+            Fill(previewCard, new Color(0.05f, 0.08f, 0.13f, 0.92f));
+            ApprovedUi.Border(previewCard, new Color(0.28f, 0.36f, 0.48f, 0.65f));
+            var boards = (FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board));
+            int previewIdx = Mathf.Clamp(pvpSelectedMapIndex, 0, boards.Length - 1);
+            string mapTitle = pvpRandomMap ? "随机战场" : FormationBattleMaps.DisplayName(boards[previewIdx]);
+            PvpLabel(new Rect(previewCard.x + 14, previewCard.y + 12, previewCard.width - 28, 22), "当前战场", 13, PvpGoldAccent, true);
+            var thumbTex = FormationPrint.Asset("board-index");
+            var thumbRect = new Rect(previewCard.x + 14, previewCard.y + 42, previewCard.width - 28, 108);
+            if (thumbTex != null && Event.current.type == EventType.Repaint)
+            {
+                var uv = new Rect(previewIdx % 2 * .5f, (4 - previewIdx / 2) * .2f, .5f, .2f);
+                GUI.DrawTextureWithTexCoords(thumbRect, thumbTex, uv);
+                ApprovedUi.Border(thumbRect, new Color(0.45f, 0.56f, 0.72f, 0.55f));
+            }
+            PvpLabel(new Rect(previewCard.x + 14, previewCard.y + 162, previewCard.width - 28, 26), mapTitle, 17, FormationHudChrome.IvoryText, true);
+            PvpLabel(new Rect(previewCard.x + 14, previewCard.y + 192, previewCard.width - 28, 20), "双阵对决：对称无地形", 12, FormationHudChrome.MutedText);
+            PvpLabel(new Rect(previewCard.x + 14, previewCard.y + 214, previewCard.width - 28, 20), "补给战：保留原地形", 12, FormationHudChrome.MutedText);
+
+            // Right content area
+            var content = new Rect(320, 134, 902, 518);
+            Fill(content, new Color(0.06f, 0.09f, 0.15f, 0.88f));
+            ApprovedUi.Border(content, new Color(0.32f, 0.42f, 0.56f, 0.55f));
 
             switch (pvpLobbyTab)
             {
                 case PvpLobbyTab.LocalAi:
-                    DrawPvpPrintConfigColumn(new Rect(68, 148, 690, 500), editable: true);
-                    DrawPvpPrintLocalAiLaunch(new Rect(804, 148, 408, 500));
+                    DrawPvpLocalAiTab(content);
                     break;
                 case PvpLobbyTab.HostRoom:
-                    bool hosting = pvpSession.Mode == PvpMatchMode.LanHost && pvpSession.Network != null && pvpSession.Network.IsHosting;
-                    DrawPvpPrintConfigColumn(new Rect(68, 148, 690, 500), editable: !hosting);
-                    DrawPvpPrintHostColumn(new Rect(804, 148, 408, 500), hosting);
+                    DrawPvpHostTab(content);
                     break;
                 case PvpLobbyTab.JoinRoom:
-                    DrawPvpPrintJoinPage(new Rect(68, 148, 1144, 500));
+                    DrawPvpJoinTab(content);
                     break;
             }
-
-            FormationPrint.Text(new Rect(68, 676, 260, 26), "昨日圆车", 12, FormationPrint.Muted);
-            FormationPrint.Text(new Rect(860, 676, 352, 26), "局域网直连 · 独立牌库", 12, FormationPrint.Muted, align: TextAnchor.MiddleRight);
         }
 
-        void DrawPvpPrintTab(Rect rect, PvpLobbyTab tab, string label)
+        void DrawPvpLobbyTab(Rect rect, PvpLobbyTab tab, string title, string subtitle)
         {
             bool active = pvpLobbyTab == tab;
-            if (FormationPrint.Action(rect, label, 15, active ? FormationPrint.Red : FormationPrint.Blue, align: TextAnchor.MiddleCenter))
+            if (Button(rect, string.Empty, true, active))
             {
                 if (pvpLobbyTab != tab)
                 {
@@ -418,217 +452,211 @@ namespace YesterdayConvoy
                     }
                 }
             }
-            if (active && Event.current.type == EventType.Repaint)
-                DrawDecisionLine(new Vector2(rect.x + 10, rect.yMax - 3), new Vector2(rect.xMax - 10, rect.yMax - 4), FormationPrint.Red, 2f);
+            PvpLabel(new Rect(rect.x + 14, rect.y + 12, rect.width - 28, 24), title, 16,
+                active ? FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText, true);
+            PvpLabel(new Rect(rect.x + 14, rect.y + 40, rect.width - 28, 20), subtitle, 11,
+                active ? PvpGoldAccent : FormationHudChrome.MutedText);
         }
 
-        void DrawPvpPrintConfigColumn(Rect area, bool editable)
+        void DrawPvpMatchConfigControls(Rect area, bool editable)
         {
-            float x = area.x, y = area.y;
+            float x = area.x + 24, y = area.y + 20;
             bool prev = GUI.enabled;
             GUI.enabled = prev && editable;
 
-            FormationPrint.Text(new Rect(x, y, 110, 32), "指挥官", 16, FormationPrint.Muted, true);
-            var nameRect = new Rect(x + 120, y, 250, 32);
-            Fill(nameRect, new Color(0.95f, 0.93f, 0.87f, 0.92f));
-            ApprovedUi.Border(nameRect, FormationPrint.Rule);
-            pvpNickname = GUI.TextField(nameRect, pvpNickname ?? "指挥官", 16, PvpPrintFieldStyle());
+            PvpLabel(new Rect(x, y, 120, 28), "指挥官昵称", 14, FormationHudChrome.IvoryText, true);
+            var nickRect = new Rect(x + 116, y, 220, 28);
+            pvpNickname = GUI.TextField(nickRect, pvpNickname ?? "指挥官", 16, PvpDarkFieldStyle());
+            ApprovedUi.Border(nickRect, new Color(0.36f, 0.48f, 0.64f, 0.65f));
 
-            y += 56;
-            FormationPrint.Text(new Rect(x, y, 110, 32), "队伍生命", 16, FormationPrint.Muted, true);
+            // Starting HP
+            y += 46;
+            PvpLabel(new Rect(x, y, 120, 28), "队伍生命", 14, FormationHudChrome.IvoryText, true);
             int[] hps = { 100, 80, 60 };
             for (int i = 0; i < hps.Length; i++)
-                DrawPvpPrintOption(new Rect(x + 120 + i * 96, y, 82, 32), $"{hps[i]}", pvpStartingHp == hps[i], () => pvpStartingHp = hps[i]);
+                if (Button(new Rect(x + 116 + i * 96, y, 86, 30), $"{hps[i]}", editable, pvpStartingHp == hps[i]))
+                    pvpStartingHp = hps[i];
 
-            y += 54;
-            FormationPrint.Text(new Rect(x, y, 110, 32), "备战时限", 16, FormationPrint.Muted, true);
+            // Prep timer
+            y += 44;
+            PvpLabel(new Rect(x, y, 120, 28), "备战时限", 14, FormationHudChrome.IvoryText, true);
             int[] timers = { 45, 60, 0 };
-            string[] tLabels = { "45 秒", "60 秒", "不限时" };
+            string[] timerLabels = { "45 秒", "60 秒", "不限时" };
             for (int i = 0; i < timers.Length; i++)
-                DrawPvpPrintOption(new Rect(x + 120 + i * 96, y, 82, 32), tLabels[i], pvpPrepSeconds == timers[i], () => pvpPrepSeconds = timers[i]);
+                if (Button(new Rect(x + 116 + i * 96, y, 86, 30), timerLabels[i], editable, pvpPrepSeconds == timers[i]))
+                    pvpPrepSeconds = timers[i];
 
-            y += 58;
-            FormationPrint.RuleLine(x, y - 10, area.width);
-            FormationPrint.Text(new Rect(x, y + 4, 110, 30), "对决战场", 16, FormationPrint.Muted, true);
-            DrawPvpPrintOption(new Rect(x + 120, y + 4, 96, 30), "随机地图", pvpRandomMap, () => pvpRandomMap = true);
-
+            // Map selector
+            y += 46;
+            PvpLabel(new Rect(x, y, 120, 28), "对决战场", 14, FormationHudChrome.IvoryText, true);
+            if (Button(new Rect(x + 116, y, 118, 30), "随机地图", editable, pvpRandomMap))
+                pvpRandomMap = true;
             var boards = (FormationBattleMaps.Board[])Enum.GetValues(typeof(FormationBattleMaps.Board));
             for (int i = 0; i < boards.Length; i++)
             {
                 int col = i % 5;
                 int row = i / 5;
-                var r = new Rect(x + col * 138, y + 48 + row * 40, 128, 32);
+                var btn = new Rect(x + 116 + col * 148, y + 38 + row * 36, 140, 30);
                 bool sel = !pvpRandomMap && pvpSelectedMapIndex == i;
-                int captured = i;
-                DrawPvpPrintOption(r, FormationBattleMaps.DisplayName(boards[i]), sel, () => { pvpRandomMap = false; pvpSelectedMapIndex = captured; });
-            }
-
-            // Crisp map preview strip at bottom of left column
-            var thumbTex = FormationPrint.Asset("board-index");
-            if (thumbTex != null)
-            {
-                var previewRect = new Rect(x, y + 148, 360, 118);
-                int idx = Mathf.Clamp(pvpSelectedMapIndex, 0, 9);
-                var uv = new Rect(idx % 2 * .5f, (4 - idx / 2) * .2f, .5f, .2f);
-                if (Event.current.type == EventType.Repaint)
+                if (Button(btn, FormationBattleMaps.DisplayName(boards[i]), editable, sel))
                 {
-                    GUI.DrawTextureWithTexCoords(previewRect, thumbTex, uv);
-                    ApprovedUi.Border(previewRect, FormationPrint.Rule);
+                    pvpRandomMap = false;
+                    pvpSelectedMapIndex = i;
                 }
-                string mapName = pvpRandomMap ? "随机抽取" : FormationBattleMaps.DisplayName(boards[idx]);
-                FormationPrint.Text(new Rect(previewRect.xMax + 20, previewRect.y + 18, 290, 34), mapName, 24, FormationPrint.Ink, true);
-                FormationPrint.Text(new Rect(previewRect.xMax + 20, previewRect.y + 62, 290, 26), "对称无地形对决 · 补给战保留地形", 13, FormationPrint.Muted);
             }
-
             GUI.enabled = prev;
         }
 
-        void DrawPvpPrintOption(Rect rect, string label, bool selected, Action onSelect)
+        void DrawPvpLocalAiTab(Rect area)
         {
-            if (FormationPrint.Action(rect, label, 15, selected ? FormationPrint.Red : FormationPrint.Ink, align: TextAnchor.MiddleLeft))
-                onSelect?.Invoke();
-            if (selected && Event.current.type == EventType.Repaint)
-                DrawDecisionLine(new Vector2(rect.x, rect.yMax - 2), new Vector2(rect.x + Mathf.Min(rect.width - 8, label.Length * 16 + 8), rect.yMax - 3), FormationPrint.Red, 2f);
-        }
+            DrawPvpMatchConfigControls(area, editable: true);
 
-        void DrawPvpPrintLocalAiLaunch(Rect area)
-        {
-            FormationPrint.RuleLine(area.x - 24, area.y, 1, area.height);
-            float x = area.x + 12, y = area.y;
+            var status = new Rect(area.x + 24, area.y + 306, area.width - 48, 108);
+            Fill(status, new Color(0.04f, 0.07f, 0.11f, 0.9f));
+            ApprovedUi.Border(status, new Color(0.32f, 0.45f, 0.58f, 0.5f));
+            PvpLabel(new Rect(status.x + 18, status.y + 18, 220, 24), "对手编队", 13, FormationHudChrome.MutedText);
+            PvpLabel(new Rect(status.x + 18, status.y + 46, 240, 32), "演练编队 · 独立牌库", 18, PvpBlueAccent, true);
+            PvpLabel(new Rect(status.x + 310, status.y + 18, 160, 24), "初始生命", 13, FormationHudChrome.MutedText);
+            PvpLabel(new Rect(status.x + 310, status.y + 46, 160, 32), $"{pvpStartingHp}", 20, FormationHudChrome.WarmGoldLight, true);
+            PvpLabel(new Rect(status.x + 510, status.y + 18, 180, 24), "备战时限", 13, FormationHudChrome.MutedText);
+            PvpLabel(new Rect(status.x + 510, status.y + 46, 180, 32), pvpPrepSeconds > 0 ? $"{pvpPrepSeconds} 秒" : "不限时", 20, FormationHudChrome.IvoryText, true);
 
-            FormationPrint.Text(new Rect(x, y, 360, 38), "本机演练", 28, FormationPrint.Ink, true);
-            FormationPrint.RuleLine(x, y + 48, area.width - 20);
-
-            DrawPvpPrintReading(x, y + 72, "对手", "演练编队");
-            DrawPvpPrintReading(x, y + 148, "初始生命", $"{pvpStartingHp}");
-            DrawPvpPrintReading(x, y + 224, "备战时限", pvpPrepSeconds > 0 ? $"{pvpPrepSeconds} 秒" : "不限时");
-
-            if (FormationPrint.Action(new Rect(x, area.yMax - 76, 260, 56), "开始演练  ›", 30, FormationPrint.Red))
+            if (Button(new Rect(area.xMax - 240, area.yMax - 68, 216, 46), "开始本机演练  ▶", true, true))
+            {
                 pvpSession.StartLocalVsAi(pvpNickname, BuildCurrentLobbyConfig());
+            }
         }
 
-        void DrawPvpPrintHostColumn(Rect area, bool hosting)
+        void DrawPvpHostTab(Rect area)
         {
-            FormationPrint.RuleLine(area.x - 24, area.y, 1, area.height);
-            float x = area.x + 12, y = area.y;
+            bool hosting = pvpSession.Mode == PvpMatchMode.LanHost && pvpSession.Network != null && pvpSession.Network.IsHosting;
+            DrawPvpMatchConfigControls(area, editable: !hosting);
 
-            FormationPrint.Text(new Rect(x, y, 360, 38), hosting ? "房间已就绪" : "创建房间", 28, FormationPrint.Ink, true);
-            FormationPrint.RuleLine(x, y + 48, area.width - 20);
+            var box = new Rect(area.x + 24, area.y + 296, area.width - 48, 126);
+            Fill(box, new Color(0.04f, 0.07f, 0.11f, 0.92f));
+            ApprovedUi.Border(box, hosting ? PvpGoldAccent : new Color(0.32f, 0.45f, 0.58f, 0.5f));
 
             if (!hosting)
             {
-                DrawPvpPrintReading(x, y + 72, "身份", "蓝方房主");
-                DrawPvpPrintReading(x, y + 148, "端口", $"{FormationPvpRules.DefaultPort}");
-                if (FormationPrint.Action(new Rect(x, area.yMax - 76, 260, 56), "创建房间  ›", 30, FormationPrint.Red))
+                PvpLabel(new Rect(box.x + 18, box.y + 20, 220, 24), "房主身份", 13, FormationHudChrome.MutedText);
+                PvpLabel(new Rect(box.x + 18, box.y + 48, 260, 30), "蓝方房主 · 局域网广播", 17, FormationHudChrome.WarmGoldLight, true);
+                PvpLabel(new Rect(box.x + 340, box.y + 20, 180, 24), "监听端口", 13, FormationHudChrome.MutedText);
+                PvpLabel(new Rect(box.x + 340, box.y + 48, 180, 30), $"{FormationPvpRules.DefaultPort}", 18, FormationHudChrome.IvoryText, true);
+
+                if (Button(new Rect(area.xMax - 240, area.yMax - 68, 216, 46), "创建对战房间", true, true))
+                {
                     pvpSession.HostLanRoom(pvpNickname, BuildCurrentLobbyConfig());
+                }
             }
             else
             {
                 string code = pvpSession.Network.RoomCode;
                 string addr = $"{pvpSession.Network.LocalLanIp}:{pvpSession.Network.ListenPort}";
-                DrawPvpPrintReading(x, y + 66, "房间码", code);
-                FormationPrint.Text(new Rect(x, y + 126, 360, 22), addr, 13, FormationPrint.Muted);
-                if (FormationPrint.Action(new Rect(x, y + 154, 140, 32), "复制房间码", 15, FormationPrint.Blue))
+                PvpLabel(new Rect(box.x + 16, box.y + 12, 420, 26), $"房间码：{code}", 20, PvpGoldAccent, true);
+                PvpLabel(new Rect(box.x + 16, box.y + 42, 420, 22), $"直连地址：{addr}", 13, FormationHudChrome.MutedText);
+
+                if (Button(new Rect(box.xMax - 150, box.y + 14, 134, 34), "复制房间码"))
                 {
                     GUIUtility.systemCopyBuffer = code;
-                    notice = "已复制房间码";
+                    notice = "已复制房间码：" + code;
                 }
 
-                FormationPrint.RuleLine(x, y + 206, area.width - 20);
-                FormationPrint.Text(new Rect(x, y + 226, 360, 26), $"蓝方　{pvpSession.LocalPlayerName}　·　就绪", 16, FormationPrint.Blue, true);
-                FormationPrint.Text(new Rect(x, y + 266, 360, 26),
-                    pvpSession.OpponentConnected
-                        ? $"红方　{pvpSession.OpponentPlayerName}　·　{(pvpSession.GuestLobbyReady ? "已准备" : "已加入")}"
-                        : "红方　等待对手加入…",
-                    16, pvpSession.OpponentConnected ? FormationPrint.Red : FormationPrint.Muted, true);
+                PvpLabel(new Rect(box.x + 16, box.y + 82, 340, 24),
+                    $"蓝方：{pvpSession.LocalPlayerName}   ✓ 就绪", 14, PvpBlueAccent, true);
+                string guestText = pvpSession.OpponentConnected
+                    ? $"红方：{pvpSession.OpponentPlayerName}   {(pvpSession.GuestLobbyReady ? "✓ 已准备" : "已加入")}"
+                    : "红方：等待对手加入…";
+                PvpLabel(new Rect(box.x + 380, box.y + 82, 440, 24), guestText, 14,
+                    pvpSession.OpponentConnected ? PvpRedAccent : FormationHudChrome.MutedText, true);
 
-                if (FormationPrint.Action(new Rect(x, area.yMax - 122, 140, 36), "关闭房间", 15, FormationPrint.Muted))
+                if (Button(new Rect(area.x + 24, area.yMax - 68, 148, 44), "关闭房间"))
                     pvpSession.LeaveMatch();
 
                 bool canStart = pvpSession.OpponentConnected;
-                if (FormationPrint.Action(new Rect(x, area.yMax - 68, 280, 52),
-                    canStart ? "开始对战  ›" : "等待加入…", 28, canStart ? FormationPrint.Red : FormationPrint.Muted))
+                if (Button(new Rect(area.xMax - 240, area.yMax - 68, 216, 46),
+                    canStart ? "开始双人对战  ▶" : "等待对手加入…", canStart, canStart))
                 {
-                    if (canStart) pvpSession.HostStartLanMatch();
+                    pvpSession.HostStartLanMatch();
                 }
             }
         }
 
-        void DrawPvpPrintJoinPage(Rect area)
+        void DrawPvpJoinTab(Rect area)
         {
-            float x = area.x, y = area.y;
+            float x = area.x + 24, y = area.y + 20;
             bool connected = pvpSession.Mode == PvpMatchMode.LanClient && pvpSession.OpponentConnected;
             bool connecting = pvpSession.Network != null && pvpSession.Network.IsConnecting;
 
-            FormationPrint.Text(new Rect(x, y, 100, 32), "指挥官", 16, FormationPrint.Muted, true);
-            var nameRect = new Rect(x + 112, y, 220, 32);
-            Fill(nameRect, new Color(0.95f, 0.93f, 0.87f, 0.92f));
-            ApprovedUi.Border(nameRect, FormationPrint.Rule);
-            pvpNickname = GUI.TextField(nameRect, pvpNickname ?? "挑战者", 16, PvpPrintFieldStyle());
+            PvpLabel(new Rect(x, y, 100, 28), "指挥官昵称", 14, FormationHudChrome.IvoryText, true);
+            var nickRect = new Rect(x + 106, y, 220, 28);
+            pvpNickname = GUI.TextField(nickRect, pvpNickname ?? "挑战者", 16, PvpDarkFieldStyle());
+            ApprovedUi.Border(nickRect, new Color(0.36f, 0.48f, 0.64f, 0.65f));
 
-            FormationPrint.Text(new Rect(x + 380, y, 120, 32), "房间码 / 地址", 16, FormationPrint.Muted, true);
-            var joinRect = new Rect(x + 506, y, 360, 32);
-            Fill(joinRect, new Color(0.95f, 0.93f, 0.87f, 0.92f));
-            ApprovedUi.Border(joinRect, FormationPrint.Rule);
-            pvpJoinInput = GUI.TextField(joinRect, pvpJoinInput ?? "", 48, PvpPrintFieldStyle());
-
-            if (!connected && FormationPrint.Action(new Rect(x + 888, y, 120, 34), connecting ? "连接中…" : "连接房间 ›", 18, FormationPrint.Red))
+            y += 46;
+            PvpLabel(new Rect(x, y, 120, 28), "房间码 / IP", 14, FormationHudChrome.IvoryText, true);
+            var joinRect = new Rect(x + 106, y, 360, 30);
+            pvpJoinInput = GUI.TextField(joinRect, pvpJoinInput ?? "", 48, PvpDarkFieldStyle());
+            ApprovedUi.Border(joinRect, new Color(0.36f, 0.48f, 0.64f, 0.65f));
+            if (Button(new Rect(x + 480, y, 140, 30), connecting ? "连接中…" : "连接房间", !connecting && !connected, !connected))
             {
-                if (!connecting) pvpSession.JoinLanRoom(pvpNickname, pvpJoinInput);
+                pvpSession.JoinLanRoom(pvpNickname, pvpJoinInput);
             }
-            if (connected && FormationPrint.Action(new Rect(x + 888, y, 120, 34), "断开连接", 16, FormationPrint.Muted))
+            if (connected && Button(new Rect(x + 632, y, 110, 30), "断开连接"))
                 pvpSession.LeaveMatch();
 
             if (!string.IsNullOrEmpty(pvpSession.StatusBanner))
-                FormationPrint.Text(new Rect(x, y + 46, 900, 24), pvpSession.StatusBanner, 14, FormationPrint.Blue);
+                PvpLabel(new Rect(x, y + 36, area.width - 48, 22), pvpSession.StatusBanner, 13, PvpGoldAccent);
 
-            FormationPrint.RuleLine(x, y + 86, area.width);
-            FormationPrint.Text(new Rect(x, y + 104, 300, 30), "局域网房间", 20, FormationPrint.Ink, true);
+            // LAN discovered room list
+            y += 72;
+            var listBox = new Rect(x, y, area.width - 48, 220);
+            Fill(listBox, new Color(0.04f, 0.06f, 0.10f, 0.92f));
+            ApprovedUi.Border(listBox, new Color(0.28f, 0.38f, 0.52f, 0.55f));
+            PvpLabel(new Rect(listBox.x + 14, listBox.y + 10, 400, 24), "局域网房间", 15, PvpBlueAccent, true);
 
             var rooms = pvpSession.Network?.GetDiscoveredRooms() ?? Array.Empty<DiscoveredLanRoom>();
             if (rooms.Length == 0)
             {
-                FormationPrint.Text(new Rect(x, y + 150, 600, 26), "暂无可发现房间", 14, FormationPrint.Muted);
+                PvpLabel(new Rect(listBox.x + 14, listBox.y + 52, listBox.width - 28, 30),
+                    "暂未发现房间", 13, FormationHudChrome.MutedText);
             }
             else
             {
-                for (int i = 0; i < Math.Min(5, rooms.Length); i++)
+                for (int i = 0; i < Math.Min(4, rooms.Length); i++)
                 {
                     var r = rooms[i];
-                    float ry = y + 146 + i * 48;
+                    var row = new Rect(listBox.x + 14, listBox.y + 42 + i * 42, listBox.width - 28, 36);
+                    Fill(row, new Color(0.09f, 0.13f, 0.20f, 0.92f));
                     string boardName = FormationBattleMaps.DisplayName((FormationBattleMaps.Board)Mathf.Clamp(r.Beacon.MapBoard, 0, 9));
-                    FormationPrint.Text(new Rect(x, ry, 620, 32),
-                        $"{r.Beacon.RoomName}　·　{boardName}　·　{r.Beacon.StartingHp} 生命　({r.RemoteIp}:{r.Beacon.Port})",
-                        15, FormationPrint.Ink, true);
-                    if (!connected && !connecting && FormationPrint.Action(new Rect(x + 660, ry, 100, 32), "加入 ›", 16, FormationPrint.Red))
+                    PvpLabel(new Rect(row.x + 12, row.y + 6, 460, 24),
+                        $"{r.Beacon.RoomName}  ·  {boardName}  ·  {r.Beacon.StartingHp} 生命  ({r.RemoteIp}:{r.Beacon.Port})",
+                        13, FormationHudChrome.IvoryText, true);
+                    if (Button(new Rect(row.xMax - 110, row.y + 3, 100, 30), "加入", !connected && !connecting, true))
                     {
                         pvpJoinInput = $"{r.RemoteIp}:{r.Beacon.Port}";
                         pvpSession.JoinLanRoom(pvpNickname, pvpJoinInput);
                     }
-                    FormationPrint.RuleLine(x, ry + 38, 780);
                 }
             }
 
             if (connected)
             {
-                FormationPrint.RuleLine(x, area.yMax - 110, area.width);
+                var readyBox = new Rect(x, area.yMax - 92, area.width - 48, 72);
+                Fill(readyBox, new Color(0.06f, 0.11f, 0.16f, 0.95f));
+                ApprovedUi.Border(readyBox, PvpBlueAccent);
                 string mapText = pvpSession.Config.RandomMap ? "随机地图"
                     : FormationBattleMaps.DisplayName((FormationBattleMaps.Board)Mathf.Clamp(pvpSession.Config.MapBoard, 0, 9));
-                FormationPrint.Text(new Rect(x, area.yMax - 86, 620, 30),
-                    $"{pvpSession.OpponentPlayerName}　·　{mapText}　·　{pvpSession.Config.StartingHp} 生命", 18, FormationPrint.Ink, true);
-                if (FormationPrint.Action(new Rect(area.xMax - 220, area.yMax - 90, 220, 44),
-                    pvpSession.GuestLobbyReady ? "取消准备" : "准备就绪  ✓", 24,
-                    pvpSession.GuestLobbyReady ? FormationPrint.Muted : FormationPrint.Red, align: TextAnchor.MiddleRight))
+                PvpLabel(new Rect(readyBox.x + 16, readyBox.y + 12, 460, 24),
+                    $"已加入 {pvpSession.OpponentPlayerName} 的房间 · {mapText} · {pvpSession.Config.StartingHp} 生命",
+                    15, FormationHudChrome.IvoryText, true);
+                PvpLabel(new Rect(readyBox.x + 16, readyBox.y + 40, 460, 20),
+                    "准备就绪后等待房主开始对战", 12, FormationHudChrome.MutedText);
+                if (Button(new Rect(readyBox.xMax - 178, readyBox.y + 14, 162, 44),
+                    pvpSession.GuestLobbyReady ? "取消准备" : "准备就绪  ✓", true, !pvpSession.GuestLobbyReady))
                 {
                     pvpSession.ToggleGuestLobbyReady();
                 }
             }
-        }
-
-        static void DrawPvpPrintReading(float x, float y, string label, string value)
-        {
-            FormationPrint.Text(new Rect(x, y, 220, 22), label, 13, FormationPrint.Muted);
-            FormationPrint.Text(new Rect(x, y + 22, 360, 34), value, 24, FormationPrint.Ink, true);
         }
 
         FormationPvpConfig BuildCurrentLobbyConfig() => new FormationPvpConfig
