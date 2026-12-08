@@ -427,8 +427,10 @@ namespace YesterdayConvoy
                 double framePosition=Math.Max(0,age)*clip.Fps;
                 int frame=(int)framePosition;
                 bool oneShot=singleFrameSequence||key=="death"||key=="attack"||key=="skill"||key=="skill_begin";
-                bool faceLeft = actor.Facing.x < -.01f ? true : actor.Facing.x > .01f ? false :
-                    formationFacingLeft.TryGetValue(actor.Id, out var prevFaceLeft) ? prevFaceLeft : defender;
+                float displayFacingX = DisplayBoardDelta(actor.Facing).x;
+                bool defaultFaceLeft = actor is FormationPvpUnit pvpUnitFacing ? !IsPvpFriendlyUnit(pvpUnitFacing) : defender;
+                bool faceLeft = displayFacingX < -.01f ? true : displayFacingX > .01f ? false :
+                    formationFacingLeft.TryGetValue(actor.Id, out var prevFaceLeft) ? prevFaceLeft : defaultFaceLeft;
                 formationFacingLeft[actor.Id] = faceLeft;
                 if(pramanix)
                 {
@@ -449,8 +451,10 @@ namespace YesterdayConvoy
                 }
             }
             body.enabled=body.sprite!=null;if(!body.enabled)return;
-            bool bodyFaceLeft = actor.Facing.x < -.01f ? true : actor.Facing.x > .01f ? false :
-                formationFacingLeft.TryGetValue(actor.Id, out var lastFaceLeft) ? lastFaceLeft : defender;
+            float bodyFacingX = DisplayBoardDelta(actor.Facing).x;
+            bool bodyDefaultLeft = actor is FormationPvpUnit pvpBodyFacing ? !IsPvpFriendlyUnit(pvpBodyFacing) : defender;
+            bool bodyFaceLeft = bodyFacingX < -.01f ? true : bodyFacingX > .01f ? false :
+                formationFacingLeft.TryGetValue(actor.Id, out var lastFaceLeft) ? lastFaceLeft : bodyDefaultLeft;
             formationFacingLeft[actor.Id] = bodyFaceLeft;
             if(!pramanix||!frozen)body.flipX=bodyFaceLeft;
             body.transform.position=FormationDisplayPoint(actor);body.transform.rotation=battleCamera.transform.rotation;

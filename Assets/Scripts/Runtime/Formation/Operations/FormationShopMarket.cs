@@ -603,10 +603,12 @@ namespace YesterdayConvoy
                 }
             }
             if(Model.Phase!=FormationPhase.Preparation||marketVisible||ShopPanelTransitioning||Campaign?.CurrentNode.Kind=="补给")return;
-            bool enabled=GUI.enabled;GUI.enabled=enabled&&RosterArtReady&&!CampaignInteractionBlocked;
+            bool enabled=GUI.enabled;
             var start = FormationStartRect;
             bool overflowBlocked = OverflowCount > 0;
-            GUI.enabled = GUI.enabled && openingGroundBall == null && !overflowBlocked;
+            bool pvpCanCancelReady = PvpModeActive && pvpSession != null && pvpSession.LocalReady &&
+                pvpSession.Phase == PvpMatchPhase.WaitingForOpponent && !formationMenuOpen && !shopOddsVisible && !formationExitOpen;
+            GUI.enabled = pvpCanCancelReady || (enabled && RosterArtReady && !CampaignInteractionBlocked && openingGroundBall == null && !overflowBlocked);
             TrackFormationUiHover("start-battle", start, GUI.enabled);
             bool hovered = GUI.enabled && start.Contains(Event.current.mousePosition);
             if (Event.current.type == EventType.Repaint)

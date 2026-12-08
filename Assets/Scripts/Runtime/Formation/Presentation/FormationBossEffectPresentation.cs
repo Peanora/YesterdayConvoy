@@ -213,8 +213,8 @@ namespace YesterdayConvoy
             }
             formationEffects.End();PresentFormationLegacyEffects();
         }
-        static bool FormationBindingDirection(BossRosterFxArt.Binding binding,FormationActor actor)
-            =>binding.direction!="left"&&binding.direction!="right"||binding.direction==(actor.Facing.x<0?"left":"right");
+        bool FormationBindingDirection(BossRosterFxArt.Binding binding,FormationActor actor)
+            =>binding.direction!="left"&&binding.direction!="right"||binding.direction==(DisplayBoardDelta(actor.Facing).x<0?"left":"right");
         static bool FormationFriendlySkill(string task)=>task=="B09"||task=="B10"||task=="B11"||task=="B13";
         void PresentFormationBurnContact(FormationHit hit,FormationFighter actor,FormationUnitArt source,double age)
         {
@@ -275,12 +275,14 @@ namespace YesterdayConvoy
         {
             var clip=BossRosterFxArt.Get(BossRosterFxArt.Key(task,binding.key));
             if(!clip.Sequence.Ready||!FormationPointVisibleInView(point))return false;
-            bool flip=(facingOverride??actor.Facing).x<0&&binding.direction!="left"&&binding.direction!="right"&&binding.attach!="projectile";
+            Vector2 displayFacing = DisplayBoardDelta(facingOverride ?? actor.Facing);
+            Vector2 displayDirection = DisplayBoardDelta(direction);
+            bool flip=displayFacing.x<0&&binding.direction!="left"&&binding.direction!="right"&&binding.attach!="projectile";
             var position=positionOverride??(binding.attach=="owner"?FormationDisplayPoint(actor):ActorWorldPoint(point));
             position+=battleCamera.transform.right*(binding.offsetX*scale*(flip?-1:1))+battleCamera.transform.up*(binding.offsetY*scale)+Vector3.up*(binding.offsetZ*scale+.025f);
             bool ground=binding.attach=="ground";
             int order=5000-Mathf.RoundToInt(point.y*50);
-            return formationEffects.Show(clip,age,position,battleCamera,flip,binding.loop,new Vector3(direction.x,0,direction.y),binding.attach=="projectile",ground?-3:6,0,scale,order,ground);
+            return formationEffects.Show(clip,age,position,battleCamera,flip,binding.loop,new Vector3(displayDirection.x,0,displayDirection.y),binding.attach=="projectile",ground?-3:6,0,scale,order,ground);
         }
 
         void PresentFormationCadejoBlinks(double now)

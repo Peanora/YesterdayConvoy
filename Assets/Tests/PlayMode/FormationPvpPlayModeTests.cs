@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -80,24 +81,71 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Ready, Is.True);
             Assert.That(controller.PvpModeActive, Is.True);
             Invoke(controller, "EndFormationBoardUnfold");
+
+            // 3a. Verify Opening Delivery animation delivers 3 starters to bench (not directly on board)
+            Assert.That(controller.Campaign.OpeningRewardsPending, Is.True, "PvP match must play opening delivery to bench.");
+            Assert.That(controller.Session.Seats.Lineup(controller.Shop.Bench).Count(), Is.EqualTo(0));
+            for (int f = 0; f < 18; f++) yield return new WaitForSecondsRealtime(0.04f);
+            yield return new WaitForEndOfFrame();
+            if (!string.IsNullOrEmpty(shotDir))
+                ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "03a-pvp-opening-delivery.png"));
+
+            // Finish opening delivery and verify 3 units landed in bench (reserve), 0 auto-deployed
+            deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (Time.realtimeSinceStartupAsDouble < deadline && controller.Campaign.OpeningRewardsPending)
+                yield return null;
+            Assert.That(controller.Campaign.OpeningRewardsPending, Is.False);
+            Assert.That(controller.Shop.Bench.Count, Is.EqualTo(3));
+            Assert.That(controller.Session.Seats.Lineup(controller.Shop.Bench).Count(), Is.EqualTo(0));
+            // Deploy starters from bench onto left half of board
+            controller.PvpSession.AutoDeployFromBenchIfEmpty(controller.Model);
+            Invoke(controller, "RefreshCampaignPreparation");
             yield return null;
             yield return new WaitForEndOfFrame();
             if (!string.IsNullOrEmpty(shotDir))
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "03-pvp-prep-1-1-creep.png"));
 
-            // 4. Fight Stage 1-1 Creep Round
+            // 4. Fight Stage 1-1 Creep Round — verify PvE-style battle-start opening animation plays first!
             Assert.That(controller.TogglePvpReady(), Is.True);
             Assert.That(controller.PvpSession.Phase, Is.EqualTo(PvpMatchPhase.Fighting));
+            Assert.That((bool)controller.GetType().GetProperty("FormationBattleOpeningActive", AnyInstance).GetValue(controller), Is.True,
+                "PvP battle start must trigger the PvE-style battle opening animation.");
+            // Capture the parchment battle order & crimson seal mid-opening (~1.75s)
+            double openStart = Time.realtimeSinceStartupAsDouble;
+            while (Time.realtimeSinceStartupAsDouble - openStart < 1.75) yield return null;
+            yield return new WaitForEndOfFrame();
+            if (!string.IsNullOrEmpty(shotDir))
+                ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "04a-pvp-battle-opening.png"));
+
+            // Wait for opening animation to finish and combat to run
+            deadline = Time.realtimeSinceStartupAsDouble + 4;
+            while (Time.realtimeSinceStartupAsDouble < deadline &&
+                   (bool)controller.GetType().GetProperty("FormationBattleOpeningActive", AnyInstance).GetValue(controller))
+                yield return null;
             for (int f = 0; f < 25; f++) yield return null;
             yield return new WaitForEndOfFrame();
             if (!string.IsNullOrEmpty(shotDir))
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "04-pvp-creep-combat.png"));
 
-            // Complete 1-1, 1-2, 1-3 quickly to reach 2-1 (Augment + real Monster-vs-Monster PvP!)
-            for (int r = 1; r <= 3; r++)
+            // Complete 1-1 and verify 3D ground reward orbs appear in 1-2 preparation!
+            controller.PvpSession.ActiveBattle?.SimulateToCompletion();
+            yield return null;
+            if (controller.PvpSession.Phase == PvpMatchPhase.RoundSummary)
+                controller.PvpSession.AdvanceToNextRound();
+            yield return null;
+            Assert.That(controller.Campaign.PendingBalls.Count, Is.GreaterThanOrEqualTo(2),
+                "Creep victory must drop 3D ground reward orbs into the preparation bay.");
+            for (int f = 0; f < 16; f++) yield return new WaitForSecondsRealtime(0.03f);
+            yield return new WaitForEndOfFrame();
+            if (!string.IsNullOrEmpty(shotDir))
+                ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "04c-pvp-ground-orbs.png"));
+
+            // Complete 1-2 and 1-3 quickly to reach 2-1 (Augment + real Monster-vs-Monster PvP!)
+            for (int r = 2; r <= 3; r++)
             {
                 if (controller.PvpSession.Phase == PvpMatchPhase.Preparation)
                     Assert.That(controller.TogglePvpReady(), Is.True);
+                Invoke(controller, "CancelFormationBattleOpening");
                 controller.PvpSession.ActiveBattle?.SimulateToCompletion();
                 yield return null;
                 if (controller.PvpSession.Phase == PvpMatchPhase.RoundSummary)
@@ -105,10 +153,12 @@ namespace YesterdayConvoy.Tests
                 yield return null;
             }
 
-            // 5. Verify Stage 2-1 Augment Modal
+            // 5. Verify Stage 2-1 Augment uses PvE Strategy Choice UI (wait for cards to deal & flip face-up)
             Assert.That(controller.PvpSession.Round, Is.EqualTo(4));
             Assert.That(controller.PvpSession.CurrentSchedule.Label, Is.EqualTo("2-1"));
             Assert.That(controller.PvpSession.PendingAugments.Count, Is.EqualTo(3));
+            double augStart = Time.realtimeSinceStartupAsDouble;
+            while (Time.realtimeSinceStartupAsDouble - augStart < 1.1) yield return null;
             yield return new WaitForEndOfFrame();
             if (!string.IsNullOrEmpty(shotDir))
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "05-pvp-augment-2-1.png"));
@@ -119,6 +169,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.PvpSession.Phase, Is.EqualTo(PvpMatchPhase.Fighting));
             Assert.That(controller.PvpSession.ActiveBattle.IsCreepRound, Is.False);
             Assert.That(controller.PvpCombatViewActive, Is.True);
+            Invoke(controller, "CancelFormationBattleOpening");
 
             // Let real monster-vs-monster combat advance into active clash with damage popups & VFX!
             for (int step = 0; step < 30; step++)
@@ -131,8 +182,24 @@ namespace YesterdayConvoy.Tests
             var deckGo = GameObject.Find("PvpSymmetricFlatDeck");
             Assert.That(deckGo, Is.Not.Null);
             Assert.That(deckGo.activeInHierarchy, Is.True);
+            Assert.That(deckGo.GetComponent<SpriteRenderer>(), Is.Null, "PvP arena must mirror real authored left-half 3D tiles, not draw a rough SpriteRenderer.");
+            Assert.That(deckGo.transform.childCount, Is.EqualTo(88), "Mirrored right half must clone all 11x8 authored left-half tiles.");
+            Assert.That(deckGo.transform.localScale.x, Is.EqualTo(-1f).Within(0.001f));
             if (!string.IsNullOrEmpty(shotDir))
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "06-pvp-monster-battle.png"));
+
+            // Verify presentation-layer mirroring keeps Red-side local player on the LEFT (worldX < 0)!
+            var localSideProp = typeof(FormationPvpMatchSession).GetProperty("LocalSide", AnyInstance);
+            localSideProp.SetValue(controller.PvpSession, PvpSide.Red);
+            Assert.That((bool)controller.GetType().GetProperty("PvpMirrorDisplayX", AnyInstance).GetValue(controller), Is.True);
+            var redUnit = controller.PvpSession.ActiveBattle.Units.Find(u => u.Side == PvpSide.Red && u.Alive);
+            if (redUnit != null)
+            {
+                // Right-side simulation coordinates (col >= 11) must project to left-side world X (< 0) when LocalSide == Red
+                Vector3 displayedWorld = controller.ActorWorldPoint(new Vector2(18f, 3f));
+                Assert.That(displayedWorld.x, Is.LessThan(0f), "Red local player units must display on the left half of the arena.");
+            }
+            localSideProp.SetValue(controller.PvpSession, PvpSide.Blue);
 
             // Finish round and advance settlement animation to capture full PvE-style settlement card!
             controller.PvpSession.ActiveBattle.SimulateToCompletion();

@@ -458,7 +458,16 @@ namespace YesterdayConvoy
                 if (trial.Trait.Id == "萨卡兹") { SarkazPact = 2; SarkazBloodPact = true; }
                 return;
             }
-            if (IsBossTrial || IsPvpMode) return;
+            if (IsBossTrial) return;
+            if (IsPvpMode)
+            {
+                if (openingStarters != null)
+                {
+                    PrepareOpeningDelivery(openingStarters);
+                    LastSummary = "开局物资发放中";
+                }
+                return;
+            }
             if (openingStarters != null)
             {
                 PrepareOpeningDelivery(openingStarters);
@@ -1069,7 +1078,7 @@ namespace YesterdayConvoy
             AddItem(RemoverKey, countBudget: false);
             openingRecruits = Array.Empty<RewardRecruit>();
             openingComponent = null;
-            RequestPreplan();
+            if (!IsPvpMode) RequestPreplan();
             LastSummary = "开局物资已入库";
             OnShopChanged();
             return true;
@@ -1085,11 +1094,34 @@ namespace YesterdayConvoy
             pendingBalls.Add(new RewardDrop(++ballSequence,node,color,RollBall(color,node=="1-1"||node=="1-2")));
         }
 
+        public void EnqueuePvpRewardBall(string nodeLabel, string color, int gold, IEnumerable<string> itemKeys = null, string componentIcon = null)
+        {
+            var payout = new BallPayout { Gold = Math.Max(0, gold) };
+            if (itemKeys != null)
+            {
+                foreach (string key in itemKeys)
+                    if (!string.IsNullOrEmpty(key)) payout.items.Add(key);
+            }
+            if (payout.Gold <= 0 && payout.items.Count == 0 && payout.recruits.Count == 0) return;
+            pendingBalls.Add(new RewardDrop(++ballSequence, nodeLabel ?? CurrentNode.Id, color ?? "", payout, componentIcon));
+        }
+
+        public void CollectAllPendingPvpBalls()
+        {
+            var ids = pendingBalls.Select(b => b.Id).ToArray();
+            for (int i = 0; i < ids.Length; i++)
+            {
+                if (BeginBall(ids[i]) != null)
+                    CompleteBall(ids[i]);
+            }
+        }
+
         public BallPayout BeginBall(int id)
         {
             if (HasBlockingChoice || OpeningRewardsPending || openingBalls.ContainsKey(id)) return null;
             var drop = pendingBalls.Find(ball => ball.Id == id);
-            if (drop == null || shop.ReserveFull && !IsEquipmentTool(drop.Component)) return null;
+            bool needsBench = IsPvpMode ? (drop != null && drop.Payout.Recruits.Count > 0) : !IsEquipmentTool(drop?.Component);
+            if (drop == null || shop.ReserveFull && needsBench) return null;
             openingBalls.Add(id, drop);
             return drop.Payout;
         }

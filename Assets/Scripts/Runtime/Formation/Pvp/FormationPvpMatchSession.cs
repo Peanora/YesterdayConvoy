@@ -129,8 +129,13 @@ namespace YesterdayConvoy
         FormationPvpRosterSnapshot hostPendingSnapshot;
         FormationPvpRosterSnapshot guestPendingSnapshot;
         bool hostBattleAcked, guestBattleAcked;
+        bool awaitingLobbyHandshake;
+        float lobbyHandshakeElapsed;
+        float lobbyHelloRetryAccum;
         float heartbeatAccum;
         bool disposed;
+
+        public bool IsAwaitingHandshake => awaitingLobbyHandshake;
 
         public bool IsActiveMatch =>
             Phase is PvpMatchPhase.Preparation or PvpMatchPhase.WaitingForOpponent or PvpMatchPhase.Fighting
@@ -164,6 +169,7 @@ namespace YesterdayConvoy
                 PlayerCount = OpponentConnected ? 2 : 1
             });
             StatusBanner = ok ? $"房间已创建 · 房间码 {Network.RoomCode}" : Network.LastError;
+            if (ok) Network.AllowLobbyReaccept = true;
             return ok;
         }
 
@@ -178,6 +184,9 @@ namespace YesterdayConvoy
             OpponentPlayerName = "连接中…";
             OpponentConnected = false;
             GuestLobbyReady = false;
+            awaitingLobbyHandshake = false;
+            lobbyHandshakeElapsed = 0f;
+            lobbyHelloRetryAccum = 0f;
 
             bool ok = Network.Connect(roomCodeOrIp, FormationPvpRules.DefaultPort);
             StatusBanner = Network.StatusText;
@@ -295,6 +304,9 @@ namespace YesterdayConvoy
             Phase = PvpMatchPhase.Preparation;
             LocalReady = false;
             OpponentReady = false;
+            awaitingLobbyHandshake = false;
+            lobbyHandshakeElapsed = 0f;
+            lobbyHelloRetryAccum = 0f;
             hostPendingSnapshot = null;
             guestPendingSnapshot = null;
             hostBattleAcked = false;
@@ -466,23 +478,47 @@ namespace YesterdayConvoy
             return true;
         }
 
-        public void Tick(float unscaledDt, FormationBattleModel prepBoardModel)
+        public void Tick(float unscaledDt, FormationBattleModel prepBoardModel, bool holdBattleSimulation = false)
         {
             if (disposed) return;
 
             // Drain incoming LAN packets & network events
-            Network?.Drain(
-                packet => HandleNetworkPacket(packet, prepBoardModel),
-                ev => HandleNetworkEvent(ev));
+            if (Network != null)
+            {
+                Network.AllowLobbyReaccept = Mode == PvpMatchMode.LanHost && Phase == PvpMatchPhase.Lobby;
+                Network.Drain(
+                    packet => HandleNetworkPacket(packet, prepBoardModel),
+                    ev => HandleNetworkEvent(ev));
+            }
+
+            if (Mode == PvpMatchMode.LanClient && Phase == PvpMatchPhase.Lobby && awaitingLobbyHandshake)
+            {
+                lobbyHandshakeElapsed += unscaledDt;
+                lobbyHelloRetryAccum += unscaledDt;
+                if (lobbyHelloRetryAccum >= 0.8f && Network != null && Network.IsConnected)
+                {
+                    lobbyHelloRetryAccum = 0f;
+                    Network.Send(FormationPvpPacketType.Hello, 0, LocalPlayerName, LocalPlayerName);
+                }
+                if (lobbyHandshakeElapsed >= 4.5f)
+                {
+                    awaitingLobbyHandshake = false;
+                    OpponentConnected = false;
+                    GuestLobbyReady = false;
+                    Network?.ShutdownTransport();
+                    StatusBanner = "未收到房主握手响应（请关闭代理/TUN模式、确认房主防火墙放行 27460 端口，或改用手机热点）";
+                }
+            }
 
             if (Phase == PvpMatchPhase.Preparation)
             {
-                if (HasPrepTimer && !LocalReady)
+                bool openingPending = LocalSession?.Run?.OpeningRewardsPending == true;
+                if (HasPrepTimer && !LocalReady && !openingPending)
                 {
                     PrepTimeRemaining = Mathf.Max(0f, PrepTimeRemaining - unscaledDt);
                     if (PrepTimeRemaining <= 0f)
                     {
-                        AutoResolvePendingChoices();
+                        AutoResolvePendingChoices(prepBoardModel);
                         CommitLocalReady(prepBoardModel);
                     }
                 }
@@ -502,9 +538,24 @@ namespace YesterdayConvoy
                     }
                 }
             }
+            else if (Phase == PvpMatchPhase.WaitingForOpponent)
+            {
+                if (HasPrepTimer)
+                    PrepTimeRemaining = Mathf.Max(0f, PrepTimeRemaining - unscaledDt);
+                if (Mode is PvpMatchMode.LanHost or PvpMatchMode.LanClient && OpponentConnected)
+                {
+                    heartbeatAccum += unscaledDt;
+                    if (heartbeatAccum >= 0.6f)
+                    {
+                        heartbeatAccum = 0f;
+                        SendPrepHeartbeat();
+                    }
+                }
+            }
             else if (Phase == PvpMatchPhase.Fighting && ActiveBattle != null)
             {
-                ActiveBattle.Advance(unscaledDt);
+                if (!holdBattleSimulation)
+                    ActiveBattle.Advance(unscaledDt);
                 if (!ActiveBattle.Running)
                     OnBattleCompleted();
             }
@@ -516,12 +567,33 @@ namespace YesterdayConvoy
             }
         }
 
-        void AutoResolvePendingChoices()
+        void AutoResolvePendingChoices(FormationBattleModel prepBoardModel = null)
         {
+            if (LocalSession?.Run?.OpeningRewardsPending == true)
+                LocalSession.CompleteOpeningDelivery();
             if (PendingAugments.Count > 0) ChooseAugment(0);
             if (PendingDraftOptions.Count > 0) ChooseDraftOption(0);
             if (LocalSession?.Shop.PendingTalulahChoice != 0)
                 LocalSession.Shop.ResolveTalulah(upgradeCost: true);
+            AutoDeployFromBenchIfEmpty(prepBoardModel);
+        }
+
+        public void AutoDeployFromBenchIfEmpty(FormationBattleModel prepBoardModel = null)
+        {
+            if (LocalSession == null) return;
+            var shop = LocalSession.Shop;
+            if (LocalSession.Seats.Lineup(shop.Bench).Any()) return;
+            var usedCardIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var piece in shop.Bench.OrderByDescending(p => p.Star).ThenBy(p => p.Instance))
+            {
+                if (usedCardIds.Count >= shop.PopulationCap) break;
+                if (!usedCardIds.Add(piece.Id)) continue;
+                int seat = LocalSession.Seats.FirstEmpty(true, shop.PopulationCap);
+                if (seat < 0) break;
+                LocalSession.Move(piece.Instance, toLineup: true, seat: seat);
+            }
+            if (prepBoardModel != null && prepBoardModel.Phase == FormationPhase.Preparation)
+                LocalSession.ApplyTo(prepBoardModel);
         }
 
         public bool ToggleLocalReady(FormationBattleModel prepBoardModel)
@@ -529,14 +601,16 @@ namespace YesterdayConvoy
             if (Phase != PvpMatchPhase.Preparation && Phase != PvpMatchPhase.WaitingForOpponent) return false;
             if (LocalReady)
             {
-                if (Mode == PvpMatchMode.LanClient || Mode == PvpMatchMode.LanHost)
-                {
-                    LocalReady = false;
-                    Phase = PvpMatchPhase.Preparation;
-                    if (Mode == PvpMatchMode.LanHost) hostPendingSnapshot = null;
-                    SendPrepHeartbeat();
-                    return true;
-                }
+                LocalReady = false;
+                Phase = PvpMatchPhase.Preparation;
+                if (Mode == PvpMatchMode.LanHost) hostPendingSnapshot = null;
+                StatusBanner = "已取消就绪，可继续调整阵容";
+                SendPrepHeartbeat();
+                return true;
+            }
+            if (LocalSession?.Run?.OpeningRewardsPending == true)
+            {
+                StatusBanner = "开局补给发放中，请稍候";
                 return false;
             }
             if (HasBlockingPvpChoice)
@@ -549,6 +623,11 @@ namespace YesterdayConvoy
                 StatusBanner = "请先完成塔露拉升费抉择";
                 return false;
             }
+            if (prepBoardModel != null && !prepBoardModel.Units.Any(u => u.Enabled))
+            {
+                StatusBanner = "请先从备战席拖拽至少一名角色上阵";
+                return false;
+            }
             return CommitLocalReady(prepBoardModel);
         }
 
@@ -556,6 +635,11 @@ namespace YesterdayConvoy
         {
             if (Phase != PvpMatchPhase.Preparation && Phase != PvpMatchPhase.WaitingForOpponent) return false;
             if (LocalSession == null) return false;
+
+            if (LocalSession.Run?.OpeningRewardsPending == true)
+                LocalSession.CompleteOpeningDelivery();
+            if (prepBoardModel == null)
+                AutoDeployFromBenchIfEmpty(null);
 
             if (prepBoardModel != null) LocalSession.SavePositions(prepBoardModel);
             var localSnap = BuildLocalRosterSnapshot(prepBoardModel);
@@ -765,93 +849,94 @@ namespace YesterdayConvoy
         {
             var run = LocalSession.Run;
             int stage = FormationPvpRules.StageNumber(round);
+            string nodeLabel = FormationPvpRules.StageLabel(round);
             var granted = new List<string>();
             int gold = 0;
 
             if (round == 1)
             {
                 string c1 = RandomComponent();
-                run.AddItem(c1, countBudget: false);
-                granted.Add(FormationCampaignRun.ItemName(c1));
                 gold = cleared ? 2 : 1;
+                run.EnqueuePvpRewardBall(nodeLabel, "", 0, new[] { c1 }, componentIcon: c1);
+                run.EnqueuePvpRewardBall(nodeLabel, "白", gold);
+                granted.Add(FormationCampaignRun.ItemName(c1));
             }
             else if (round == 2)
             {
                 string c1 = RandomComponent();
-                run.AddItem(c1, countBudget: false);
-                granted.Add(FormationCampaignRun.ItemName(c1));
                 gold = cleared ? 2 : 1;
+                run.EnqueuePvpRewardBall(nodeLabel, "", 0, new[] { c1 }, componentIcon: c1);
+                run.EnqueuePvpRewardBall(nodeLabel, "白", gold);
+                granted.Add(FormationCampaignRun.ItemName(c1));
             }
             else if (round == 3)
             {
                 string c1 = RandomComponent();
-                run.AddItem(c1, countBudget: false);
-                granted.Add(FormationCampaignRun.ItemName(c1));
                 gold = cleared ? 3 : 2;
+                run.EnqueuePvpRewardBall(nodeLabel, "", 0, new[] { c1 }, componentIcon: c1);
+                run.EnqueuePvpRewardBall(nodeLabel, "蓝", gold);
+                granted.Add(FormationCampaignRun.ItemName(c1));
             }
             else if (stage == 2) // 2-6
             {
                 string c1 = RandomComponent();
-                run.AddItem(c1, countBudget: false);
+                gold = cleared ? 4 : 2;
+                run.EnqueuePvpRewardBall(nodeLabel, "蓝", gold, new[] { c1 });
                 granted.Add(FormationCampaignRun.ItemName(c1));
                 if (cleared)
                 {
                     string c2 = RandomComponent();
-                    run.AddItem(c2, countBudget: false);
+                    run.EnqueuePvpRewardBall(nodeLabel, "金", 0, new[] { c2, FormationCampaignRun.ReforgerKey });
                     granted.Add(FormationCampaignRun.ItemName(c2));
-                    run.AddItem(FormationCampaignRun.ReforgerKey, countBudget: false);
                     granted.Add("重铸炉");
                 }
-                gold = cleared ? 4 : 2;
             }
             else if (stage == 3) // 3-6
             {
                 string c1 = RandomComponent();
-                run.AddItem(c1, countBudget: false);
+                gold = cleared ? 4 : 2;
+                run.EnqueuePvpRewardBall(nodeLabel, "蓝", gold, new[] { c1 });
                 granted.Add(FormationCampaignRun.ItemName(c1));
                 if (cleared)
                 {
                     string c2 = RandomComponent();
-                    run.AddItem(c2, countBudget: false);
+                    run.EnqueuePvpRewardBall(nodeLabel, "金", 0, new[] { c2, FormationCampaignRun.RemoverKey });
                     granted.Add(FormationCampaignRun.ItemName(c2));
-                    run.AddItem(FormationCampaignRun.RemoverKey, countBudget: false);
                     granted.Add("拆卸器");
                 }
-                gold = cleared ? 4 : 2;
             }
             else if (stage == 4) // 4-6
             {
                 string item = cleared ? RandomCompletedItem() : RandomComponent();
-                run.AddItem(item, countBudget: false);
+                gold = cleared ? 4 : 2;
+                run.EnqueuePvpRewardBall(nodeLabel, "金", gold, new[] { item });
                 granted.Add(FormationCampaignRun.ItemName(item));
                 if (cleared)
                 {
                     string c2 = RandomComponent();
-                    run.AddItem(c2, countBudget: false);
+                    run.EnqueuePvpRewardBall(nodeLabel, "彩", 0, new[] { c2, FormationCampaignRun.CopierKey });
                     granted.Add(FormationCampaignRun.ItemName(c2));
-                    run.AddItem(FormationCampaignRun.CopierKey, countBudget: false);
                     granted.Add("完美复制器");
                 }
-                gold = cleared ? 4 : 2;
             }
             else // 5-6+
             {
                 string item = cleared ? RandomCompletedItem() : RandomComponent();
-                run.AddItem(item, countBudget: false);
+                gold = cleared ? 6 : 3;
+                run.EnqueuePvpRewardBall(nodeLabel, "金", gold, new[] { item });
                 granted.Add(FormationCampaignRun.ItemName(item));
                 if (cleared)
                 {
                     string c2 = RandomComponent();
-                    run.AddItem(c2, countBudget: false);
+                    run.EnqueuePvpRewardBall(nodeLabel, "彩", 0, new[] { c2, FormationCampaignRun.ReforgerKey });
                     granted.Add(FormationCampaignRun.ItemName(c2));
-                    run.AddItem(FormationCampaignRun.ReforgerKey, countBudget: false);
                     granted.Add("重铸炉");
                 }
-                gold = cleared ? 6 : 3;
             }
 
-            desc = $"{string.Join(" + ", granted)} + {gold} 金币";
-            return gold;
+            desc = $"奖励球已掉落：{string.Join(" + ", granted)} + {gold} 金币（备战期点击地面光球领取）";
+            // Loot gold is delivered inside the 3D ground reward orbs so opening them flies coins into the wallet.
+            return 0;
         }
 
         public void AdvanceToNextRound()
@@ -973,24 +1058,31 @@ namespace YesterdayConvoy
         {
             if (ev == "connected" && Mode == PvpMatchMode.LanClient)
             {
-                OpponentConnected = true;
-                StatusBanner = "已连入房间，正在同步信息…";
+                OpponentConnected = false;
+                awaitingLobbyHandshake = true;
+                lobbyHandshakeElapsed = 0f;
+                lobbyHelloRetryAccum = 0f;
+                StatusBanner = "已建立连接，正在等待房主确认握手…";
                 Network.Send(FormationPvpPacketType.Hello, 0, LocalPlayerName, LocalPlayerName);
             }
             else if (ev == "peer_joined" && Mode == PvpMatchMode.LanHost)
             {
                 OpponentConnected = true;
+                GuestLobbyReady = false;
                 OpponentPlayerName = "红方挑战者";
                 StatusBanner = "对手已加入房间！";
                 BroadcastLobbyState();
             }
             else if (ev.StartsWith("connect_failed:", StringComparison.Ordinal))
             {
+                awaitingLobbyHandshake = false;
                 OpponentConnected = false;
                 StatusBanner = ev.Substring("connect_failed:".Length);
             }
             else if (ev == "disconnected")
             {
+                bool wasWaitingHandshake = awaitingLobbyHandshake;
+                awaitingLobbyHandshake = false;
                 OpponentConnected = false;
                 GuestLobbyReady = false;
                 if (IsActiveMatch && Phase != PvpMatchPhase.MatchFinished)
@@ -1001,7 +1093,9 @@ namespace YesterdayConvoy
                 else
                 {
                     OpponentPlayerName = "等待对手加入…";
-                    StatusBanner = "对手已离开房间";
+                    StatusBanner = wasWaitingHandshake
+                        ? "连接被重置（请关闭代理/TUN模式或检查房主防火墙 27460 端口）"
+                        : "对手已离开房间";
                 }
             }
         }
@@ -1027,6 +1121,7 @@ namespace YesterdayConvoy
                         var lobby = JsonUtility.FromJson<FormationPvpLobbyStatePayload>(pkt.Payload);
                         if (lobby != null)
                         {
+                            awaitingLobbyHandshake = false;
                             OpponentConnected = true;
                             OpponentPlayerName = string.IsNullOrWhiteSpace(lobby.HostName) ? "蓝方房主" : lobby.HostName;
                             GuestLobbyReady = lobby.GuestReady;
@@ -1068,6 +1163,8 @@ namespace YesterdayConvoy
                             OpponentWinStreak = hb.WinStreak;
                             OpponentLossStreak = hb.LossStreak;
                             OpponentReady = hb.Ready;
+                            if (Mode == PvpMatchMode.LanHost && hb.Round == Round && !hb.Ready)
+                                guestPendingSnapshot = null;
                         }
                         break;
                     }
@@ -1169,6 +1266,9 @@ namespace YesterdayConvoy
             LastLootText = null;
             LocalReady = false;
             OpponentReady = false;
+            awaitingLobbyHandshake = false;
+            lobbyHandshakeElapsed = 0f;
+            lobbyHelloRetryAccum = 0f;
         }
 
         public void Dispose()

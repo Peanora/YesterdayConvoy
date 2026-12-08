@@ -79,6 +79,15 @@ namespace YesterdayConvoy
                 {
                     if (PvpModeActive)
                     {
+                        if (FormationBattleOpeningActive)
+                        {
+                            if (FormationOpeningReachedDefenders) DrawPvpCombatWorldLabels();
+                            DrawFormationBattleOpening();
+                            if (FormationOpeningHudVisible) DrawPvpCombatHudAndRanking();
+                            GUI.enabled = enabled;
+                            DrawFormationMenuControls();
+                            return;
+                        }
                         DrawPvpCombatWorldLabels();
                         GUI.enabled = enabled && !formationMenuOpen;
                         DrawPvpCombatHudAndRanking();
@@ -671,15 +680,16 @@ namespace YesterdayConvoy
             formationDamageNumberStyle??=ApprovedUi.Text(null,32,TextAnchor.MiddleCenter,Color.white,650);
             var style=formationDamageNumberStyle;
             style.fontSize=Mathf.Clamp(Mathf.RoundToInt(size), 12, 52);
+            bool outgoing = PvpMirrorDisplayX ? !hit.IsOutgoingDamage : hit.IsOutgoingDamage;
             string amount=hit.Amount is > 0 and < 1 ? hit.Amount.ToString("0.0#") : hit.Amount.ToString("0");
-            string number=hit.Heal?"+"+amount : hit.Killed && hit.IsOutgoingDamage ? amount + "!" : amount;
+            string number=hit.Heal?"+"+amount : hit.Killed && outgoing ? amount + "!" : amount;
             style.normal.textColor=hit.Heal?new Color(.035f,.13f,.045f,alpha):new Color(.11f,.02f,.03f,alpha);
             foreach(var offset in DamageNumberOutline)
                 GUI.Label(new Rect(rect.position+offset,rect.size),number,style);
             Color fillColor;
             if (hit.Heal)
                 fillColor = new Color(.35f, 1f, .43f, alpha);
-            else if (!hit.IsOutgoingDamage)
+            else if (!outgoing)
                 fillColor = tier >= 2 ? new Color(1f, .52f, .20f, alpha) : new Color(1f, .68f, .32f, alpha);
             else if (hit.Killed)
                 fillColor = new Color(1f, .90f, .34f, alpha);

@@ -113,7 +113,7 @@ namespace YesterdayConvoy
                 Shop.EnableFormationEconomy(unlimited:practiceNode.HasValue);
                 var random=new System.Random(seed^0x317a9);
                 var starting = pvpMode
-                    ? DrawOpeningRoster(Shop, random)
+                    ? Array.Empty<string>()
                     : trial?.Roster ?? (practiceNode.HasValue
                         ? FormationCampaignRules.AllUnits.Where(role => role.Cost == 1)
                             .OrderBy(_ => random.Next()).Take(3).Select(role => role.CardId).ToArray()
@@ -131,14 +131,11 @@ namespace YesterdayConvoy
                     instancePositions.Add(riftbeast.Instance, DefaultPosition(riftbeast.Id));
                 }
                 Run=new FormationCampaignRun(Shop,seed,practiceNode,trial,
-                    pvpMode || practiceNode.HasValue ? null : DrawOpeningRoster(Shop, random), bossTrial,
+                    practiceNode.HasValue ? null : DrawOpeningRoster(Shop, random), bossTrial,
                     difficultyProgress: difficultyProgress, difficulty: difficulty, pvpMode: pvpMode);
                 if (pvpMode)
                 {
                     Run.SetMapPracticeBoard(pvpBoard);
-                    string[] components = { "A", "B", "C", "D", "E", "F" };
-                    Run.AddItem(components[random.Next(components.Length)], countBudget: false);
-                    Run.AddItem(FormationCampaignRun.RemoverKey, countBudget: false);
                 }
                 if (Run.IsBossTrial) EquipBossTrialRoster();
                 Round=Run.NodeIndex+1;

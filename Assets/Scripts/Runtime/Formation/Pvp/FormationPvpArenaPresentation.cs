@@ -5,10 +5,12 @@ using UnityEngine;
 namespace YesterdayConvoy
 {
     /// <summary>
-    /// Manages the symmetric flat 22x8 PvP arena during player-vs-player rounds:
-    /// hides Red/Blue gates and asymmetric terrain obstacles/high-ground on the active map,
-    /// displays a clean left-right symmetric flat tactical deck, and restores the original
-    /// PvE map geometry automatically on Creep rounds or when leaving PvP.
+    /// Manages the symmetric flat 22x8 PvP arena during player-vs-player duel rounds:
+    /// preserves the authored left half (cols 0..10) intact, hides Red/Blue gates and
+    /// asymmetric right-half tiles/obstacles, and mirrors a direct clone of the authored
+    /// left-half tiles onto the right half (cols 11..21) so both sides share identical
+    /// high-resolution continuous paving and lighting without procedural redrawing.
+    /// Restores the original PvE map geometry automatically on Creep rounds or when leaving PvP.
     /// </summary>
     public sealed partial class FormationBattleController
     {
@@ -16,9 +18,6 @@ namespace YesterdayConvoy
         FormationMapScene pvpModifiedMap;
         bool pvpGatesHidden;
         GameObject pvpFlatDeckObject;
-        SpriteRenderer pvpFlatDeckRenderer;
-        Texture2D pvpFlatDeckTexture;
-        Sprite pvpFlatDeckSprite;
 
         internal bool PvpFlatArenaActive =>
             PvpModeActive && pvpSession != null && pvpSession.CurrentSchedule.Kind != PvpRoundKind.Creep;
@@ -26,7 +25,7 @@ namespace YesterdayConvoy
         void SyncPvpArenaGeometry()
         {
             var activeMap = maps?.ActiveMap;
-            bool wantFlat = Ready && PvpFlatArenaActive && activeMap != null;
+            bool wantFlat = Ready && !FormationBoardUnfoldActive && PvpFlatArenaActive && activeMap != null;
 
             if (!wantFlat)
             {
@@ -38,9 +37,22 @@ namespace YesterdayConvoy
             {
                 RestorePvpArenaGeometry();
                 ApplyPvpArenaOverrides(activeMap);
+                BuildPvpMirroredRightHalf(activeMap);
             }
-            EnsurePvpFlatDeck();
             if (pvpFlatDeckObject != null) pvpFlatDeckObject.SetActive(true);
+        }
+
+        static Transform FindMapTilesRoot(FormationMapScene map)
+        {
+            if (map == null) return null;
+            if (map.terrain != null)
+            {
+                var cells = map.terrain.transform.Find("Board cells");
+                if (cells != null) return cells;
+            }
+            if (map.canyonScenery != null && map.canyonScenery.Length > 0 && map.canyonScenery[0] != null)
+                return map.canyonScenery[0].transform;
+            return null;
         }
 
         void ApplyPvpArenaOverrides(FormationMapScene map)
@@ -52,6 +64,25 @@ namespace YesterdayConvoy
                 map.gates.gameObject.SetActive(false);
             }
 
+            var tilesRoot = FindMapTilesRoot(map);
+            var preservedLeftTiles = new HashSet<Transform>();
+            var rightHalfTiles = new HashSet<Transform>();
+            int halfCols = FormationBattleModel.Width / 2; // 11 (cols 0..10 left, 11..21 right)
+
+            if (tilesRoot != null)
+            {
+                for (int row = 0; row < FormationBattleModel.Height; row++)
+                {
+                    for (int col = 0; col < FormationBattleModel.Width; col++)
+                    {
+                        var tile = tilesRoot.Find($"Tile {col:00},{row:00}");
+                        if (tile == null) continue;
+                        if (col < halfCols) preservedLeftTiles.Add(tile);
+                        else rightHalfTiles.Add(tile);
+                    }
+                }
+            }
+
             var regions = map.terrain != null ? map.terrain.regions : Array.Empty<FormationBattleTerrainRegion>();
             var renderers = map.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++)
@@ -59,21 +90,23 @@ namespace YesterdayConvoy
                 var r = renderers[i];
                 if (r == null || !r.enabled) continue;
                 if (map.gates != null && r.transform.IsChildOf(map.gates)) continue;
+                if (IsChildOfAny(r.transform, preservedLeftTiles)) continue;
 
-                // Hide every terrain obstacle/high-platform/bridge/basin authored under map.terrain
+                bool inRightTile = IsChildOfAny(r.transform, rightHalfTiles);
                 bool underTerrain = map.terrain != null && r.transform.IsChildOf(map.terrain.transform);
 
                 var b = r.bounds;
                 Vector3 c = b.center;
-                // Check whether the renderer intrudes into the playable 22x8 deck footprint (world X in [-11, 11], Z in [-4, 4])
-                bool overlapsDeck = b.max.x > -10.85f && b.min.x < 10.85f && b.max.z > -3.85f && b.min.z < 3.85f;
-                bool centerInsideDeck = Mathf.Abs(c.x) <= 11.1f && Mathf.Abs(c.z) <= 4.05f;
-                if (!underTerrain && !overlapsDeck) continue;
+                // Only inspect obstacles overlapping the right half of the 22x8 deck (X in [0, 11], Z in [-4, 4])
+                bool overlapsRightDeck = b.max.x > -0.15f && b.min.x < 10.95f && b.max.z > -3.95f && b.min.z < 3.95f;
+                bool centerInRightDeck = c.x >= -0.15f && c.x <= 11.1f && Mathf.Abs(c.z) <= 4.05f;
 
-                bool elevatedObstacle = b.max.y > 0.138f && (centerInsideDeck || (overlapsDeck && b.size.x < 5f && b.size.z < 5f));
-                bool insideTerrainRegion = centerInsideDeck && IsWorldPointInsideRegions(c, regions);
+                bool elevatedObstacle = centerInRightDeck && b.max.y > 0.138f;
+                bool insideTerrainRegion = centerInRightDeck && IsWorldPointInsideRegions(c, regions);
                 string n = r.gameObject.name;
-                bool namedFeature = centerInsideDeck && (
+                // Preserve full-scene background rivers/water lying beneath the board; only hide deck-level obstacles/bridges.
+                bool deckSized = b.size.x < 16f && b.size.z < 10f && b.max.y > 0.08f;
+                bool namedFeature = overlapsRightDeck && deckSized && (
                                     n.IndexOf("Water", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                     n.IndexOf("Pit", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                     n.IndexOf("Bridge", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -84,12 +117,57 @@ namespace YesterdayConvoy
                                     n.IndexOf("Boulder", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                     n.IndexOf("Rock", StringComparison.OrdinalIgnoreCase) >= 0);
 
-                if (underTerrain || elevatedObstacle || insideTerrainRegion || namedFeature)
+                if (inRightTile || underTerrain || elevatedObstacle || insideTerrainRegion || namedFeature)
                 {
                     pvpHiddenObstacles.Add((r, r.enabled));
                     r.enabled = false;
                 }
             }
+        }
+
+        void BuildPvpMirroredRightHalf(FormationMapScene map)
+        {
+            if (pvpFlatDeckObject != null)
+            {
+                Destroy(pvpFlatDeckObject);
+                pvpFlatDeckObject = null;
+            }
+
+            var tilesRoot = FindMapTilesRoot(map);
+            if (tilesRoot == null) return;
+
+            pvpFlatDeckObject = new GameObject("PvpSymmetricFlatDeck");
+            pvpFlatDeckObject.transform.SetParent(transform, false);
+            pvpFlatDeckObject.transform.position = Vector3.zero;
+            pvpFlatDeckObject.transform.rotation = Quaternion.identity;
+            pvpFlatDeckObject.transform.localScale = Vector3.one;
+
+            int halfCols = FormationBattleModel.Width / 2; // 11 (cols 0..10 mirrored to 21..11)
+            for (int row = 0; row < FormationBattleModel.Height; row++)
+            {
+                for (int col = 0; col < halfCols; col++)
+                {
+                    var srcTile = tilesRoot.Find($"Tile {col:00},{row:00}");
+                    if (srcTile == null) continue;
+                    var clone = Instantiate(srcTile.gameObject, srcTile.position, srcTile.rotation, pvpFlatDeckObject.transform);
+                    clone.name = $"MirroredTile {FormationBattleModel.Width - 1 - col:00},{row:00}";
+                    clone.transform.localScale = srcTile.lossyScale;
+                    // Strip colliders on visual-only clones so raycasts/physics are never affected.
+                    foreach (var colComp in clone.GetComponentsInChildren<Collider>(true))
+                        Destroy(colComp);
+                }
+            }
+
+            // Mirror across world X = 0 so col 10 (-0.5) meets col 11 (+0.5) seamlessly with identical paving UVs.
+            pvpFlatDeckObject.transform.localScale = new Vector3(-1f, 1f, 1f);
+        }
+
+        static bool IsChildOfAny(Transform target, HashSet<Transform> roots)
+        {
+            if (roots == null || roots.Count == 0) return false;
+            for (var cur = target; cur != null; cur = cur.parent)
+                if (roots.Contains(cur)) return true;
+            return false;
         }
 
         static bool IsWorldPointInsideRegions(Vector3 worldPos, FormationBattleTerrainRegion[] regions)
@@ -121,110 +199,16 @@ namespace YesterdayConvoy
             pvpHiddenObstacles.Clear();
             pvpModifiedMap = null;
             pvpGatesHidden = false;
-            if (pvpFlatDeckObject != null) pvpFlatDeckObject.SetActive(false);
-        }
-
-        void EnsurePvpFlatDeck()
-        {
-            if (pvpFlatDeckObject != null) return;
-            pvpFlatDeckObject = new GameObject("PvpSymmetricFlatDeck");
-            pvpFlatDeckObject.transform.SetParent(transform, false);
-            pvpFlatDeckObject.transform.position = new Vector3(0f, 0.152f, 0f);
-            pvpFlatDeckObject.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            pvpFlatDeckObject.transform.localScale = Vector3.one;
-
-            pvpFlatDeckTexture = BuildSymmetricArenaTexture();
-            pvpFlatDeckSprite = Sprite.Create(
-                pvpFlatDeckTexture,
-                new Rect(0f, 0f, pvpFlatDeckTexture.width, pvpFlatDeckTexture.height),
-                new Vector2(0.5f, 0.5f),
-                32f,
-                0u,
-                SpriteMeshType.FullRect);
-            pvpFlatDeckSprite.name = "PvpSymmetricFlatDeckSprite";
-
-            pvpFlatDeckRenderer = pvpFlatDeckObject.AddComponent<SpriteRenderer>();
-            pvpFlatDeckRenderer.sprite = pvpFlatDeckSprite;
-            pvpFlatDeckRenderer.color = Color.white;
-            pvpFlatDeckRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            pvpFlatDeckRenderer.receiveShadows = false;
-            pvpFlatDeckRenderer.sortingOrder = -1000;
-        }
-
-        static Texture2D BuildSymmetricArenaTexture()
-        {
-            const int cols = FormationBattleModel.Width;   // 22
-            const int rows = FormationBattleModel.Height;  // 8
-            const int tilePx = 32;
-            int w = cols * tilePx;
-            int h = rows * tilePx;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            if (pvpFlatDeckObject != null)
             {
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
-            };
-            var pixels = new Color32[w * h];
-
-            Color stoneLight = new Color(0.56f, 0.53f, 0.47f, 1f);
-            Color stoneDark = new Color(0.49f, 0.46f, 0.41f, 1f);
-            Color centerStone = new Color(0.44f, 0.43f, 0.40f, 1f);
-            Color blueTint = new Color(0.36f, 0.54f, 0.64f, 1f);
-            Color redTint = new Color(0.64f, 0.39f, 0.38f, 1f);
-            Color gridLine = new Color(0.28f, 0.27f, 0.24f, 1f);
-            Color midLine = new Color(0.84f, 0.72f, 0.46f, 1f);
-
-            for (int y = 0; y < h; y++)
-            {
-                int row = y / tilePx;
-                int ly = y % tilePx;
-                for (int x = 0; x < w; x++)
-                {
-                    int col = x / tilePx;
-                    int lx = x % tilePx;
-                    // Mirror x noise symmetrically across the center so left and right are 100% symmetric!
-                    int symX = x < w / 2 ? x : (w - 1 - x);
-                    float grain = (((symX * 73856093 ^ y * 19349663) & 255) / 255f - 0.5f) * 0.035f;
-
-                    bool checker = ((col < cols / 2 ? col : (cols - 1 - col)) + row) % 2 == 0;
-                    Color c = col is 10 or 11 ? centerStone : (checker ? stoneLight : stoneDark);
-
-                    // Subtle left-blue / right-red side identity
-                    if (col <= 9) c = Color.Lerp(c, blueTint, 0.14f);
-                    else if (col >= 12) c = Color.Lerp(c, redTint, 0.14f);
-
-                    // Subtle tile border lines
-                    if (lx == 0 || ly == 0 || lx == tilePx - 1 || ly == tilePx - 1)
-                        c = Color.Lerp(c, gridLine, 0.38f);
-
-                    // Crisp symmetric center divider between col 10 and col 11
-                    if (Mathf.Abs(x - w / 2) <= 2)
-                        c = Color.Lerp(c, midLine, 0.72f);
-
-                    // Outer symmetric frame
-                    if (x < 4 || x >= w - 4 || y < 4 || y >= h - 4)
-                        c = Color.Lerp(c, col < cols / 2 ? blueTint : redTint, 0.45f);
-
-                    c.r = Mathf.Clamp01(c.r + grain);
-                    c.g = Mathf.Clamp01(c.g + grain);
-                    c.b = Mathf.Clamp01(c.b + grain);
-                    pixels[y * w + x] = c;
-                }
+                Destroy(pvpFlatDeckObject);
+                pvpFlatDeckObject = null;
             }
-            tex.SetPixels32(pixels);
-            tex.Apply(false, false);
-            return tex;
         }
 
         void DisposePvpArenaPresentation()
         {
             RestorePvpArenaGeometry();
-            if (pvpFlatDeckObject != null) Destroy(pvpFlatDeckObject);
-            pvpFlatDeckObject = null;
-            pvpFlatDeckRenderer = null;
-            if (pvpFlatDeckSprite != null) Destroy(pvpFlatDeckSprite);
-            pvpFlatDeckSprite = null;
-            if (pvpFlatDeckTexture != null) Destroy(pvpFlatDeckTexture);
-            pvpFlatDeckTexture = null;
         }
     }
 }

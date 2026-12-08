@@ -32,6 +32,39 @@ namespace YesterdayConvoy
                 shownGuardRewardDrops.Clear();
                 return;
             }
+            if (PvpCombatViewActive && pvpSession?.ActiveBattle != null)
+            {
+                var pvpBattle = pvpSession.ActiveBattle;
+                if (!pvpBattle.IsCreepRound)
+                {
+                    foreach (var drop in battleRewardDrops) RemoveBattleRewardDrop(drop);
+                    battleRewardDrops.Clear();
+                    shownGuardRewardDrops.Clear();
+                    return;
+                }
+                double pvpNow = pvpBattle.Clock;
+                for (int i = 0; i < pvpBattle.Units.Count; i++)
+                {
+                    var creep = pvpBattle.Units[i];
+                    if (!creep.IsCreep || creep.Alive || creep.LastDeathAt < 0 || shownGuardRewardDrops.Contains(creep.Id)) continue;
+                    double startsAt = creep.LastDeathAt + GuardDeathDuration(creep);
+                    if (pvpNow < startsAt || pvpNow >= startsAt + BattleRewardLifetime) continue;
+                    shownGuardRewardDrops.Add(creep.Id);
+                    ShowBattleRewardDrop(creep, startsAt);
+                }
+                for (int index = battleRewardDrops.Count - 1; index >= 0; index--)
+                {
+                    var drop = battleRewardDrops[index];
+                    float age = (float)(pvpNow - drop.StartsAt);
+                    if (age >= BattleRewardLifetime)
+                    {
+                        RemoveBattleRewardDrop(drop);
+                        battleRewardDrops.RemoveAt(index);
+                    }
+                    else PresentBattleRewardDrop(drop, age);
+                }
+                return;
+            }
             if (Campaign == null || Campaign.IsPractice) return;
             double now = Model.Clock;
             int limit = Campaign.GuardRewardCueLimit(Model.EncounterProgress, Model.InitialDefenderCount);
@@ -60,7 +93,7 @@ namespace YesterdayConvoy
             }
         }
 
-        void ShowBattleRewardDrop(FormationDefender guard, double startsAt)
+        void ShowBattleRewardDrop(FormationActor guard, double startsAt)
         {
             EnsureRewardGeometry();
             battleRewardTint ??= new MaterialPropertyBlock();
