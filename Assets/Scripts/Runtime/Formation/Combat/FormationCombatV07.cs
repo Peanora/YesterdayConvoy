@@ -157,7 +157,7 @@ namespace YesterdayConvoy
         float Stack(FormationActor a,string k) => State(a).Stacks.TryGetValue(k,out var n) ? n : 0;
         float AddStack(FormationActor a,string k,float n,float cap=float.MaxValue) => State(a).Stacks[k] = Mathf.Min(cap,Stack(a,k)+n);
         float Buff(FormationActor a,string k) => State(a).Buffs.TryGetValue(k,out var b) && b.Until > Clock ? b.Value : 0;
-        void GiveBuff(FormationActor a,string k,float value,double duration) { if(a!=null && !(ControlKey(k)&&ControlImmune(a)))State(a).Buffs[k]=new CombatBuff{Value=value,Until=Clock+DifficultyControlDuration(a,k,duration)}; }
+        void GiveBuff(FormationActor a,string k,float value,double duration) { if(a!=null && !(ControlKey(k)&&(ControlImmune(a)||Buff(a,"cmd_debuff_immune")>0)))State(a).Buffs[k]=new CombatBuff{Value=value,Until=Clock+DifficultyControlDuration(a,k,duration)}; }
         void Schedule(double at,Action fire) => events.Add(new CombatEvent{At=at,Order=++actionSequence,Fire=fire});
         void ScheduleOwned(FormationActor owner,double at,Action fire) => ScheduleOwnedPresentation(owner,at,fire);
         FormationFighter Carry => ResolveV08Carry(Campaign.MainCarryInstance) ?? ResolveV08Carry(Campaign.SecondCarryInstance) ??
@@ -254,15 +254,15 @@ namespace YesterdayConvoy
         }
         void RefreshCampaignStats(FormationActor a)
         {
-            var s=State(a);float aspeed=s.AttackSpeed+HeroSpeed(a)+Buff(a,"as")+Buff(a,"herald_as")+Buff(a,"can_as")+Stack(a,"flywheel")*.04f+Stack(a,"rush")*.03f;
+            var s=State(a);float aspeed=s.AttackSpeed+HeroSpeed(a)+Buff(a,"as")+Buff(a,"herald_as")+Buff(a,"can_as")+Buff(a,"cmd_as")+Stack(a,"flywheel")*.04f+Stack(a,"rush")*.03f;
             int relay=Level("接棒");float per=relay>=6?.12f:relay>=4?.08f:.05f;aspeed+=s.HandoffStacks*per+Buff(a,"stage_as");
             if(Tagged(a,"海嗣")&&Level("海嗣")>=6&&seaBursts.Count>=4)aspeed+=.35f;
             a.Interval=s.BaseInterval<=0?0:s.BaseInterval/Mathf.Clamp(1+aspeed-(Buff(a,"cold")>0?.2f:0)-Buff(a,"nerve_slow"),0.1f,3);
             float shieldGuardAttack = Buff(a,"shieldguard_attack") > 0 && Units.Any(u=>Key(u)=="M18"&&u.Alive&&u.Shield>0) ? Buff(a,"shieldguard_attack") : 0;
-            a.Attack=s.BaseAttack*(1+s.AttackPct+Buff(a,"attack")+Buff(a,"can_attack")+Buff(a,"patriot_attack")+shieldGuardAttack+Stack(a,"stone")*.05f+Stack(a,"blooddebt")*.05f);
+            a.Attack=s.BaseAttack*(1+s.AttackPct+Buff(a,"attack")+Buff(a,"can_attack")+Buff(a,"patriot_attack")+Buff(a,"cmd_attack")+shieldGuardAttack+Stack(a,"stone")*.05f+Stack(a,"blooddebt")*.05f);
             a.Armor=s.BaseArmor+Stack(a,"fold");a.MagicResistance=Mathf.Min(80,s.BaseMR+Stack(a,"fold"));a.Range=s.BaseRange;
             float guardSlow = a is FormationFighter fighter ? GuardMovementSlow(fighter) : 0;
-            a.MoveSpeed=s.BaseSpeed*(1+Buff(a,"move"))*(1-guardSlow);
+            a.MoveSpeed=s.BaseSpeed*(1+Buff(a,"move")+Buff(a,"cmd_move"))*(1-guardSlow);
             if(a is FormationFighter f)
             {
                 if (difficultyValues.Count > 0) a.MoveSpeed *= DifficultyMoveFactor(f);
@@ -272,7 +272,7 @@ namespace YesterdayConvoy
                 a.SkillRequired=baseRequired;
             }
         }
-        float Power(FormationActor a) => 1+State(a).Power+Buff(a,"can_power")+Buff(a,"power")+Buff(a,"yi_power")+Stack(a,"measure")*.03f+Stack(a,"coil")*.06f+Stack(a,"prism")*.05f+Stack(a,"furnace")*.06f+Stack(a,"reactor")*.025f+(Campaign.HasAugment("CP5")?Mathf.Min(.4f,State(a).HandoffStacks*.08f):0);
+        float Power(FormationActor a) => 1+State(a).Power+Buff(a,"can_power")+Buff(a,"power")+Buff(a,"yi_power")+Buff(a,"cmd_power")+Stack(a,"measure")*.03f+Stack(a,"coil")*.06f+Stack(a,"prism")*.05f+Stack(a,"furnace")*.06f+Stack(a,"reactor")*.025f+(Campaign.HasAugment("CP5")?Mathf.Min(.4f,State(a).HandoffStacks*.08f):0);
         bool AttackRecovery(FormationActor a) => State(a).Spec?.Recovery=="攻击" || Key(a)=="WIS"&&Campaign.WisadelSkill==1;
         void GainSP(FormationActor a,float amount,bool attackPoint=false,bool echo=false)
         {
@@ -302,7 +302,7 @@ namespace YesterdayConvoy
                 int cdCount = ItemCount(u, "CD"); if(cdCount>0)Shield(u,u,u.MaxHealth*.18f*cdCount,8,"curtain");
                 if(Campaign.HasAugment("CS6")&&Units.Any(v=>v!=u&&v.Enabled&&Vector2.Distance(v.SpawnCenter,u.SpawnCenter)<=1.5f))Shield(u,u,u.MaxHealth*.08f,6,"mutual");
             }
-            SetupPairs();SetupSea();SpawnGolem();SetupV08Battle();
+            SetupPairs();SetupSea();SpawnGolem();SetupV08Battle();BeginCommanderBattle();
 
         }
 
@@ -532,6 +532,7 @@ namespace YesterdayConvoy
             Hits.RemoveAll(h=>h.At<Clock-3);
             presentationActions.RemoveAll(action=>Math.Max(action.EndAt,action.ContactAt)<Clock-6);
             TickV08Battle(dt);
+            TickCommander(dt);
             CompleteSnowBossTransition();
             CompleteSupernovaBossTransition();
             CompleteMakotoBossTransition();

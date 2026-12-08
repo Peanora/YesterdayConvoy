@@ -1,5 +1,12 @@
 # 当前工程状态
 
+## 2026-12-09 六位「执棋者」场外手操指挥官系统实装（封面同风全员重绘 × 银狼 LV.999 替换大黑塔）
+
+- **六位首发执棋者完整实装（纯场外手操、三位面升阶）**：新增 [FormationCommanderCatalog.cs](../Assets/Scripts/Runtime/Formation/Campaign/FormationCommanderCatalog.cs)、[FormationCombatCommander.cs](../Assets/Scripts/Runtime/Formation/Combat/FormationCombatCommander.cs)、[FormationCommanderInterface.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationCommanderInterface.cs) 与 [FormationCommanderPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCommanderPresentation.cs)，接入开始页战前手册「执棋者」独立标签页（支持 `选择难度` / `属性加点` / `执棋者` 互通与难度页快捷切换）、整备顶栏轻量徽记/试玩快捷切换抽屉、战斗期底部极简手操栏（`536×78`，含 `0.35×` 战术慢放瞄准、暂停预瞄解除暂停释放、`0.55s` 侧边轻 Cut-in、3D 棋盘菱形/弹射/金雨特效、世界状态标签与右侧伤害排行独立 `执棋者 · <角色名>` 单列行）。
+- **银狼 LV.999 替换大黑塔与六人完整技能落地**：实现 **普瑞赛斯**（解析对象削抗 / `[Q]` 菱形覆写 / `[E]` 绝对权限·信息抹除）、**特蕾西娅**（复活/转阶段被动 / `[Q]` 记忆织网净化免死或缩复活读条 / `[E]` 昨日重现全员拉起与金色虚影重演）、**银狼 LV.999**（隐藏分 MMR 溢出最高 160 转全队暴击终伤 / `[Q]` 顶级盲盒三连不重空投像素大剑、高爆炸弹含单场上限 3 金与搞怪豆子 / `[E]` 神仙模式 ON！30 段像素弹射与免费连开 2~3 盲盒）、**维尔汀**（5 格激情 / `[Q]` 律的调校二/三阶主技升阶 / `[E]` 暴雨将至清积雪护盾与低 SP 回溯）、**法厄同 & Fairy**（右侧守军橙色失衡槽 / `[Q]` 伊埃斯电磁骇入破韧 / `[E]` 极限支援深度失衡与双/三核无耗连携齐射）、**海猫络合物**（默认首发可用：15s 需求排期日志 / `[Q]` 敌我双指向 `HOTFIX` 与 `NERFED` / `[E]` 停服维护暂停关卡倒计时 4s/5s 并发放单场去重 3 金补偿，位面三整备首进赠策划致歉信）。
+- **V5 封面同风全员重绘立绘与 12 枚统一技能图标**：全部 6 位执棋者按封面画 [cover.png](../Assets/Art/UI/Title/Resources/UI/Handbook/cover.png)（塔露拉/初雪）暖纸炭墨印染风重绘并保留高辨识度造型，共 36 张无压缩高清 PNG（`cards` / `dossiers` / `hud` / `cutins` / `icons`）接入 `Assets/Art/UI/FormationCommanders/Resources/UI/FormationCommanders/`，来源与权利状态登记于 [formation-commanders-ui.json](art/source-records/formation-commanders-ui.json)。
+- Windows D3D11 全量构建（`BaselineTools.BuildWindows`）**0 错误**（Runtime DLL SHA-256 `277EC3A6CCCBE8180AD0A1C98671282ED6AD645BCCD72127BB9CB6A93A29E014`）。定向 EditMode **128/128**（含新增 `FormationCommanderTests` 5 项及既有战斗/UI 回归），Unity Editor D3D11 PlayMode `FormationCommanderPlayModeTests` **1/1**（实拍 `1280×720` 核验选人页、战斗 `0.35×` 慢放瞄准与银狼 `神仙模式 ON！` Cut-in）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-09-六位执棋者场外手操指挥官系统实装封面同风全员重绘-银狼-lv999)
+
 ## 2026-12-08 暖纸印刷风全局外页面统一（双人大厅 / PvE 终局结算 / 对局记录）与十图高清全景 `board-index.png` 重绘
 
 - **全十图完整高清全景预览重绘**：新增 [FormationBoardIndexCaptureTools.cs](../Assets/Scripts/Editor/Formation/Board/FormationBoardIndexCaptureTools.cs)，在 Unity D3D11 下按 60° 完整全景机位逐一渲染全十张现役棋盘场景，重建 [board-index.png](../Assets/Art/UI/Title/Resources/UI/Handbook/board-index.png) 为 **`1920×2000`** 无压缩 `RGBA32` 图集（单图 `960×400` 完整 `22×8` 棋盘 + 3D 围景，彻底替代原先模糊的局部角落裁切），同步提升双人大厅、启动加载页及局内地图试玩的预览清晰度。

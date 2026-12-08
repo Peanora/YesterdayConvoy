@@ -174,9 +174,12 @@ namespace YesterdayConvoy
             {
                 s.NativeLives++;s.NativePending=true;s.NativeReturnAt=Clock+4;s.NativeReturnHealth=Key(f)=="M30"?.5:Key(f)=="M14"||Key(f)=="M32"?.8:Key(f)=="B08"?.6:Key(f)=="B13"?.75:.7;
                 f.RespawnRemaining=4;f.NativePhaseChangedAt=Clock;f.NativePhaseReturningUntil=Clock+4;
-                f.PresentationAction="phase";f.PresentationStartedAt=Clock;f.PresentationDuration=4;return;
+                f.PresentationAction="phase";f.PresentationStartedAt=Clock;f.PresentationDuration=4;
+                OnCommanderAllyEnteredRevivalOrPhase(f);
+                return;
             }
             BeginModeDeath(f);
+            OnCommanderAllyEnteredRevivalOrPhase(f);
         }
         void BeginModeDeath(FormationFighter f)
         {

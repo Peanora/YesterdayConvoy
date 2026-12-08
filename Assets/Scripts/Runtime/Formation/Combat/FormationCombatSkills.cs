@@ -30,7 +30,7 @@ namespace YesterdayConvoy
             if(!free)u.SkillCharge=Mathf.Max(0,u.SkillCharge-u.SkillRequired);
             if(s.Echo>0){GainSP(u,s.Echo,true);s.Echo=0;}
             float haste=Buff(u,"haste");
-            float action=s.Spec.ActionSeconds*(haste>0?haste:1)*(k=="B04"&&s.Stage>0?.8f:1);
+            float action=s.Spec.ActionSeconds*(haste>0?haste:1)*(k=="B04"&&s.Stage>0?.8f:1)*CommanderSkillActionScale(u, free);
             action=Mathf.Max(.35f,action);
             if(k=="TAL")action=Campaign.TalulahCost==5?2:Campaign.TalulahCost==4?1.5f:1.2f;
             if(k=="WIS"&&Campaign.WisadelSkill==2)action=.6f;
@@ -46,6 +46,7 @@ namespace YesterdayConvoy
             float skillBonus=1+Buff(u,"skill_bonus")+Buff(u,"king_damage")+Buff(u,"revival_skill")+ember;
             if(Campaign.HasAugment("CG1")&&IsResonanceMember(u))skillBonus+=.1f;
             if(Campaign.TalulahEnhanced&&k=="TAL"&&Campaign.TalulahCost==3)skillBonus+=.25f;
+            OnCommanderAllyMainSkillStart(u, target, free, ref action, ref skillBonus);
             s.Stacks["cast_multiplier"]=skillBonus;s.Buffs.Remove("skill_bonus");s.Buffs.Remove("revival_skill");s.Buffs.Remove("ember");
             int cfCount = ItemCount(u, "CF"); if(cfCount>0&&!AttackRecovery(u))AddStack(u,"manual",cfCount,4*cfCount);
             int ccCount = ItemCount(u, "CC"); if(ccCount>0)AddStack(u,"reactor",ccCount,8*ccCount);

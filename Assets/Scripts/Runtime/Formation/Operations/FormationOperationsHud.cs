@@ -65,6 +65,7 @@ namespace YesterdayConvoy
         bool OperationsBlocksPoint(Vector2 point) =>
             (formationInspectedNode >= 0 && FormationRouteDetailsRect.Contains(point)) ||
             (FormationStrategyHistoryAvailable && FormationStrategyHistoryAnchor.Contains(point)) ||
+            CommanderPrepBlocksPoint(point) ||
             (FormationScoutAvailable && FormationScoutRect.Contains(point)) ||
             (FormationGuideAvailable && LineupGuideEntryRect.Contains(point));
 

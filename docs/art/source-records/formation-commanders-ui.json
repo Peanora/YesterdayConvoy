@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-08 Asia/Shanghai",
+  "scope": "Six off-board Commanders (执棋者) V5 cover-style unified risograph illustrations and 12 tactical 256x256 skill icon badges.",
+  "preview": "commander_art_preview_v5.md / v5_00_lineup_all6.png / commander_v5_preview.html",
+  "approval": "用户审看 V5 封面同风重绘看稿与银狼 LV.999 技能重设计后明确确认接入游戏（\"ok，做进游戏\"）。",
+  "destination": "Assets/Art/UI/FormationCommanders/Resources/UI/FormationCommanders",
+  "style_reference": [
+    "Assets/Art/UI/Title/Resources/UI/Handbook/cover.png",
+    "Assets/Art/UI/Title/Resources/UI/Handbook/lead-trench.png",
+    "Assets/Art/UI/Title/Resources/UI/Handbook/lead-snow.png"
+  ],
+  "commanders": [
+    {
+      "id": "priestess",
+      "name": "普瑞赛斯",
+      "franchise": "明日方舟",
+      "files": ["cards/priestess.png", "dossiers/priestess.png", "hud/priestess.png", "cutins/priestess.png", "icons/priestess_q.png", "icons/priestess_e.png"],
+      "provenance": "以《明日方舟》官方剧情立绘为角色特征参考、对标本作封面画（塔露拉/初雪）重新绘制的暖纸炭墨印染立绘；技能图标为本作原创绘制的 256x256 战术徽章。"
+    },
+    {
+      "id": "theresia",
+      "name": "特蕾西娅",
+      "franchise": "明日方舟",
+      "files": ["cards/theresia.png", "dossiers/theresia.png", "hud/theresia.png", "cutins/theresia.png", "icons/theresia_q.png", "icons/theresia_e.png"],
+      "provenance": "以《明日方舟》官方干员「魔王」立绘为角色特征参考、对标本作封面画重新绘制的暖纸炭墨印染立绘；技能图标底板为本作绘制，中心纹章借用原作技能图标剪影。"
+    },
+    {
+      "id": "sw999",
+      "name": "银狼 LV.999",
+      "franchise": "崩坏：星穹铁道",
+      "files": ["cards/sw999.png", "dossiers/sw999.png", "hud/sw999.png", "cutins/sw999.png", "icons/sw999_q.png", "icons/sw999_e.png"],
+      "provenance": "以《崩坏：星穹铁道》官方银狼 LV.999 立绘与头像为角色特征参考、对标本作封面画重新绘制的暖纸炭墨印染立绘；技能图标底板为本作绘制，中心纹章借用原作技能图标。"
+    },
+    {
+      "id": "vertin",
+      "name": "维尔汀",
+      "franchise": "重返未来：1999",
+      "files": ["cards/vertin.png", "dossiers/vertin.png", "hud/vertin.png", "cutins/vertin.png", "icons/vertin_q.png", "icons/vertin_e.png"],
+      "provenance": "以《重返未来：1999》官方司辰半身立绘为角色特征参考、对标本作封面画重新绘制的暖纸炭墨印染立绘；技能图标为本作原创绘制的 256x256 战术徽章。"
+    },
+    {
+      "id": "phaethon",
+      "name": "法厄同 & Fairy",
+      "franchise": "绝区零",
+      "files": ["cards/phaethon.png", "dossiers/phaethon.png", "hud/phaethon.png", "cutins/phaethon.png", "icons/phaethon_q.png", "icons/phaethon_e.png"],
+      "provenance": "以《绝区零》官方哲/铃/伊埃斯与 Fairy 形象为特征参考、对标本作封面画重新绘制的暖纸炭墨印染三人立绘；技能图标为本作原创绘制的 256x256 战术徽章。"
+    },
+    {
+      "id": "haimao",
+      "name": "海猫络合物",
+      "franchise": "制作人 Meta 彩蛋",
+      "files": ["cards/haimao.png", "dossiers/haimao.png", "hud/haimao.png", "cutins/haimao.png", "icons/haimao_q.png", "icons/haimao_e.png"],
+      "provenance": "以海猫络合物经典埃及猫耳捂脸手绘头像为造型参考、对标本作封面画重新精绘的暖纸炭墨印染立绘；技能图标为本作原创绘制的 256x256 战术徽章。"
+    }
+  ],
+  "rights": "跨作品角色形象及特蕾西娅/银狼技能图标中心纹章归各原权利人所有，开放再分发许可未确认；本作接入仅作非商业同人项目开发与本地试玩验证，不记为权利人授权。"
+}

@@ -80,6 +80,7 @@ namespace YesterdayConvoy
             foreach(var recorder in Units.Where(u=>u.Enabled&&Key(u)=="B09"))
             {var r=State(recorder);if(r.RecordOwner==source&&r.RecordUntil>Clock)r.RecordDamage=Mathf.Min(recorder.Attack*32,r.RecordDamage+total*.30f);}
             if (skill && total > 0) AchievementBattleEvidence |= ActiveAchievementSkillEvidence(source);
+            OnCommanderAllyNativeHit(source, victims, skill, total);
             return total;
         }
         static float DamageAfterDefense(float raw, int type, float armor, float mr)
@@ -104,13 +105,14 @@ namespace YesterdayConvoy
             if (!landed) return 0;
             if(Buff(target,"v08_invulnerable")>0)return 0;
             var t=State(target);var s=State(source);
-            float armor=target.Armor+Buff(target,"mandra_armor")+Buff(target,"blast_armor")+Buff(target,"kingdom_armor");
+            float armor=target.Armor+Buff(target,"mandra_armor")+Buff(target,"blast_armor")+Buff(target,"kingdom_armor")+CommanderDefenderArmorDelta(target);
             float breakStacks=Buff(target,"armorbreak")>0?Mathf.Min(5,Stack(target,"armorbreak")):0;
             if(breakStacks>0)armor-=breakStacks*4;
             armor-=Stack(target,"guard_corrosion_defense");
-            float armorIgnore=(source is FormationFighter sf&&HasItem(sf,"AA")?Mathf.Min(.6f,Stack(source,"saw")*.03f):0f)+extraArmorIgnore;
+            float armorIgnore=(source is FormationFighter sf&&HasItem(sf,"AA")?Mathf.Min(.6f,Stack(source,"saw")*.03f):0f)+extraArmorIgnore+CommanderExtraPenetration(source);
             if(armorIgnore>0&&armor>0)armor*=1-Mathf.Min(.75f,armorIgnore);
-            float mr=target.MagicResistance+Buff(target,"mandra_mr")+Buff(target,"blast_mr")+Buff(target,"kingdom_mr")+Buff(target,"king_mr")+Buff(target,"burn_mr");
+            float mr=target.MagicResistance+Buff(target,"mandra_mr")+Buff(target,"blast_mr")+Buff(target,"kingdom_mr")+Buff(target,"king_mr")+Buff(target,"burn_mr")+CommanderDefenderMrDelta(target);
+            if(CommanderExtraPenetration(source)>0&&mr>0)mr*=1-Mathf.Min(.75f,CommanderExtraPenetration(source));
             if(Buff(target,"v08_king_mr")>0)mr=-50;
             if (type == MakotoWeakPointDamage)
                 type = DamageAfterDefense(raw, 0, armor, mr) > DamageAfterDefense(raw, 1, armor, mr) ? 0 : 1;
@@ -118,7 +120,7 @@ namespace YesterdayConvoy
             float baseDamage=DamageAfterDefense(raw,type,armor,mr);
             float expectedDamage=DamageAfterDefense(source.Attack,type,armor,mr);
             bool inKingdom=zones.Any(z=>z.Kind=="kingdom"&&z.Until>Clock&&z.Cells!=null&&z.Cells.Contains(Vector2Int.RoundToInt(source.Position)));
-            float amp=Buff(source,"theatre_damage")+(inKingdom?Buff(source,"kingdom_damage"):0)+Buff(target,"vulnerable")+(type==1?Buff(target,"arts_vulnerable"):0)+(skill&&native?Buff(target,"skill_vulnerable"):0);
+            float amp=Buff(source,"theatre_damage")+(inKingdom?Buff(source,"kingdom_damage"):0)+Buff(target,"vulnerable")+CommanderTargetVulnerability(target)+(type==1?Buff(target,"arts_vulnerable"):0)+(skill&&native?Buff(target,"skill_vulnerable"):0);
             if(type==0&&breakStacks>0)amp+=breakStacks*.04f;
             if(source is FormationFighter)
             {
@@ -138,7 +140,7 @@ namespace YesterdayConvoy
             if(Buff(target,"shieldguard")>0&&Units.Any(u=>Key(u)=="M18"&&u.Alive&&u.Shield>0))reduction+=Buff(target,"shieldguard");
             if(Tagged(target,"海嗣")&&Level("海嗣")>=2&&seaCells.Any(c=>(target.Position-c).sqrMagnitude<=.36f))reduction+=Level("海嗣")>=6?.2f:Level("海嗣")>=4?.15f:.1f;
             if(t.RidingCarrier!=0&&source is FormationDefender&&skill&&Campaign.HasAugment("CP4"))reduction+=.25f;
-            float amount=baseDamage*(1+amp)*(1-Mathf.Min(.85f,reduction));
+            float amount=baseDamage*(1+amp)*CommanderSourceDamageMultiplier(source)*(1-Mathf.Min(.85f,reduction));
             if(target is FormationDefender) amount*=1-Buff(target,"difficulty_last_defense");
             if (!transferred && target is FormationFighter body)
             {
@@ -188,7 +190,7 @@ namespace YesterdayConvoy
                 if(fighter.Health>0&&fighter.Health<fighter.MaxHealth*.35f&&!Summons.Contains(fighter)&&lowHealthRescues.Add(fighter.Id))
                     TriggerRescueMedic(fighter);
             }
-            if(target is FormationFighter saved)V08PreventLethal(saved);
+            if(target is FormationFighter saved){ if(!V08PreventLethal(saved)) TryCommanderPreventLethal(saved); }
             if(native&&source is FormationFighter executor&&target is FormationDefender victim&&target.Health>0)V08Execute(executor,victim);
             bool killed=target.Health<=0 && !(target is FormationDefender transitioningBoss &&
                 (BeginSnowBossTransition(transitioningBoss)||BeginSupernovaBossTransition(transitioningBoss)||
@@ -211,6 +213,7 @@ namespace YesterdayConvoy
                     target.Alive=false;target.LastDeathAt=Clock;target.TargetId=-1;
                     if(t.InitialGuard){killedGuards++;if(Campaign.HasAugment("CG6")&&killedGuards%3==0)foreach(var friend in Units.Where(u=>u.Enabled&&u.Alive))GainSP(friend,AttackRecovery(friend)?1:3,AttackRecovery(friend));}
                     DeepEmber(target);
+                    OnCommanderDefenderKilled(target);
                 }
             }
             if(t.Boss&&target.Alive&&!(target is FormationDefender specialBoss&&specialBoss.HasBossHealthPhases))

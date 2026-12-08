@@ -236,7 +236,12 @@ namespace YesterdayConvoy
         int savings, lossCompensation, growthFund, plannedPurchases, doubleSupplies, inspectSupplies, debt;
         int longChipPlane, contractPays, procurementStart=-1;
         string contractId, veteranId;
-        bool graduationPaid, talulahFinalReward, talulahFinalNoticePending, deferredAutoRefresh, deferredSupply;
+        bool graduationPaid, talulahFinalReward, talulahFinalNoticePending, deferredAutoRefresh, deferredSupply, haimaoApologyGranted;
+        public FormationCommanderId SelectedCommander { get; private set; } = FormationCommanderId.None;
+        public int CommanderTier => SelectedCommander == FormationCommanderId.None ? 0
+            : (IsStandaloneBossTrial || IsPractice || SynergyTrial != null || IsMapTrial) ? 3
+            : Math.Max(1, Math.Min(3, CurrentNode.Plane));
+        public void SetCommander(FormationCommanderId id) => SelectedCommander = id;
         int lockedReunionCount;
         bool synergyTrialSettled;
         bool lastStandUsed;
@@ -862,6 +867,13 @@ namespace YesterdayConvoy
                 {
                     DropEquipmentTool(RemoverKey);
                     DropEquipmentTool(ReforgerKey);
+                }
+                if (CurrentNode.Plane == 3 && SelectedCommander == FormationCommanderId.Haimao && !haimaoApologyGranted)
+                {
+                    haimaoApologyGranted = true;
+                    shop.FreeRefreshes += 1;
+                    shop.AddGold(4);
+                    LastSummary = "海猫络合物 · 策划致歉信：+1 免费刷新 + 4 金币";
                 }
             }
             shop.BeginPreparation();if(!shop.Locked){if(shop.TransactionBlocked)deferredAutoRefresh=true;else shop.Refresh(true);}

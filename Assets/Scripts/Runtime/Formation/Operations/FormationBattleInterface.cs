@@ -109,8 +109,10 @@ namespace YesterdayConvoy
                         return;
                     }
                     DrawWorldLabels();
+                    DrawCommanderWorldLabels();
                     GUI.enabled=enabled&&!formationMenuOpen;
                     DrawFormationCombatHud();
+                    DrawFormationCommanderCombatHud();
                     DrawFormationRanking();
                     DrawFormationPauseOverlay();
                     GUI.enabled=enabled;
@@ -131,6 +133,7 @@ namespace YesterdayConvoy
                 if (preparing && Campaign?.HasBlockingChoice != true && !FormationDecisionClosing)
                     DrawFormationMarket();
                 if(!PvpModeActive&&!FormationStrategyHistoryOpen)DrawFormationStrategyHistoryToggle();
+                if(!PvpModeActive)DrawFormationCommanderPrepBadge();
                 DrawTrialLineupGuideButton();
                 if(pointerHeld&&shopDragInstance>0&&Vector2.Distance(formationShopPointer,pointerStart)>6)DrawFormationSaleTargets();
                 if(Model.Phase==FormationPhase.Won||Model.Phase==FormationPhase.Lost)
@@ -249,6 +252,18 @@ namespace YesterdayConvoy
                     Name = "圣徒 · 赐福",
                     Damage = blessingDamage,
                     Portrait = FormationUnitArt.For("B13")?.Portrait,
+                    Shared = true
+                });
+            }
+            if (!PvpModeActive && Model?.HasCommander == true && Model.CommanderDamageDone > 0f)
+            {
+                var cmdDef = Model.CommanderDef;
+                rows.Add(new ApprovedShopWidgets.RankingRow
+                {
+                    CardId = "COMMANDER_" + cmdDef.Key,
+                    Name = "执棋者 · " + cmdDef.Name,
+                    Damage = Model.CommanderDamageDone,
+                    Portrait = FormationCommanderArt.HudSprite(cmdDef.Id),
                     Shared = true
                 });
             }
