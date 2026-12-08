@@ -18,7 +18,7 @@ namespace YesterdayConvoy
         readonly Dictionary<string,Sprite> formationShopLastIdle=new Dictionary<string,Sprite>();
         readonly Dictionary<int,double> formationHarvesterAwakeAt=new Dictionary<int,double>();
         readonly Dictionary<int,bool> formationFacingLeft=new Dictionary<int,bool>();
-        FormationBattleModel formationRegularMotionModel;
+        object formationRegularMotionModel;
         public bool RosterArtReady=>Model!=null&&RequiredFormationArtIds().All(FormationArtAvailable);
 
         internal const string PramanixBossBodyArt = "D27Boss";
@@ -469,7 +469,7 @@ namespace YesterdayConvoy
             // The grounding component and its shadow use renderer-local height.
             if (defender && !pramanix) ActorGrounding.Attach(body, labelTop);
             formationLabelHeights[actor.Id]=(labelTop>0?labelTop:sourceHeight)*scale;
-            body.sortingOrder=5000-Mathf.RoundToInt(actor.Position.y*50)+(actor is FormationFighter rider&&Model.PresentationCarrier(rider)!=null?8:0);
+            body.sortingOrder=5000-Mathf.RoundToInt(actor.Position.y*50)+(ActorPresentationCarrier(actor)!=null?8:0);
             Color color=frozen ? new Color(.67f,.83f,1f) : Color.white;
             if(actor is FormationFighter fighter&&fighter.Instance==shopDragInstance&&DragPreviewVisible)color.a=.25f;
             body.color=color;
@@ -561,9 +561,10 @@ namespace YesterdayConvoy
             ref string key,ref double age,ref bool loop)
         {
             if(actor.ArtId!="M34")return false;
-            if(formationRegularMotionModel!=Model)
-            {formationRegularMotionModel=Model;formationHarvesterAwakeAt.Clear();}
-            if(!actor.Alive||!Model.LegacyAwake(actor))
+            var identity=ActiveFxModelIdentity;
+            if(!ReferenceEquals(formationRegularMotionModel,identity))
+            {formationRegularMotionModel=identity;formationHarvesterAwakeAt.Clear();}
+            if(!actor.Alive||!ActorAwake(actor))
             {formationHarvesterAwakeAt.Remove(actor.Id);return false;}
             if(!formationHarvesterAwakeAt.TryGetValue(actor.Id,out double began)||began>now)
                 formationHarvesterAwakeAt[actor.Id]=began=now;
@@ -661,19 +662,19 @@ namespace YesterdayConvoy
             }
             if(task=="WIS_APRIL_G9")
             {
-                if((key=="idle"||key=="walk"||key=="attack")&&Campaign?.WisadelSkill==2)
+                if((key=="idle"||key=="walk"||key=="attack")&&ActorWisadelSkill(actor)==2)
                 {
-                    var mode=Model.PresentationActions.LastOrDefault(a=>a.ActorId==actor.Id&&a.Skill&&!a.ProjectileOnly&&!a.Cancelled&&a.Animation=="Skill_2_Begin");
+                    var mode=ActiveFxActions.LastOrDefault(a=>a.ActorId==actor.Id&&a.Skill&&!a.ProjectileOnly&&!a.Cancelled&&a.Animation=="Skill_2_Begin");
                     double ended=(mode?.ContactAt??double.NegativeInfinity)+8;
                     if(now>=ended&&now<ended+source.Duration("Skill_2_End")/FormationVisualRate&&actor.LastActionAt<ended)
                     {key="Skill_2_End";age=(now-ended)*FormationVisualRate;loop=false;return;}
                 }
-                if(Model.PresentationBuff(actor,"wisadel")>0)
+                if(ActorBuff(actor,"wisadel")>0)
                 {
                     if(key=="attack")key="Skill_2_Loop";
                     else if(key=="idle")key="Skill_2_Idle";
                 }
-                else if(key=="attack")key=new[]{"Attack_A","Attack_B","Attack_C"}[(Model.PresentationActions.LastOrDefault(a=>a.ActorId==actor.Id&&!a.Skill)?.Sequence??0)%3];
+                else if(key=="attack")key=new[]{"Attack_A","Attack_B","Attack_C"}[(ActiveFxActions.LastOrDefault(a=>a.ActorId==actor.Id&&!a.Skill)?.Sequence??0)%3];
             }
             if(key=="attack"&&!source.HasOrdinaryAttack&&FormationCampaignRules.Find(actor.ArtId)?.DamageType=="治疗")key="cast";
             if(task=="B20"&&key=="cast"&&actor.SkillAnimation=="Skill_3_Begin")
@@ -699,7 +700,7 @@ namespace YesterdayConvoy
                 else if(task=="B11")key=phase>0?"B_Skill_1":"A_Skill_1";
                 else if(task=="B13")key=phase>0?"B_Skill_Begin_1":"A_Attack";
                 else if(task=="B15"||task=="B24")key=phase>0?"B_Skill_1":"A_Skill_1";
-                else if(task=="B16")key=Campaign!=null&&Campaign.TalulahCost<=3?(phase>0?"Skill_1_B":"Skill_1_A"):(phase>0?"Skill_2_B":"Skill_2_A");
+                else if(task=="B16")key=ActorTalulahCost(actor)<=3?(phase>0?"Skill_1_B":"Skill_1_A"):(phase>0?"Skill_2_B":"Skill_2_A");
                 else if(task=="B18")key="Skill_1";
                 else if(task=="B19")key="Skill_1";
                 else if(task=="B20")key="Skill_3_Begin";
@@ -764,9 +765,9 @@ namespace YesterdayConvoy
             if(source.NativeTask=="STEAM")
                 foreach(var sequence in BossRosterFxArt.SequencesFor(new[]{"CARD_STEAM"}))
                     if(seen.Add(sequence.CacheKey))yield return sequence;
-            foreach(var actor in Model?.Units??Enumerable.Empty<FormationFighter>())
-                if(formationMonsterArt.TryGetValue(actor.ArtId,out var same)&&same==source)
-                    foreach(var sequence in FormationLegacySequences(actor.ArtId))
+            foreach(var pair in formationMonsterArt)
+                if(pair.Value==source)
+                    foreach(var sequence in FormationLegacySequences(pair.Key))
                         if(seen.Add(sequence.CacheKey))yield return sequence;
             foreach(var binding in FormationBindings(source.NativeTask))
             {

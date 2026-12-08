@@ -35,6 +35,7 @@ namespace YesterdayConvoy
         const int CopiesToMerge = 3;
         readonly Dictionary<string,Role> roles;
         readonly Dictionary<string,int> pool;
+        readonly Dictionary<string,int> extraStock=new Dictionary<string,int>(StringComparer.Ordinal);
         readonly List<Piece> bench=new List<Piece>();
         readonly string[] offers=new string[5];
         readonly Random random;
@@ -126,6 +127,7 @@ namespace YesterdayConvoy
             if(reserved.Any(pair=>pair.Value>Capacity(pair.Key)))throw new ArgumentException("Preset exceeds stock");
             bench.Clear();sequence=0;foreach(var p in b){p.Instance=++sequence;bench.Add(p);}
             rewardReservations.Clear();
+            extraStock.Clear();
             Array.Clear(offers,0,5);Array.Copy(o,offers,o.Length);
             foreach(var id in roles.Keys)pool[id]=Capacity(id)-reserved[id];
             Level=level;XP=level==10?0:xp;Gold=gold;Locked=false;GuaranteedRefreshOffer=null;rewards.Clear();WinStreak=0;lineup.Clear();lineupInstances.Clear();CommissionUsed=false;Validate();
@@ -211,7 +213,7 @@ namespace YesterdayConvoy
         {
             if(TransactionBlocked)return Fail("先完成塔露拉抉择");
             var quote=Quote(instance);if(!quote.Success)return quote;
-            bench.RemoveAll(p=>p.Instance==instance);lineupInstances.Remove(instance);if(!UnlimitedGold)Gold+=quote.Value;pool[quote.Id]+=Copies(quote.FinalStar);Validate();return quote;
+            bench.RemoveAll(p=>p.Instance==instance);lineupInstances.Remove(instance);if(!UnlimitedGold)Gold+=quote.Value;ReturnCopiesToPool(quote.Id,Copies(quote.FinalStar));Validate();return quote;
         }
         public Result Upgrade()
         {
@@ -225,7 +227,18 @@ namespace YesterdayConvoy
             if(TransactionBlocked)return Fail("先完成塔露拉抉择");
             bool coupon=!free&&!UnlimitedGold&&FormationEconomy&&FreeRefreshes>0;int price=FormationEconomy?RefreshPrice:2;
             if(Locked)return Fail("已锁定，请先解锁");if(!free&&!coupon&&!CanAfford(price))return Fail($"刷新需要{price}金币");
-            var next=new Dictionary<string,int>(pool);foreach(var id in offers)if(id!=null)next[id]++;
+            var next=new Dictionary<string,int>(pool);
+            var nextExtra=new Dictionary<string,int>(extraStock,StringComparer.Ordinal);
+            foreach(var id in offers)
+            {
+                if(id==null)continue;
+                if(nextExtra.TryGetValue(id,out int extra)&&extra>0)
+                {
+                    extra--;
+                    if(extra>0)nextExtra[id]=extra;else nextExtra.Remove(id);
+                }
+                else next[id]++;
+            }
             var row=Odds[Level-1];
             string guaranteed=GuaranteedRefreshOffer;
             bool heroPaid=FormationEconomy&&!free&&!coupon&&!UnlimitedGold&&HeroRecruitId!=null&&FormationBalanceV09.Active!=FormationBalanceV09.Variant.Baseline;
@@ -247,7 +260,7 @@ namespace YesterdayConvoy
                 foreach(var r in candidates){k-=next[r.Id]*(RecruitmentWeight?.Invoke(r.Id)??1);if(k<0){chosen=r;break;}}
                 drawn[slot]=chosen.Id;next[chosen.Id]--;count++;
             }
-            foreach(var id in roles.Keys)pool[id]=next[id];Array.Copy(drawn,offers,5);if(coupon)FreeRefreshes--;else if(!free&&!UnlimitedGold)Gold-=price;GuaranteedRefreshOffer=null;if(heroPaid)HeroRefreshes++;if(heroInserted)HeroGuarantees++;Validate();
+            foreach(var id in roles.Keys)pool[id]=next[id];extraStock.Clear();foreach(var pair in nextExtra)extraStock[pair.Key]=pair.Value;Array.Copy(drawn,offers,5);if(coupon)FreeRefreshes--;else if(!free&&!UnlimitedGold)Gold-=price;GuaranteedRefreshOffer=null;if(heroPaid)HeroRefreshes++;if(heroInserted)HeroGuarantees++;Validate();
             if(FormationEconomy&&!free&&!UnlimitedGold)ManualRefreshCompleted?.Invoke();
             return new Result{Success=true,Message=count<5?$"库存不足，仅刷新{count}张":"刷新完成"};
         }
@@ -316,7 +329,7 @@ namespace YesterdayConvoy
         public bool ReleaseReservation(RewardReservation ticket)
         {
             if(!IsReservationActive(ticket))return false;
-            rewardReservations.Remove(ticket.Token);pool[ticket.Id]++;Validate();return true;
+            rewardReservations.Remove(ticket.Token);ReturnCopiesToPool(ticket.Id,1);Validate();return true;
         }
         public Result Grant(string id,int star=1)=>Grant(id,star,true);
         internal Result Duplicate(string id)=>Grant(id,1,false);
@@ -344,8 +357,54 @@ namespace YesterdayConvoy
             foreach(var other in existing.Skip(1))bench.Remove(other);
             pool[id]-=missing;DetectTalulahChoice();RemoveMaxStarOffers();Validate();return new Result{Success=true,Id=id,Instance=survivor.Instance,FinalStar=star,Message="角色补至目标星级"};
         }
+        /// <summary>
+        /// Directly grants or upgrades a role to at least the requested star independently of remaining stock.
+        /// Deducts corresponding copies from available pool (clamped at 0) while leaving existing shop offers intact.
+        /// </summary>
+        public Result GrantAtLeastIndependent(string id,int star)
+        {
+            if(TransactionBlocked)return Fail("先完成塔露拉抉择");
+            if(!roles.ContainsKey(id)||star<1||star>MaxStar(id))return Fail("无效星级");
+            if(bench.Any(p=>p.Id==id&&p.Star>=star))return new Result{Success=true,Id=id,Message="已有所需星级"};
+            var existing=bench.Where(p=>p.Id==id).OrderByDescending(p=>IsLineupInstance(p.Instance)).ThenBy(p=>p.Instance).ToArray();
+            int missing;
+            Piece survivor;
+            if(existing.Length==0)
+            {
+                missing=Copies(star);
+                survivor=new Piece{Instance=++sequence,Id=id,Star=star};
+                bench.Add(survivor);
+            }
+            else
+            {
+                int owned=existing.Sum(p=>Copies(p.Star));
+                missing=Math.Max(0,Copies(star)-owned);
+                survivor=existing[0];
+                survivor.Star=star;
+                foreach(var other in existing.Skip(1))bench.Remove(other);
+            }
+            int take=Math.Min(pool[id],missing);
+            pool[id]-=take;
+            int deficit=missing-take;
+            if(deficit>0)extraStock[id]=extraStock.GetValueOrDefault(id)+deficit;
+            DetectTalulahChoice();
+            Validate();
+            return new Result{Success=true,Id=id,Instance=survivor.Instance,FinalStar=star,Message="角色已直接补至目标星级"};
+        }
+        void ReturnCopiesToPool(string id,int copies)
+        {
+            if(copies<=0)return;
+            if(extraStock.TryGetValue(id,out int extra)&&extra>0)
+            {
+                int absorbed=Math.Min(extra,copies);
+                extra-=absorbed;
+                copies-=absorbed;
+                if(extra>0)extraStock[id]=extra;else extraStock.Remove(id);
+            }
+            pool[id]+=copies;
+        }
         void RemoveMaxStarOffers()
-        {if(!FormationEconomy)return;for(int i=0;i<offers.Length;i++)if(offers[i]!=null&&bench.Any(p=>p.Id==offers[i]&&p.Star>=MaxStar(p.Id))){pool[offers[i]]++;offers[i]=null;}}
+        {if(!FormationEconomy)return;for(int i=0;i<offers.Length;i++)if(offers[i]!=null&&bench.Any(p=>p.Id==offers[i]&&p.Star>=MaxStar(p.Id))){ReturnCopiesToPool(offers[i],1);offers[i]=null;}}
 
         bool CanTriggerTalulahChoice(string id) =>
             FormationEconomy && id != null && id == TalulahId && !TalulahLocked && roles[id].Cost < 5;
@@ -377,7 +436,10 @@ namespace YesterdayConvoy
         {
             if(Gold<0||!FormationEconomy&&ReserveOverflowCount>0||bench.Select(p=>p.Instance).Distinct().Count()!=bench.Count||bench.Any(p=>!roles.ContainsKey(p.Id)||p.Star<1||p.Star>MaxStar(p.Id)))throw new InvalidOperationException("Invalid shop state");
             foreach(var id in roles.Keys)
-                if(pool[id]<0||pool[id]+offers.Count(o=>o==id)+bench.Where(p=>p.Id==id).Sum(p=>Copies(p.Star))+ReservedRewards(id)!=Capacity(id))throw new InvalidOperationException("Stock mismatch: "+id);
+            {
+                int extra=extraStock.TryGetValue(id,out var e)?e:0;
+                if(extra<0||pool[id]<0||pool[id]+offers.Count(o=>o==id)+bench.Where(p=>p.Id==id).Sum(p=>Copies(p.Star))+ReservedRewards(id)!=Capacity(id)+extra)throw new InvalidOperationException("Stock mismatch: "+id);
+            }
         }
     }
 }

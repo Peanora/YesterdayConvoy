@@ -236,7 +236,7 @@ namespace YesterdayConvoy
         int savings, lossCompensation, growthFund, plannedPurchases, doubleSupplies, inspectSupplies, debt;
         int longChipPlane, contractPays, procurementStart=-1;
         string contractId, veteranId;
-        bool graduationPaid, talulahFinalReward, deferredAutoRefresh, deferredSupply;
+        bool graduationPaid, talulahFinalReward, talulahFinalNoticePending, deferredAutoRefresh, deferredSupply;
         int lockedReunionCount;
         bool synergyTrialSettled;
         bool lastStandUsed;
@@ -614,10 +614,28 @@ namespace YesterdayConvoy
             if(!talulahFinalReward&&TalulahCost==5&&shop.Bench.Any(x=>x.Id==shop.TalulahId&&x.Star>=3))
             {
                 talulahFinalReward=true;
-                foreach(var unit in FormationCampaignRules.AllUnits.Where(x=>x.Factions.Contains("整合")&&x.Id!="TAL"))Give(unit.Id,3,true);
-                LastSummary="塔露拉终局奖励：全部整合成员补至三星，缺货奖励进入待领";
+                foreach(var unit in FormationCampaignRules.AllUnits.Where(x=>x.Factions.Contains("整合")&&x.Id!="TAL"))
+                    GiveIndependentAtLeast(unit.Id,3);
+                LastSummary="塔露拉终局奖励：全部整合成员已直接补至三星！";
+                talulahFinalNoticePending=true;
             }
             if (observeAchievements) AchievementTracker?.ObserveEconomy();
+        }
+        internal bool ConsumeTalulahFinalNotice(out string summary)
+        {
+            if(!talulahFinalNoticePending){summary=null;return false;}
+            talulahFinalNoticePending=false;
+            summary=LastSummary;
+            return true;
+        }
+        void GiveIndependentAtLeast(string id,int star)
+        {
+            id=CardId(id);if(!shop.Roles.Any(x=>x.Id==id))return;
+            if(shop.Bench.Any(x=>x.Id==id&&x.Star>=star))return;
+            var oldOwners=shop.Bench.Where(p=>p.Id==id).Select(p=>p.Instance).ToArray();
+            var result=shop.GrantAtLeastIndependent(id,star);
+            if(result.Success&&oldOwners.Length>0&&result.Instance>0)
+                PreserveCopiedMergeEquipment(oldOwners,result.Instance);
         }
         public void Give(string id,int star=1,bool atLeast=false)
         {
@@ -742,6 +760,33 @@ namespace YesterdayConvoy
             return receipt;
         }
 
+        internal int SettlePvpRoundProgress(int round, bool won, int battleGold, out int mudrockGain, out int riftbeastGain)
+        {
+            string key = "pvp-" + round;
+            int gainedHope = AwardReunionHope(won);
+            mudrockGain = AwardMudrockExperience();
+            riftbeastGain = 0;
+
+            bool hasRiftbeast = false;
+            foreach (var piece in shop.Bench.Where(p => shop.IsLineupInstance(p.Instance)))
+            {
+                foreach (var item in Equipment(piece.Instance).Where(x => x.Key == "EE"))
+                    item.Stacks = Math.Min(10, item.Stacks + 1);
+                var spec = FormationCampaignRules.Find(piece.Id);
+                if (spec?.Id == "B22") hasRiftbeast = true;
+                if (piece.Star >= 3 && spec?.Name == "坎诺特" && commanderIncomeNodes.Add(key))
+                    shop.AddGold(30);
+            }
+            if (hasRiftbeast)
+            {
+                riftbeastGain = AwardRiftbeastGrowth(1);
+                LastRiftbeastGrowthAward = riftbeastGain;
+            }
+            if (battleGold > 0) shop.AddGold(battleGold);
+            OnShopChanged(observeAchievements: false);
+            return gainedHope;
+        }
+
         int AwardRiftbeastGrowth(int grade)
         {
             var (gain, cap) = grade switch
@@ -770,6 +815,7 @@ namespace YesterdayConvoy
                 int gained = AwardMudrockExperience();
                 LastTrialProgress = $"本场培育经验 +{gained} · 累计 {MudrockXP} XP";
             }
+            OnShopChanged(observeAchievements: false);
         }
 
         int AwardReunionHope(bool won)

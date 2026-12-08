@@ -362,10 +362,11 @@ namespace YesterdayConvoy
                     current.Add(u.Id);
                     Present(u, u.IsCreep);
                 }
-                PresentPvpNativeEffects();
+                PresentFormationNativeEffects();
             }
             else
             {
+                HideFormationCombatEffects();
                 foreach (var unit in Model.Units)
                 {
                     if (!unit.Enabled) continue;
@@ -1011,7 +1012,7 @@ namespace YesterdayConvoy
             float ledgerAlpha = SettlementMotion(elapsed, 0.45f, 0.85f);
             float countProgress = SettlementMotion(elapsed, 0.55f, 1.30f);
 
-            bool hasLoot = !string.IsNullOrEmpty(pvpSession.LastLootText);
+            bool hasLoot = !string.IsNullOrEmpty(pvpSession.LastLootText) || (inc != null && (inc.HopeGained > 0 || inc.BattleGold > 0));
             float panelH = hasLoot ? 488f : 438f;
             var r = new Rect(272, Mathf.Round((720f - panelH) * 0.5f) + 12f * (1f - appear), 736f, panelH);
 
@@ -1133,14 +1134,18 @@ namespace YesterdayConvoy
                 DrawPvpGoldCard(new Rect(r.x + 554, cardY, 156, 78), $"实收 · +{inc.Experience}XP", $"+{shownTotal} 金", FormationHudChrome.WarmGoldLight, ledgerAlpha, highlight: true);
             }
 
-            // Loot row on Creep rounds
+            // Loot / Reunion Hope / Battle Gold row
             if (hasLoot && ledgerAlpha > 0.01f)
             {
+                var parts = new List<string>();
+                if (!string.IsNullOrEmpty(pvpSession.LastLootText)) parts.Add($"战利补给：{pvpSession.LastLootText}");
+                if (inc != null && inc.HopeGained > 0) parts.Add($"整合希望 +{inc.HopeGained}（累计 {Campaign?.Hope ?? 0}）");
+                if (inc != null && inc.BattleGold > 0) parts.Add($"行商产金 +{inc.BattleGold} 金");
                 var lootRect = new Rect(r.x + 26, r.y + 338, r.width - 52, 42);
                 Fill(lootRect, new Color(0.08f, 0.11f, 0.17f, 0.94f * ledgerAlpha));
                 ApprovedUi.Border(lootRect, new Color(FormationHudChrome.WarmGold.r, FormationHudChrome.WarmGold.g, FormationHudChrome.WarmGold.b, 0.72f * ledgerAlpha));
                 SettlementText(new Rect(lootRect.x + 16, lootRect.y, lootRect.width - 32, lootRect.height),
-                    $"战利补给：{pvpSession.LastLootText}", 14, FormationHudChrome.WarmGoldLight, ledgerAlpha, 700);
+                    string.Join("   ·   ", parts), 14, FormationHudChrome.WarmGoldLight, ledgerAlpha, 700);
             }
 
             // Glossy Golden CTA Button

@@ -19,6 +19,7 @@ namespace YesterdayConvoy
         public bool TalulahEnhanced;
         public int WisadelSkill = 3;
         public int RiftbeastLayers;
+        public int ExpeditionStacks;
         public float SkillPowerScalar = 1f;
         public string[] Items = Array.Empty<string>();
         public readonly HashSet<string> Tags = new HashSet<string>(StringComparer.Ordinal);
@@ -40,15 +41,36 @@ namespace YesterdayConvoy
             public string PlayerName;
             public bool IsCreepTeam;
             public int MudrockXp;
+            public int Level = 3;
             public int CarryId = -1;
             public string IberiaChoice = "狂信";
+            public int SarkazPact;
+            public bool SarkazBloodPact = true;
+            public int ResonanceLeaderId = -1;
+            public int ResonancePartnerId = -1;
+            public int PromptPairAId = -1;
+            public int PromptPairBId = -1;
+            public int RelayReceiverId = -1;
+            public int TheatreLeadId = -1;
+            public Vector2? SuiCentre;
+            public readonly List<Vector2> SeaCells = new List<Vector2>();
+            public readonly HashSet<string> NerveBurstSpecies = new HashSet<string>(StringComparer.Ordinal);
+            public int SeaExpandedCount;
+            public bool SeaSixAttackSpeedGranted;
+            public double LastSnowBreakAt = -100;
+            public int BattleGold;
+            public double NextGolemVShieldAt = double.PositiveInfinity;
+            public int GolemTier;
             public readonly HashSet<string> Augments = new HashSet<string>(StringComparer.Ordinal);
             public readonly Dictionary<string, int> SynergyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             public readonly Dictionary<string, int> SynergyLevels = new Dictionary<string, int>(StringComparer.Ordinal);
             public float ResonanceBeats;
             public bool SaintTeamSaveUsed;
             public int HandoffTriggeredCount;
+            public readonly HashSet<int> HandoffSources = new HashSet<int>();
             public double LastTheaterSaveAt = -100;
+            public double TheaterActiveUntil = -100;
+            public int TheaterHelperId = -1;
             public readonly HashSet<int> UsedTheaterAllies = new HashSet<int>();
             public int InitialNonSummonCount;
         }
@@ -64,10 +86,20 @@ namespace YesterdayConvoy
             public double Phase2WakeAt = double.NegativeInfinity;
             public bool LowHpShieldUsed, AugmentWillUsed, WisadelModeActive, SteamEntered;
             public double WisadelModeUntil = double.NegativeInfinity;
+            public double WisadelChannelUntil = double.NegativeInfinity;
+            public double SuiManifestUntil = double.NegativeInfinity;
+            public Vector2 SuiManifestCenter;
             public double NextTickHealAt, NextCreepSkillAt;
             public float DamageTakenAccum, ShieldAbsorbedAccum, HealDoneAccum;
-            public double LastReflectAt = -100, LastHealManaAt = -100, LastDefStackAt = -100, LastRescueAt = -100;
+            public double LastReflectAt = -100, LastHealManaAt = -100, LastDefStackAt = -100, LastRescueAt = -100, LastEmberManaAt = -100;
             public int RescueUses;
+            public int RidingCarrierId = -1;
+            public int PassengerId = -1;
+            public bool AwakeActive;
+            public int RevivalShieldSkillStacks;
+            public int CastTargetSequence;
+            public int LastCastSequenceForBlast = -1;
+            public readonly HashSet<int> BlastTargetsThisCast = new HashSet<int>();
             public float ColdUntil = -100f, FreezeUntil = -100f, FreezeImmuneUntil = -100f;
             public float StunUntil = -100f, TauntUntil = -100f, InvulnUntil = -100f;
             public float BurnMeter, NervousMeter;
@@ -107,6 +139,7 @@ namespace YesterdayConvoy
         {
             public double At;
             public int Order;
+            public FormationPresentationAction Action;
             public Action Run;
         }
 
@@ -125,6 +158,14 @@ namespace YesterdayConvoy
         public readonly List<FormationPvpUnit> Units = new List<FormationPvpUnit>();
         public readonly List<FormationHit> Hits = new List<FormationHit>();
         public readonly List<FormationPresentationAction> PresentationActions = new List<FormationPresentationAction>();
+        internal readonly List<FormationBattleModel.LegacyZoneSnapshot> VisualZones = new List<FormationBattleModel.LegacyZoneSnapshot>();
+        internal readonly List<FormationCadejoBlink> CadejoBlinks = new List<FormationCadejoBlink>();
+        internal readonly List<FormationSuiClawStrike> SuiClawStrikes = new List<FormationSuiClawStrike>();
+        public readonly List<Vector2> SeaCells = new List<Vector2>();
+        public readonly List<string> BattleEvents = new List<string>();
+        int activeImpactIndex;
+
+        public int BattleGoldFor(PvpSide side) => Teams[(int)side]?.BattleGold ?? 0;
 
         struct PvpRng
         {
@@ -230,12 +271,18 @@ namespace YesterdayConvoy
             Units.Clear();
             Hits.Clear();
             PresentationActions.Clear();
+            VisualZones.Clear();
+            CadejoBlinks.Clear();
+            SuiClawStrikes.Clear();
+            SeaCells.Clear();
+            BattleEvents.Clear();
             runtime.Clear();
             scheduled.Clear();
             nextUnitId = 1000;
             scheduleOrder = 0;
             presentationSequence = 0;
             activeAction = null;
+            activeImpactIndex = 0;
             nextSnowPulseAt = 2.0;
             rng = new PvpRng(unchecked((uint)(battleSeed == 0 ? 20261208 : battleSeed)));
 
@@ -249,7 +296,19 @@ namespace YesterdayConvoy
             if (snapshot == null) return;
             team.PlayerName = string.IsNullOrWhiteSpace(snapshot.PlayerName) ? (side == PvpSide.Blue ? "蓝方" : "红方") : snapshot.PlayerName;
             team.MudrockXp = snapshot.MudrockXp;
+            team.Level = Math.Max(1, snapshot.Level);
             team.IberiaChoice = string.IsNullOrEmpty(snapshot.IberiaChoice) ? "狂信" : snapshot.IberiaChoice;
+            team.SarkazPact = snapshot.SarkazPact;
+            team.SarkazBloodPact = snapshot.SarkazBloodPact;
+            if (snapshot.SuiCentreCell >= 0)
+            {
+                int col = snapshot.SuiCentreCell % FormationBattleModel.Width;
+                int row = snapshot.SuiCentreCell / FormationBattleModel.Width;
+                Vector2 raw = new Vector2(col, row);
+                team.SuiCentre = mirrorToRight
+                    ? FormationPvpRules.MirrorDeploymentPosition(raw, Vector2Int.one)
+                    : raw;
+            }
             if (snapshot.Augments != null)
                 foreach (string aug in snapshot.Augments)
                     if (!string.IsNullOrEmpty(aug)) team.Augments.Add(aug);
@@ -293,6 +352,7 @@ namespace YesterdayConvoy
                     TalulahEnhanced = snap.TalulahEnhanced,
                     WisadelSkill = snap.WisadelSkill <= 0 ? 3 : snap.WisadelSkill,
                     RiftbeastLayers = snap.RiftbeastLayers,
+                    ExpeditionStacks = snap.ExpeditionStacks,
                     SkillPowerScalar = stats.SkillPowerScalar,
                     Items = snap.Items != null ? (string[])snap.Items.Clone() : Array.Empty<string>(),
                     Spawn = placedAnchor,
@@ -333,7 +393,68 @@ namespace YesterdayConvoy
             team.InitialNonSummonCount = ordered.Length;
             ComputeTeamSynergies(team);
             PickTeamCarry(team, snapshot.CarryInstance);
+            ResolveTeamTraitRoles(team, snapshot, mirrorToRight);
             ApplyTeamPreBattleStats(team);
+        }
+
+        void ResolveTeamTraitRoles(TeamState team, FormationPvpRosterSnapshot snapshot, bool mirrorToRight)
+        {
+            FormationPvpUnit FindTagged(int inst, string trait, int excludeId = -1)
+            {
+                if (inst > 0)
+                {
+                    var picked = Units.FirstOrDefault(u => u.Side == team.Side && !u.IsSummon && u.Instance == inst && u.Id != excludeId && u.Tags.Contains(trait));
+                    if (picked != null) return picked;
+                }
+                return Units.FirstOrDefault(u => u.Side == team.Side && !u.IsSummon && u.Id != excludeId && u.Tags.Contains(trait));
+            }
+
+            var resLead = FindTagged(snapshot.ResonanceLeaderInstance, "同频");
+            var resPartner = resLead != null ? FindTagged(snapshot.ResonancePartnerInstance, "同频", resLead.Id) : null;
+            team.ResonanceLeaderId = resLead?.Id ?? -1;
+            team.ResonancePartnerId = resPartner?.Id ?? -1;
+
+            var promptA = FindTagged(snapshot.PromptPairA, "提词");
+            var promptB = promptA != null ? FindTagged(snapshot.PromptPairB, "提词", promptA.Id) : null;
+            team.PromptPairAId = promptA?.Id ?? -1;
+            team.PromptPairBId = promptB?.Id ?? -1;
+
+            var relayRecv = FindTagged(snapshot.RelayReceiverInstance, "接棒");
+            team.RelayReceiverId = relayRecv?.Id ?? team.CarryId;
+
+            var theatreLead = FindTagged(snapshot.TheatreLeadInstance, "剧场");
+            team.TheatreLeadId = theatreLead?.Id ?? team.CarryId;
+
+            // Abyssal SeaCells setup (4/7/10 contiguous cells on the enemy/midfield side)
+            int seaLv = SynergyLevel(team, "海嗣");
+            if (seaLv >= 2)
+            {
+                int count = seaLv >= 6 ? 10 : seaLv >= 4 ? 7 : 4;
+                if (snapshot.SeaCellIds != null && snapshot.SeaCellIds.Length > 0)
+                {
+                    foreach (int cellId in snapshot.SeaCellIds.Distinct().Take(count))
+                    {
+                        int c = cellId % FormationBattleModel.Width;
+                        int r = cellId / FormationBattleModel.Width;
+                        Vector2 p = mirrorToRight ? new Vector2(FormationBattleModel.Width - 1 - c, r) : new Vector2(c, r);
+                        if (p.x >= 0 && p.x < FormationBattleModel.Width && p.y >= 0 && p.y < FormationBattleModel.Height)
+                            team.SeaCells.Add(p);
+                    }
+                }
+                if (team.SeaCells.Count == 0)
+                {
+                    var anchorUnit = Units.FirstOrDefault(u => u.Side == team.Side && !u.IsSummon && u.Tags.Contains("海嗣"));
+                    Vector2 centre = anchorUnit != null
+                        ? new Vector2(Mathf.Clamp(anchorUnit.Position.x + (team.Side == PvpSide.Blue ? 3.5f : -3.5f), 2f, FormationBattleModel.Width - 3f), anchorUnit.Position.y)
+                        : new Vector2(team.Side == PvpSide.Blue ? 12f : 9f, 3.5f);
+                    var candidates = Enumerable.Range(1, FormationBattleModel.Width - 2)
+                        .SelectMany(x => Enumerable.Range(0, FormationBattleModel.Height).Select(y => new Vector2(x, y)))
+                        .OrderBy(p => (p - centre).sqrMagnitude).ThenBy(p => p.x).ThenBy(p => p.y);
+                    team.SeaCells.AddRange(candidates.Take(count));
+                }
+                foreach (var cell in team.SeaCells)
+                    if (!SeaCells.Contains(cell)) SeaCells.Add(cell);
+            }
         }
 
         void PopulateCreepTeam(int round)
@@ -511,6 +632,10 @@ namespace YesterdayConvoy
                 if (u.UnitKey == "B22" && u.RiftbeastLayers > 0)
                     atkPct += Mathf.Clamp(u.RiftbeastLayers, 0, 12) * 0.035f;
 
+                // Expedition pack (EE) accumulated stacks (+3% MaxHP per stack, up to 10)
+                if (u.ExpeditionStacks > 0)
+                    hpPct += Mathf.Clamp(u.ExpeditionStacks, 0, 10) * 0.03f;
+
                 // Talulah enhanced lock bonus
                 if (u.UnitKey == "TAL" && u.TalulahEnhanced)
                 {
@@ -526,8 +651,27 @@ namespace YesterdayConvoy
                 }
                 else if (sarkaz >= 2 && u.Tags.Contains("萨卡兹"))
                 {
-                    hpPct += sarkaz >= 6 ? 0.35f : sarkaz >= 4 ? 0.22f : 0.12f;
-                    atkPct += sarkaz >= 6 ? 0.38f : sarkaz >= 4 ? 0.25f : 0.14f;
+                    bool dualPact = sarkaz >= 6;
+                    bool heavy = dualPact || team.SarkazPact == 2 || (team.SarkazPact == 0 && !team.SarkazBloodPact);
+                    bool blood = dualPact || !heavy;
+                    if (blood)
+                    {
+                        hpPct -= 0.12f;
+                        atkPct += sarkaz >= 6 ? 0.50f : sarkaz >= 4 ? 0.32f : 0.20f;
+                    }
+                    if (heavy)
+                    {
+                        u.Interval *= 1.15f;
+                        rt.BaseInterval = u.Interval;
+                        hpPct += sarkaz >= 6 ? 0.62f : sarkaz >= 4 ? 0.40f : 0.25f;
+                    }
+                }
+
+                // Iberia B23 / B25 reciprocity
+                if (iberia >= 2)
+                {
+                    if (u.UnitKey == "B25") asBonus += 0.15f;
+                    if (u.UnitKey == "B23") armorBonus += 8f;
                 }
 
                 if (swift >= 2 && u.Tags.Contains("迅攻"))
@@ -589,21 +733,70 @@ namespace YesterdayConvoy
                 var team = Teams[t];
                 if (team.IsCreepTeam) continue;
 
-                // Mudrock Colossus summon
+                // Ride synergy ("搭个便车" 2/4/6): pair small/medium Ride passengers with Heavy carriers
+                int rideLv = SynergyLevel(team, "便车");
+                if (rideLv >= 2)
+                {
+                    int maxPairs = rideLv >= 6 ? 2 : 1;
+                    int made = 0;
+                    var used = new HashSet<int>();
+                    var passengers = Units.Where(u => u.Side == team.Side && !u.IsSummon && u.Tags.Contains("便车") &&
+                        FormationCampaignRules.Find(u.ArtId)?.Size != "重").ToArray();
+                    foreach (var p in passengers)
+                    {
+                        if (made >= maxPairs || used.Contains(p.Id)) break;
+                        var carrier = Units.Where(u => u.Side == team.Side && !u.IsSummon && u != p && !used.Contains(u.Id) &&
+                            FormationCampaignRules.Find(u.ArtId)?.Size == "重")
+                            .OrderBy(u => (u.Position - p.Position).sqrMagnitude).ThenBy(u => u.Id).FirstOrDefault();
+                        if (carrier == null) continue;
+                        runtime[p.Id].RidingCarrierId = carrier.Id;
+                        runtime[carrier.Id].PassengerId = p.Id;
+                        used.Add(p.Id);
+                        used.Add(carrier.Id);
+                        made++;
+                        if (rideLv >= 4)
+                        {
+                            carrier.MaxHealth = Mathf.Round(carrier.MaxHealth * 1.20f);
+                            carrier.Health = carrier.MaxHealth;
+                        }
+                        if (rideLv >= 6)
+                            runtime[p.Id].DamageAmp += 0.25f;
+                        p.Position = carrier.Position;
+                    }
+                }
+
+                // Mudrock Colossus summon (XP + natural star sum + count driven, tiers I..V matching PvE)
                 int mudrock = SynergyLevel(team, "泥岩");
                 if (mudrock >= 2)
                 {
-                    var mudrockUnits = Units.Where(u => u.Side == team.Side && !u.IsSummon && u.Tags.Contains("泥岩")).ToArray();
+                    var nativeMudrock = Units.Where(u => u.Side == team.Side && !u.IsSummon &&
+                        FormationCampaignRun.HasNativeTrait(u.ArtId, "泥岩")).ToArray();
+                    var mudrockUnits = nativeMudrock.Length > 0 ? nativeMudrock
+                        : Units.Where(u => u.Side == team.Side && !u.IsSummon && u.Tags.Contains("泥岩")).ToArray();
                     if (mudrockUnits.Length > 0)
                     {
                         int starSum = mudrockUnits.Sum(u => u.Star);
-                        int tier = mudrock >= 5 && starSum >= 7 ? 4 : mudrock >= 3 && starSum >= 5 ? 3 : mudrock >= 3 ? 2 : 1;
+                        int count = team.SynergyCounts.TryGetValue("泥岩", out int c) ? c : mudrockUnits.Length;
+                        int xp = team.MudrockXp;
+                        int tier = xp >= 80 && starSum >= 9 && count >= 5 && team.Level >= 9 ? 5
+                            : xp >= 50 && starSum >= 7 && count >= 3 ? 4
+                            : xp >= 24 && starSum >= 5 && count >= 3 ? 3
+                            : xp >= 8 && starSum >= 3 && count >= 2 ? 2 : 1;
+                        team.GolemTier = tier;
                         float avgHp = mudrockUnits.Average(u => u.MaxHealth);
                         float avgAtk = mudrockUnits.Average(u => u.Attack);
+                        float hpMult = tier == 5 ? 4.2f : (1.25f + tier * 0.35f);
+                        float atkMult = tier == 5 ? 2.4f : (0.85f + tier * 0.22f);
                         Vector2 spawn = mudrockUnits[0].Position + (team.Side == PvpSide.Blue ? new Vector2(0.8f, 0f) : new Vector2(-0.8f, 0f));
                         SpawnSummon(mudrockUnits[0], "GOLEM", $"泥岩巨像 {tier}阶", spawn,
-                            avgHp * (1.25f + tier * 0.35f), avgAtk * (0.85f + tier * 0.22f),
+                            avgHp * hpMult, avgAtk * atkMult,
                             52f + tier * 8f, 44f + tier * 6f, 1.3f, 1.65f, 0.9f, double.PositiveInfinity);
+                        if (tier >= 5)
+                        {
+                            foreach (var ally in Units.Where(u => u.Side == team.Side && !u.IsSummon))
+                                runtime[ally.Id].ShieldPowerBonus += 0.15f;
+                            team.NextGolemVShieldAt = 0.01;
+                        }
                     }
                 }
 
@@ -674,7 +867,42 @@ namespace YesterdayConvoy
                 {
                     var item = scheduled[0];
                     scheduled.RemoveAt(0);
+                    var prevAction = activeAction;
+                    activeAction = item.Action;
                     item.Run?.Invoke();
+                    activeAction = prevAction;
+                }
+            }
+
+            // Mudrock Colossus V periodic team shield (every 8s, 20% MaxHP shield for 8s)
+            for (int t = 0; t < 2; t++)
+            {
+                var team = Teams[t];
+                if (team.GolemTier >= 5 && Clock >= team.NextGolemVShieldAt)
+                {
+                    team.NextGolemVShieldAt = Clock + 8.0;
+                    var golem = Units.FirstOrDefault(u => u.Side == team.Side && u.Alive && u.ArtId == "GOLEM");
+                    if (golem != null)
+                        foreach (var ally in Units.Where(a => a.Side == team.Side && a.Alive && !a.IsSummon))
+                            GrantShield(golem, ally, ally.MaxHealth * 0.20f, 8.0, "golem_v");
+                }
+            }
+
+            // Update Ride ("搭个便车") passengers to follow their living carrier (dismount if carrier dies)
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var p = Units[i];
+                var prt = runtime[p.Id];
+                if (prt.RidingCarrierId < 0) continue;
+                var carrier = Units.FirstOrDefault(a => a.Id == prt.RidingCarrierId);
+                if (carrier == null || !carrier.Alive)
+                {
+                    if (carrier != null && runtime.TryGetValue(carrier.Id, out var crt)) crt.PassengerId = -1;
+                    prt.RidingCarrierId = -1;
+                }
+                else if (p.Alive && !IsCrowdControlled(prt))
+                {
+                    p.Position = carrier.Position;
                 }
             }
 
@@ -829,7 +1057,8 @@ namespace YesterdayConvoy
                 // Move into attack range or perform basic attack
                 if (distToTarget > u.Range + 0.12f)
                 {
-                    MoveToward(u, rt, target.Position, dt);
+                    if (rt.RidingCarrierId < 0) MoveToward(u, rt, target.Position, dt);
+                    else u.IsMoving = false;
                 }
                 else
                 {
@@ -898,6 +1127,8 @@ namespace YesterdayConvoy
             {
                 var e = Units[i];
                 if (e.Side != enemySide || !e.Alive) continue;
+                // Ride passengers cannot be directly targeted by melee units while mounted
+                if (u.Range <= 1.55f && runtime[e.Id].RidingCarrierId >= 0) continue;
                 float dist = (e.Position - u.Position).sqrMagnitude;
                 if (Clock < runtime[e.Id].TauntUntil && dist < taunterDist)
                 {
@@ -914,6 +1145,15 @@ namespace YesterdayConvoy
             }
             if (taunter != null) return taunter;
             if (current != null) return current;
+            if (nearest != null) return nearest;
+            // Fallback: if all remaining enemies are mounted passengers, allow targeting them
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var e = Units[i];
+                if (e.Side != enemySide || !e.Alive) continue;
+                float dist = (e.Position - u.Position).sqrMagnitude;
+                if (dist < nearestDist) { nearest = e; nearestDist = dist; }
+            }
             return nearest;
         }
 
@@ -923,6 +1163,13 @@ namespace YesterdayConvoy
             bool ranged = u.Range > 1.75f && dist > 1.3f;
             double windup = Math.Min(duration * 0.25, 0.16);
             double flight = ranged ? Math.Min(0.32, dist * 0.045) : 0.0;
+            string resolvedAnim = anim;
+            if (isSkill && (string.IsNullOrEmpty(anim) || anim == "cast"))
+                resolvedAnim = ResolvePvpSkillAnimation(u);
+            else if (!isSkill && (string.IsNullOrEmpty(anim) || anim == "attack") && u.UnitKey == "B22")
+                resolvedAnim = "Attack";
+
+            bool hasProjectile = FormationProjectileProfiles.TryFor(u.ArtId, u.NativePhase, out var projectile);
             var action = new FormationPresentationAction
             {
                 Sequence = ++presentationSequence,
@@ -937,13 +1184,45 @@ namespace YesterdayConvoy
                 Skill = isSkill,
                 Heal = isHeal,
                 Rate = 2f,
-                Animation = anim,
-                ProjectileRaiseHeight = ranged ? 0.32f : 0f,
+                Animation = resolvedAnim,
+                ProjectileMovement = hasProjectile ? projectile.MovementClass : null,
+                ProjectileRaiseHeight = hasProjectile ? projectile.RaiseHeight : (ranged ? 0.32f : 0f),
                 NativePhase = u.NativePhase
             };
             PresentationActions.Add(action);
             if (PresentationActions.Count > 240) PresentationActions.RemoveRange(0, 60);
             return action;
+        }
+
+        static string ResolvePvpSkillAnimation(FormationPvpUnit u)
+        {
+            if (u == null) return "cast";
+            return u.UnitKey switch
+            {
+                "TAL" => u.TalulahCost <= 3
+                    ? (u.NativePhase > 0 ? "Skill_1_B" : "Skill_1_A")
+                    : (u.NativePhase > 0 ? "Skill_2_B" : "Skill_2_A"),
+                "WIS" => u.WisadelSkill == 1 ? "Skill_1" : u.WisadelSkill == 2 ? "Skill_2_Begin" : "Skill_3_Begin",
+                "B04" => u.NativePhase > 0 ? "Skill_2" : "Skill_1",
+                "B21" => "Skill_Begin_A",
+                "STEAM" => "Skill_1_Begin_A",
+                _ => "cast"
+            };
+        }
+
+        internal void AddVisualZone(FormationPvpUnit source, Vector2 center, float radius, double duration, string kind, IReadOnlyList<Vector2Int> cells = null)
+        {
+            VisualZones.Add(new FormationBattleModel.LegacyZoneSnapshot
+            {
+                SourceId = source.Id,
+                Kind = kind,
+                Center = center,
+                At = Clock,
+                Until = Clock + duration,
+                Radius = radius,
+                Cells = cells
+            });
+            if (VisualZones.Count > 80) VisualZones.RemoveAll(z => z.Until <= Clock);
         }
 
         void PerformBasicHeal(FormationPvpUnit u, UnitRuntime rt, FormationPvpUnit ally)
@@ -1124,8 +1403,30 @@ namespace YesterdayConvoy
                     if (blast >= 6) mult *= 1.42f;
                     else if (blast >= 4) mult *= 1.28f;
                     else if (blast >= 2) mult *= 1.15f;
+                    // Blast 4pc: +15% damage on 2nd and subsequent distinct targets per cast
+                    if (blast >= 4)
+                    {
+                        int castSeq = activeAction?.Sequence ?? srt.Casts;
+                        if (srt.LastCastSequenceForBlast != castSeq)
+                        {
+                            srt.LastCastSequenceForBlast = castSeq;
+                            srt.BlastTargetsThisCast.Clear();
+                        }
+                        if (srt.BlastTargetsThisCast.Count > 0 && !srt.BlastTargetsThisCast.Contains(target.Id))
+                            mult *= 1.15f;
+                        srt.BlastTargetsThisCast.Add(target.Id);
+                    }
                 }
+                // Revival 6pc: carry bonus skill amp when Revival shield was earned
+                if (source.Id == team.CarryId && srt.RevivalShieldSkillStacks > 0)
+                    mult *= 1f + srt.RevivalShieldSkillStacks * 0.12f;
             }
+            // Kingdom 2pc: Black Snake (B24) deals +20% damage when inside Kingdom zone
+            if (source.UnitKey == "B24" && SynergyLevel(team, "国度") >= 2 && IsInKingdomZone(source.Side, target.Position))
+                mult *= 1.20f;
+            // Abyssal 6pc: enemies standing on SeaCells take +30% damage
+            if (SynergyLevel(team, "海嗣") >= 6 && IsOnTeamSeaCell(team, target.Position))
+                mult *= 1.30f;
             if (OvertimeActive) mult *= 1f + FormationPvpRules.OvertimeDamageBonus;
 
             // Yeti bonus damage vs Cold / Frozen
@@ -1161,7 +1462,11 @@ namespace YesterdayConvoy
 
             float actual = DealDamage(source, target, raw * mult, dmgType, isSkill, isNative: true, ignoreArmorFraction: armorIgnore);
 
-            // Deep Pool burn + Ember
+            // Yeti 4pc: every native main skill also applies Cold
+            if (isSkill && source.Tags.Contains("雪怪") && SynergyLevel(team, "雪怪") >= 4)
+                ApplyCold(target);
+
+            // Deep Pool burn + Ember (5/7pc also grants mana with 2s cooldown)
             int deep = SynergyLevel(team, "深池");
             if (deep >= 2 && source.Tags.Contains("深池"))
             {
@@ -1169,6 +1474,11 @@ namespace YesterdayConvoy
                 ApplyBurnDot(source, target, EffectiveAttack(source, srt) * dotPct, 4.0);
                 if (deep >= 7) ApplyEternalBurn(source, target);
                 GiveBuff(srt, "ember", deep >= 5 ? 0.35f : deep >= 4 ? 0.25f : 0.16f, 8.0);
+                if (deep >= 5 && Clock - srt.LastEmberManaAt >= 2.0)
+                {
+                    srt.LastEmberManaAt = Clock;
+                    GainMana(source, 8f);
+                }
             }
 
             // Abyssal nervous buildup
@@ -1214,22 +1524,34 @@ namespace YesterdayConvoy
             var trt = runtime[target.Id];
             if (Clock < trt.InvulnUntil) return 0f;
 
-            // Theater synergy damage redirect for Carry
+            // Theater synergy damage redirect for chosen Lead (4s active window, 25%/40% redirect)
             var targetTeam = Teams[(int)target.Side];
             int theater = SynergyLevel(targetTeam, "剧场");
-            if (theater >= 2 && target.Id == targetTeam.CarryId && target.Health <= target.MaxHealth * 0.45f &&
-                Clock - targetTeam.LastTheaterSaveAt >= 8.0)
+            if (theater >= 2 && target.Id == targetTeam.TheatreLeadId && !target.IsSummon)
             {
-                var helper = Units.Where(a => a.Side == target.Side && a.Alive && a.Id != target.Id && a.Tags.Contains("剧场") && !targetTeam.UsedTheaterAllies.Contains(a.Id))
-                    .OrderBy(a => (a.Position - target.Position).sqrMagnitude).ThenBy(a => a.Id).FirstOrDefault();
-                if (helper != null)
+                if (Clock >= targetTeam.TheaterActiveUntil && target.Health <= target.MaxHealth * 0.40f &&
+                    Clock - targetTeam.LastTheaterSaveAt >= 8.0)
                 {
-                    targetTeam.LastTheaterSaveAt = Clock;
-                    targetTeam.UsedTheaterAllies.Add(helper.Id);
-                    float redirect = theater >= 4 ? 0.35f : 0.25f;
-                    GiveBuff(trt, "dmg_amp", theater >= 4 ? 0.25f : 0.15f, 8.0);
-                    DealDamage(source, helper, raw * redirect, dmgType, isSkill, isNative: false);
-                    raw *= 1f - redirect;
+                    var helper = Units.Where(a => a.Side == target.Side && a.Alive && a.Id != target.Id && a.Tags.Contains("剧场") && !targetTeam.UsedTheaterAllies.Contains(a.Id))
+                        .OrderBy(a => (a.Position - target.Position).sqrMagnitude).ThenBy(a => a.Id).FirstOrDefault();
+                    if (helper != null)
+                    {
+                        targetTeam.LastTheaterSaveAt = Clock;
+                        targetTeam.TheaterActiveUntil = Clock + 4.0;
+                        targetTeam.TheaterHelperId = helper.Id;
+                        targetTeam.UsedTheaterAllies.Add(helper.Id);
+                        GiveBuff(trt, "dmg_amp", theater >= 4 ? 0.25f : 0.15f, 8.0);
+                    }
+                }
+                if (Clock < targetTeam.TheaterActiveUntil && targetTeam.TheaterHelperId >= 0)
+                {
+                    var activeHelper = Units.FirstOrDefault(a => a.Id == targetTeam.TheaterHelperId && a.Alive);
+                    if (activeHelper != null)
+                    {
+                        float redirect = theater >= 4 ? 0.40f : 0.25f;
+                        DealDamage(source, activeHelper, raw * redirect, dmgType, isSkill, isNative: false);
+                        raw *= 1f - redirect;
+                    }
                 }
             }
 
@@ -1247,9 +1569,10 @@ namespace YesterdayConvoy
                 mitigated = raw * FormationPvpRules.DefenseMultiplier(mr);
             }
 
-            // Damage reduction & vulnerability
+            // Damage reduction & vulnerability (includes Sui Painting 10% DR aura within radius 3)
             float vuln = BuffValue(trt, "vuln");
-            mitigated *= (1f + vuln) * (1f - Mathf.Clamp(trt.DamageReduction + BuffValue(trt, "dr_buff"), 0f, 0.70f));
+            float suiAuraDr = !target.IsSummon && IsInsideAllySuiPainting(target) ? 0.10f : 0f;
+            mitigated *= (1f + vuln) * (1f - Mathf.Clamp(trt.DamageReduction + BuffValue(trt, "dr_buff") + suiAuraDr, 0f, 0.70f));
             float finalDamage = Mathf.Max(1f, Mathf.Floor(mitigated));
 
             // TFT Mana gained on taking damage
@@ -1380,6 +1703,7 @@ namespace YesterdayConvoy
                 Skill = isSkill,
                 Killed = killed,
                 Action = activeAction,
+                ImpactIndex = activeImpactIndex,
                 DamageType = dmgType,
                 SourceArtId = source?.ArtId,
                 Absorbed = absorbed > 0f && hpLoss < 0.01f,
@@ -1471,6 +1795,29 @@ namespace YesterdayConvoy
                 }
             }
 
+            // Deep Pool: when a burning victim dies, nearest Deep Pool member on killer's side gains Ember (+SP at 5/7pc)
+            if (Clock < vrt.BurnDotUntil)
+            {
+                var attackerSide = Opposite(victim.Side);
+                var attackerTeam = Teams[(int)attackerSide];
+                int deepLv = SynergyLevel(attackerTeam, "深池");
+                if (deepLv >= 2)
+                {
+                    var receiver = Units.Where(a => a.Side == attackerSide && a.Alive && a.Tags.Contains("深池"))
+                        .OrderBy(a => (a.Position - victim.Position).sqrMagnitude).ThenBy(a => a.Id).FirstOrDefault();
+                    if (receiver != null)
+                    {
+                        var rrt = runtime[receiver.Id];
+                        GiveBuff(rrt, "ember", deepLv >= 5 ? 0.50f : deepLv >= 4 ? 0.35f : 0.20f, 10.0);
+                        if (deepLv >= 5 && Clock - rrt.LastEmberManaAt >= 2.0)
+                        {
+                            rrt.LastEmberManaAt = Clock;
+                            GainMana(receiver, 8f);
+                        }
+                    }
+                }
+            }
+
             // Killer augment PVP_G3 (Thrill of the Hunt: heal 12% MaxHP on kill)
             if (killer != null && killer.Alive && Teams[(int)killer.Side].Augments.Contains("PVP_G3"))
                 ApplyHeal(killer, killer, killer.MaxHealth * 0.12f);
@@ -1479,15 +1826,18 @@ namespace YesterdayConvoy
         void TriggerHandoff(TeamState team, FormationPvpUnit source)
         {
             int handoff = SynergyLevel(team, "接棒");
-            if (handoff < 2 || source.Id == team.CarryId || team.HandoffTriggeredCount >= 4) return;
-            var carry = Units.FirstOrDefault(a => a.Id == team.CarryId && a.Alive);
-            if (carry == null) return;
+            int cap = handoff >= 6 ? 5 : handoff >= 4 ? 3 : 1;
+            int receiverId = team.RelayReceiverId >= 0 ? team.RelayReceiverId : team.CarryId;
+            if (handoff < 2 || source.Id == receiverId || team.HandoffTriggeredCount >= cap || !team.HandoffSources.Add(source.Id)) return;
+            var receiver = Units.FirstOrDefault(a => a.Id == receiverId && a.Alive);
+            if (receiver == null) return;
             team.HandoffTriggeredCount++;
-            var crt = runtime[carry.Id];
+            var crt = runtime[receiver.Id];
             float dmg = handoff >= 6 ? 0.18f : handoff >= 4 ? 0.12f : 0.08f;
             float asp = handoff >= 6 ? 0.15f : handoff >= 4 ? 0.10f : 0.06f;
             crt.DamageAmp += dmg;
             crt.AttackSpeedBonus += asp;
+            BattleEvents.Add($"{Clock:0.00}:接棒:{source.Instance}->{receiver.Instance}:{team.HandoffTriggeredCount}");
         }
 
         void TriggerAllyRescue(FormationPvpUnit distressed)
@@ -1518,13 +1868,16 @@ namespace YesterdayConvoy
             target.Health += healed;
             if (source != null) source.HealingDone += healed;
 
-            // Revival overheal to shield
+            // Revival overheal to shield (+6pc carry skill damage stack)
             float overheal = amount - healed;
-            int revival = SynergyLevel(Teams[(int)target.Side], "复苏");
+            var targetTeam = Teams[(int)target.Side];
+            int revival = SynergyLevel(targetTeam, "复苏");
             if (overheal > 1f && revival >= 2 && target.Tags.Contains("复苏"))
             {
                 float ratio = revival >= 6 ? 0.50f : revival >= 4 ? 0.35f : 0.20f;
                 GrantShield(source ?? target, target, Mathf.Min(target.MaxHealth * 0.15f, overheal * ratio), 6.0, "revival_shield");
+                if (revival >= 6 && target.Id == targetTeam.CarryId)
+                    trt.RevivalShieldSkillStacks = Math.Min(2, trt.RevivalShieldSkillStacks + 1);
             }
 
             if (source != null && HasItem(source, "CE") && healed > 0f)
@@ -1602,14 +1955,21 @@ namespace YesterdayConvoy
         {
             int res = SynergyLevel(team, "同频");
             if (res < 2) return;
+            var leader = Units.FirstOrDefault(u => u.Id == (team.ResonanceLeaderId >= 0 ? team.ResonanceLeaderId : team.CarryId) && u.Alive);
+            if (leader == null) return;
             team.ResonanceBeats += beats;
             if (team.ResonanceBeats < 4f) return;
             team.ResonanceBeats -= 4f;
-            var carry = Units.FirstOrDefault(u => u.Id == team.CarryId && u.Alive);
-            if (carry == null) return;
             float mana = res >= 5 ? 18f : res >= 4 ? 13f : res >= 3 ? 9f : 6f;
-            GainMana(carry, mana);
-            GiveBuff(runtime[carry.Id], "res_amp", 0.14f, 6.0);
+            GainMana(leader, mana);
+            GiveBuff(runtime[leader.Id], "res_amp", 0.14f, 6.0);
+            var partner = Units.FirstOrDefault(u => u.Id == team.ResonancePartnerId && u.Alive);
+            if (partner != null)
+            {
+                if (partner.UnitKey == "B11") GainMana(leader, 5f);
+                if (partner.UnitKey == "M32") GrantShield(partner, leader, leader.MaxHealth * 0.08f, 4.0, "resonance_shield");
+            }
+            BattleEvents.Add($"{Clock:0.00}:同频:{leader.Instance}");
         }
 
         void ApplyCold(FormationPvpUnit target)
@@ -1663,6 +2023,26 @@ namespace YesterdayConvoy
                     trt.NervousImmuneUntil = Clock + 4.0;
                     ApplyStun(target, 1.2);
                     DealDamage(source, target, (source?.Attack ?? 70f) * 1.15f, 2, isSkill: false, isNative: false);
+                    // Abyssal 4pc: expand SeaCells on each distinct natural Abyssal nervous burst (up to 3); 6pc: +35% AS after 4 species
+                    if (source != null && FormationCampaignRun.HasNativeTrait(source.ArtId, "海嗣"))
+                    {
+                        var steam = Teams[(int)source.Side];
+                        int seaLv = SynergyLevel(steam, "海嗣");
+                        if (seaLv >= 4 && steam.NerveBurstSpecies.Add(source.UnitKey))
+                        {
+                            if (steam.SeaExpandedCount < 3)
+                            {
+                                steam.SeaExpandedCount++;
+                                ExtendTeamSeaCell(steam);
+                            }
+                            if (seaLv >= 6 && !steam.SeaSixAttackSpeedGranted && steam.NerveBurstSpecies.Count >= 4)
+                            {
+                                steam.SeaSixAttackSpeedGranted = true;
+                                foreach (var ally in Units.Where(a => a.Side == source.Side && a.Alive && a.Tags.Contains("海嗣")))
+                                    runtime[ally.Id].AttackSpeedBonus += 0.35f;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1789,9 +2169,9 @@ namespace YesterdayConvoy
             return c;
         }
 
-        void Schedule(double at, Action action)
+        void Schedule(double at, Action action, FormationPresentationAction boundAction = null)
         {
-            scheduled.Add(new ScheduledEffect { At = at, Order = ++scheduleOrder, Run = action });
+            scheduled.Add(new ScheduledEffect { At = at, Order = ++scheduleOrder, Action = boundAction ?? activeAction, Run = action });
         }
 
         void CheckResolution()
@@ -1937,8 +2317,161 @@ namespace YesterdayConvoy
         {
             float m = u.MagicResistance + Stack(rt, "dd_def") * 2f;
             m -= BuffValue(rt, "blast_shred") + BuffValue(rt, "mr_shred") + BuffValue(rt, "burn_mr_shred");
+            var foeSide = Opposite(u.Side);
+            if (SynergyLevel(Teams[(int)foeSide], "国度") >= 2 && IsInKingdomZone(foeSide, u.Position))
+                m -= 15f;
             return m;
         }
+
+        // === Synergy & VFX Read-Only Query Helpers (Shared with PvE Presentation Pipeline) ===
+        bool IsInKingdomZone(PvpSide casterSide, Vector2 point)
+        {
+            for (int i = 0; i < VisualZones.Count; i++)
+            {
+                var z = VisualZones[i];
+                if (z.Kind != "kingdom" || z.Until <= Clock) continue;
+                var src = Units.FirstOrDefault(u => u.Id == z.SourceId);
+                if (src == null || src.Side != casterSide) continue;
+                if ((point - z.Center).sqrMagnitude <= z.Radius * z.Radius) return true;
+            }
+            return false;
+        }
+
+        static bool IsOnTeamSeaCell(TeamState team, Vector2 pos)
+        {
+            var cell = Vector2Int.RoundToInt(pos);
+            for (int i = 0; i < team.SeaCells.Count; i++)
+                if (Vector2Int.RoundToInt(team.SeaCells[i]) == cell) return true;
+            return false;
+        }
+
+        void ExtendTeamSeaCell(TeamState team)
+        {
+            if (team.SeaCells.Count == 0) return;
+            var occupied = new HashSet<Vector2Int>(team.SeaCells.Select(Vector2Int.RoundToInt));
+            for (int x = 1; x < FormationBattleModel.Width - 1; x++)
+            {
+                for (int y = 0; y < FormationBattleModel.Height; y++)
+                {
+                    var p = new Vector2Int(x, y);
+                    if (occupied.Contains(p)) continue;
+                    if (occupied.Contains(p + Vector2Int.left) || occupied.Contains(p + Vector2Int.right) ||
+                        occupied.Contains(p + Vector2Int.up) || occupied.Contains(p + Vector2Int.down))
+                    {
+                        var cell = new Vector2(x, y);
+                        team.SeaCells.Add(cell);
+                        if (!SeaCells.Contains(cell)) SeaCells.Add(cell);
+                        return;
+                    }
+                }
+            }
+        }
+
+        bool IsInsideAllySuiPainting(FormationPvpUnit unit)
+        {
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var sui = Units[i];
+                if (sui.Side != unit.Side || !sui.Alive || sui.UnitKey != "B21") continue;
+                var srt = runtime[sui.Id];
+                if (Clock >= srt.SuiManifestUntil) continue;
+                if ((unit.Position - srt.SuiManifestCenter).sqrMagnitude <= 9.0f) return true;
+            }
+            return false;
+        }
+
+        internal IEnumerable<FormationBattleModel.LegacyZoneSnapshot> LegacyZones()
+        {
+            for (int i = 0; i < VisualZones.Count; i++)
+                if (VisualZones[i].Until > Clock) yield return VisualZones[i];
+        }
+
+        internal double TalulahRainEnd(FormationActor actor)
+        {
+            if (actor is not FormationPvpUnit u || u.ArtId != "TALULAH_TRIAL" || u.TalulahCost != 5)
+                return double.NegativeInfinity;
+            double end = double.NegativeInfinity;
+            for (int i = 0; i < VisualZones.Count; i++)
+                if (VisualZones[i].SourceId == u.Id && VisualZones[i].Kind == "burn" && VisualZones[i].Until > end)
+                    end = VisualZones[i].Until;
+            return end;
+        }
+
+        internal float TalulahRainStopColumn(int row, PvpSide casterSide)
+        {
+            PvpSide enemySide = Opposite(casterSide);
+            FormationPvpUnit blocker = null;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var e = Units[i];
+                if (e.Side != enemySide || !e.Alive) continue;
+                if (Mathf.Clamp(Mathf.RoundToInt(e.Position.y), 0, FormationBattleModel.Height - 1) != row) continue;
+                if (blocker == null ||
+                    (casterSide == PvpSide.Blue ? e.Position.x < blocker.Position.x : e.Position.x > blocker.Position.x))
+                    blocker = e;
+            }
+            if (blocker != null) return blocker.Position.x;
+            return casterSide == PvpSide.Blue ? FormationBattleModel.Width - 0.5f : 0.5f;
+        }
+
+        internal FormationSuiClawStrike ActiveSuiClawStrike(FormationActor owner)
+        {
+            if (owner == null || !owner.Alive) return null;
+            for (int i = SuiClawStrikes.Count - 1; i >= 0; i--)
+            {
+                var strike = SuiClawStrikes[i];
+                if (strike.Cast.ActorId != owner.Id || strike.Cast.Cancelled) continue;
+                double end = strike.LiftAt + FormationBattleModel.SuiClawLiftSourceSeconds / Math.Max(0.01, strike.Cast.Rate);
+                if (Clock < end) return strike;
+            }
+            return null;
+        }
+
+        internal FormationPvpUnit PresentationCarrier(FormationActor actor)
+        {
+            if (actor == null || !runtime.TryGetValue(actor.Id, out var rt) || rt.RidingCarrierId < 0) return null;
+            return Units.FirstOrDefault(u => u.Id == rt.RidingCarrierId && u.Alive);
+        }
+
+        internal float PresentationStack(FormationActor actor, string key)
+        {
+            if (actor == null || !runtime.TryGetValue(actor.Id, out var rt)) return 0f;
+            if (key == "ramp") return rt.Casts;
+            return Stack(rt, key);
+        }
+
+        internal float PresentationBuff(FormationActor actor, string key)
+        {
+            if (actor == null || !runtime.TryGetValue(actor.Id, out var rt)) return 0f;
+            if (key == "wisadel") return rt.WisadelModeActive && Clock < rt.WisadelModeUntil ? 1f : 0f;
+            if (key == "can_attack") return BuffValue(rt, "b10_can_attack");
+            return BuffValue(rt, key);
+        }
+
+        internal double LegacyBuffUntil(FormationActor actor, string key)
+        {
+            if (actor == null || !runtime.TryGetValue(actor.Id, out var rt)) return double.NegativeInfinity;
+            if (key == "wisadel") return rt.WisadelModeActive ? rt.WisadelModeUntil : double.NegativeInfinity;
+            string mapped = key == "heal_received" ? "heal_boost" : key == "can_attack" ? "b10_can_attack" : key;
+            return rt.Buffs.TryGetValue(mapped, out var b) ? b.Until : double.NegativeInfinity;
+        }
+
+        internal double LegacyReflectAt(FormationActor actor) =>
+            actor != null && runtime.TryGetValue(actor.Id, out var rt) ? rt.LastReflectAt : double.NegativeInfinity;
+
+        internal bool LegacyAwake(FormationActor actor) =>
+            actor != null && runtime.TryGetValue(actor.Id, out var rt) && rt.AwakeActive;
+
+        internal bool LegacyMandragoraShield(FormationActor actor) =>
+            actor != null && runtime.TryGetValue(actor.Id, out var rt) &&
+            rt.Shields.Any(s => s.Until > Clock && s.Amount > 0f && s.Key == "m32_shield");
+
+        internal double LegacyNerveBurstAt(FormationActor actor) =>
+            actor != null && runtime.TryGetValue(actor.Id, out var rt) && rt.NervousImmuneUntil > Clock - 4.0
+                ? rt.NervousImmuneUntil - 4.0 : double.NegativeInfinity;
+
+        internal double LegacyWisadelChannelUntil(FormationActor actor) =>
+            actor != null && runtime.TryGetValue(actor.Id, out var rt) ? rt.WisadelChannelUntil : double.NegativeInfinity;
 
         float EffectiveAttackInterval(FormationPvpUnit u, UnitRuntime rt)
         {

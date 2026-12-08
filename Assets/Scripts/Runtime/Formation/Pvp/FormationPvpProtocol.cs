@@ -42,6 +42,7 @@ namespace YesterdayConvoy
         public bool TalulahEnhanced;
         public int WisadelSkill = 3;
         public int RiftbeastLayers;
+        public int ExpeditionStacks;
 
         public FormationPvpUnitSnapshot Clone() => new FormationPvpUnitSnapshot
         {
@@ -56,7 +57,8 @@ namespace YesterdayConvoy
             TalulahCost = TalulahCost,
             TalulahEnhanced = TalulahEnhanced,
             WisadelSkill = WisadelSkill,
-            RiftbeastLayers = RiftbeastLayers
+            RiftbeastLayers = RiftbeastLayers,
+            ExpeditionStacks = ExpeditionStacks
         };
     }
 
@@ -82,6 +84,16 @@ namespace YesterdayConvoy
         public int MudrockXp;
         public int CarryInstance;
         public string IberiaChoice = "狂信";
+        public int SarkazPact;
+        public bool SarkazBloodPact = true;
+        public int ResonanceLeaderInstance;
+        public int ResonancePartnerInstance;
+        public int PromptPairA;
+        public int PromptPairB;
+        public int RelayReceiverInstance;
+        public int TheatreLeadInstance;
+        public int SuiCentreCell = -1;
+        public int[] SeaCellIds = Array.Empty<int>();
         public string[] Augments = Array.Empty<string>();
         public FormationPvpUnitSnapshot[] Units = Array.Empty<FormationPvpUnitSnapshot>();
         public FormationPvpSynergyEntry[] Synergies = Array.Empty<FormationPvpSynergyEntry>();
@@ -101,6 +113,16 @@ namespace YesterdayConvoy
                 MudrockXp = MudrockXp,
                 CarryInstance = CarryInstance,
                 IberiaChoice = IberiaChoice,
+                SarkazPact = SarkazPact,
+                SarkazBloodPact = SarkazBloodPact,
+                ResonanceLeaderInstance = ResonanceLeaderInstance,
+                ResonancePartnerInstance = ResonancePartnerInstance,
+                PromptPairA = PromptPairA,
+                PromptPairB = PromptPairB,
+                RelayReceiverInstance = RelayReceiverInstance,
+                TheatreLeadInstance = TheatreLeadInstance,
+                SuiCentreCell = SuiCentreCell,
+                SeaCellIds = SeaCellIds != null ? (int[])SeaCellIds.Clone() : Array.Empty<int>(),
                 Augments = Augments != null ? (string[])Augments.Clone() : Array.Empty<string>(),
                 Units = new FormationPvpUnitSnapshot[Units?.Length ?? 0],
                 Synergies = new FormationPvpSynergyEntry[Synergies?.Length ?? 0]

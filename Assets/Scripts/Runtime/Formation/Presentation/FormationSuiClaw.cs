@@ -249,7 +249,7 @@ namespace YesterdayConvoy
             if(Campaign==null || !CombatViewActive || actor.ArtId!="B21")
                 return false;
 
-            var claw=Model.ActiveSuiClawStrike(actor);
+            var claw=ActorSuiClawStrike(actor);
             formationLabelHeights[actor.Id]=claw?.Landed==true&&!claw.Released ? 1.35f : .44f;
             body.enabled=false;
             return true;
@@ -259,7 +259,8 @@ namespace YesterdayConvoy
         {
             if(!formationMonsterArt.TryGetValue(actor.ArtId,out var source))
                 return;
-            double age=Model.Clock-cue.ImpactAt;
+            double now=ActiveFxClock;
+            double age=now-cue.ImpactAt;
             double fallTime=Math.Min(SuiClawDescentSeconds,Math.Max(.001,cue.ImpactAt-cue.WarningAt));
             if(age < -fallTime)
                 return;
@@ -271,15 +272,15 @@ namespace YesterdayConvoy
             string motion=SuiClawBegin;
             double sourceAge=Math.Max(SuiClawAirbornePose,beginAge);
             bool loop=false;
-            if(Model.Clock>=cue.LiftAt)
+            if(now>=cue.LiftAt)
             {
                 motion=SuiClawEnd;
-                sourceAge=(Model.Clock-cue.LiftAt)*cue.Cast.Rate;
+                sourceAge=(now-cue.LiftAt)*cue.Cast.Rate;
             }
             else if(stomp!=null)
             {
                 motion=SuiClawMotion;
-                sourceAge=(Model.Clock-stomp.StartAt)*cue.Cast.Rate;
+                sourceAge=(now-stomp.StartAt)*cue.Cast.Rate;
             }
             else if(beginAge>=beginDuration)
             {
@@ -296,6 +297,7 @@ namespace YesterdayConvoy
             var frame=source.Frame(motion,sourceAge,loop);
             if(frame==null)return;
 
+            bool displayFlip = PvpMirrorDisplayX ? !cue.Flip : cue.Flip;
             // The source takes over the last approach from the airborne silhouette,
             // presses into its grounded pose, and supplies its own lift-off.
             double sourceApproach=(contact-SuiClawAirbornePose)/cue.Cast.Rate;
@@ -307,12 +309,12 @@ namespace YesterdayConvoy
             float toeX=28f*scale/frame.pixelsPerUnit;
             float toeY=36f*scale/frame.pixelsPerUnit;
             var root=ActorWorldPoint(cue.Center)+Vector3.up*(lift+.04f)+
-                battleCamera.transform.right*(cue.Flip ? -toeX : toeX)+battleCamera.transform.up*toeY;
+                battleCamera.transform.right*(displayFlip ? -toeX : toeX)+battleCamera.transform.up*toeY;
             var body=SuiClawRenderer(actor.Id+"/sui/descent","Sui falling claw");
             body.sharedMaterial=actorMaterial;
             body.enabled=true;
             body.sprite=frame;
-            body.flipX=cue.Flip;
+            body.flipX=displayFlip;
             body.transform.SetPositionAndRotation(root,battleCamera.transform.rotation);
             body.transform.localScale=Vector3.one*scale;
             body.sortingOrder=5022-Mathf.RoundToInt(cue.Center.y*50);
@@ -323,34 +325,35 @@ namespace YesterdayConvoy
         {
             if(Campaign==null || !CombatViewActive)
                 return;
-            foreach(var actor in Model.Units)
+            double now=ActiveFxClock;
+            foreach(var actor in ActiveFxFighters)
             {
-                if(actor.ArtId!="B21" || !actor.Enabled || !bodies.TryGetValue(actor.Id,out var body))
+                if(actor.ArtId!="B21" || !bodies.TryGetValue(actor.Id,out var body))
                     continue;
                 var contactShadow=body.GetComponent<ActorGrounding>();
                 var shadow=contactShadow?.Shadow?.sprite;
-                var cue=Model.ActiveSuiClawStrike(actor);
+                var cue=ActorSuiClawStrike(actor);
                 if(actor.Alive && shadow!=null && FormationPointVisibleInView(actor.Position) &&
                     (cue==null || !cue.Landed || cue.Released))
                     DrawSuiClawShadow(actor.Id+"/sui/anchor",shadow,actor.Position,.92f,new Color(.19f,.26f,.27f,.48f));
 
                 if(cue==null || !FormationPointVisibleInView(cue.Center))
                     continue;
-                var stomp=cue.Stomps.FirstOrDefault(candidate=>Model.Clock>=candidate.StartAt && Model.Clock<candidate.EndAt);
+                var stomp=cue.Stomps.FirstOrDefault(candidate=>now>=candidate.StartAt && now<candidate.EndAt);
                 DrawSuiClawBody(actor,cue,stomp);
-                double age=Model.Clock-cue.ImpactAt;
+                double age=now-cue.ImpactAt;
                 if(shadow!=null)
                 {
-                    float anticipation=Mathf.InverseLerp((float)cue.WarningAt,(float)cue.ImpactAt,(float)Model.Clock);
+                    float anticipation=Mathf.InverseLerp((float)cue.WarningAt,(float)cue.ImpactAt,(float)now);
                     float pressure=Mathf.Clamp01((float)(age/.20));
-                    float fade=1-Mathf.Clamp01((float)((Model.Clock-cue.LiftAt)*cue.Cast.Rate/FormationBattleModel.SuiClawLiftSourceSeconds));
+                    float fade=1-Mathf.Clamp01((float)((now-cue.LiftAt)*cue.Cast.Rate/FormationBattleModel.SuiClawLiftSourceSeconds));
                     DrawSuiClawShadow(actor.Id+"/sui/impact",shadow,cue.Center,2.15f+anticipation*1.10f-pressure*.40f,
                         new Color(.12f,.10f,.08f,(.48f+.47f*anticipation-.33f*pressure)*fade));
                 }
                 if(cue.Resolved && cue.Landed)
                 {
                     DrawSuiClawLanding(cue,age);
-                    if(stomp!=null && Model.Clock<cue.LiftAt)
+                    if(stomp!=null && now<cue.LiftAt)
                         DrawSuiStompRange(cue,stomp);
                     DrawSuiStompImpacts(cue);
                 }
@@ -362,10 +365,11 @@ namespace YesterdayConvoy
             var hit=BossRosterFxArt.Get(BossRosterFxArt.Key("B21",SuiClawImpactArt));
             var foot=ActorWorldPoint(cue.Center)+Vector3.up*.04f;
             int order=5000-Mathf.RoundToInt(cue.Center.y*50);
+            bool displayFlip = PvpMirrorDisplayX ? !cue.Flip : cue.Flip;
             // The first sample is blank. Keep the full visible contact burst and
             // its dust tail at the ground anchor that the talon actually touches.
             if(hit.Sequence.Ready)
-                formationEffects.Show(hit,1d/30+age*cue.Cast.Rate,foot,battleCamera,cue.Flip,false,
+                formationEffects.Show(hit,1d/30+age*cue.Cast.Rate,foot,battleCamera,displayFlip,false,
                     Vector3.right,false,23,0,.72f,order);
         }
 
@@ -375,7 +379,8 @@ namespace YesterdayConvoy
             if(!range.Sequence.Ready)return;
             var point=ActorWorldPoint(cue.Center)+Vector3.up*.05f;
             int order=5000-Mathf.RoundToInt(cue.Center.y*50);
-            formationEffects.Show(range,(Model.Clock-stomp.StartAt)*cue.Cast.Rate,point,battleCamera,cue.Flip,false,
+            bool displayFlip = PvpMirrorDisplayX ? !cue.Flip : cue.Flip;
+            formationEffects.Show(range,(ActiveFxClock-stomp.StartAt)*cue.Cast.Rate,point,battleCamera,displayFlip,false,
                 Vector3.right,false,23,0,.72f,order);
         }
 
@@ -383,12 +388,14 @@ namespace YesterdayConvoy
         {
             var impact=BossRosterFxArt.Get(BossRosterFxArt.Key("B21",SuiStompImpactArt));
             if(!impact.Sequence.Ready)return;
-            foreach(var hit in Model.Hits)
+            double now=ActiveFxClock;
+            bool displayFlip = PvpMirrorDisplayX ? !cue.Flip : cue.Flip;
+            foreach(var hit in ActiveFxHits)
             {
                 if(hit.Action!=cue.Cast || hit.Heal || !hit.Skill || !FormationPointVisibleInView(hit.To) ||
                     !cue.Stomps.Any(stomp=>stomp.ResolvedContacts.Contains(hit.At)))continue;
                 var point=FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId),hit.To,.45f);
-                if(formationEffects.Show(impact,1d/30+(Model.Clock-hit.At)*cue.Cast.Rate,point,battleCamera,cue.Flip,
+                if(formationEffects.Show(impact,1d/30+(now-hit.At)*cue.Cast.Rate,point,battleCamera,displayFlip,
                     false,Vector3.right,false,24,0,.72f))
                     formationImpactOwners.Add(hit);
             }

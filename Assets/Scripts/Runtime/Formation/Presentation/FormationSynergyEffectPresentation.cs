@@ -26,7 +26,7 @@ namespace YesterdayConvoy
         }
         readonly Dictionary<string,SynergyVisualPulse> formationSynergyPulses=new Dictionary<string,SynergyVisualPulse>();
         readonly Dictionary<int,SynergyVisualPrevious> formationSynergyPrevious=new Dictionary<int,SynergyVisualPrevious>();
-        FormationBattleModel formationSynergyObserved;
+        object formationSynergyObserved;
         int formationSynergyEventCursor,formationSynergyRound;
         double formationSynergyLastClock=-1;
 
@@ -35,12 +35,13 @@ namespace YesterdayConvoy
 
         void AddFormationSynergyPulse(string key,int instance,double at)
         {
-            var owner=Model.Units.FirstOrDefault(u=>u.Enabled&&u.Instance==instance);
+            var owner=ActiveFxFighters.FirstOrDefault(u=>u.Instance==instance);
             if(owner==null)return;
             var clip=OriginalCombatVfxArt.Get(key);
             double duration=clip.Duration/LegacyVisualRate;
-            if(double.IsNaN(at)||double.IsInfinity(at)||at<0||Model.Clock-at>duration)return;
-            at=Math.Min(at,Model.Clock);
+            double now=ActiveFxClock;
+            if(double.IsNaN(at)||double.IsInfinity(at)||at<0||now-at>duration)return;
+            at=Math.Min(at,now);
             string identity=instance.ToString(CultureInfo.InvariantCulture)+"/"+key;
             if(formationSynergyPulses.TryGetValue(identity,out var active)&&at<=active.Until)
             {
@@ -56,18 +57,22 @@ namespace YesterdayConvoy
 
         void PresentFormationSynergyEffects()
         {
-            if(Model==null||Model.Campaign==null||Model.Phase==FormationPhase.Preparation)
+            var identity=ActiveFxModelIdentity;
+            if(identity==null||ActiveFxPhase==FormationPhase.Preparation||(!ActiveFxIsPvp&&Model.Campaign==null))
             {ResetFormationSynergyEffects();return;}
-            if(formationSynergyObserved!=Model||formationSynergyRound!=Model.Round||Model.Clock<formationSynergyLastClock||Model.BattleEvents.Count<formationSynergyEventCursor)
+            double now=ActiveFxClock;
+            int round=ActiveFxIsPvp?ActivePvpFxBattle.Round:Model.Round;
+            var events=ActiveFxBattleEvents;
+            if(!ReferenceEquals(formationSynergyObserved,identity)||formationSynergyRound!=round||now<formationSynergyLastClock||events.Count<formationSynergyEventCursor)
             {
-                ResetFormationSynergyEffects();formationSynergyObserved=Model;formationSynergyRound=Model.Round;
+                ResetFormationSynergyEffects();formationSynergyObserved=identity;formationSynergyRound=round;
             }
-            formationSynergyLastClock=Model.Clock;
+            formationSynergyLastClock=now;
             // List position, not timestamp/receiver, is the event identity: multiple
             // legitimate same-tick resonance or relay events remain distinct inputs.
-            for(int index=formationSynergyEventCursor;index<Model.BattleEvents.Count;index++)
+            for(int index=formationSynergyEventCursor;index<events.Count;index++)
             {
-                string raw=Model.BattleEvents[index];if(string.IsNullOrEmpty(raw))continue;
+                string raw=events[index];if(string.IsNullOrEmpty(raw))continue;
                 var parts=raw.Split(':');if(parts.Length<3||!TryFormationEventTime(parts[0],out double at))continue;
                 if(parts[1]=="同频"&&int.TryParse(parts[2],NumberStyles.Integer,CultureInfo.InvariantCulture,out int leader))
                 {
@@ -84,7 +89,8 @@ namespace YesterdayConvoy
                     }
                 }
             }
-            formationSynergyEventCursor=Model.BattleEvents.Count;
+            formationSynergyEventCursor=events.Count;
+            if(!ActiveFxIsPvp)
             foreach(var sample in Model.SynergyVisualSamples())
             {
                 if(!formationSynergyPrevious.TryGetValue(sample.Unit.Id,out var previous))
@@ -93,25 +99,25 @@ namespace YesterdayConvoy
                 if(sample.Unit.Alive)
                 {
                     if(promptIncreased&&sample.PartnerInstance>0)
-                        AddFormationSynergyPulse("common/common_ignite_support",sample.PartnerInstance,Model.Clock);
+                        AddFormationSynergyPulse("common/common_ignite_support",sample.PartnerInstance,now);
                     if(sample.Rush>previous.Rush+.0001f)
-                        AddFormationSynergyPulse("common/common_speedup_01",sample.Unit.Instance,Model.Clock);
+                        AddFormationSynergyPulse("common/common_speedup_01",sample.Unit.Instance,now);
                     if(sample.Renewal>previous.Renewal+.0001f)
-                        AddFormationSynergyPulse("common/common_ignite_defense",sample.Unit.Instance,Model.Clock);
+                        AddFormationSynergyPulse("common/common_ignite_defense",sample.Unit.Instance,now);
                 }
                 previous.Action=sample.Action;previous.Prompt=sample.Prompt;previous.Rush=sample.Rush;previous.Renewal=sample.Renewal;
             }
             foreach(var pair in formationSynergyPulses.ToArray())
             {
                 var pulse=pair.Value;
-                if(Model.Clock>pulse.Until){formationSynergyPulses.Remove(pair.Key);continue;}
-                var target=Model.Units.FirstOrDefault(u=>u.Enabled&&u.Instance==pulse.Instance);
+                if(now>pulse.Until){formationSynergyPulses.Remove(pair.Key);continue;}
+                var target=ActiveFxFighters.FirstOrDefault(u=>u.Instance==pulse.Instance);
                 if(target==null||!target.Alive||!FormationActorVisibleInView(target))continue;
                 var original=OriginalCombatVfxArt.Get(pulse.Key);
                 bool ground=pulse.Key=="common/common_char_birth_01";
                 // Owner state glows follow the actual mounted display body. The
                 // original birth floor cue stays on its real terrain contact point.
-                LegacyOriginal(pulse.Key,(Model.Clock-pulse.At)*LegacyVisualRate,target.Position,ground?-3:34,original.Loop,
+                LegacyOriginal(pulse.Key,(now-pulse.At)*LegacyVisualRate,target.Position,ground?-3:34,original.Loop,
                     ground,LegacyScale(target),ground?(Vector3?)null:FormationDisplayPoint(target)+battleCamera.transform.up*.1f);
             }
         }

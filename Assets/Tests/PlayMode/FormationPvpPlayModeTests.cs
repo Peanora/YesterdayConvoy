@@ -213,5 +213,181 @@ namespace YesterdayConvoy.Tests
             if (!string.IsNullOrEmpty(shotDir))
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "07-pvp-round-summary.png"));
         }
+
+        [UnityTest]
+        public IEnumerator PvpCombatRendersTalulahFireRainSuiClawFrostSnowAndReunionHope()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("Requires GPU D3D11 rendering.");
+
+            string shotDir = Environment.GetEnvironmentVariable("FORMATION_PVP_SHOT_DIR");
+            if (!string.IsNullOrEmpty(shotDir)) Directory.CreateDirectory(shotDir);
+
+            yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+            double deadline = Time.realtimeSinceStartupAsDouble + 30;
+            while (Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                controller = Object.FindAnyObjectByType<FormationBattleController>();
+                if (controller != null) break;
+                yield return null;
+            }
+            Assert.That(controller, Is.Not.Null);
+            yield return null;
+            yield return new WaitForEndOfFrame();
+
+            Invoke(controller, "OpenFormationPvpLobby");
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            controller.PvpSession.StartLocalVsAi("火雨验收", new FormationPvpConfig
+            {
+                StartingHp = 100,
+                PrepSeconds = 0,
+                StartingGold = 50,
+                MapBoard = (int)FormationBattleMaps.Board.Canyon
+            }, seedOverride: 20261209);
+
+            deadline = Time.realtimeSinceStartupAsDouble + 180;
+            while (Time.realtimeSinceStartupAsDouble < deadline && !controller.Ready)
+                yield return null;
+            Assert.That(controller.Ready, Is.True);
+            Invoke(controller, "EndFormationBoardUnfold");
+
+            // Complete opening delivery and jump into a 5-cost Talulah + FrostNova + Wisadel + Sui + Reunion lineup
+            Invoke(controller.Session, "CompleteOpeningDelivery");
+            var shop = controller.Shop;
+            var run = controller.Campaign;
+            string tal = shop.TalulahId;
+
+            // Upgrade Talulah 3 -> 4 -> 5 cost
+            Assert.That(shop.GrantAtLeast(tal, 2).Success, Is.True);
+            Assert.That(controller.ChooseCampaignOption(0).Success, Is.True);
+            Assert.That(shop.GrantAtLeast(tal, 2).Success, Is.True);
+            Assert.That(controller.ChooseCampaignOption(0).Success, Is.True);
+            Assert.That(run.TalulahCost, Is.EqualTo(5));
+
+            shop.Preset(new[]
+            {
+                new ShopTrialModel.Piece { Id = tal, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("M14").CardId, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("M20").CardId, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("WIS").CardId, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("B21").CardId, Star = 2 }
+            }, Array.Empty<string>(), level: 9, xp: 0, gold: 40);
+            Invoke(controller.Session, "Synchronize");
+
+            // Give mana items so Talulah / FrostNova / Wisadel / Sui cast rapidly
+            foreach (var p in shop.Bench)
+            {
+                run.Equip(run.AddItem("CF", countBudget: false).Instance, p.Instance);
+                run.Equip(run.AddItem("CF", countBudget: false).Instance, p.Instance);
+            }
+            controller.PvpSession.AutoDeployFromBenchIfEmpty(controller.Model);
+            Invoke(controller, "RefreshCampaignPreparation");
+
+            // Skip Creep rounds 1-3 quickly so Round 4 is a real Monster-vs-Monster PvP duel
+            for (int r = 1; r <= 3; r++)
+            {
+                while (run.HasBlockingChoice)
+                    Assert.That(controller.ChooseCampaignOption(0).Success, Is.True);
+                Assert.That(controller.TogglePvpReady(), Is.True);
+                Invoke(controller, "CancelFormationBattleOpening");
+                controller.PvpSession.ActiveBattle?.SimulateToCompletion();
+                yield return null;
+                if (controller.PvpSession.Phase == PvpMatchPhase.RoundSummary)
+                    controller.PvpSession.AdvanceToNextRound();
+                yield return null;
+            }
+
+            // Reunion Hope must have accumulated across rounds 1-3!
+            Assert.That(run.Hope, Is.GreaterThanOrEqualTo(12), "Reunion Hope must grow in PvP across Creep/PvP rounds.");
+            if (controller.PvpSession.PendingAugments.Count > 0)
+                controller.PvpSession.ChooseAugment(0);
+            while (run.HasBlockingChoice)
+                Assert.That(controller.ChooseCampaignOption(0).Success, Is.True);
+
+            // Wait briefly for Talulah/Sui/FrostNova/Wisadel art & FX warm-up
+            Invoke(controller, "EnsureFormationArt");
+            var suppType = typeof(FormationBattleController).Assembly.GetType("YesterdayConvoy.BossRosterSupplementArt");
+            var talMethod = suppType?.GetMethod("Talulah", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            double warmUntil = Time.realtimeSinceStartupAsDouble + 12.0;
+            while (Time.realtimeSinceStartupAsDouble < warmUntil)
+            {
+                bool streamReady = false, leftReady = false;
+                if (talMethod != null)
+                {
+                    var sClip = talMethod.Invoke(null, new object[] { "original-fire-stream" });
+                    var lClip = talMethod.Invoke(null, new object[] { "original-fire-screen-left" });
+                    var seqField = sClip.GetType().GetField("Sequence", AnyInstance);
+                    var sSeq = seqField?.GetValue(sClip);
+                    var lSeq = seqField?.GetValue(lClip);
+                    var readyProp = sSeq?.GetType().GetProperty("Ready", AnyInstance);
+                    streamReady = readyProp != null && (bool)readyProp.GetValue(sSeq);
+                    leftReady = readyProp != null && (bool)readyProp.GetValue(lSeq);
+                }
+                if (streamReady && leftReady) break;
+                yield return null;
+            }
+            Invoke(controller, "SyncActors");
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            if (!string.IsNullOrEmpty(shotDir))
+                ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "08a-pvp-reunion-hope-prep.png"));
+
+            Assert.That(controller.TogglePvpReady(), Is.True);
+            Invoke(controller, "CancelFormationBattleOpening");
+            Assert.That(controller.PvpSession.ActiveBattle.IsCreepRound, Is.False);
+            // Keep Lv.4 AI enemies alive long enough for both 5-cost Talulah Fire Rain AND Sui falling claw to cast & render
+            foreach (var enemy in controller.PvpSession.ActiveBattle.Units.Where(u => u.Side == PvpSide.Red && u.Alive))
+            {
+                enemy.MaxHealth = Math.Max(enemy.MaxHealth, 60000f);
+                enemy.Health = enemy.MaxHealth;
+            }
+
+            // Advance until both 5-cost Talulah Fire Rain and Sui falling claw render on screen!
+            bool sawLeftFire = false;
+            bool sawSuiClaw = false;
+            for (int step = 0; step < 120; step++)
+            {
+                controller.PvpSession.ActiveBattle.Advance(0.10f);
+                Invoke(controller, "SyncActors");
+                yield return null;
+
+                var renderers = Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
+                if (!sawLeftFire && renderers.Any(r => r.enabled && r.name == "Formation Talulah / left screen fire"))
+                {
+                    sawLeftFire = true;
+                    yield return new WaitForEndOfFrame();
+                    if (!string.IsNullOrEmpty(shotDir))
+                        ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "08-pvp-talulah-fire-rain.png"));
+                }
+                if (!sawSuiClaw)
+                {
+                    var strikes = typeof(FormationPvpBattleModel).GetField("SuiClawStrikes", AnyInstance)?.GetValue(controller.PvpSession.ActiveBattle) as System.Collections.ICollection;
+                    if (strikes != null && strikes.Count > 0)
+                    {
+                        // Allow async window decode (B21/claw/Skill_Begin_A) a few frames without advancing battle past the strike
+                        for (int wait = 0; wait < 25; wait++)
+                        {
+                            Invoke(controller, "SyncActors");
+                            yield return null;
+                            renderers = Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
+                            if (renderers.Any(r => r.enabled && r.name == "Sui falling claw"))
+                            {
+                                sawSuiClaw = true;
+                                yield return new WaitForEndOfFrame();
+                                if (!string.IsNullOrEmpty(shotDir))
+                                    ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "09-pvp-sui-claw-vfx.png"));
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (sawLeftFire && sawSuiClaw) break;
+                if (!controller.PvpSession.ActiveBattle.Running) break;
+            }
+
+            Assert.That(sawLeftFire, Is.True, "5-cost Talulah Fire Rain left screen fire must render in PvP.");
+            Assert.That(sawSuiClaw, Is.True, "Sui (B21) falling claw must render in PvP instead of turning invisible.");
+        }
     }
 }

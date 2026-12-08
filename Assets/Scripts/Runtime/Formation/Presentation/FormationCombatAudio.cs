@@ -111,11 +111,12 @@ namespace YesterdayConvoy
         }
 
         FormationOriginalCue FindFormationOriginalCue(string artId, string trigger, string animation, int hitIndex,
-            int nativePhase = 0, bool heal = false)
+            int nativePhase = 0, bool heal = false, int talulahCost = 0)
         {
             if (string.IsNullOrEmpty(artId)) return null;
             WarmFormationCombatAudio(artId);
             if (!formationOriginalCues.TryGetValue(artId, out var rows)) return null;
+            int resolvedTalulahCost = talulahCost > 0 ? talulahCost : (Campaign?.TalulahCost ?? 3);
             int specificity = -1;
             FormationOriginalCue best = null;
             foreach (var cue in rows)
@@ -127,7 +128,7 @@ namespace YesterdayConvoy
                 if (preciseMotion && !string.Equals(cue.animation, animation, StringComparison.OrdinalIgnoreCase) ||
                     cue.abilityIndex >= 0 && !preciseMotion || cue.nativePhase >= 0 && cue.nativePhase != nativePhase ||
                     preciseHit && cue.hitIndex != hitIndex || cue.oncePerAction && hitIndex != 0 ||
-                    preciseVariant && Campaign?.TalulahCost != cue.talulahCost) continue;
+                    preciseVariant && resolvedTalulahCost != cue.talulahCost) continue;
                 int score = (preciseMotion ? 4 : 0) + (preciseHit ? 2 : 0) + (preciseVariant ? 1 : 0) + (cue.nativePhase >= 0 ? 8 : 0);
                 if (score <= specificity) continue;
                 best = cue;
@@ -197,13 +198,14 @@ namespace YesterdayConvoy
                 if (action.At > through || Math.Max(action.LaunchedAt, action.At) < earliestAnchor) continue;
                 var actor = FormationFeedbackActor(action.ActorId);
                 if (actor == null || actor is FormationDefender { IsSnowBoss: true }) continue;
+                int actorTalCost = actor.ArtId == "TALULAH_TRIAL" ? ActorTalulahCost(actor) : 0;
                 if (!action.ProjectileOnly)
                     AddFormationOriginalAudio(destination, FindFormationOriginalCue(actor.ArtId,
-                        action.Skill ? "skillStart" : "attackStart", action.Animation, -1, action.NativePhase),
+                        action.Skill ? "skillStart" : "attackStart", action.Animation, -1, action.NativePhase, talulahCost: actorTalCost),
                         action.At, after, through, actor.Id, action.Sequence, action.Skill ? 3 : 1);
                 if (action.Cancelled) continue;
                 var release = FindFormationOriginalCue(actor.ArtId, action.Skill ? "skillRelease" : "attackRelease",
-                    action.Animation, action.ProjectileOnly ? action.ProjectileIndex : -1, action.NativePhase);
+                    action.Animation, action.ProjectileOnly ? action.ProjectileIndex : -1, action.NativePhase, talulahCost: actorTalCost);
                 if (release != null && (!action.ProjectileOnly || !release.parentOnly))
                     AddFormationOriginalAudio(destination, release, action.LaunchedAt, after, through, actor.Id,
                         action.Sequence, action.Skill ? 3 : 2);
@@ -233,9 +235,10 @@ namespace YesterdayConvoy
                 if (actor is FormationDefender { IsSnowBoss: true } &&
                     (includeSnowBoss ? SnowBossContactCue(hit) is string key && snowBossEffectClips.ContainsKey(key) : HasSnowBossImpactAudio(hit))) continue;
                 string artId = hit.SourceArtId ?? actor?.ArtId;
+                int hitTalCost = artId == "TALULAH_TRIAL" ? ActorTalulahCost(actor) : 0;
                 var cue = (hit.Amount > 0 || hit.Absorbed) && !hit.Secondary && hit.Action != null
                     ? FindFormationOriginalCue(artId, hit.Skill ? "skillHit" : "attackHit", hit.Action.Animation,
-                        hit.ImpactIndex, hit.Action.NativePhase, hit.Heal)
+                        hit.ImpactIndex, hit.Action.NativePhase, hit.Heal, talulahCost: hitTalCost)
                     : null;
                 int priority = hit.Absorbed || hit.Killed || hit.ShowDamageNumber ? 4 : hit.Skill ? 3 : 2;
                 if (cue != null)

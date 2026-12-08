@@ -41,8 +41,10 @@ namespace YesterdayConvoy
         public int StreakGold;
         public int WinBonusGold;
         public int ExtraLootGold;
+        public int BattleGold;
+        public int HopeGained;
         public int Experience;
-        public int TotalGold => BaseGold + InterestGold + StreakGold + WinBonusGold + ExtraLootGold;
+        public int TotalGold => BaseGold + InterestGold + StreakGold + WinBonusGold + ExtraLootGold + BattleGold;
     }
 
     /// <summary>
@@ -315,6 +317,7 @@ namespace YesterdayConvoy
             ActiveBattle = null;
 
             var sched = CurrentSchedule;
+            LocalSession?.Run?.BeginPvpRound(sched.Stage, round);
             StatusBanner = sched.Kind == PvpRoundKind.Creep
                 ? $"{sched.Label} {sched.CreepTitle}"
                 : sched.Kind == PvpRoundKind.DraftAndPvp
@@ -472,9 +475,12 @@ namespace YesterdayConvoy
                 LocalSession.Shop.AddGold(opt.Cost); // Fallback gold if stock/bench edge case
             LocalSession.Run.AddItem(opt.ItemKey, countBudget: false);
             if (DraftLowHpBonus) LocalSession.Shop.AddGold(2);
+            LocalSession.Run.OnShopChanged();
             LocalSession.Synchronize();
 
-            StatusBanner = $"征调获得：{opt.UnitName} + {opt.ItemName}" + (DraftLowHpBonus ? "（补给 +2 金）" : "");
+            StatusBanner = LocalSession.Run.ConsumeTalulahFinalNotice(out string talulahSummary)
+                ? talulahSummary
+                : $"征调获得：{opt.UnitName} + {opt.ItemName}" + (DraftLowHpBonus ? "（补给 +2 金）" : "");
             return true;
         }
 
@@ -574,7 +580,12 @@ namespace YesterdayConvoy
             if (PendingAugments.Count > 0) ChooseAugment(0);
             if (PendingDraftOptions.Count > 0) ChooseDraftOption(0);
             if (LocalSession?.Shop.PendingTalulahChoice != 0)
+            {
                 LocalSession.Shop.ResolveTalulah(upgradeCost: true);
+                LocalSession.Run?.OnShopChanged();
+            }
+            while (LocalSession?.Run != null && LocalSession.Run.HasBlockingChoice && LocalSession.Run.Choices.Count > 0)
+                LocalSession.Choose(0);
             AutoDeployFromBenchIfEmpty(prepBoardModel);
         }
 
@@ -604,6 +615,7 @@ namespace YesterdayConvoy
                 LocalReady = false;
                 Phase = PvpMatchPhase.Preparation;
                 if (Mode == PvpMatchMode.LanHost) hostPendingSnapshot = null;
+                LocalSession?.Run?.BeginV08Preparation();
                 StatusBanner = "已取消就绪，可继续调整阵容";
                 SendPrepHeartbeat();
                 return true;
@@ -621,6 +633,11 @@ namespace YesterdayConvoy
             if (LocalSession?.Shop.PendingTalulahChoice != 0)
             {
                 StatusBanner = "请先完成塔露拉升费抉择";
+                return false;
+            }
+            if (LocalSession?.Run?.HasBlockingChoice == true)
+            {
+                StatusBanner = "请先完成待选奖励或抉择";
                 return false;
             }
             if (prepBoardModel != null && !prepBoardModel.Units.Any(u => u.Enabled))
@@ -642,6 +659,7 @@ namespace YesterdayConvoy
                 AutoDeployFromBenchIfEmpty(null);
 
             if (prepBoardModel != null) LocalSession.SavePositions(prepBoardModel);
+            LocalSession.Run?.LockBattleLineup();
             var localSnap = BuildLocalRosterSnapshot(prepBoardModel);
             LastLocalSnapshot = localSnap;
             LocalReady = true;
@@ -822,8 +840,21 @@ namespace YesterdayConvoy
             shop.AddGold(baseGold + interest + streak + winBonus + extraLootGold);
             shop.AddExperience(2);
 
-            // Track Mudrock XP & Riftbeast layers if fielded
-            if (LastLocalSnapshot?.Units != null)
+            if (!shop.Locked && !shop.TransactionBlocked) shop.Refresh(free: true);
+
+            // Settle Reunion Hope (and milestone grants/feedback), Mudrock XP, Riftbeast layers,
+            // Expedition (EE) stacks, Cannott battle & 3-star gold, and Talulah 3-star reward check.
+            int battleGold = ActiveBattle != null
+                ? ActiveBattle.BattleGoldFor(isCreep ? PvpSide.Blue : LocalSide)
+                : 0;
+            int hopeGained = 0;
+            if (LocalSession.Run != null)
+            {
+                hopeGained = LocalSession.Run.SettlePvpRoundProgress(Round, won, battleGold, out _, out _);
+                LocalMudrockXp = LocalSession.Run.MudrockXP;
+                LocalRiftbeastLayers = LocalSession.Run.RiftbeastGrowthLayers;
+            }
+            else if (LastLocalSnapshot?.Units != null)
             {
                 int mudrock = LastLocalSnapshot.Units.Count(u => FormationCampaignRun.HasNativeTrait(u.CardId, "泥岩"));
                 if (mudrock >= 2) LocalMudrockXp = Math.Min(99, LocalMudrockXp + mudrock + 2);
@@ -831,7 +862,6 @@ namespace YesterdayConvoy
                     LocalRiftbeastLayers = Math.Min(12, LocalRiftbeastLayers + 1);
             }
 
-            if (!shop.Locked) shop.Refresh(free: true);
             LocalSession.Synchronize();
 
             return new PvpRoundIncomeBreakdown
@@ -841,6 +871,8 @@ namespace YesterdayConvoy
                 StreakGold = streak,
                 WinBonusGold = winBonus,
                 ExtraLootGold = extraLootGold,
+                BattleGold = battleGold,
+                HopeGained = hopeGained,
                 Experience = 2
             };
         }
@@ -958,7 +990,9 @@ namespace YesterdayConvoy
                     var cat = FormationUnitCatalog.Find(u.ArtId);
                     var piece = shop.Bench.FirstOrDefault(p => p.Instance == u.Instance);
                     string cardId = piece?.Id ?? cat?.CardId ?? ("CARD_" + u.ArtId);
-                    var eq = run.Equipment(u.Instance).Select(x => x.Key).ToArray();
+                    var eqList = run.Equipment(u.Instance);
+                    var eq = eqList.Select(x => x.Key).ToArray();
+                    int eeStacks = eqList.Where(x => x.Key == "EE").Sum(x => Math.Min(10, x.Stacks));
                     units.Add(new FormationPvpUnitSnapshot
                     {
                         Instance = u.Instance,
@@ -972,7 +1006,8 @@ namespace YesterdayConvoy
                         TalulahCost = run.TalulahCost,
                         TalulahEnhanced = run.TalulahEnhanced,
                         WisadelSkill = run.WisadelSkill,
-                        RiftbeastLayers = LocalRiftbeastLayers
+                        RiftbeastLayers = run.RiftbeastGrowthLayers,
+                        ExpeditionStacks = eeStacks
                     });
                 }
             }
@@ -986,7 +1021,9 @@ namespace YesterdayConvoy
                     var cat = FormationUnitCatalog.Find(p.Id);
                     var spec = FormationCampaignRules.Find(p.Id);
                     if (cat == null || spec == null) continue;
-                    var eq = run.Equipment(p.Instance).Select(x => x.Key).ToArray();
+                    var eqList = run.Equipment(p.Instance);
+                    var eq = eqList.Select(x => x.Key).ToArray();
+                    int eeStacks = eqList.Where(x => x.Key == "EE").Sum(x => Math.Min(10, x.Stacks));
                     units.Add(new FormationPvpUnitSnapshot
                     {
                         Instance = p.Instance,
@@ -1000,7 +1037,8 @@ namespace YesterdayConvoy
                         TalulahCost = run.TalulahCost,
                         TalulahEnhanced = run.TalulahEnhanced,
                         WisadelSkill = run.WisadelSkill,
-                        RiftbeastLayers = LocalRiftbeastLayers
+                        RiftbeastLayers = run.RiftbeastGrowthLayers,
+                        ExpeditionStacks = eeStacks
                     });
                 }
             }
@@ -1015,9 +1053,19 @@ namespace YesterdayConvoy
                 TacticianHp = LocalHp,
                 WinStreak = LocalWinStreak,
                 LossStreak = LocalLossStreak,
-                MudrockXp = LocalMudrockXp,
+                MudrockXp = run.MudrockXP,
                 CarryInstance = run.MainCarryInstance,
                 IberiaChoice = run.IberiaFirst switch { 0 => "赎罪", 2 => "审判", _ => "狂信" },
+                SarkazPact = run.SarkazPact,
+                SarkazBloodPact = run.SarkazBloodPact,
+                ResonanceLeaderInstance = run.ResonanceLeaderInstance,
+                ResonancePartnerInstance = run.ResonancePartnerInstance,
+                PromptPairA = run.PromptPairA,
+                PromptPairB = run.PromptPairB,
+                RelayReceiverInstance = run.RelayReceiverInstance,
+                TheatreLeadInstance = run.TheatreLeadInstance,
+                SuiCentreCell = run.SuiCentre is Vector2Int sc ? sc.y * FormationBattleModel.Width + sc.x : -1,
+                SeaCellIds = run.SeaCellIds.ToArray(),
                 Augments = LocalAugments.ToArray(),
                 Units = units.ToArray()
             };
