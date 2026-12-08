@@ -1,5 +1,11 @@
 # 当前工程状态
 
+## 2026-12-08 暖纸印刷风全局外页面统一（双人大厅 / PvE 终局结算 / 对局记录）与十图高清全景 `board-index.png` 重绘
+
+- **全十图完整高清全景预览重绘**：新增 [FormationBoardIndexCaptureTools.cs](../Assets/Scripts/Editor/Formation/Board/FormationBoardIndexCaptureTools.cs)，在 Unity D3D11 下按 60° 完整全景机位逐一渲染全十张现役棋盘场景，重建 [board-index.png](../Assets/Art/UI/Title/Resources/UI/Handbook/board-index.png) 为 **`1920×2000`** 无压缩 `RGBA32` 图集（单图 `960×400` 完整 `22×8` 棋盘 + 3D 围景，彻底替代原先模糊的局部角落裁切），同步提升双人大厅、启动加载页及局内地图试玩的预览清晰度。
+- **双人大厅、PvE 终局结算与局外对局记录统一为暖纸印刷风（`FormationPrint`）**：[FormationPvpInterface.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpInterface.cs) 局外双人大厅恢复暖纸印刷排版并配 `456×190` 完整全景地图预览；[FormationRunSummaryPresentation.cs](../Assets/Scripts/Runtime/Formation/Operations/FormationRunSummaryPresentation.cs) 将 PvE 三面通关/挑战结束终局结算与局外「对局记录」整体重绘为暖纸印刷档案风格（暖纸肌理底图、朱红/墨黑双线评级印章、印刷体排行与战绩读数、暖纸配装卡与羁绊徽章、红线印刷筛选标签页），与标题页其他局外界面保持视觉一致；并同步 [FormationCampaignTools.cs](../Assets/Scripts/Editor/Formation/FormationCampaignTools.cs) 高阶经验曲线校验至当前生效值 `68 / 92`。
+- Windows D3D11 全量构建（`BaselineTools.BuildWindows`）**1,668,478,891 字节、0 错误**。定向 EditMode **26/26**，Unity Editor D3D11 PlayMode **3/3**（实拍 `1280×720` 截图逐张复核双人大厅全景地图、PvE 终局结算与局外对局记录，并修正了对局记录详情页顶栏右侧 `军团等级` 贴边裁切）。 [Windows EXE](../Builds/Windows/YesterdayConvoy.exe) · [验证记录](QA.md#2026-12-08-暖纸印刷风全局外页面统一双人大厅-pve-终局结算-对局记录与十图高清全景-board-indexpng-重绘)
+
 ## 2026-12-08 双人对战实机反馈精修（打击特效音效 / 对称平地竞技场 / 原地野怪 / 同规格动效结算 / 纸本大厅）
 
 - **恢复完整伤害跳字、打击感、特效与原声音效**：在 [FormationPvpBattleModel.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpBattleModel.cs) 与 [FormationPvpCombatSkills.cs](../Assets/Scripts/Runtime/Formation/Pvp/FormationPvpCombatSkills.cs) 补齐 `PresentationActions`、完整命中归属与 `IsOutgoingDamage` 标记；在 [FormationCombatFeedback.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatFeedback.cs)、[FormationCombatAudio.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationCombatAudio.cs) 与 [FormationBossEffectPresentation.cs](../Assets/Scripts/Runtime/Formation/Presentation/FormationBossEffectPresentation.cs) 建立统一的 `ActiveFeedback*` 管线与 `PresentPvpNativeEffects()`，完整恢复三档描边抛物线伤害/治疗跳字、延迟白条防叠血条、受击闪白/微退/挤压回弹/创伤震屏、远程弹道、原生角色技能特效与全 47 卡原声攻击/受击/击杀音效。

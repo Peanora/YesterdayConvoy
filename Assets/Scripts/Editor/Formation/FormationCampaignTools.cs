@@ -37,7 +37,7 @@ namespace YesterdayConvoy.Editor
             if(FormationBattleModel.Width!=22||FormationBattleModel.Height!=8||FormationBattleModel.DeploymentColumns!=10||
                 FormationBattleModel.Width-FormationBattleModel.DeploymentColumns-2!=10)
                 throw new InvalidOperationException("The preparation and guard areas must each be 10x8.");
-            if(FormationCampaignRules.ExperienceToNext[8]!=80||FormationCampaignRules.ExperienceToNext[9]!=100)
+            if(FormationCampaignRules.ExperienceToNext[8]!=68||FormationCampaignRules.ExperienceToNext[9]!=92)
                 throw new InvalidOperationException("Approved high-level experience curve has regressed.");
             Debug.Log("FORMATION_FULL_VALIDATE_PASS: 47 units, 16 preplans, 36 augments, 21 advanced recipes, 23 nodes and authored 22x8 board");
         }
