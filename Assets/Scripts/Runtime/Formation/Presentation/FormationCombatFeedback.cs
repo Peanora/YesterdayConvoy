@@ -426,7 +426,7 @@ namespace YesterdayConvoy
                 Vector3 head = Vector3.Lerp(start, end, t) + Vector3.up * (act.ProjectileRaiseHeight * 4f * t * (1f - t));
                 float tTail = Mathf.Max(0f, t - 0.24f);
                 Vector3 tail = Vector3.Lerp(start, end, tTail) + Vector3.up * (act.ProjectileRaiseHeight * 4f * tTail * (1f - tTail));
-                bool redSide = src is FormationPvpUnit pu && pu.Side == PvpSide.Red;
+                bool redSide = src is FormationPvpUnit pu && !IsPvpFriendlyUnit(pu);
                 Color col = act.Heal ? new Color(.44f, .96f, .62f, .92f)
                     : act.Skill ? (redSide ? new Color(1f, .44f, .32f, .95f) : new Color(.48f, .92f, 1f, .95f))
                     : new Color(1f, .88f, .52f, .88f);
@@ -448,7 +448,7 @@ namespace YesterdayConvoy
                 if (!actor.Alive || actor.LastSkillAt < 0 || !FormationActorVisibleInView(actor)) continue;
                 float age = (float)(now - actor.LastSkillAt);
                 if (age < 0 || age >= .44f) continue;
-                bool isDefender = actor is FormationDefender || (actor is FormationPvpUnit pu && pu.Side == PvpSide.Red);
+                bool isDefender = actor is FormationDefender || (actor is FormationPvpUnit pu && !IsPvpFriendlyUnit(pu));
                 float progress = age / .44f;
                 float easeOut = 1f - (1f - progress) * (1f - progress);
                 float alpha = (1f - progress) * (isDefender ? .90f : .84f);
@@ -508,7 +508,7 @@ namespace YesterdayConvoy
             float alpha = (1f - progress) * .78f;
             Vector3 foot = ActorWorldPoint(hit.To) + Vector3.up * .04f;
             var victim = FormationFeedbackActor(hit.ToId);
-            bool guardKill = victim is FormationDefender || hit.IsOutgoingDamage;
+            bool guardKill = victim is FormationDefender || (victim is FormationPvpUnit pu ? !IsPvpFriendlyUnit(pu) : hit.IsOutgoingDamage);
             Color ringColor = guardKill ? new Color(1f, .76f, .32f, alpha) : new Color(1f, .38f, .32f, alpha * .75f);
             GroundFeedbackRing(foot, .22f + easeOut * .95f, .075f * (1f - progress * .55f), ringColor, 20);
             if (guardKill && progress < .65f)

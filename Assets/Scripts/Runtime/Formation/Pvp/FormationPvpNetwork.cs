@@ -38,9 +38,11 @@ namespace YesterdayConvoy
         public PvpNetworkRole Role { get; private set; } = PvpNetworkRole.None;
         public int ListenPort { get; private set; }
         public string LocalLanIp { get; private set; } = "127.0.0.1";
+        public string[] CandidateLanIps { get; private set; } = Array.Empty<string>();
         public string RoomCode => FormationPvpRoomCode.Encode(LocalLanIp, ListenPort);
         public string StatusText { get; private set; } = "未连接";
         public string LastError { get; private set; }
+        public volatile bool AllowLobbyReaccept;
 
         public bool IsConnected => !disposed && connected;
         public bool IsConnecting => !disposed && connecting;
@@ -60,51 +62,111 @@ namespace YesterdayConvoy
         Thread readThread;
         Thread discoveryThread;
         Thread beaconThread;
-        volatile bool stopRequested;
+        volatile bool transportStopped;
+        volatile bool discoveryStopped;
         volatile bool connected;
         volatile bool connecting;
         volatile bool disposed;
+        int connectionGen;
 
         Func<FormationPvpLanBeacon> beaconProvider;
 
-        public static string DetectLocalLanIpv4()
+        static readonly string[] VirtualAdapterHints =
         {
+            "wsl", "hyper-v", "vethernet", "vmware", "virtualbox", "vbox",
+            "clash", "mihomo", "meta", "sing-box", "singbox", "wintun", "bluetooth", "teredo", "isatap"
+        };
+
+        static readonly string[] VpnLanHints =
+        {
+            "radmin", "zerotier", "tailscale", "wireguard", "hamachi", "easytier", "n2n"
+        };
+
+        public static string[] DetectCandidateLanIpv4s()
+        {
+            var ranked = new List<(int Score, string Ip)>();
             try
             {
-                string fallback = null;
                 foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
                 {
                     if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
-                        ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    string label = ((ni.Name ?? "") + " " + (ni.Description ?? "")).ToLowerInvariant();
+                    bool isVirtualNoise = VirtualAdapterHints.Any(h => label.Contains(h));
+                    bool isVpnLan = VpnLanHints.Any(h => label.Contains(h));
                     var props = ni.GetIPProperties();
+                    bool hasGateway = props.GatewayAddresses != null && props.GatewayAddresses.Any(g =>
+                        g?.Address != null && g.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.Any.Equals(g.Address));
+
                     foreach (var ua in props.UnicastAddresses)
                     {
                         if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
                         string ip = ua.Address.ToString();
-                        if (ip.StartsWith("169.254.", StringComparison.Ordinal)) continue;
+                        if (ip.StartsWith("127.", StringComparison.Ordinal) ||
+                            ip.StartsWith("169.254.", StringComparison.Ordinal) ||
+                            ip.StartsWith("198.18.", StringComparison.Ordinal) ||
+                            ip.StartsWith("198.19.", StringComparison.Ordinal))
+                            continue;
+
+                        int score = 0;
+                        bool isPhysical = ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ||
+                                          ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet;
+                        if (isPhysical && hasGateway && !isVirtualNoise) score += 100;
+                        else if (isVpnLan) score += 80;
+                        else if (hasGateway && !isVirtualNoise) score += 70;
+                        else if (!isVirtualNoise) score += 40;
+                        else score += 5;
+
                         if (ip.StartsWith("192.168.", StringComparison.Ordinal) ||
                             ip.StartsWith("10.", StringComparison.Ordinal) ||
-                            ip.StartsWith("172.", StringComparison.Ordinal))
-                            return ip;
-                        fallback ??= ip;
+                            ip.StartsWith("172.", StringComparison.Ordinal) ||
+                            ip.StartsWith("26.", StringComparison.Ordinal) ||
+                            ip.StartsWith("100.", StringComparison.Ordinal))
+                            score += 15;
+
+                        ranked.Add((score, ip));
                     }
                 }
-                if (!string.IsNullOrEmpty(fallback)) return fallback;
             }
             catch
             {
-                // Ignore interface enumeration issues and fall back to loopback.
+                // Ignore interface enumeration issues.
             }
-            return "127.0.0.1";
+
+            var ordered = ranked
+                .OrderByDescending(x => x.Score)
+                .Select(x => x.Ip)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            return ordered.Length > 0 ? ordered : new[] { "127.0.0.1" };
+        }
+
+        public static string DetectLocalLanIpv4()
+        {
+            var candidates = DetectCandidateLanIpv4s();
+            return candidates.Length > 0 ? candidates[0] : "127.0.0.1";
+        }
+
+        public void SelectLocalLanIp(string ip)
+        {
+            if (!string.IsNullOrWhiteSpace(ip) && IPAddress.TryParse(ip.Trim(), out _))
+                LocalLanIp = ip.Trim();
+        }
+
+        public void CycleLocalLanIp()
+        {
+            if (CandidateLanIps == null || CandidateLanIps.Length <= 1) return;
+            int idx = Array.IndexOf(CandidateLanIps, LocalLanIp);
+            LocalLanIp = CandidateLanIps[(idx + 1 + CandidateLanIps.Length) % CandidateLanIps.Length];
         }
 
         public bool StartHost(int preferredPort, Func<FormationPvpLanBeacon> provideBeacon)
         {
             ShutdownTransport();
-            stopRequested = false;
+            transportStopped = false;
             Role = PvpNetworkRole.Host;
-            LocalLanIp = DetectLocalLanIpv4();
+            CandidateLanIps = DetectCandidateLanIpv4s();
+            LocalLanIp = CandidateLanIps[0];
             beaconProvider = provideBeacon;
             LastError = null;
 
@@ -156,6 +218,7 @@ namespace YesterdayConvoy
             if (disposed || discoveryClient != null) return;
             try
             {
+                discoveryStopped = false;
                 var udp = new UdpClient();
                 udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
                 udp.Client.Bind(new IPEndPoint(IPAddress.Any, FormationPvpRules.LanDiscoveryPort));
@@ -196,19 +259,21 @@ namespace YesterdayConvoy
                 return false;
             }
             ShutdownTransport();
-            stopRequested = false;
+            transportStopped = false;
             Role = PvpNetworkRole.Client;
-            LocalLanIp = DetectLocalLanIpv4();
+            CandidateLanIps = DetectCandidateLanIpv4s();
+            LocalLanIp = CandidateLanIps[0];
             LastError = null;
             connecting = true;
             StatusText = $"正在连接 {host}:{port}…";
 
-            var thread = new Thread(() => ClientConnectWorker(host, port)) { IsBackground = true, Name = "PvpClientConnect" };
+            int attemptGen = Interlocked.Increment(ref connectionGen);
+            var thread = new Thread(() => ClientConnectWorker(host, port, attemptGen)) { IsBackground = true, Name = "PvpClientConnect" };
             thread.Start();
             return true;
         }
 
-        void ClientConnectWorker(string host, int port)
+        void ClientConnectWorker(string host, int port, int attemptGen)
         {
             TcpClient client = null;
             try
@@ -218,23 +283,25 @@ namespace YesterdayConvoy
                 if (!ar.AsyncWaitHandle.WaitOne(ConnectTimeoutMs))
                 {
                     client.Close();
+                    if (attemptGen != connectionGen) return;
                     connecting = false;
-                    LastError = $"连接超时（{host}:{port}），请确认房主已开房且在同一局域网";
+                    LastError = $"连接超时（{host}:{port}），请确认房主防火墙放行 27460 端口且未开启校园网隔离";
                     StatusText = LastError;
                     events.Enqueue("connect_failed:" + LastError);
                     return;
                 }
                 client.EndConnect(ar);
-                if (stopRequested || disposed) { client.Close(); return; }
+                if (transportStopped || disposed || attemptGen != connectionGen) { client.Close(); return; }
 
                 AttachPeer(client);
                 connecting = false;
-                StatusText = $"已连接房主 {host}:{port}";
+                StatusText = $"已建立 TCP 连接 {host}:{port}，正在等待房主握手…";
                 events.Enqueue("connected");
             }
             catch (Exception ex)
             {
                 try { client?.Close(); } catch { }
+                if (attemptGen != connectionGen) return;
                 connecting = false;
                 LastError = $"无法连接到 {host}:{port}：{ex.Message}";
                 StatusText = LastError;
@@ -244,7 +311,7 @@ namespace YesterdayConvoy
 
         void HostAcceptLoop()
         {
-            while (!stopRequested && !disposed && listener != null)
+            while (!transportStopped && !disposed && listener != null)
             {
                 try
                 {
@@ -255,7 +322,7 @@ namespace YesterdayConvoy
                     }
                     var incoming = listener.AcceptTcpClient();
                     incoming.NoDelay = true;
-                    if (connected && peerClient != null)
+                    if (connected && peerClient != null && !AllowLobbyReaccept)
                     {
                         try { incoming.Close(); } catch { }
                         continue;
@@ -266,7 +333,7 @@ namespace YesterdayConvoy
                 }
                 catch (SocketException)
                 {
-                    if (stopRequested || disposed) break;
+                    if (transportStopped || disposed) break;
                     Thread.Sleep(50);
                 }
                 catch (ObjectDisposedException)
@@ -275,7 +342,7 @@ namespace YesterdayConvoy
                 }
                 catch
                 {
-                    if (stopRequested || disposed) break;
+                    if (transportStopped || disposed) break;
                     Thread.Sleep(50);
                 }
             }
@@ -283,29 +350,33 @@ namespace YesterdayConvoy
 
         void AttachPeer(TcpClient client)
         {
+            NetworkStream stream;
+            int myGen = Interlocked.Increment(ref connectionGen);
             lock (sendLock)
             {
+                try { peerStream?.Close(); } catch { }
                 try { peerClient?.Close(); } catch { }
                 peerClient = client;
-                peerStream = client.GetStream();
+                stream = client.GetStream();
+                peerStream = stream;
                 connected = true;
             }
-            readThread = new Thread(ReadLoop) { IsBackground = true, Name = "PvpPeerRead" };
+            readThread = new Thread(() => ReadLoop(client, stream, myGen)) { IsBackground = true, Name = "PvpPeerRead" };
             readThread.Start();
         }
 
-        void ReadLoop()
+        void ReadLoop(TcpClient myClient, NetworkStream myStream, int myGen)
         {
             var header = new byte[4];
             try
             {
-                while (!stopRequested && !disposed && connected && peerStream != null)
+                while (!transportStopped && !disposed && myGen == connectionGen && connected && myStream != null)
                 {
-                    if (!ReadExact(peerStream, header, 4)) break;
+                    if (!ReadExact(myStream, header, 4)) break;
                     int len = (header[0] << 24) | (header[1] << 16) | (header[2] << 8) | header[3];
                     if (len <= 0 || len > MaxPacketBytes) break;
                     var body = new byte[len];
-                    if (!ReadExact(peerStream, body, len)) break;
+                    if (!ReadExact(myStream, body, len)) break;
                     string json = Encoding.UTF8.GetString(body);
                     var packet = JsonUtility.FromJson<FormationPvpPacket>(json);
                     if (packet != null && !string.IsNullOrEmpty(packet.Type))
@@ -318,15 +389,23 @@ namespace YesterdayConvoy
             }
             finally
             {
-                bool wasConnected = connected;
-                connected = false;
-                lock (sendLock)
+                bool isCurrent = myGen == connectionGen;
+                bool wasConnected = isCurrent && connected;
+                if (isCurrent)
                 {
-                    try { peerClient?.Close(); } catch { }
-                    peerClient = null;
-                    peerStream = null;
+                    connected = false;
+                    lock (sendLock)
+                    {
+                        if (peerClient == myClient)
+                        {
+                            peerClient = null;
+                            peerStream = null;
+                        }
+                    }
                 }
-                if (wasConnected && !stopRequested && !disposed)
+                try { myStream?.Close(); } catch { }
+                try { myClient?.Close(); } catch { }
+                if (wasConnected && !transportStopped && !disposed)
                 {
                     StatusText = "对手已断开连接";
                     events.Enqueue("disconnected");
@@ -346,13 +425,45 @@ namespace YesterdayConvoy
             return true;
         }
 
+        static IPEndPoint[] CollectSubnetBroadcastEndpoints(int port)
+        {
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            var list = new List<IPEndPoint> { new IPEndPoint(IPAddress.Broadcast, port) };
+            set.Add(IPAddress.Broadcast.ToString());
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork || ua.IPv4Mask == null) continue;
+                        byte[] ipBytes = ua.Address.GetAddressBytes();
+                        byte[] maskBytes = ua.IPv4Mask.GetAddressBytes();
+                        if (ipBytes.Length != 4 || maskBytes.Length != 4) continue;
+                        byte[] bcBytes = new byte[4];
+                        for (int i = 0; i < 4; i++) bcBytes[i] = (byte)(ipBytes[i] | ~maskBytes[i]);
+                        var bcIp = new IPAddress(bcBytes);
+                        if (set.Add(bcIp.ToString()))
+                            list.Add(new IPEndPoint(bcIp, port));
+                    }
+                }
+            }
+            catch
+            {
+                // Fallback to limited broadcast only.
+            }
+            return list.ToArray();
+        }
+
         void HostBeaconLoop()
         {
             try
             {
                 beaconSender = new UdpClient { EnableBroadcast = true };
-                var ep = new IPEndPoint(IPAddress.Broadcast, FormationPvpRules.LanDiscoveryPort);
-                while (!stopRequested && !disposed)
+                var endpoints = CollectSubnetBroadcastEndpoints(FormationPvpRules.LanDiscoveryPort);
+                while (!transportStopped && !disposed)
                 {
                     try
                     {
@@ -363,14 +474,17 @@ namespace YesterdayConvoy
                             beacon.Port = ListenPort;
                             beacon.SentUtcTicks = DateTime.UtcNow.Ticks;
                             byte[] bytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(beacon));
-                            beaconSender.Send(bytes, bytes.Length, ep);
+                            for (int e = 0; e < endpoints.Length; e++)
+                            {
+                                try { beaconSender.Send(bytes, bytes.Length, endpoints[e]); } catch { }
+                            }
                         }
                     }
                     catch
                     {
                         // Ignore transient broadcast failures (e.g. disconnected adapter).
                     }
-                    for (int i = 0; i < 10 && !stopRequested && !disposed; i++) Thread.Sleep(100);
+                    for (int i = 0; i < 10 && !transportStopped && !disposed; i++) Thread.Sleep(100);
                 }
             }
             catch
@@ -387,7 +501,7 @@ namespace YesterdayConvoy
         void LanDiscoveryLoop()
         {
             var remote = new IPEndPoint(IPAddress.Any, 0);
-            while (!stopRequested && !disposed && discoveryClient != null)
+            while (!discoveryStopped && !disposed && discoveryClient != null)
             {
                 try
                 {
@@ -460,9 +574,11 @@ namespace YesterdayConvoy
 
         public void ShutdownTransport()
         {
-            stopRequested = true;
+            transportStopped = true;
+            Interlocked.Increment(ref connectionGen);
             connected = false;
             connecting = false;
+            AllowLobbyReaccept = false;
             Role = PvpNetworkRole.None;
             try { listener?.Stop(); } catch { }
             listener = null;
@@ -475,10 +591,15 @@ namespace YesterdayConvoy
             }
             try { beaconSender?.Close(); } catch { }
             beaconSender = null;
-            try { discoveryClient?.Close(); } catch { }
-            discoveryClient = null;
             while (inbox.TryDequeue(out _)) { }
             while (events.TryDequeue(out _)) { }
+        }
+
+        public void StopLanDiscovery()
+        {
+            discoveryStopped = true;
+            try { discoveryClient?.Close(); } catch { }
+            discoveryClient = null;
         }
 
         public void Dispose()
@@ -486,6 +607,7 @@ namespace YesterdayConvoy
             if (disposed) return;
             disposed = true;
             ShutdownTransport();
+            StopLanDiscovery();
         }
     }
 }

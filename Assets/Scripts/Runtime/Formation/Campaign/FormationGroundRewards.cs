@@ -140,7 +140,8 @@ namespace YesterdayConvoy
             if (!CanPickGroundRewards) return false;
             var ball = groundBalls.Find(candidate => candidate.Drop.Id == id);
             if (ball == null || ball.Flight != null) return false;
-            if (Session.Seats.ReserveFull && !FormationCampaignRun.IsEquipmentTool(ball.Drop.Component))
+            bool needsBench = Campaign.IsPvpMode ? ball.Drop.Payout.Recruits.Count > 0 : !FormationCampaignRun.IsEquipmentTool(ball.Drop.Component);
+            if (Session.Seats.ReserveFull && needsBench)
             {
                 notice = "腾出一个备战席空位后再开启奖励球。";
                 PlayFormationUiSound(FormationUiSound.Reject);

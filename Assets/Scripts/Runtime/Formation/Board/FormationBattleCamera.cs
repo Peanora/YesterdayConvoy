@@ -37,7 +37,7 @@ namespace YesterdayConvoy
         public bool FormationPointVisibleInView(Vector2 point)
         {
             if (battleCamera == null) return false;
-            var projected = battleCamera.WorldToViewportPoint(WorldPoint(point));
+            var projected = battleCamera.WorldToViewportPoint(WorldPoint(DisplayBoardCell(point)));
             // Keep bodies and effects whose feet are just outside the viewport.
             return projected.z > 0 && projected.x >= -.2f && projected.x <= 1.2f;
         }

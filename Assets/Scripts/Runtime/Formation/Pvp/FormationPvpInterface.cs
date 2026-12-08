@@ -76,6 +76,28 @@ namespace YesterdayConvoy
         bool PvpBlocksPreparationInput => PvpModeActive &&
             (pvpSession.HasBlockingPvpChoice || pvpSession.Phase is PvpMatchPhase.WaitingForOpponent or PvpMatchPhase.RoundSummary or PvpMatchPhase.MatchFinished or PvpMatchPhase.Disconnected);
 
+        /// <summary>
+        /// When the local player is Red (LAN guest) in a PvP duel round, mirror world X across the
+        /// board center at the presentation layer so the local player ALWAYS fights from the left
+        /// while the underlying deterministic simulation stays bit-for-bit identical with the host.
+        /// </summary>
+        internal bool PvpMirrorDisplayX => PvpCombatViewActive && pvpSession != null &&
+            pvpSession.LocalSide == PvpSide.Red && pvpSession.ActiveBattle != null &&
+            !pvpSession.ActiveBattle.IsCreepRound;
+
+        internal Vector2 DisplayBoardCell(Vector2 cell) =>
+            PvpMirrorDisplayX ? new Vector2((FormationBattleModel.Width - 1) - cell.x, cell.y) : cell;
+
+        internal Vector2 DisplayBoardDelta(Vector2 delta) =>
+            PvpMirrorDisplayX ? new Vector2(-delta.x, delta.y) : delta;
+
+        internal bool IsPvpFriendlyUnit(FormationPvpUnit unit)
+        {
+            if (unit == null) return false;
+            if (pvpSession?.ActiveBattle?.IsCreepRound == true) return unit.Side == PvpSide.Blue;
+            return pvpSession != null && unit.Side == pvpSession.LocalSide;
+        }
+
         internal void OpenFormationPvpLobby()
         {
             CaptureFormationDiscoveryBeforeLeavingPreparation();
@@ -102,6 +124,8 @@ namespace YesterdayConvoy
 
         internal void LeavePvpMatchToLobby()
         {
+            CancelFormationBattleOpening();
+            EndFormationBoardUnfold();
             pvpSession?.LeaveMatch();
             pvpScoutPreviewUnits.Clear();
             RestorePvpArenaGeometry();
@@ -141,6 +165,7 @@ namespace YesterdayConvoy
         void HandlePvpPreparationEntered()
         {
             if (!Ready || pvpSession?.LocalSession == null) return;
+            CancelFormationBattleOpening();
             Session = pvpSession.LocalSession;
             Model = new FormationBattleModel(seed, SelectFormationTerrain(Session.Run));
             Session.ApplyTo(Model);
@@ -158,6 +183,8 @@ namespace YesterdayConvoy
             EnsureFormationArt();
             SyncActors();
             SetFormationView(false, immediate: true);
+            if (pvpSession.Round == 1 && Campaign?.OpeningRewardsPending == true)
+                BeginFormationBoardUnfold();
             notice = pvpSession.StatusBanner ?? "";
         }
 
@@ -181,6 +208,7 @@ namespace YesterdayConvoy
             SyncPvpArenaGeometry();
             EnsureFormationArt();
             SyncActors();
+            BeginPvpBattleOpening();
             PlayFormationUiSound(FormationUiSound.BattleStart);
             UpdateFormationBackgroundMusic();
         }
@@ -251,7 +279,7 @@ namespace YesterdayConvoy
         public bool TogglePvpReady()
         {
             if (!PvpModeActive || pvpSession == null) return false;
-            if (OverflowCount > 0)
+            if (!pvpSession.LocalReady && OverflowCount > 0)
             {
                 notice = "备战席还有溢出角色，请先上阵或出售。";
                 PlayFormationUiSound(FormationUiSound.Reject);
@@ -266,6 +294,7 @@ namespace YesterdayConvoy
             }
             else
             {
+                notice = pvpSession.StatusBanner;
                 PlayFormationUiSound(FormationUiSound.Click);
             }
             return ok;
@@ -275,7 +304,7 @@ namespace YesterdayConvoy
         {
             if (pvpSession == null) return;
             float effectiveDt = PvpModeActive && (!Ready || FormationBoardUnfoldActive) ? 0f : unscaledDt;
-            pvpSession.Tick(effectiveDt, Model);
+            pvpSession.Tick(effectiveDt, Model, holdBattleSimulation: FormationBattleOpeningActive);
 
             if (Ready) SyncPvpArenaGeometry();
 
@@ -530,10 +559,15 @@ namespace YesterdayConvoy
                 string addr = $"{pvpSession.Network.LocalLanIp}:{pvpSession.Network.ListenPort}";
                 DrawPvpPrintReading(x, y + 66, "房间码", code);
                 FormationPrint.Text(new Rect(x, y + 126, 360, 22), addr, 13, FormationPrint.Muted);
-                if (FormationPrint.Action(new Rect(x, y + 154, 140, 32), "复制房间码", 15, FormationPrint.Blue))
+                if (FormationPrint.Action(new Rect(x, y + 154, 130, 32), "复制房间码", 15, FormationPrint.Blue))
                 {
                     GUIUtility.systemCopyBuffer = code;
                     notice = "已复制房间码";
+                }
+                if (pvpSession.Network.CandidateLanIps != null && pvpSession.Network.CandidateLanIps.Length > 1 &&
+                    FormationPrint.Action(new Rect(x + 152, y + 154, 140, 32), "切换网卡 IP", 14, FormationPrint.Muted))
+                {
+                    pvpSession.Network.CycleLocalLanIp();
                 }
 
                 FormationPrint.RuleLine(x, y + 206, area.width - 20);
@@ -558,9 +592,12 @@ namespace YesterdayConvoy
 
         void DrawPvpPrintJoinPage(Rect area)
         {
+            pvpSession.EnsureNetwork();
+            pvpSession.Network.StartLanDiscovery();
+
             float x = area.x, y = area.y;
             bool connected = pvpSession.Mode == PvpMatchMode.LanClient && pvpSession.OpponentConnected;
-            bool connecting = pvpSession.Network != null && pvpSession.Network.IsConnecting;
+            bool connecting = pvpSession.IsAwaitingHandshake || (pvpSession.Network != null && pvpSession.Network.IsConnecting);
 
             FormationPrint.Text(new Rect(x, y, 100, 32), "指挥官", 16, FormationPrint.Muted, true);
             var nameRect = new Rect(x + 112, y, 220, 32);
@@ -582,7 +619,13 @@ namespace YesterdayConvoy
                 pvpSession.LeaveMatch();
 
             if (!string.IsNullOrEmpty(pvpSession.StatusBanner))
-                FormationPrint.Text(new Rect(x, y + 46, 900, 24), pvpSession.StatusBanner, 14, FormationPrint.Blue);
+            {
+                bool isErr = pvpSession.StatusBanner.Contains("失败") || pvpSession.StatusBanner.Contains("超时") ||
+                             pvpSession.StatusBanner.Contains("未收到") || pvpSession.StatusBanner.Contains("重置") ||
+                             pvpSession.StatusBanner.Contains("无法") || pvpSession.StatusBanner.Contains("无效");
+                FormationPrint.Text(new Rect(x, y + 42, area.width - 20, 36), pvpSession.StatusBanner, 13,
+                    isErr ? FormationPrint.Red : FormationPrint.Blue, false, TextAnchor.MiddleLeft, wrap: true);
+            }
 
             FormationPrint.RuleLine(x, y + 86, area.width);
             FormationPrint.Text(new Rect(x, y + 104, 300, 30), "局域网房间", 20, FormationPrint.Ink, true);
@@ -655,13 +698,9 @@ namespace YesterdayConvoy
             if (Button(new Rect(14, 11, 82, 36), "‹ 退出"))
                 LeavePvpMatchToLobby();
 
-            bool blueIsLocal = pvpSession.LocalSide == PvpSide.Blue;
-            DrawPvpPlayerStrip(new Rect(110, 6, 360, 46), PvpSide.Blue, pvpSession.BlueName, pvpSession.BlueHp,
-                blueIsLocal ? Session.Shop.Level : pvpSession.OpponentLevel,
-                blueIsLocal ? pvpSession.LocalWinStreak : pvpSession.OpponentWinStreak,
-                blueIsLocal ? pvpSession.LocalLossStreak : pvpSession.OpponentLossStreak,
-                blueIsLocal ? pvpSession.LocalReady : pvpSession.OpponentReady,
-                blueIsLocal);
+            // Always render the local player on the LEFT and the opponent on the RIGHT.
+            DrawPvpPlayerStrip(new Rect(110, 6, 360, 46), PvpSide.Blue, pvpSession.LocalPlayerName, pvpSession.LocalHp,
+                Session.Shop.Level, pvpSession.LocalWinStreak, pvpSession.LocalLossStreak, pvpSession.LocalReady, isLocal: true);
 
             var center = new Rect(484, 5, 312, 48);
             Fill(center, new Color(0.08f, 0.11f, 0.17f, 0.96f));
@@ -680,7 +719,9 @@ namespace YesterdayConvoy
                 }
                 else
                 {
-                    timerText = $"战斗 {pvpSession.ActiveBattle.Clock:0.0}s · {pvpSession.ActiveBattle.LivingCombatantCount(PvpSide.Blue)} vs {pvpSession.ActiveBattle.LivingCombatantCount(PvpSide.Red)}";
+                    PvpSide localBattleSide = pvpSession.ActiveBattle.IsCreepRound ? PvpSide.Blue : pvpSession.LocalSide;
+                    PvpSide foeBattleSide = localBattleSide == PvpSide.Blue ? PvpSide.Red : PvpSide.Blue;
+                    timerText = $"战斗 {pvpSession.ActiveBattle.Clock:0.0}s · {pvpSession.ActiveBattle.LivingCombatantCount(localBattleSide)} vs {pvpSession.ActiveBattle.LivingCombatantCount(foeBattleSide)}";
                 }
             }
             else if (pvpSession.Phase == PvpMatchPhase.WaitingForOpponent)
@@ -702,13 +743,8 @@ namespace YesterdayConvoy
             PvpLabel(new Rect(center.x, center.y + 24, center.width, 20),
                 timerText, 14, timerColor, true, TextAnchor.MiddleCenter);
 
-            bool redIsLocal = pvpSession.LocalSide == PvpSide.Red;
-            DrawPvpPlayerStrip(new Rect(810, 6, 356, 46), PvpSide.Red, pvpSession.RedName, pvpSession.RedHp,
-                redIsLocal ? Session.Shop.Level : pvpSession.OpponentLevel,
-                redIsLocal ? pvpSession.LocalWinStreak : pvpSession.OpponentWinStreak,
-                redIsLocal ? pvpSession.LocalLossStreak : pvpSession.OpponentLossStreak,
-                redIsLocal ? pvpSession.LocalReady : pvpSession.OpponentReady,
-                redIsLocal);
+            DrawPvpPlayerStrip(new Rect(810, 6, 356, 46), PvpSide.Red, pvpSession.OpponentPlayerName, pvpSession.OpponentHp,
+                pvpSession.OpponentLevel, pvpSession.OpponentWinStreak, pvpSession.OpponentLossStreak, pvpSession.OpponentReady, isLocal: false);
 
             if (pvpSession.Phase == PvpMatchPhase.Fighting && pvpSession.Mode == PvpMatchMode.LocalVsAi && pvpSession.ActiveBattle != null)
             {
@@ -790,7 +826,8 @@ namespace YesterdayConvoy
                 var bar = new Rect(p.x - w * 0.5f, p.y, w, h);
                 float hpFrac = Mathf.Clamp01(u.Health / Mathf.Max(1f, u.MaxHealth));
                 float ghostFrac = ResolveDelayedHealthGhost(u, null, hpFrac);
-                Color teamColor = u.Side == PvpSide.Blue ? PvpBlueAccent : PvpRedAccent;
+                bool friendly = IsPvpFriendlyUnit(u);
+                Color teamColor = friendly ? PvpBlueAccent : PvpRedAccent;
 
                 Fill(bar, new Color(0.02f, 0.03f, 0.05f, 0.92f));
                 if (ghostFrac > hpFrac + 0.004f)
@@ -816,7 +853,7 @@ namespace YesterdayConvoy
                 {
                     string starStr = !u.IsCreep && !u.IsSummon ? new string('★', u.Star) + " " : "";
                     Label(new Rect(p.x - 68, p.y - 17, 136, 16), starStr + u.Name, 11,
-                        casting ? new Color(1f, 0.93f, 0.62f) : u.Side == PvpSide.Blue ? new Color(0.84f, 0.96f, 1f) : new Color(1f, 0.84f, 0.84f),
+                        casting ? new Color(1f, 0.93f, 0.62f) : friendly ? new Color(0.84f, 0.96f, 1f) : new Color(1f, 0.84f, 0.84f),
                         TextAnchor.MiddleCenter);
                 }
             }
@@ -853,7 +890,8 @@ namespace YesterdayConvoy
             var panel = new Rect(1056, 72, 210, 286);
             Fill(panel, new Color(0.04f, 0.06f, 0.10f, 0.88f));
             ApprovedUi.Border(panel, new Color(0.30f, 0.42f, 0.56f, 0.6f));
-            PvpSide shownSide = pvpRankingShowOpponent ? (pvpSession.LocalSide == PvpSide.Blue ? PvpSide.Red : PvpSide.Blue) : pvpSession.LocalSide;
+            PvpSide localBattleSide = battle.IsCreepRound ? PvpSide.Blue : pvpSession.LocalSide;
+            PvpSide shownSide = pvpRankingShowOpponent ? (localBattleSide == PvpSide.Blue ? PvpSide.Red : PvpSide.Blue) : localBattleSide;
             if (Button(new Rect(panel.x + 8, panel.y + 6, 94, 24), "我方输出", true, !pvpRankingShowOpponent))
                 pvpRankingShowOpponent = false;
             if (Button(new Rect(panel.x + 108, panel.y + 6, 94, 24), battle.IsCreepRound ? "守军输出" : "对手输出", true, pvpRankingShowOpponent))
@@ -862,7 +900,7 @@ namespace YesterdayConvoy
             var ranked = battle.Units.Where(u => u.Side == shownSide && !u.IsSummon)
                 .OrderByDescending(u => u.DamageDone).ThenBy(u => u.Id).Take(7).ToArray();
             float maxDmg = Mathf.Max(1f, ranked.FirstOrDefault()?.DamageDone ?? 1f);
-            Color barCol = shownSide == PvpSide.Blue ? PvpBlueAccent : PvpRedAccent;
+            Color barCol = !pvpRankingShowOpponent ? PvpBlueAccent : PvpRedAccent;
             for (int i = 0; i < ranked.Length; i++)
             {
                 var u = ranked[i];
@@ -897,7 +935,7 @@ namespace YesterdayConvoy
 
             if (pvpSession.PendingAugments.Count > 0)
             {
-                DrawPvpAugmentChoiceModal();
+                // Rendered by the unified PvE Strategy Choice UI (DrawStrategyChoice) with full card deal/flip animations.
                 return;
             }
             if (pvpSession.PendingDraftOptions.Count > 0)
@@ -918,39 +956,6 @@ namespace YesterdayConvoy
             if (pvpSession.Phase == PvpMatchPhase.Disconnected)
             {
                 DrawPvpDisconnectedModal();
-            }
-        }
-
-        void DrawPvpAugmentChoiceModal()
-        {
-            Fill(new Rect(0, 58, 1280, 662), new Color(0.02f, 0.03f, 0.07f, 0.78f));
-            var box = new Rect(140, 128, 1000, 444);
-            if (Event.current.type == EventType.Repaint)
-                FormationHudChrome.DrawTinted(box, FormationHudChrome.NavyConsoleBezel("pvp-aug-bezel", 1000, 444, 6f, 18f, 6f, 18f), Color.white);
-            Color tierColor = pvpSession.PendingAugmentTier == "彩" ? PvpPurpleAccent
-                : pvpSession.PendingAugmentTier == "金" ? PvpGoldAccent : PvpBlueAccent;
-
-            PvpLabel(new Rect(box.x + 28, box.y + 20, 680, 34),
-                $"阶段 {pvpSession.CurrentSchedule.Label}  ·  战略战备三选一（{pvpSession.PendingAugmentTier}档）", 22, tierColor, true);
-
-            if (!pvpSession.AugmentRerolled && Button(new Rect(box.xMax - 178, box.y + 22, 150, 36), "免费重抽"))
-                pvpSession.RerollAugments();
-
-            for (int i = 0; i < pvpSession.PendingAugments.Count; i++)
-            {
-                var aug = pvpSession.PendingAugments[i];
-                var card = new Rect(box.x + 28 + i * 320, box.y + 88, 304, 326);
-                Fill(card, new Color(0.09f, 0.13f, 0.20f, 0.96f));
-                ApprovedUi.Border(card, tierColor);
-                PvpLabel(new Rect(card.x + 18, card.y + 18, card.width - 36, 22), $"{aug.Tier} · {aug.Category}", 13, tierColor, true);
-                PvpLabel(new Rect(card.x + 18, card.y + 46, card.width - 36, 32), aug.Name, 20, FormationHudChrome.IvoryText, true);
-                GUI.Label(new Rect(card.x + 18, card.y + 94, card.width - 36, 148), aug.Description, PvpWrapStyle(14));
-                if (Button(new Rect(card.x + 24, card.yMax - 58, card.width - 48, 40), "确认战备", true, true))
-                {
-                    pvpSession.ChooseAugment(i);
-                    RefreshCampaignPreparation();
-                    return;
-                }
             }
         }
 
@@ -1066,9 +1071,10 @@ namespace YesterdayConvoy
 
             // Left Card: MVP Portrait + Damage Share
             var battle = pvpSession.ActiveBattle;
-            var mvp = battle?.Units.Where(u => u.Side == pvpSession.LocalSide && !u.IsSummon)
+            PvpSide localBattleSide = isCreep ? PvpSide.Blue : pvpSession.LocalSide;
+            var mvp = battle?.Units.Where(u => u.Side == localBattleSide && !u.IsSummon)
                 .OrderByDescending(u => u.DamageDone).FirstOrDefault();
-            float teamTotal = Mathf.Max(1f, battle != null ? battle.TotalDamageDone(pvpSession.LocalSide) : 1f);
+            float teamTotal = Mathf.Max(1f, battle != null ? battle.TotalDamageDone(localBattleSide) : 1f);
             var mvpCard = new Rect(r.x + 26, r.y + 114, 332, 112);
             Fill(mvpCard, new Color(0.05f, 0.08f, 0.14f, 0.92f * appear));
             ApprovedUi.Border(mvpCard, new Color(0.32f, 0.44f, 0.62f, 0.50f * appear));
@@ -1182,10 +1188,10 @@ namespace YesterdayConvoy
             var scoreBox = new Rect(box.x + 36, box.y + 132, box.width - 72, 92);
             Fill(scoreBox, new Color(0.05f, 0.08f, 0.13f, 0.94f * appear));
             ApprovedUi.Border(scoreBox, new Color(0.32f, 0.44f, 0.62f, 0.55f * appear));
-            SettlementText(new Rect(scoreBox.x + 24, scoreBox.y + 16, 300, 24), $"蓝方 · {pvpSession.BlueName}", 16, PvpBlueAccent, appear, 700);
-            SettlementText(new Rect(scoreBox.x + 24, scoreBox.y + 46, 300, 30), $"剩余 {pvpSession.BlueHp} 生命", 20, FormationHudChrome.IvoryText, appear, 700);
-            SettlementText(new Rect(scoreBox.xMax - 324, scoreBox.y + 16, 300, 24), $"红方 · {pvpSession.RedName}", 16, PvpRedAccent, appear, 700, TextAnchor.MiddleRight);
-            SettlementText(new Rect(scoreBox.xMax - 324, scoreBox.y + 46, 300, 30), $"剩余 {pvpSession.RedHp} 生命", 20, FormationHudChrome.IvoryText, appear, 700, TextAnchor.MiddleRight);
+            SettlementText(new Rect(scoreBox.x + 24, scoreBox.y + 16, 300, 24), $"我方 · {pvpSession.LocalPlayerName}", 16, PvpBlueAccent, appear, 700);
+            SettlementText(new Rect(scoreBox.x + 24, scoreBox.y + 46, 300, 30), $"剩余 {pvpSession.LocalHp} 生命", 20, FormationHudChrome.IvoryText, appear, 700);
+            SettlementText(new Rect(scoreBox.xMax - 324, scoreBox.y + 16, 300, 24), $"对手 · {pvpSession.OpponentPlayerName}", 16, PvpRedAccent, appear, 700, TextAnchor.MiddleRight);
+            SettlementText(new Rect(scoreBox.xMax - 324, scoreBox.y + 46, 300, 30), $"剩余 {pvpSession.OpponentHp} 生命", 20, FormationHudChrome.IvoryText, appear, 700, TextAnchor.MiddleRight);
 
             var units = pvpSession.LastLocalSnapshot?.Units ?? Array.Empty<FormationPvpUnitSnapshot>();
             SettlementText(new Rect(box.x + 36, box.y + 244, 300, 24), "终局上阵阵容", 15, FormationHudChrome.WarmGold, appear, 700);

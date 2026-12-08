@@ -32,6 +32,8 @@ namespace YesterdayConvoy
             "(?:" + StrategyNumber + @"|[A-Za-z]+|[（【《“]*.)[，。；、！？：）】》”]*");
         static Texture2D strategyPlates, strategyProps, strategyVeil, strategyCardBack, strategyLightStreak, strategyCopyMask;
         IReadOnlyList<FormationCampaignRun.ChoiceOption> displayedStrategyOptions;
+        List<FormationCampaignRun.ChoiceOption> pvpStrategyOptionCache;
+        string pvpStrategyCacheKey;
         (GUIContent Content, GUIStyle Style)[] strategyDescriptions;
         int selectedStrategyCard = -1;
         double strategyOpenedAt, strategyDealtAt, strategyPickedAt;
@@ -46,10 +48,51 @@ namespace YesterdayConvoy
             if (strategyVeil == null) strategyVeil = Resources.Load<Texture2D>("UI/Strategy/veil");
         }
 
+        IReadOnlyList<FormationCampaignRun.ChoiceOption> ResolvePvpStrategyOptions()
+        {
+            if (!PvpModeActive || pvpSession == null || pvpSession.PendingAugments.Count == 0)
+            {
+                pvpStrategyOptionCache = null;
+                pvpStrategyCacheKey = null;
+                return null;
+            }
+            var sb = new StringBuilder();
+            sb.Append(pvpSession.Round).Append(':').Append(pvpSession.AugmentRerolled ? '1' : '0');
+            for (int i = 0; i < pvpSession.PendingAugments.Count; i++)
+                sb.Append('|').Append(pvpSession.PendingAugments[i].Id);
+            string key = sb.ToString();
+            if (pvpStrategyOptionCache != null && pvpStrategyCacheKey == key)
+                return pvpStrategyOptionCache;
+            pvpStrategyCacheKey = key;
+            pvpStrategyOptionCache = new List<FormationCampaignRun.ChoiceOption>(pvpSession.PendingAugments.Count);
+            for (int i = 0; i < pvpSession.PendingAugments.Count; i++)
+            {
+                var aug = pvpSession.PendingAugments[i];
+                pvpStrategyOptionCache.Add(new FormationCampaignRun.ChoiceOption
+                {
+                    Id = aug.Id,
+                    Name = aug.Name,
+                    Description = aug.Description,
+                    Strategy = new FormationCampaignRules.DataRecord
+                    {
+                        Id = aug.Id,
+                        Name = aug.Name,
+                        Tier = aug.Tier,
+                        Kind = aug.Category,
+                        Effect = aug.Description
+                    }
+                });
+            }
+            return pvpStrategyOptionCache;
+        }
+
         bool DrawStrategyChoice()
         {
+            bool pvpAugment = PvpModeActive && pvpSession != null && pvpSession.PendingAugments.Count > 0;
             var run = Campaign;
-            var options = run?.HasBlockingChoice == true ? run.Choices : null;
+            var options = pvpAugment
+                ? ResolvePvpStrategyOptions()
+                : (run?.HasBlockingChoice == true ? run.Choices : null);
             if (options == null || options.Count == 0 || options[0].Strategy == null)
             {
                 displayedStrategyOptions = null;
@@ -63,7 +106,7 @@ namespace YesterdayConvoy
 
             string tier = options[0].Strategy.Tier;
             int column = tier switch { "银" => 1, "金" => 2, "彩" => 3, _ => 0 };
-            bool preplan = column == 0;
+            bool preplan = !pvpAugment && column == 0;
             double now = Time.unscaledTimeAsDouble;
             if (!ReferenceEquals(options, displayedStrategyOptions))
             {
@@ -80,9 +123,11 @@ namespace YesterdayConvoy
                     strategyDescriptions[i] = FitStrategyDescription(options[i].Description, FormationPrint.Ink);
             }
             string title = preplan ? "选择战略预案" : "选择战略战备";
-            string node = preplan ? (run.IsPractice ? "开局" : "1-1 开局") : run.CurrentNode.Id + " 战前";
+            string node = pvpAugment
+                ? pvpSession.CurrentSchedule.Label + " 战前"
+                : preplan ? (run.IsPractice ? "开局" : "1-1 开局") : run.CurrentNode.Id + " 战前";
             string count = options.Count == 3 ? "三选一" : options.Count == 2 ? "二选一" : "一项可选";
-            float revealScale = preplan && !run.IsPractice ? OpeningPreplanRevealScale : 1;
+            float revealScale = !pvpAugment && preplan && !run.IsPractice ? OpeningPreplanRevealScale : 1;
             double openElapsed = (now - strategyOpenedAt) / revealScale;
             double dealElapsed = (now - strategyDealtAt) / revealScale;
             double confirmElapsed = strategyConfirmedAt.HasValue ? now - strategyConfirmedAt.Value : 0;
@@ -122,16 +167,17 @@ namespace YesterdayConvoy
                     cardElapsed, pick, confirmElapsed, rerollElapsed);
             }
 
+            bool canReroll = pvpAugment ? !pvpSession.AugmentRerolled : run.CanRerollChoice;
             var color = GUI.color;
             float actionsAlpha = StrategyProgress(dealElapsed - dealEnd + .14f, .14f)
                 * (1 - StrategyProgress(confirmElapsed, .15f)) * (1 - StrategyProgress(rerollElapsed, .16f));
             GUI.color *= new Color(1, 1, 1, actionsAlpha);
             var rerollRect = new Rect(468, 606, 160, 44);
             var confirmRect = new Rect(638, 606, 174, 44);
-            TrackFormationUiHover("strategy-reroll", rerollRect, run.CanRerollChoice && acceptingInput);
+            TrackFormationUiHover("strategy-reroll", rerollRect, canReroll && acceptingInput);
             TrackFormationUiHover("strategy-confirm", confirmRect, selectedStrategyCard >= 0 && acceptingInput);
             bool reroll = DrawStrategyAction(rerollRect,
-                "免费重抽   " + (run.CanRerollChoice ? "1 / 1" : "0 / 1"), run.CanRerollChoice && acceptingInput);
+                "免费重抽   " + (canReroll ? "1 / 1" : "0 / 1"), canReroll && acceptingInput);
             bool confirm = DrawStrategyAction(confirmRect, preplan ? "确认预案" : "确认战备",
                 selectedStrategyCard >= 0 && acceptingInput, true) || confirmFromKey;
             GUI.color = color;
@@ -143,18 +189,27 @@ namespace YesterdayConvoy
             }
             if (rerollElapsed >= StrategyRerollSeconds && Event.current.type == EventType.Repaint)
             {
-                run.RerollChoice();
+                if (pvpAugment) pvpSession.RerollAugments();
+                else run.RerollChoice();
                 strategyRerolledAt = null;
             }
             if (confirm)
             {
                 PlayFormationUiSound(FormationUiSound.DecisionConfirm);
                 strategyConfirmedAt = now;
-                strategyConfirmToHistory = FormationStrategyHistoryAvailable;
+                strategyConfirmToHistory = !pvpAugment && FormationStrategyHistoryAvailable;
             }
             if (confirmElapsed >= StrategyConfirmSeconds && Event.current.type == EventType.Repaint)
             {
-                ChooseCampaignOption(selectedStrategyCard);
+                if (pvpAugment)
+                {
+                    pvpSession.ChooseAugment(selectedStrategyCard);
+                    RefreshCampaignPreparation();
+                }
+                else
+                {
+                    ChooseCampaignOption(selectedStrategyCard);
+                }
                 selectedStrategyCard = -1;
                 strategyConfirmedAt = null;
             }
@@ -302,7 +357,7 @@ namespace YesterdayConvoy
             if (facing < 0) DrawStrategyCardBack(rect, StrategyGlints[column]);
             else
             {
-                if (facing >= .55f && GUI.enabled && Event.current.type == EventType.Repaint)
+                if (!PvpModeActive && facing >= .55f && GUI.enabled && Event.current.type == EventType.Repaint)
                     SeeFormationDiscoveryChoice(option);
                 if (hovered && !selected)
                     Fill(new Rect(rect.x, rect.y - 1, rect.width - 21, 2), StrategyTint(new Color(.76f, .90f, .91f, .47f)));
@@ -497,11 +552,11 @@ namespace YesterdayConvoy
 
         static int StrategyIllustration(string id, string kind) => id switch
         {
-            "P07" or "P08" or "ES6" or "EG3" or "EP3" or "EP5" or "CP6" => 1,
-            "P03" or "P05" or "ES5" or "EG4" => 2,
-            "P12" or "CS1" or "CS2" or "CS6" or "CG3" or "CG5" => 3,
-            "P02" or "P06" or "P14" or "ES4" or "EG6" or "EP6" or "CS5" or "CG4" => 4,
-            _ => kind == "经济" ? 0 : 5
+            "P07" or "P08" or "ES6" or "EG3" or "EP3" or "EP5" or "CP6" or "PVP_S5" or "PVP_G5" or "PVP_P4" => 1,
+            "P03" or "P05" or "ES5" or "EG4" or "PVP_G2" or "PVP_P1" => 2,
+            "P12" or "CS1" or "CS2" or "CS6" or "CG3" or "CG5" or "PVP_S2" or "PVP_G6" or "PVP_P5" => 3,
+            "P02" or "P06" or "P14" or "ES4" or "EG6" or "EP6" or "CS5" or "CG4" or "PVP_S4" or "PVP_S6" or "PVP_G4" => 4,
+            _ => kind == "经济" ? 0 : kind == "装备" ? 1 : 5
         };
 
         static void StrategyLabel(Rect rect, string value, int size, Color color, int weight = 400,

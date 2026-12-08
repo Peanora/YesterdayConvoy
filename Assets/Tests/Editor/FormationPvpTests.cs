@@ -303,6 +303,40 @@ namespace YesterdayConvoy.Tests
             Assert.That(client.Round, Is.EqualTo(1));
             Assert.That(host.CurrentSchedule.Kind, Is.EqualTo(PvpRoundKind.Creep));
 
+            // Verify opening delivery delivers 3 starters to bench (not auto-deployed to board)
+            Assert.That(host.LocalSession.Run.OpeningRewardsPending, Is.True, "PvP match should start with opening delivery pending.");
+            Assert.That(host.LocalSession.Shop.Bench.Count, Is.EqualTo(0));
+            var completeOpening = typeof(FormationShopSession).GetMethod("CompleteOpeningDelivery",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            Assert.That(completeOpening, Is.Not.Null);
+            Assert.That((bool)completeOpening.Invoke(host.LocalSession, null), Is.True);
+            Assert.That(host.LocalSession.Shop.Bench.Count, Is.EqualTo(3), "Opening delivery must grant 3 starters to bench.");
+            Assert.That(host.LocalSession.Seats.Lineup(host.LocalSession.Shop.Bench).Count(), Is.EqualTo(0), "Starters must land in bench, not auto-deployed.");
+            Assert.That((bool)completeOpening.Invoke(client.LocalSession, null), Is.True);
+            host.AutoDeployFromBenchIfEmpty();
+            client.AutoDeployFromBenchIfEmpty();
+
+            // Verify BOTH Host and Client can cancel Ready cleanly without premature launch!
+            Assert.That(client.ToggleLocalReady(null), Is.True);
+            Assert.That(client.Phase, Is.EqualTo(PvpMatchPhase.WaitingForOpponent));
+            PumpBothUntil(host, client, () => host.OpponentReady, 2000);
+            Assert.That(host.OpponentReady, Is.True);
+
+            // Client cancels ready -> Host must clear guestPendingSnapshot and OpponentReady
+            Assert.That(client.ToggleLocalReady(null), Is.True);
+            Assert.That(client.LocalReady, Is.False);
+            Assert.That(client.Phase, Is.EqualTo(PvpMatchPhase.Preparation));
+            PumpBothUntil(host, client, () => !host.OpponentReady, 2000);
+            Assert.That(host.OpponentReady, Is.False);
+
+            // Now Host readies alone -> MUST stay in WaitingForOpponent (not launch with stale client lineup!)
+            Assert.That(host.ToggleLocalReady(null), Is.True);
+            Assert.That(host.Phase, Is.EqualTo(PvpMatchPhase.WaitingForOpponent));
+            // Host cancels ready too
+            Assert.That(host.ToggleLocalReady(null), Is.True);
+            Assert.That(host.LocalReady, Is.False);
+            Assert.That(host.Phase, Is.EqualTo(PvpMatchPhase.Preparation));
+
             // Play through Stage 1 Creeps (Rounds 1, 2, 3) into Stage 2-1 Augment + PvP!
             for (int r = 1; r <= 4; r++)
             {
@@ -338,9 +372,15 @@ namespace YesterdayConvoy.Tests
                 }
                 else
                 {
-                    // Creep rounds deal 0 Tactician HP damage
+                    // Creep rounds deal 0 Tactician HP damage and enqueue real 3D ground reward orbs!
                     Assert.That(host.BlueHp, Is.EqualTo(100));
                     Assert.That(client.RedHp, Is.EqualTo(100));
+                    Assert.That(host.LocalSession.Run.PendingBalls.Count, Is.GreaterThanOrEqualTo(2),
+                        "Creep round must drop clickable 3D ground reward orbs.");
+                    int goldBeforeOrbs = host.LocalSession.Shop.Gold;
+                    host.LocalSession.Run.CollectAllPendingPvpBalls();
+                    Assert.That(host.LocalSession.Shop.Gold, Is.GreaterThan(goldBeforeOrbs), "Opening ground orbs must deliver loot gold.");
+                    client.LocalSession.Run.CollectAllPendingPvpBalls();
                     host.AdvanceToNextRound();
                     client.AdvanceToNextRound();
                 }

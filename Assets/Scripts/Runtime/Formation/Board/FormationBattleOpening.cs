@@ -17,11 +17,14 @@ namespace YesterdayConvoy
         static readonly Color FormationOpeningMarker = new Color32(220, 138, 90, 255);
 
         FormationBattleModel formationOpeningBattle;
+        FormationPvpBattleModel formationOpeningPvpBattle;
         float formationOpeningElapsed, formationOpeningReturnSeconds;
         Vector3 formationOpeningOrigin;
 
         internal bool FormationBattleOpeningActive =>
-            formationOpeningBattle != null && formationOpeningBattle == Model && Model.Phase == FormationPhase.Fighting;
+            (formationOpeningBattle != null && formationOpeningBattle == Model && Model.Phase == FormationPhase.Fighting) ||
+            (PvpModeActive && formationOpeningPvpBattle != null && formationOpeningPvpBattle == pvpSession?.ActiveBattle &&
+             pvpSession.Phase == PvpMatchPhase.Fighting);
 
         internal float FormationOpeningTime => formationOpeningElapsed - formationOpeningReturnSeconds;
         bool FormationOpeningReachedDefenders =>
@@ -43,6 +46,7 @@ namespace YesterdayConvoy
                 FormationPrint.Asset(OpeningTitleAsset);
                 FormationPrint.Asset(OpeningSealAsset);
             }
+            formationOpeningPvpBattle = null;
             formationOpeningBattle = Model;
             formationOpeningElapsed = 0;
             formationOpeningOrigin = battleCamera.transform.position;
@@ -54,11 +58,30 @@ namespace YesterdayConvoy
             if (bossOpeningShot != null) SyncBossOpeningAudio();
         }
 
+        void BeginPvpBattleOpening()
+        {
+            EndBossOpeningPresentation();
+            bossOpeningShot = null;
+            FormationPrint.Asset(OpeningPaperAsset);
+            FormationPrint.Asset(OpeningTitleAsset);
+            FormationPrint.Asset(OpeningSealAsset);
+            formationOpeningBattle = null;
+            formationOpeningPvpBattle = pvpSession?.ActiveBattle;
+            formationOpeningElapsed = 0;
+            formationOpeningOrigin = battleCamera != null ? battleCamera.transform.position : formationLeftPreparationPose;
+            formationOpeningReturnSeconds =
+                (formationOpeningOrigin - formationLeftPreparationPose).sqrMagnitude > .001f
+                ? FormationPanDuration : 0;
+            formationPanElapsed = FormationPanDuration;
+            ViewingDefenders = true;
+        }
+
         void TickFormationBattleOpening(float unscaledDeltaTime)
         {
             if (!FormationBattleOpeningActive) return;
             if (bossOpeningShot != null) SyncBossOpeningAudio();
-            if (Model.Paused) return;
+            bool paused = PvpModeActive ? (pvpSession?.ActiveBattle?.Paused == true) : Model.Paused;
+            if (paused) return;
             formationOpeningElapsed += unscaledDeltaTime;
             float duration = bossOpeningShot != null ? FormationBossOpeningDuration : FormationBattleOpeningDuration;
             if (FormationOpeningTime >= duration) CancelFormationBattleOpening();
@@ -67,19 +90,21 @@ namespace YesterdayConvoy
         void CancelFormationBattleOpening()
         {
             formationOpeningBattle = null;
+            formationOpeningPvpBattle = null;
             EndBossOpeningPresentation();
         }
 
         Vector3 FormationBattleOpeningCameraPose()
         {
+            Vector3 targetBattlePose = PvpModeActive ? formationPvpBattlePose : formationRightBattlePose;
             if (bossOpeningShot != null)
-                return Vector3.Lerp(formationOpeningOrigin, formationRightBattlePose, FormationOpeningPanProgress);
+                return Vector3.Lerp(formationOpeningOrigin, targetBattlePose, FormationOpeningPanProgress);
             if (FormationOpeningTime < 0)
             {
                 float returning = FormationOpeningEase(formationOpeningElapsed / formationOpeningReturnSeconds);
                 return Vector3.Lerp(formationOpeningOrigin, formationLeftPreparationPose, returning);
             }
-            return Vector3.Lerp(formationLeftPreparationPose, formationRightBattlePose, FormationOpeningPanProgress);
+            return Vector3.Lerp(formationLeftPreparationPose, targetBattlePose, FormationOpeningPanProgress);
         }
 
         void DrawFormationBattleOpening()
@@ -165,17 +190,22 @@ namespace YesterdayConvoy
 
         void DrawFormationOpeningStage(float scale, float alpha)
         {
-            bool trial = Campaign?.IsStandaloneBossTrial == true;
-            string node = trial ? "首领试玩" : Campaign?.CurrentNode.Id ?? Model.Round.ToString();
-            string board = FormationBattleMaps.DisplayName(maps != null ? maps.ActiveBoard : FormationBattleMaps.Board.Canyon);
-            float nodeWidth = (trial ? 68 : 37) * scale;
+            bool pvp = PvpModeActive && pvpSession != null;
+            bool trial = !pvp && Campaign?.IsStandaloneBossTrial == true;
+            string node = pvp ? pvpSession.CurrentSchedule.Label
+                : trial ? "首领试玩" : Campaign?.CurrentNode.Id ?? Model.Round.ToString();
+            string board = pvp
+                ? FormationBattleMaps.DisplayName(pvpSession.ActiveBoard) +
+                  (pvpSession.ActiveBattle?.IsCreepRound == true ? " · 补给" : " · 对决")
+                : FormationBattleMaps.DisplayName(maps != null ? maps.ActiveBoard : FormationBattleMaps.Board.Canyon);
+            float nodeWidth = (trial ? 68 : 42) * scale;
             var nodeRect = new Rect(43 * scale, 26 * scale, nodeWidth, 23 * scale);
             var red = FormationPrint.Red;
             red.a = alpha;
             Fill(nodeRect, red);
             GUI.color = new Color(1, 1, 1, alpha);
             FormationPrint.Text(nodeRect, node, 15, FormationPrint.PanelPaper, true, TextAnchor.MiddleCenter);
-            FormationPrint.Text(new Rect(nodeRect.xMax + 12 * scale, 22 * scale, 235 * scale, 29 * scale),
+            FormationPrint.Text(new Rect(nodeRect.xMax + 12 * scale, 22 * scale, 260 * scale, 29 * scale),
                 board, 20, FormationOpeningMatte, true);
         }
 
