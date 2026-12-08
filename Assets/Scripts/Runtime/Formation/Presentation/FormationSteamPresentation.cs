@@ -28,7 +28,7 @@ namespace YesterdayConvoy
             loop=false;age=0;
             if(!actor.Alive)
             {
-                bool reviving=actor is FormationFighter{RespawnRemaining:>0}&&Model.Phase==FormationPhase.Fighting;
+                bool reviving=!ActiveFxIsPvp&&actor is FormationFighter{RespawnRemaining:>0}&&ActiveFxPhase==FormationPhase.Fighting;
                 clip=reviving?"Die_A":"Die_B";age=reviving?SteamRebirthAge(actor,now):(now-actor.LastDeathAt)*FormationVisualRate;return;
             }
             double elapsed=(now-actor.PresentationStartedAt)*Math.Max(.01,actor.PresentationRate);
@@ -45,11 +45,12 @@ namespace YesterdayConvoy
             if(actor.LastActionAt>=0&&now<actor.PresentationStartedAt+actor.PresentationDuration)
             {clip="Attack_A";age=elapsed;return;}
             double born=actor.LastDeathAt>=0?actor.LastDeathAt+Model.ReviveSeconds:0;
-            if(Model.Phase==FormationPhase.Fighting&&now>=born&&now-born<.5&&Model.SteamTier>=2)
+            int steamTier=ActiveFxIsPvp?1:Model.SteamTier;
+            if(ActiveFxPhase==FormationPhase.Fighting&&now>=born&&now-born<.5&&steamTier>=2)
             {clip="Boost_A";age=(now-born)*2;return;}
-            bool boosted=Model.SteamTier>=2||actor is FormationFighter{Deaths:>0};
+            bool boosted=steamTier>=2||actor is FormationFighter{Deaths:>0};
             clip=actor.IsMoving?(boosted?"Move_B":"Move_A"):(boosted?"Idle_B":"Idle_A");
-            loop=true;age=Model.Phase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:now*FormationVisualRate;
+            loop=true;age=ActiveFxPhase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:now*FormationVisualRate;
         }
         void SelectFormationSteamMotion(FormationActor actor,double now,ref string key,ref double age,ref bool loop)
             =>SteamPose(actor,now,out key,out age,out loop);
@@ -64,20 +65,20 @@ namespace YesterdayConvoy
             SteamPose(actor,now,out var motion,out var age,out bool loop);
             var source=FormationUnitArt.For(actor.ArtId);if(loop&&source.Duration(motion)>0)age%=source.Duration(motion);
             var point=SteamBoneAt(motion,bone,age);
-            return ActorWorldPoint(actor)+battleCamera.transform.right*(point.x*(actor.Facing.x<0?-1:1))+battleCamera.transform.up*point.y;
+            return ActorWorldPoint(actor)+battleCamera.transform.right*(point.x*(DisplayBoardDelta(actor.Facing).x<0?-1:1))+battleCamera.transform.up*point.y;
         }
         bool SteamFx(string key,double sourceAge,FormationActor actor,Vector2 cell,Vector3 position,bool loop=false,int order=28)
         {
             if(sourceAge<0||!BossRosterFxArt.TryGet("boss/STEAM/"+key,out var clip)||!clip.Sequence.Ready)return false;
-            return formationEffects.Show(clip,sourceAge,position,battleCamera,actor.Facing.x<0,loop,Vector3.zero,false,order);
+            return formationEffects.Show(clip,sourceAge,position,battleCamera,DisplayBoardDelta(actor.Facing).x<0,loop,Vector3.zero,false,order);
         }
         void PresentFormationSteamEffects(FormationFighter actor)
         {
-            if(Model.Phase==FormationPhase.Preparation)return;
-            double now=Model.Clock;var foot=ActorWorldPoint(actor);
+            if(ActiveFxPhase==FormationPhase.Preparation)return;
+            double now=ActiveFxClock;var foot=ActorWorldPoint(actor);
             if(!actor.Alive)
             {
-                if(actor.RespawnRemaining<=0||Model.Phase!=FormationPhase.Fighting)return;
+                if(ActiveFxIsPvp||actor.RespawnRemaining<=0||ActiveFxPhase!=FormationPhase.Fighting)return;
                 double age=SteamRebirthAge(actor,now);
                 SteamFx("reborn_01",age,actor,actor.Position,foot);
                 SteamFx("reborn_02",age,actor,actor.Position,foot);
@@ -85,13 +86,14 @@ namespace YesterdayConvoy
                 SteamFx("reborn_presure_buff_01",age,actor,actor.Position,SteamMount(actor,"Common2",now),true,-3);
                 return;
             }
-            if(Model.SteamTier>=2)
+            int steamTier=ActiveFxIsPvp?1:Model.SteamTier;
+            if(steamTier>=2)
             {
                 var point=SteamMount(actor,"Common2",now);
                 SteamFx("presure_buff_01",now*2,actor,actor.Position,point,true,-3);
                 SteamFx("shield_01",now*2,actor,actor.Position,point,true,18);
             }
-            foreach(var action in Model.PresentationActions.Where(a=>a.ActorId==actor.Id&&!a.Cancelled&&!a.ProjectileOnly&&now>=a.At&&now<=a.EndAt+1))
+            foreach(var action in ActiveFxActions.Where(a=>a.ActorId==actor.Id&&!a.Cancelled&&!a.ProjectileOnly&&now>=a.At&&now<=a.EndAt+1))
             {
                 double t=(now-action.At)*action.Rate;
                 if(!action.Skill)
@@ -112,8 +114,8 @@ namespace YesterdayConvoy
                     SteamFx("skill_01_start_weapon_02",t-5,actor,actor.Position,SteamMount(actor,"Common2",now));
                 }
                 SteamFx("skill_01_start_03",t-5.7,actor,actor.Position,foot);
-                SteamFx("skill_02_end_01",t-5.7,actor,actor.Position,foot+Vector3.right*(actor.Facing.x<0?-.55f:.55f));
-                if(Model.SteamTier<3||t<7.5)continue;
+                SteamFx("skill_02_end_01",t-5.7,actor,actor.Position,foot+Vector3.right*(DisplayBoardDelta(actor.Facing).x<0?-.55f:.55f));
+                if(steamTier<3||t<7.5)continue;
                 double flight=t-7.5;
                 SteamFx("skill_02_begin_01",flight,actor,actor.Position,SteamMount(actor,"Common2",now));
                 SteamFx("skill_02_begin_02",flight,actor,actor.Position,foot);
@@ -133,15 +135,16 @@ namespace YesterdayConvoy
             string key=!hit.Skill?"attack_hit_01":hit.DamageType==1?"skill_02_hit_01":"skill_01_hit_01";
             var target=FormationFeedbackActor(hit.ToId);
             var point=key=="skill_02_hit_01"?ActorWorldPoint(hit.To)+Vector3.up*.025f:FormationFeedbackContactPoint(target,hit.To,.48f);
-            return SteamFx(key,(Model.Clock-hit.At)*(hit.Action?.Rate??2),actor,hit.To,point,false,36);
+            return SteamFx(key,(ActiveFxClock-hit.At)*(hit.Action?.Rate??2),actor,hit.To,point,false,36);
         }
         Vector3 SteamImpactCameraOffset()
         {
-            if(Model==null||Model.Phase!=FormationPhase.Fighting||!UseFormationBattleCamera)return Vector3.zero;
+            if(ActiveFxPhase!=FormationPhase.Fighting||!UseFormationBattleCamera)return Vector3.zero;
+            double now=ActiveFxClock;
             float offset=0;
-            foreach(var hit in Model.Hits.Where(hit=>hit.SourceArtId=="STEAM"&&!hit.Secondary&&!hit.Heal&&hit.Amount>0&&Model.Clock>=hit.At&&Model.Clock-hit.At<.11).GroupBy(hit=>hit.At).Select(group=>group.First()))
+            foreach(var hit in ActiveFxHits.Where(hit=>hit.SourceArtId=="STEAM"&&!hit.Secondary&&!hit.Heal&&hit.Amount>0&&now>=hit.At&&now-hit.At<.11).GroupBy(hit=>hit.At).Select(group=>group.First()))
             {
-                float age=(float)(Model.Clock-hit.At);offset+=Mathf.Sin(age*200)*Mathf.Exp(-age*44)*(hit.Skill?.065f:.035f);
+                float age=(float)(now-hit.At);offset+=Mathf.Sin(age*200)*Mathf.Exp(-age*44)*(hit.Skill?.065f:.035f);
             }
             return new Vector3(Mathf.Clamp(offset,-.07f,.07f),Mathf.Abs(offset)*.3f,0);
         }

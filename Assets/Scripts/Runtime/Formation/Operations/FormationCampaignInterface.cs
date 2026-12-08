@@ -78,7 +78,15 @@ namespace YesterdayConvoy
             }
         }
         void CampaignAction(ShopTrialModel.Result result)
-        {notice=result.Message;if(result.Success)RefreshCampaignPreparation();}
+        {
+            notice=result.Message;
+            if(Campaign!=null&&Campaign.ConsumeTalulahFinalNotice(out string talulahSummary))
+            {
+                notice=talulahSummary;
+                PlayFormationUiSound(FormationUiSound.StarUp3);
+            }
+            if(result.Success)RefreshCampaignPreparation();
+        }
         internal bool OpenGroundRewardChoices()
         {
             if(Campaign?.PendingRewardChoices>0&&!CombatViewActive&&!CampaignInteractionBlocked)

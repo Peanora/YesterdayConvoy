@@ -36,7 +36,7 @@ namespace YesterdayConvoy
         // Drive the same geometry from this board's actual projectile interval.
         void PresentApprovedWisadelOrdinaryTrail(FormationPresentationAction action,FormationFighter actor)
         {
-            double now=Model.Clock;
+            double now=ActiveFxClock;
             if(now<action.LaunchedAt||now>=action.ContactAt)return;
             float progress=(float)((now-action.LaunchedAt)/(action.ContactAt-action.LaunchedAt));
             if(!FormationPointVisibleInView(Vector2.Lerp(action.From,action.To,progress)))return;
@@ -71,7 +71,7 @@ namespace YesterdayConvoy
         Vector3 ApprovedWisadelComicImpactPoint(Vector2 cell)=>ActorWorldPoint(cell)+battleCamera.transform.up*.8f;
 
         bool UsesApprovedWisadelOrdinaryImpact(FormationHit hit) =>
-            !hit.Skill&&!hit.Heal&&(Campaign?.WisadelSkill!=2||!WisadelEmpoweredAt(hit.FromId,hit.At));
+            !hit.Skill&&!hit.Heal&&(ActorWisadelSkill(FormationFeedbackActor(hit.FromId))!=2||!WisadelEmpoweredAt(hit.FromId,hit.At));
 
         SpriteRenderer LegacyWisadel(string suffix,double age,Vector2 cell,int order=24,bool loop=false,
             bool flip=false,Vector3? point=null,Vector3? direction=null)
@@ -94,14 +94,15 @@ namespace YesterdayConvoy
             // does not contain the FaceSwitcher position, so do not add it again.
             bool down=action.Animation!=null&&action.Animation.IndexOf("Down",StringComparison.Ordinal)>=0;
             Vector2 muzzle=down?new Vector2(.3375f,.1125f):new Vector2(.45f,.45f);
-            if(actor.Facing.x<0)muzzle.x=-muzzle.x;
+            if(DisplayBoardDelta(actor.Facing).x<0)muzzle.x=-muzzle.x;
             return LegacyOwnerPoint(actor,action.From)+battleCamera.transform.right*muzzle.x+battleCamera.transform.up*muzzle.y;
         }
         void PresentOriginalWisadelAction(FormationPresentationAction action,FormationFighter actor)
         {
             if(action.Cancelled||action.Heal)return;
-            double age=(Model.Clock-action.At)*action.Rate;if(age<0)return;
-            int skill=action.Skill?WisadelSkillForAction(action):(Campaign?.WisadelSkill??3);bool flip=actor.Facing.x<0;
+            double now=ActiveFxClock;
+            double age=(now-action.At)*action.Rate;if(age<0)return;
+            int skill=action.Skill?WisadelSkillForAction(action):ActorWisadelSkill(actor);bool flip=DisplayBoardDelta(actor.Facing).x<0;
             bool empoweredAuto=!action.Skill&&skill==2&&WisadelEmpoweredAt(actor.Id,action.LaunchedAt);
             if(!action.Skill&&!empoweredAuto)
             {
@@ -118,14 +119,14 @@ namespace YesterdayConvoy
                 cast=skill==3?"skill_03_start_game#9":null;
                 // Child.At is the true Loop start, not the parent mode-start.
                 // Native FxDelay=.5 remains inside the sampled start clip.
-                age=(Model.Clock-action.At)*action.Rate;
+                age=(now-action.At)*action.Rate;
                 if(age<0)return;
             }
             if(cast!=null)LegacyWisadel(cast,age,action.From,12,flip:flip,point:LegacyOwnerPoint(actor,action.From));
             if(action.Skill&&skill==1&&!action.ProjectileOnly)
                 LegacyWisadel("skill_01_start_02",age,action.From,14,flip:flip,point:LegacyOwnerPoint(actor,action.From));
             // A cancelled/unlaunched cue cannot leave a fake projectile behind.
-            if(action.Cancelled||Model.Clock<action.LaunchedAt||Model.Clock>=action.ContactAt||action.ContactAt<=action.LaunchedAt)return;
+            if(action.Cancelled||now<action.LaunchedAt||now>=action.ContactAt||action.ContactAt<=action.LaunchedAt)return;
             // The parent skill action is the mode-start, not an extra seventh
             // shell. Its real child cues exclusively own S1/S3 flight.
             if(action.Skill&&!action.ProjectileOnly)return;
@@ -133,10 +134,10 @@ namespace YesterdayConvoy
             string trail=skill==3?"skill_03_trail_game#9":"skill_01_trail";
             if(!legacyFlightOrigins.TryGetValue(action.Sequence,out var start))legacyFlightOrigins[action.Sequence]=start=LegacyWisadelMuzzle(actor,action);
             var end=FormationFeedbackContactPoint(FormationFeedbackActor(action.TargetId),action.To,.55f);
-            float progress=Mathf.Clamp01((float)((Model.Clock-action.LaunchedAt)/(action.ContactAt-action.LaunchedAt)));
+            float progress=Mathf.Clamp01((float)((now-action.LaunchedAt)/(action.ContactAt-action.LaunchedAt)));
             var cell=Vector2.Lerp(action.From,action.To,progress);
             var point=Vector3.Lerp(start,end,progress);
-            var beam=LegacyWisadel(trail,(Model.Clock-action.LaunchedAt)*action.Rate,cell,26,point:point,direction:end-start);
+            var beam=LegacyWisadel(trail,(now-action.LaunchedAt)*action.Rate,cell,26,point:point,direction:end-start);
             if(beam!=null&&skill==3)
             {
                 // The source trail was sampled for a much longer flight. Keep its
@@ -149,7 +150,7 @@ namespace YesterdayConvoy
         void PresentWisadelShellImpactFace(FormationHit hit,FormationPresentationAction shell,Vector3 point)
         {
             if(hit.Secondary||shell==null||!shell.ProjectileOnly||shell.Cancelled||shell.Animation!="Skill_3_Loop")return;
-            float age=(float)(Model.Clock-hit.At);
+            float age=(float)(ActiveFxClock-hit.At);
             // The hit flash leads the cut-in. The large expression opens at the
             // stop point, peaks quickly, then leaves the existing star field visible.
             const float enter=.08f, fade=.34f, end=.45f;
@@ -172,7 +173,7 @@ namespace YesterdayConvoy
         }
         void PresentOriginalWisadelHit(FormationHit hit,FormationFighter actor,double age)
         {
-            int skill=hit.Skill&&hit.Action!=null?WisadelSkillForAction(hit.Action):(Campaign?.WisadelSkill??3);
+            int skill=hit.Skill&&hit.Action!=null?WisadelSkillForAction(hit.Action):ActorWisadelSkill(actor);
             string hitKey=hit.Skill?(skill==1?"skill_01_hit":skill==3?"skill_03_hit_game#9":null):
                 "skill_02_hit";
             if(hitKey==null)return;
@@ -182,7 +183,7 @@ namespace YesterdayConvoy
             // separate target layer. v0.7 has no additional bomb/token damage.
             // AoE hits share one true projectile stop. Do not multiply its ground
             // explosion by the number of victims hit in the same impact.
-            var first=Model.Hits.FirstOrDefault(h=>h.FromId==hit.FromId&&h.Skill==hit.Skill&&!h.Heal&&
+            var first=ActiveFxHits.FirstOrDefault(h=>h.FromId==hit.FromId&&h.Skill==hit.Skill&&!h.Heal&&
                 (hit.Action!=null?ReferenceEquals(h.Action,hit.Action):Math.Abs(h.At-hit.At)<1e-5));
             if(!ReferenceEquals(first,hit))return;
             var projectile=hit.Action;
@@ -205,36 +206,36 @@ namespace YesterdayConvoy
         {
             // Preserve the real S2 grant interval for already applied hits even
             // after its buff expires. S2's v0.7 grant is exactly 8 simulation sec.
-            return Model.PresentationActions.Any(a=>a.ActorId==actorId&&a.Skill&&!a.ProjectileOnly&&!a.Cancelled&&
+            return ActiveFxActions.Any(a=>a.ActorId==actorId&&a.Skill&&!a.ProjectileOnly&&!a.Cancelled&&
                 a.ContactAt<=at+1e-6&&at<a.ContactAt+8);
         }
         void PresentOriginalWisadelOwner(FormationFighter actor)
         {
             if(!actor.Alive||!WisadelAprilFxArt.Available)return;
-            int skill=Campaign?.WisadelSkill??3;double now=Model.Clock;
+            int skill=ActorWisadelSkill(actor);double now=ActiveFxClock;bool flip=DisplayBoardDelta(actor.Facing).x<0;
             if(skill==2)
             {
-                double until=Model.LegacyBuffUntil(actor,"wisadel");
+                double until=ActorBuffUntil(actor,"wisadel");
                 if(until>now)LegacyWisadel("skill_02_buff",(now-(until-8))*LegacyVisualRate,actor.Position,10,true,
-                    actor.Facing.x<0,FormationDisplayPoint(actor));
+                    flip,FormationDisplayPoint(actor));
             }
             else if(skill==3)
             {
-                var cast=Model.PresentationActions.LastOrDefault(a=>a.ActorId==actor.Id&&a.Skill&&!a.ProjectileOnly);
+                var cast=ActiveFxActions.LastOrDefault(a=>a.ActorId==actor.Id&&a.Skill&&!a.ProjectileOnly);
                 // The true parent already exists during Begin/first windup,
                 // before its first contact callback assigns BusyUntil.
                 bool channel=cast!=null&&!cast.Cancelled&&now>=cast.At&&
-                    (now<cast.ContactAt||Model.LegacyWisadelChannelUntil(actor)>now);
+                    (now<cast.ContactAt||ActorWisadelChannelUntil(actor)>now);
                 if(channel)
                 {
                     LegacyWisadel("skill_03_buff_f",(now-cast.At)*LegacyVisualRate,actor.Position,10,true,
-                        actor.Facing.x<0,FormationDisplayPoint(actor));
+                        flip,FormationDisplayPoint(actor));
                     // Before the first child cue is created, the already real
                     // parent mode-start identifies its first Loop start exactly.
-                    if(!Model.PresentationActions.Any(a=>a.ParentSequence==cast.Sequence&&a.ProjectileOnly))
+                    if(!ActiveFxActions.Any(a=>a.ParentSequence==cast.Sequence&&a.ProjectileOnly))
                     {
                         double loopAge=(now-cast.At)*cast.Rate-.833333313;
-                        LegacyWisadel("skill_03_start_game#9",loopAge,actor.Position,12,flip:actor.Facing.x<0,point:FormationDisplayPoint(actor));
+                        LegacyWisadel("skill_03_start_game#9",loopAge,actor.Position,12,flip:flip,point:FormationDisplayPoint(actor));
                         var aimed=FormationFeedbackActor(cast.TargetId);
                         if(aimed!=null&&aimed.Alive)
                             LegacyWisadel("skill_03_hit_03_game#9",loopAge,aimed.Position,32,

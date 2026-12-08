@@ -45,7 +45,7 @@ namespace YesterdayConvoy
         Sprite[] formationFlameSprayFrames;
         Mesh legacySeaMesh;
         Sprite guardWarningTile;
-        FormationBattleModel legacyObservedModel;
+        object legacyObservedModel;
         double legacyLastClock=-1;
         int legacyFxUsed,legacyComicUsed,legacyComicFaceSequence;
         const float LegacyVisualRate=2;
@@ -576,7 +576,7 @@ namespace YesterdayConvoy
                     "ignite-B-caster","ignite-B-target","explode-A-caster","explode-A-target","explode-B-caster","explode-B-target",
                     "target-burn-loop","original-fire-stream","original-fire-impact"})
                     yield return BossRosterSupplementArt.Talulah(key).Sequence;
-                if(Campaign?.TalulahCost==5)yield return BossRosterSupplementArt.Talulah(TalulahLeftFireKey).Sequence;
+                if(Campaign?.TalulahCost==5||PvpModeActive)yield return BossRosterSupplementArt.Talulah(TalulahLeftFireKey).Sequence;
             }
         }
         internal bool FormationHasLegacyImpact(string artId,bool skill)
@@ -654,12 +654,13 @@ namespace YesterdayConvoy
 
         void PresentFormationFlameSpray(FormationPresentationAction action,FormationActor actor)
         {
-            if(action.Cancelled||!actor.Alive||Model.Clock<action.ContactAt||Model.Clock>=action.EndAt||!FormationPointVisibleInView(actor.Position))return;
+            double now=ActiveFxClock;
+            if(action.Cancelled||!actor.Alive||now<action.ContactAt||now>=action.EndAt||!FormationPointVisibleInView(actor.Position))return;
             var art=FormationUnitArt.For(actor.ArtId);
             double sprayAt=Math.Max(action.ContactAt,action.At+(art?.Duration("extra_skill_front_start")??0)/action.Rate);
             double sprayUntil=action.EndAt-(art?.Duration("extra_skill_front_end")??0)/action.Rate;
-            double elapsed=Model.Clock-sprayAt;
-            if(elapsed<0||Model.Clock>=sprayUntil)return;
+            double elapsed=now-sprayAt;
+            if(elapsed<0||now>=sprayUntil)return;
 
             var camera=battleCamera.transform;
             Vector3 from=FormationFeedbackContactPoint(actor,actor.Position,.48f);
@@ -703,7 +704,7 @@ namespace YesterdayConvoy
             }
 
             float reach=Mathf.SmoothStep(.2f,1,(float)(elapsed/.10));
-            float opacity=Mathf.Clamp01((float)((sprayUntil-Model.Clock)/.13));
+            float opacity=Mathf.Clamp01((float)((sprayUntil-now)/.13));
             float heading=Mathf.Atan2(screenDelta.y,screenDelta.x)*Mathf.Rad2Deg;
             float ripple=Mathf.Sin((float)age*18f);
             int frameIndex=(int)(age*28),count=formationFlameSprayFrames.Length;
@@ -786,7 +787,7 @@ namespace YesterdayConvoy
                 if(sourceLoop)age%=clip.Duration;
                 frame=clip.At(age,false);hdr=clip.HdrRange;
             }
-            LegacyDraw(frame,legacyHdrMaterial,position??(ActorWorldPoint(cell)+battleCamera.transform.up*.12f),cell,LegacyScale(actor),order,facingLeft??actor.Facing.x<0,hdr);
+            LegacyDraw(frame,legacyHdrMaterial,position??(ActorWorldPoint(cell)+battleCamera.transform.up*.12f),cell,LegacyScale(actor),order,facingLeft??(DisplayBoardDelta(actor.Facing).x<0),hdr);
         }
         void LegacyPatriot(string suffix,double age,Vector2 cell,FormationActor actor,int order=12,bool loop=false,Vector3? point=null)
         {
@@ -812,25 +813,26 @@ namespace YesterdayConvoy
             if(legacyPatriotMaterial==null)legacyPatriotMaterial=new Material(Resources.Load<Shader>("PatriotVfx/PatriotPortable"));
             float scale=LegacyScale(actor);var position=point??LegacyOwnerPoint(actor,cell);
             float lift=Mathf.Max(4,clip.worldSize*clip.anchorY*Mathf.Max(0,battleCamera.transform.up.y)/Mathf.Max(.1f,-battleCamera.transform.forward.y)+.1f);
-            LegacyDraw(page.Sprite,legacyPatriotMaterial,position-battleCamera.transform.forward*(lift*scale),cell,clip.worldSize*scale,order,actor.Facing.x<0,frame:index%16);
+            LegacyDraw(page.Sprite,legacyPatriotMaterial,position-battleCamera.transform.forward*(lift*scale),cell,clip.worldSize*scale,order,DisplayBoardDelta(actor.Facing).x<0,frame:index%16);
         }
 
         void PresentLegacyAction(FormationPresentationAction action)
         {
-            var actor=Model.Units.FirstOrDefault(u=>u.Id==action.ActorId);if(actor==null||!actor.Enabled)return;
+            var actor=ActiveFxFighterById(action.ActorId);if(actor==null)return;
             if(actor.ArtId=="TALULAH_TRIAL"&&action.Cancelled)return;
-            double age=(Model.Clock-action.At)*action.Rate;if(age<0)return;
-            string id=actor.ArtId;float scale=LegacyScale(actor);bool flip=actor.Facing.x<0;
+            double now=ActiveFxClock;
+            double age=(now-action.At)*action.Rate;if(age<0)return;
+            string id=actor.ArtId;float scale=LegacyScale(actor);bool flip=DisplayBoardDelta(actor.Facing).x<0;
             var origin=LegacyOwnerPoint(actor,action.From);string key=null;
             if(id=="WISADEL_APRIL"){PresentOriginalWisadelAction(action,actor);return;}
             if(action.ProjectileOnly)return;
             if(id=="TALULAH_TRIAL")
             {
                 bool reborn=action.NativePhase>0;
-                bool facingLeft=action.To.x<action.From.x;
+                bool facingLeft=DisplayBoardDelta(action.To-action.From).x<0;
                 if(action.Skill)
                 {
-                    bool ignite=Campaign.TalulahCost<=3;
+                    bool ignite=ActorTalulahCost(actor)<=3;
                     string caster=ignite?(reborn?"ignite-B-caster":"ignite-A-caster"):
                         (reborn?"explode-B-caster":"explode-A-caster");
                     LegacyTalulah(caster,age,action.From,actor,position:origin+battleCamera.transform.up*.12f,facingLeft:facingLeft);
@@ -884,21 +886,21 @@ namespace YesterdayConvoy
             }
             if(key!=null)LegacyOriginal(key,age,action.From,12,flat:true,scale:scale);
             if(id=="M36"&&action.Skill&&!action.Cancelled&&actor.Alive&&
-                Math.Abs(actor.LastSkillAt-action.At)<.0001&&Math.Abs(actor.LastActionAt-action.At)<.0001&&Model.Clock<actor.ActionUntil)
+                Math.Abs(actor.LastSkillAt-action.At)<.0001&&Math.Abs(actor.LastActionAt-action.At)<.0001&&now<actor.ActionUntil)
             {
                 // The original two caster layers and target layer already exist.
                 // Read the current skill window; do not restore the retired bubble
                 // ability's five-second invulnerability or damage scheduling.
                 LegacyOriginal("enemy_dsmant_skill_01_buff",age,actor.Position,26,true,true,scale);
                 LegacyOriginal("enemy_dsmant_skill_01_buff_02",age,actor.Position,27,true,true,scale);
-                if(Model.Clock>=action.ContactAt)
-                    LegacyOriginal("enemy_dsmant_skill_01_buff_03",(Model.Clock-action.ContactAt)*action.Rate,action.To,28,true,true,scale);
+                if(now>=action.ContactAt)
+                    LegacyOriginal("enemy_dsmant_skill_01_buff_03",(now-action.ContactAt)*action.Rate,action.To,28,true,true,scale);
             }
             if(action.Skill&&id=="M31")PresentFormationFlameSpray(action,actor);
-            var firstApplied=action.Skill&&id=="M38"?Model.Hits.Where(h=>h.FromId==actor.Id&&h.Skill&&h.At>=action.At).OrderBy(h=>h.At).FirstOrDefault():null;
-            if(action.Skill&&id=="M38"&&firstApplied!=null&&Model.Clock<firstApplied.At+3)
+            var firstApplied=action.Skill&&id=="M38"?ActiveFxHits.Where(h=>h.FromId==actor.Id&&h.Skill&&h.At>=action.At).OrderBy(h=>h.At).FirstOrDefault():null;
+            if(action.Skill&&id=="M38"&&firstApplied!=null&&now<firstApplied.At+3)
             {
-                double appliedAge=(Model.Clock-firstApplied.At)*LegacyVisualRate;
+                double appliedAge=(now-firstApplied.At)*LegacyVisualRate;
                 LegacyOriginal("dmage_skill_01_start",appliedAge,actor.Position,22,scale:scale,explicitPosition:FormationDisplayPoint(actor));
                 LegacyOriginalBeam("dmage_skill_01_line",appliedAge,actor.Position,firstApplied.To,1.1f*scale,
                     explicitStart:FormationDisplayPoint(actor)+battleCamera.transform.up*1.1f*scale);
@@ -915,40 +917,41 @@ namespace YesterdayConvoy
                 case "M36":if(!action.Skill)trail="enemy_dsmant_attack_01_trail";break;
                 case "M38":if(!action.Skill)trail="common/common_magic_trail_01_m";break;
             }
-            if(!action.Cancelled&&trail!=null&&Model.Clock>=action.LaunchedAt&&action.ContactAt>action.LaunchedAt&&Model.Clock<action.ContactAt)
+            if(!action.Cancelled&&trail!=null&&now>=action.LaunchedAt&&action.ContactAt>action.LaunchedAt&&now<action.ContactAt)
             {
-                var arrowTarget = id == "M11" ? Model.Defenders.FirstOrDefault(d => d.Id == action.TargetId) : null;
+                var arrowTarget = id == "M11" ? FormationFeedbackActor(action.TargetId) : null;
                 if(!legacyFlightOrigins.TryGetValue(action.Sequence,out var start))
                 {
                     start = id == "M11" ? FormationFeedbackContactPoint(actor, action.From, .55f) : origin + battleCamera.transform.up * .75f * scale;
                     legacyFlightOrigins[action.Sequence] = start;
                 }
                 var end = id == "M11" ? FormationFeedbackContactPoint(arrowTarget, action.To, .52f) : ActorWorldPoint(action.To) + battleCamera.transform.up * .8f;
-                float progress=Mathf.Clamp01((float)((Model.Clock-action.LaunchedAt)/(action.ContactAt-action.LaunchedAt)));
+                float progress=Mathf.Clamp01((float)((now-action.LaunchedAt)/(action.ContactAt-action.LaunchedAt)));
                 var cell=Vector2.Lerp(action.From,action.To,progress);
                 bool loop=OriginalCombatVfxArt.TryGet(trail.Contains("/")?trail:"monster/"+trail,out var projectile)&&projectile.Loop;
-                LegacyOriginal(trail,(Model.Clock-action.LaunchedAt)*action.Rate,cell,20,loop,scale:scale,
+                LegacyOriginal(trail,(now-action.LaunchedAt)*action.Rate,cell,20,loop,scale:scale,
                     explicitPosition:Vector3.Lerp(start,end,progress),direction:end-start);
             }
-            else if(!action.Cancelled&&trail!=null&&action.ContactAt<=action.LaunchedAt&&Model.Clock>=action.ContactAt&&Model.Clock<action.ContactAt+.18)
+            else if(!action.Cancelled&&trail!=null&&action.ContactAt<=action.LaunchedAt&&now>=action.ContactAt&&now<action.ContactAt+.18)
             {
                 // Current instant-hit v0.7 actions have no independent flight interval.
                 // Show the native projectile's contact remnant at the real endpoint;
                 // do not fabricate a flight during the actor's windup.
-                LegacyOriginal(trail,(Model.Clock-action.ContactAt)*action.Rate,action.To,20,scale:scale,
+                LegacyOriginal(trail,(now-action.ContactAt)*action.Rate,action.To,20,scale:scale,
                     explicitPosition:ActorWorldPoint(action.To)+battleCamera.transform.up*.8f,direction:ActorWorldPoint(action.To)-origin);
             }
         }
 
         void PresentLegacyHit(FormationHit hit)
         {
-            var actor=Model.Units.FirstOrDefault(u=>u.Id==hit.FromId);if(actor==null||!FormationHasLegacyImpact(actor.ArtId,hit.Skill))return;
-            double age=(Model.Clock-hit.At)*LegacyVisualRate;if(age<0)return;string id=actor.ArtId;float scale=LegacyScale(actor);
+            var actor=ActiveFxFighterById(hit.FromId);if(actor==null||!FormationHasLegacyImpact(actor.ArtId,hit.Skill))return;
+            double now=ActiveFxClock;
+            double age=(now-hit.At)*LegacyVisualRate;if(age<0)return;string id=actor.ArtId;float scale=LegacyScale(actor);
             if(id=="WISADEL_APRIL"&&!hit.Heal)
             {
                 if(UsesApprovedWisadelOrdinaryImpact(hit))
                 {
-                    if(!hit.Secondary)PresentLegacyWisadelHit(hit,actor,Model.Clock-hit.At);
+                    if(!hit.Secondary)PresentLegacyWisadelHit(hit,actor,now-hit.At);
                 }
                 else if(WisadelAprilFxArt.Available)PresentOriginalWisadelHit(hit,actor,age);
                 else PresentLegacyWisadelHit(hit,actor,age);
@@ -964,7 +967,7 @@ namespace YesterdayConvoy
             if(id=="M32"&&!hit.Heal)
             {LegacyPremult(MandragoraVfxArt.Load(actor.NativePhase>0?"c2_attack_01_hit":"c1_attack_hit").At(age),hit.To,.8f*scale,50,point:ActorWorldPoint(hit.To)+battleCamera.transform.up*.85f*scale);return;}
             if(id=="M28"&&!hit.Heal)
-            {LegacyMudrockBoth(hit.Skill?"attack3":"attack1",age,hit.To,scale,flip:actor.Facing.x<0);return;}
+            {LegacyMudrockBoth(hit.Skill?"attack3":"attack1",age,hit.To,scale,flip:DisplayBoardDelta(actor.Facing).x<0);return;}
             if(id=="M20"&&!hit.Heal)
             {LegacyPatriot(actor.NativePhase>0?"attack_02_hit":"attack_01_hit",age,hit.To,actor,50,point:ActorWorldPoint(hit.To)+battleCamera.transform.up*.7f*scale);return;}
             if(hit.Heal)return;
@@ -986,7 +989,7 @@ namespace YesterdayConvoy
             {
                 bool ground=id=="M14"&&hit.Skill||id=="M36"&&hit.Skill||id=="M31"&&Math.Abs(hit.At-actor.LastDeathAt)<.05;
                 Vector3? point = ground ? (Vector3?)null : ActorWorldPoint(hit.To) + battleCamera.transform.up * .8f * scale;
-                if (id == "M11") point = FormationFeedbackContactPoint(Model.Defenders.FirstOrDefault(d => d.Id == hit.ToId), hit.To, .52f);
+                if (id == "M11") point = FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId), hit.To, .52f);
                 LegacyOriginal(key,age,hit.To,35,flat:ground,scale:scale,explicitPosition:point);
             }
         }
@@ -1040,8 +1043,8 @@ namespace YesterdayConvoy
         void PresentLegacyOwner(FormationFighter actor)
         {
             if(actor.ArtId=="WISADEL_APRIL"){PresentOriginalWisadelOwner(actor);return;}
-            double now=Model.Clock;float scale=LegacyScale(actor);string id=actor.ArtId;bool returning=actor.NativePhaseReturningUntil>now;
-            double ambientAge=(Model.Phase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:now)*LegacyVisualRate;
+            double now=ActiveFxClock;float scale=LegacyScale(actor);string id=actor.ArtId;bool returning=actor.NativePhaseReturningUntil>now;
+            double ambientAge=(ActiveFxPhase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:now)*LegacyVisualRate;
             double phaseAge=(now-actor.NativePhaseChangedAt)*LegacyVisualRate;
             if(id=="TALULAH_TRIAL")
             {
@@ -1080,33 +1083,34 @@ namespace YesterdayConvoy
                     LegacyOriginal("enemy_duskls_revive_4",reformAge,actor.Position,24,flat:true,scale:scale);
                 }
             }
-            if(id=="M30"&&actor.Alive&&!returning&&Model.PresentationStack(actor,"fireautos")>0)
+            if(id=="M30"&&actor.Alive&&!returning&&ActorStack(actor,"fireautos")>0)
                 LegacyOriginal("enemy_duskls_weapon_buff",(now-actor.LastSkillAt)*LegacyVisualRate,actor.Position,18,true,true,scale);
             if(id=="M31"&&!actor.Alive&&!returning)LegacyOriginal("enemy_duspfr_2_die_01",(now-actor.LastDeathAt)*LegacyVisualRate,actor.Position,30,flat:true,scale:scale);
             if(id=="M33")
             {
-                double reflect=(now-Model.LegacyReflectAt(actor))*LegacyVisualRate;
+                double reflect=(now-ActorReflectAt(actor))*LegacyVisualRate;
                 LegacyOriginal("enemy_dsurch_01_start",reflect,actor.Position,24,flat:true,scale:scale);
                 LegacyOriginal("enemy_dsurch_01_start_02",reflect,actor.Position,25,flat:true,scale:scale);
             }
-            if(id=="M34"&&actor.Alive&&Model.LegacyAwake(actor))LegacyOriginal("enemy_dslntc_buff_01",now*LegacyVisualRate,actor.Position,22,true,true,scale);
+            if(id=="M34"&&actor.Alive&&ActorAwake(actor))LegacyOriginal("enemy_dslntc_buff_01",now*LegacyVisualRate,actor.Position,22,true,true,scale);
             if(id=="M28")
             {
+                bool flip=DisplayBoardDelta(actor.Facing).x<0;
                 float previous=legacyPreviousShield.TryGetValue(actor.Id,out var old)?old:actor.Shield;
                 if(previous>0&&actor.Shield<=0)legacyShieldBroken[actor.Id]=now;
                 if(actor.Shield>previous+.001f)legacyShieldRefreshed[actor.Id]=now;
                 legacyPreviousShield[actor.Id]=actor.Shield;
-                if(actor.Alive&&actor.Shield>0)LegacyMudrockBoth("shield1",now*LegacyVisualRate,actor.Position,scale,true,actor.Facing.x<0,FormationDisplayPoint(actor));
-                if(legacyShieldBroken.TryGetValue(actor.Id,out var broken))LegacyMudrockBoth("shieldBreak",(now-broken)*LegacyVisualRate,actor.Position,scale,flip:actor.Facing.x<0,ownerPoint:FormationDisplayPoint(actor));
-                if(legacyShieldRefreshed.TryGetValue(actor.Id,out var refreshed))LegacyMudrock("shieldRefresh_over",(now-refreshed)*LegacyVisualRate,actor.Position,scale,12,false,actor.Facing.x<0,FormationDisplayPoint(actor));
+                if(actor.Alive&&actor.Shield>0)LegacyMudrockBoth("shield1",now*LegacyVisualRate,actor.Position,scale,true,flip,FormationDisplayPoint(actor));
+                if(legacyShieldBroken.TryGetValue(actor.Id,out var broken))LegacyMudrockBoth("shieldBreak",(now-broken)*LegacyVisualRate,actor.Position,scale,flip:flip,ownerPoint:FormationDisplayPoint(actor));
+                if(legacyShieldRefreshed.TryGetValue(actor.Id,out var refreshed))LegacyMudrock("shieldRefresh_over",(now-refreshed)*LegacyVisualRate,actor.Position,scale,12,false,flip,FormationDisplayPoint(actor));
             }
-            double healUntil=Model.LegacyBuffUntil(actor,"heal_received");
+            double healUntil=ActorBuffUntil(actor,"heal_received");
             if(actor.Alive&&healUntil>0)
             {
                 bool live=healUntil>now;double age=(now-(live?healUntil-4:healUntil))*LegacyVisualRate;
                 LegacyPremult(MephistoVfxArt.Load(live?"buff_01_start":"buff_01_end").At(age,live),actor.Position,.779296875f*scale,20,point:FormationDisplayPoint(actor)+battleCamera.transform.up*.8f*scale);
             }
-            if(actor.Alive&&Model.LegacyMandragoraShield(actor))
+            if(actor.Alive&&ActorMandragoraShield(actor))
             {
                 LegacyPremult(MandragoraVfxArt.Load("c1_skill_02_buff_01").At(now*LegacyVisualRate,true),actor.Position,.95f*scale,-4,point:FormationDisplayPoint(actor));
             }
@@ -1114,35 +1118,56 @@ namespace YesterdayConvoy
 
         internal void PresentFormationLegacyEffects()
         {
-            if(Model==null||actorRoot==null||battleCamera==null)return;
-            if(legacyObservedModel!=Model||Model.Clock<legacyLastClock)
-            {legacyObservedModel=Model;legacyPreviousShield.Clear();legacyShieldBroken.Clear();legacyShieldRefreshed.Clear();legacyFlightOrigins.Clear();legacyComicFaceIds.Clear();legacyComicFaceSequence=0;legacySeaBorn.Clear();ResetFormationSynergyEffects();formationSixStarFx?.Clear();}
-            legacyLastClock=Model.Clock;
+            var identity=ActiveFxModelIdentity;
+            if(identity==null||actorRoot==null||battleCamera==null)return;
+            double now=ActiveFxClock;
+            if(!ReferenceEquals(legacyObservedModel,identity)||now<legacyLastClock)
+            {legacyObservedModel=identity;legacyPreviousShield.Clear();legacyShieldBroken.Clear();legacyShieldRefreshed.Clear();legacyFlightOrigins.Clear();legacyComicFaceIds.Clear();legacyComicFaceSequence=0;legacySeaBorn.Clear();ResetFormationSynergyEffects();formationSixStarFx?.Clear();}
+            legacyLastClock=now;
             EnsureLegacyMaterials();legacyFxUsed=0;legacyComicUsed=0;wisadelOrdinaryTrailsUsed=0;
-            foreach(var action in Model.PresentationActions)PresentLegacyAction(action);
-            foreach(var actor in Model.Units.Where(u=>u.Enabled))PresentLegacyOwner(actor);
-            foreach(var hit in Model.Hits)PresentLegacyHit(hit);
-            PresentFormationGuardEffects();
-            foreach(var defender in Model.Defenders)
+            foreach(var action in ActiveFxActions)PresentLegacyAction(action);
+            foreach(var actor in ActiveFxFighters)PresentLegacyOwner(actor);
+            foreach(var hit in ActiveFxHits)PresentLegacyHit(hit);
+            if(!ActiveFxIsPvp)
             {
-                double at=Model.LegacyNerveBurstAt(defender);
-                if(at>=0)LegacyOriginal("common/common_nerve_injury_01_hit",(Model.Clock-at)*LegacyVisualRate,defender.Position,38);
+                PresentFormationGuardEffects();
+                foreach(var defender in Model.Defenders)
+                {
+                    double at=Model.LegacyNerveBurstAt(defender);
+                    if(at>=0)LegacyOriginal("common/common_nerve_injury_01_hit",(now-at)*LegacyVisualRate,defender.Position,38);
+                }
+            }
+            else
+            {
+                foreach(var unit in ActivePvpFxBattle.Units)
+                {
+                    double at=ActorNerveBurstAt(unit);
+                    if(at>=0)LegacyOriginal("common/common_nerve_injury_01_hit",(now-at)*LegacyVisualRate,unit.Position,38);
+                }
             }
             // Fire/snow domains are real v0.7 state, not guessed from damage counters.
             bool drewTalulahLeftFire = false;
-            foreach(var zone in Model.LegacyZones())
+            bool drewTalulahRightFire = false;
+            foreach(var zone in ActiveFxZones())
             {
-                var source=Model.Units.FirstOrDefault(u=>u.Id==zone.SourceId);if(source==null)continue;
-                double age=(Model.Clock-zone.At)*LegacyVisualRate;
+                var source=ActiveFxFighterById(zone.SourceId);if(source==null)continue;
+                double age=(now-zone.At)*LegacyVisualRate;
                 if(source.ArtId=="TALULAH_TRIAL"&&zone.Kind=="burn")
                 {
-                    if(Campaign.TalulahCost==5)
+                    if(ActorTalulahCost(source)==5)
                     {
                         PresentFormationTalulahRain(zone,source);
-                        if(!drewTalulahLeftFire)
+                        bool fromLeft = !(source is FormationPvpUnit pUnit && pUnit.Side == PvpSide.Red);
+                        bool screenRight = DisplayBoardDelta(fromLeft ? Vector2.right : Vector2.left).x < 0f;
+                        if(!screenRight && !drewTalulahLeftFire)
                         {
-                            PresentFormationTalulahLeftFire(zone);
+                            PresentFormationTalulahLeftFire(zone,source);
                             drewTalulahLeftFire = true;
+                        }
+                        else if(screenRight && !drewTalulahRightFire)
+                        {
+                            PresentFormationTalulahLeftFire(zone,source);
+                            drewTalulahRightFire = true;
                         }
                     }
                     else LegacyTalulah("target-burn-loop",age,zone.Center,source,-2,true);
@@ -1154,7 +1179,7 @@ namespace YesterdayConvoy
             for(int i=legacyFxUsed;i<legacyFxViews.Count;i++)legacyFxViews[i].Renderer.enabled=false;
             for(int i=legacyComicUsed;i<legacyComicBursts.Count;i++)legacyComicBursts[i].Ink.enabled=legacyComicBursts[i].Light.enabled=false;
             for(int i=wisadelOrdinaryTrailsUsed;i<wisadelOrdinaryTrails.Count;i++)wisadelOrdinaryTrails[i].enabled=false;
-            foreach(var old in legacyComicFaceIds.Keys.Where(h=>Model.Clock-h.At>.55/LegacyVisualRate+.1).ToArray())legacyComicFaceIds.Remove(old);
+            foreach(var old in legacyComicFaceIds.Keys.Where(h=>now-h.At>.55/LegacyVisualRate+.1).ToArray())legacyComicFaceIds.Remove(old);
             PresentLegacySea();
             foreach(string key in legacyPatriotPages.Where(p=>Time.frameCount-p.Value.LastUse>8).Select(p=>p.Key).ToArray())
             {
@@ -1177,9 +1202,11 @@ namespace YesterdayConvoy
 
         void PresentLegacySea()
         {
-            bool active=Model.Phase==FormationPhase.Fighting||Model.Phase==FormationPhase.Exiting;
+            bool active=ActiveFxPhase==FormationPhase.Fighting||ActiveFxPhase==FormationPhase.Exiting;
+            var seaList=ActiveFxSeaCells;
+            double now=ActiveFxClock;
             int used=0;
-            if(active&&Model.SeaCells.Count>0)
+            if(active&&seaList.Count>0)
             {
                 if(legacySeaMaterial==null)
                 {
@@ -1191,7 +1218,7 @@ namespace YesterdayConvoy
                     legacySeaMesh=new Mesh{name="Formation original sea surface cell"};legacySeaMesh.vertices=new[]{new Vector3(-.5f,0,-.5f),new Vector3(.5f,0,-.5f),new Vector3(.5f,0,.5f),new Vector3(-.5f,0,.5f)};
                     legacySeaMesh.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up};legacySeaMesh.triangles=new[]{0,2,1,0,3,2};legacySeaMesh.RecalculateBounds();
                 }
-                var cells=new HashSet<Vector2Int>(Model.SeaCells.Select(Vector2Int.RoundToInt));
+                var cells=new HashSet<Vector2Int>(seaList.Select(Vector2Int.RoundToInt));
                 foreach(var cell in cells)
                 {
                     if(!FormationPointVisibleInView(cell))continue;
@@ -1202,9 +1229,9 @@ namespace YesterdayConvoy
                         renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;legacySeaTiles.Add(renderer);
                     }
                     var tile=legacySeaTiles[used++];tile.enabled=true;tile.transform.position=ActorWorldPoint(cell)+Vector3.up*.025f;
-                    if(!legacySeaBorn.TryGetValue(cell,out var born))legacySeaBorn[cell]=born=Model.Clock;
-                    var properties=new MaterialPropertyBlock();float age=(float)((Model.Clock-born)*LegacyVisualRate);
-                    properties.SetFloat("_MarineTime",(float)(Model.Clock*LegacyVisualRate));properties.SetFloat("_Growth",Mathf.SmoothStep(0,1,age/.7f));
+                    if(!legacySeaBorn.TryGetValue(cell,out var born))legacySeaBorn[cell]=born=now;
+                    var properties=new MaterialPropertyBlock();float age=(float)((now-born)*LegacyVisualRate);
+                    properties.SetFloat("_MarineTime",(float)(now*LegacyVisualRate));properties.SetFloat("_Growth",Mathf.SmoothStep(0,1,age/.7f));
                     properties.SetFloat("_Active",1);properties.SetFloat("_Highlight",0);properties.SetFloat("_Seed",0);properties.SetFloat("_BornAge",age);
                     properties.SetVector("_Edges",new Vector4(cells.Contains(cell+Vector2Int.left)?0:1,cells.Contains(cell+Vector2Int.right)?0:1,cells.Contains(cell+Vector2Int.down)?0:1,cells.Contains(cell+Vector2Int.up)?0:1));
                     tile.SetPropertyBlock(properties);

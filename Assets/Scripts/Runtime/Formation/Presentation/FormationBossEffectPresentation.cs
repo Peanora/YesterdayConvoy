@@ -7,100 +7,110 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        FormationBattleModel formationFxModel;
+        object formationFxModel;
         readonly Dictionary<int,double> formationRageBorn=new Dictionary<int,double>();
         readonly HashSet<int> formationBeamActions=new HashSet<int>();
         const double PhaseArrivalSeconds = .65;
-        internal void PresentPvpNativeEffects()
+
+        FormationPvpBattleModel ActivePvpFxBattle => PvpCombatViewActive ? pvpSession?.ActiveBattle : null;
+        bool ActiveFxIsPvp => ActivePvpFxBattle != null;
+        double ActiveFxClock => ActivePvpFxBattle != null ? ActivePvpFxBattle.Clock : (Model?.Clock ?? 0);
+        FormationPhase ActiveFxPhase => ActivePvpFxBattle != null ? ActivePvpFxBattle.Phase : (Model?.Phase ?? FormationPhase.Preparation);
+        object ActiveFxModelIdentity => ActivePvpFxBattle != null ? (object)ActivePvpFxBattle : Model;
+        IEnumerable<FormationFighter> ActiveFxFighters => ActivePvpFxBattle != null
+            ? ActivePvpFxBattle.Units.Where(u => !u.IsCreep).Cast<FormationFighter>()
+            : (Model != null ? Model.Units.Where(u => u.Enabled) : Array.Empty<FormationFighter>());
+        IReadOnlyList<FormationPresentationAction> ActiveFxActions => ActivePvpFxBattle != null
+            ? (IReadOnlyList<FormationPresentationAction>)ActivePvpFxBattle.PresentationActions
+            : (Model != null ? Model.PresentationActions : Array.Empty<FormationPresentationAction>());
+        IReadOnlyList<FormationHit> ActiveFxHits => ActivePvpFxBattle != null
+            ? (IReadOnlyList<FormationHit>)ActivePvpFxBattle.Hits
+            : (Model != null ? Model.Hits : Array.Empty<FormationHit>());
+        IEnumerable<FormationBattleModel.LegacyZoneSnapshot> ActiveFxZones() => ActivePvpFxBattle != null
+            ? ActivePvpFxBattle.LegacyZones()
+            : (Model != null ? Model.LegacyZones() : Array.Empty<FormationBattleModel.LegacyZoneSnapshot>());
+        IReadOnlyList<FormationCadejoBlink> ActiveFxCadejoBlinks => ActivePvpFxBattle != null
+            ? (IReadOnlyList<FormationCadejoBlink>)ActivePvpFxBattle.CadejoBlinks
+            : (Model != null ? Model.CadejoBlinks : Array.Empty<FormationCadejoBlink>());
+        IReadOnlyList<Vector2> ActiveFxSeaCells => ActivePvpFxBattle != null
+            ? (IReadOnlyList<Vector2>)ActivePvpFxBattle.SeaCells
+            : (Model != null ? Model.SeaCells : Array.Empty<Vector2>());
+        IReadOnlyList<string> ActiveFxBattleEvents => ActivePvpFxBattle != null
+            ? (IReadOnlyList<string>)ActivePvpFxBattle.BattleEvents
+            : (Model != null ? Model.BattleEvents : Array.Empty<string>());
+
+        FormationFighter ActiveFxFighterById(int id)
         {
-            var battle = pvpSession?.ActiveBattle;
-            if (battle == null || actorRoot == null || battleCamera == null) return;
-            if (formationEffects == null) formationEffects = new BossRosterFxLayer(actorRoot);
+            if (ActivePvpFxBattle != null)
+            {
+                var list = ActivePvpFxBattle.Units;
+                for (int i = 0; i < list.Count; i++)
+                    if (list[i].Id == id && !list[i].IsCreep) return list[i];
+                return null;
+            }
+            if (Model == null) return null;
+            for (int i = 0; i < Model.Units.Count; i++)
+                if (Model.Units[i].Id == id && Model.Units[i].Enabled) return Model.Units[i];
+            for (int i = 0; i < Model.Summons.Count; i++)
+                if (Model.Summons[i].Id == id) return Model.Summons[i];
+            return null;
+        }
+
+        int ActorTalulahCost(FormationActor actor) =>
+            actor is FormationPvpUnit pvpUnit ? pvpUnit.TalulahCost : (Campaign?.TalulahCost ?? 3);
+        int ActorWisadelSkill(FormationActor actor) =>
+            actor is FormationPvpUnit pvpUnit ? pvpUnit.WisadelSkill : (Campaign?.WisadelSkill ?? 3);
+        float ActorStack(FormationActor actor, string key) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.PresentationStack(actor, key) : (Model?.PresentationStack(actor, key) ?? 0f);
+        float ActorBuff(FormationActor actor, string key) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.PresentationBuff(actor, key) : (Model?.PresentationBuff(actor, key) ?? 0f);
+        double ActorBuffUntil(FormationActor actor, string key) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.LegacyBuffUntil(actor, key) : (Model?.LegacyBuffUntil(actor, key) ?? double.NegativeInfinity);
+        double ActorReflectAt(FormationActor actor) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.LegacyReflectAt(actor) : (Model?.LegacyReflectAt(actor) ?? double.NegativeInfinity);
+        bool ActorAwake(FormationActor actor) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.LegacyAwake(actor) : (Model?.LegacyAwake(actor) ?? false);
+        bool ActorMandragoraShield(FormationActor actor) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.LegacyMandragoraShield(actor) : (Model?.LegacyMandragoraShield(actor) ?? false);
+        double ActorNerveBurstAt(FormationActor actor) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.LegacyNerveBurstAt(actor) : (Model?.LegacyNerveBurstAt(actor) ?? double.NegativeInfinity);
+        double ActorWisadelChannelUntil(FormationActor actor) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.LegacyWisadelChannelUntil(actor) : (Model?.LegacyWisadelChannelUntil(actor) ?? double.NegativeInfinity);
+        double ActorTalulahRainEnd(FormationActor actor) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.TalulahRainEnd(actor) : (Model?.TalulahRainEnd(actor) ?? double.NegativeInfinity);
+        FormationSuiClawStrike ActorSuiClawStrike(FormationActor actor) =>
+            ActivePvpFxBattle != null ? ActivePvpFxBattle.ActiveSuiClawStrike(actor) : Model?.ActiveSuiClawStrike(actor);
+        FormationActor ActorPresentationCarrier(FormationActor actor) =>
+            ActivePvpFxBattle != null ? (FormationActor)ActivePvpFxBattle.PresentationCarrier(actor)
+            : (actor is FormationFighter f ? Model?.PresentationCarrier(f) : null);
+
+        internal void HideFormationCombatEffects()
+        {
+            formationEffects?.Begin();
+            formationEffects?.End();
             foreach (var view in formationAuxBodies.Values) if (view != null) view.enabled = false;
-            formationImpactOwners.Clear();
-            formationEffects.Begin();
-            double now = battle.Clock;
-
-            for (int i = 0; i < battle.Units.Count; i++)
+            for (int i = 0; i < legacyFxViews.Count; i++) if (legacyFxViews[i].Renderer != null) legacyFxViews[i].Renderer.enabled = false;
+            for (int i = 0; i < legacyComicBursts.Count; i++)
             {
-                var actor = battle.Units[i];
-                if (actor.IsCreep || !FormationActorVisibleInView(actor) || !formationMonsterArt.TryGetValue(actor.ArtId, out var source)) continue;
-                var bindings = FormationBindings(source.NativeTask);
-                if (bindings.Length == 0) continue;
-                int phase = source.NativeTask == "B08" && actor.NativePhase > 0 ? 3 : actor.NativePhase + 1;
-                float scale = ActorPresentationHeight(actor) / Math.Max(.001f, source.Height);
-                string attackTrack = FormationOrdinaryEffectTrack(source, actor);
-
-                foreach (var action in battle.PresentationActions)
-                {
-                    if (action.ActorId != actor.Id || action.Cancelled) continue;
-                    double end = action.EndAt;
-                    if (action.At > now || now > Math.Max(end, action.ContactAt) + 4) continue;
-                    foreach (var binding in bindings)
-                    {
-                        if (binding.phase >= 0 && binding.phase != phase) continue;
-                        if (!FormationBindingMatches(binding, source, actor, action.Skill || action.Heal, action.Animation, attackTrack)) continue;
-                        if (!FormationBindingDirection(binding, actor)) continue;
-                        if (binding.kind == "AttackStart" || binding.kind == "SkillStart" || binding.kind == "StateStart")
-                        {
-                            if (!actor.Alive || (binding.finishOnEnd || binding.loop) && now > end) continue;
-                            var point = binding.attach == "target" || binding.attach == "ground" ? action.To : actor.Position;
-                            ShowFormationBoundEffect(binding, source.NativeTask, (now - action.At) * action.Rate, point, actor, scale, action.To - action.From);
-                        }
-                        else if (binding.kind == "ProjectileSpawn" && now >= action.LaunchedAt && now < action.ContactAt && binding.attach == "projectile")
-                        {
-                            float t = Mathf.Clamp01((float)((now - action.LaunchedAt) / Math.Max(.001, action.ContactAt - action.LaunchedAt)));
-                            var point = Vector2.Lerp(action.From, action.To, t);
-                            float arc = action.ProjectileRaiseHeight * 4f * t * (1f - t);
-                            var start = FormationFeedbackContactPoint(actor, action.From, .58f);
-                            var endPoint = FormationFeedbackContactPoint(FormationFeedbackActor(action.TargetId), action.To, .54f);
-                            var flight = Vector3.Lerp(start, endPoint, t) + Vector3.up * arc;
-                            ShowFormationBoundEffect(binding, source.NativeTask, (now - action.LaunchedAt) * action.Rate, point, actor, scale, action.To - action.From, positionOverride: flight);
-                        }
-                    }
-                }
-                foreach (var binding in bindings)
-                {
-                    if (binding.phase >= 0 && binding.phase != phase) continue;
-                    if (binding.kind == "Death" && !actor.Alive && now - actor.LastDeathAt < 2.5)
-                        ShowFormationBoundEffect(binding, source.NativeTask, (now - actor.LastDeathAt) * FormationVisualRate, actor.Position, actor, scale, actor.Facing);
-                }
+                if (legacyComicBursts[i].Ink != null) legacyComicBursts[i].Ink.enabled = false;
+                if (legacyComicBursts[i].Light != null) legacyComicBursts[i].Light.enabled = false;
             }
-
-            foreach (var hit in battle.Hits)
-            {
-                double age = (now - hit.At) * FormationVisualRate;
-                if (age < 0 || age > 4 || !FormationPointVisibleInView(hit.To)) continue;
-                var actor = FormationFeedbackActor(hit.FromId) as FormationPvpUnit;
-                if (actor == null || actor.IsCreep || !formationMonsterArt.TryGetValue(actor.ArtId, out var source)) continue;
-                var bindings = FormationBindings(source.NativeTask);
-                if (bindings.Length == 0) continue;
-                int phase = source.NativeTask == "B08" && actor.NativePhase > 0 ? 3 : actor.NativePhase + 1;
-                float scale = ActorPresentationHeight(actor) / Math.Max(.001f, source.Height);
-                string attackTrack = FormationOrdinaryEffectTrack(source, actor);
-                foreach (var binding in bindings)
-                {
-                    if (binding.kind != "Hit") continue;
-                    if (binding.phase >= 0 && binding.phase != phase) continue;
-                    if (!FormationBindingMatches(binding, source, actor, hit.Skill || hit.Heal, hit.Action?.Animation, attackTrack)) continue;
-                    if (ShowFormationBoundEffect(binding, source.NativeTask, age, hit.To, actor, scale, hit.To - hit.From))
-                        formationImpactOwners.Add(hit);
-                }
-            }
-
-            formationEffects.End();
+            for (int i = 0; i < wisadelOrdinaryTrails.Count; i++) if (wisadelOrdinaryTrails[i] != null) wisadelOrdinaryTrails[i].enabled = false;
+            for (int i = 0; i < legacySeaTiles.Count; i++) if (legacySeaTiles[i] != null) legacySeaTiles[i].enabled = false;
         }
 
         internal void PresentFormationNativeEffects()
         {
-            if(Model==null||actorRoot==null||battleCamera==null)return;
-            if(formationFxModel!=Model){formationFxModel=Model;formationRageBorn.Clear();}
+            var identity = ActiveFxModelIdentity;
+            if(identity==null||actorRoot==null||battleCamera==null)return;
+            if(!ReferenceEquals(formationFxModel,identity)){formationFxModel=identity;formationRageBorn.Clear();}
             if(formationEffects==null)formationEffects=new BossRosterFxLayer(actorRoot);
             foreach(var view in formationAuxBodies.Values)if(view!=null)view.enabled=false;
             formationImpactOwners.Clear();
             formationBeamActions.Clear();
-            formationEffects.Begin();double now=Model.Clock;
-            foreach(var actor in Model.Units.Where(u=>u.Enabled))
+            formationEffects.Begin();double now=ActiveFxClock;
+            var actions = ActiveFxActions;
+            foreach(var actor in ActiveFxFighters)
             {
                 if(!FormationActorVisibleInView(actor)||!formationMonsterArt.TryGetValue(actor.ArtId,out var source))continue;
                 if(actor.ArtId=="STEAM"){PresentFormationSteamEffects(actor);continue;}
@@ -111,8 +121,9 @@ namespace YesterdayConvoy
                 if(!legacyCore)
                 {
                     string attackTrack=FormationOrdinaryEffectTrack(source,actor);
-                    foreach(var action in Model.PresentationActions.Where(a=>a.ActorId==actor.Id&&!a.Cancelled))
+                    foreach(var action in actions)
                     {
+                        if(action.ActorId!=actor.Id||action.Cancelled)continue;
                         if(actor.ArtId=="B21"&&action.Skill)continue;
                         double end=action.EndAt;
                         if(action.At>now||now>Math.Max(end,action.ContactAt)+6)continue;
@@ -143,7 +154,7 @@ namespace YesterdayConvoy
                                     continue;
                                 }
                                 if(binding.attach!="projectile"||now>=action.ContactAt)continue;
-                                float t=Mathf.Clamp01((float)((now-action.LaunchedAt)/(action.ContactAt-action.LaunchedAt)));
+                                float t=Mathf.Clamp01((float)((now-action.LaunchedAt)/Math.Max(.001,action.ContactAt-action.LaunchedAt)));
                                 var point=Vector2.Lerp(action.From,action.To,t);
                                 float arc=action.ProjectileRaiseHeight*4*t*(1-t);
                                 var start=FormationFeedbackContactPoint(actor,action.From,.58f);
@@ -165,7 +176,7 @@ namespace YesterdayConvoy
                         else if(binding.kind=="Death"&&!actor.Alive)
                             ShowFormationBoundEffect(binding,source.NativeTask,(now-actor.LastDeathAt)*FormationVisualRate,actor.Position,actor,scale,actor.Facing);
                     }
-                    if(source.NativeTask=="B22"&&actor.Alive&&Model.PresentationStack(actor,"ramp")>=5)
+                    if(source.NativeTask=="B22"&&actor.Alive&&ActorStack(actor,"ramp")>=5)
                     {
                         if(!formationRageBorn.TryGetValue(actor.Id,out var born))formationRageBorn[actor.Id]=born=now;
                         foreach(var binding in bindings.Where(b=>b.kind=="StateStart"&&b.skill=="rage"))
@@ -174,9 +185,10 @@ namespace YesterdayConvoy
                 }
                 if(source.NativeTask=="B10"&&actor.Alive)
                 {
-                    foreach(var target in Model.Units.Where(u=>u.Enabled&&u.Alive&&Model.PresentationBuff(u,"can_attack")>0))
+                    foreach(var target in ActiveFxFighters.Where(u=>u.Alive&&ActorBuff(u,"can_attack")>0))
                     {
-                        double began=Model.LegacyBuffUntil(target,"can_attack")-10;
+                        if(actor is FormationPvpUnit pSrc&&target is FormationPvpUnit pTgt&&pSrc.Side!=pTgt.Side)continue;
+                        double began=ActorBuffUntil(target,"can_attack")-10;
                         foreach(var binding in bindings.Where(b=>b.kind=="SkillStart"&&b.attach=="target"&&b.nativeSkill=="spray"))
                             ShowFormationBoundEffect(binding,source.NativeTask,(now-began)*FormationVisualRate,target.Position,actor,scale,target.Position-actor.Position);
                     }
@@ -184,10 +196,10 @@ namespace YesterdayConvoy
             }
             PresentFormationCadejoBlinks(now);
             PresentFormationSuiClawEffects();
-            foreach(var hit in Model.Hits)
+            foreach(var hit in ActiveFxHits)
             {
                 double age=(now-hit.At)*FormationVisualRate;if(age<0||age>6||!FormationPointVisibleInView(hit.To))continue;
-                var actor=Model.Units.FirstOrDefault(u=>u.Id==hit.FromId);
+                var actor=ActiveFxFighterById(hit.FromId);
                 FormationUnitArt source=null;if(actor!=null)formationMonsterArt.TryGetValue(actor.ArtId,out source);
                 if(actor?.ArtId=="STEAM")
                 {if(PresentFormationSteamHit(hit,actor))formationImpactOwners.Add(hit);continue;}
@@ -287,7 +299,7 @@ namespace YesterdayConvoy
 
         void PresentFormationCadejoBlinks(double now)
         {
-            foreach(var blink in Model.CadejoBlinks)
+            foreach(var blink in ActiveFxCadejoBlinks)
             {
                 if(blink.Cancelled||now<blink.StartedAt||now>blink.StartedAt+.6)continue;
                 var actor=FormationFeedbackActor(blink.ActorId);

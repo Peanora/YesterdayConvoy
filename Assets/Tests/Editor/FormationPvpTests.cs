@@ -450,6 +450,271 @@ namespace YesterdayConvoy.Tests
             Assert.That(Math.Min(session.BlueHp, session.RedHp), Is.EqualTo(0));
         }
 
+        [Test]
+        public void ThreeStarFiveCostTalulahGrantsAllReunionMembersIndependentlyClampingPoolAndKeepingOffers()
+        {
+            var session = FormationShopSession.StartNew(404, fullCampaign: true);
+            var shop = session.Shop;
+            var run = session.Run;
+            // Clear opening delivery & choices
+            var completeOpening = typeof(FormationShopSession).GetMethod("CompleteOpeningDelivery",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            var syncMethod = typeof(FormationShopSession).GetMethod("Synchronize",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            completeOpening.Invoke(session, null);
+            while (run.HasBlockingChoice && run.Choices.Count > 0) session.Choose(0);
+
+            string tal = shop.TalulahId;
+            string pat = FormationCampaignRules.Find("M20").CardId;   // 5-cost Patriot (total stock 9)
+            string frost = FormationCampaignRules.Find("M14").CardId; // 4-cost FrostNova (total stock 10)
+            string wCard = FormationCampaignRules.Find("B01").CardId; // 1-cost W (can be 4-star)
+            string meph = FormationCampaignRules.Find("M25").CardId;  // 2-cost Mephisto (existing 2★ + 1★)
+
+            // Promote Talulah 3 -> 4 -> 5 cost
+            Assert.That(shop.GrantAtLeast(tal, 2).Success, Is.True);
+            Assert.That(shop.PendingTalulahChoice, Is.EqualTo(3));
+            Assert.That(session.Choose(0).Success, Is.True);
+            Assert.That(run.TalulahCost, Is.EqualTo(4));
+
+            Assert.That(shop.GrantAtLeast(tal, 2).Success, Is.True);
+            Assert.That(shop.PendingTalulahChoice, Is.EqualTo(4));
+            Assert.That(session.Choose(0).Success, Is.True);
+            Assert.That(run.TalulahCost, Is.EqualTo(5));
+
+            // Preset: 8 copies of 5-cost Talulah, 4★ W (must remain 4★), 2★ + 1★ Mephisto (with gear on the 1★),
+            // and Patriot + FrostNova + Talulah sitting in the shop offers!
+            shop.Preset(new[]
+            {
+                new ShopTrialModel.Piece { Id = tal, Star = 2 },
+                new ShopTrialModel.Piece { Id = tal, Star = 2 },
+                new ShopTrialModel.Piece { Id = tal, Star = 1 },
+                new ShopTrialModel.Piece { Id = tal, Star = 1 },
+                new ShopTrialModel.Piece { Id = wCard, Star = 4 },
+                new ShopTrialModel.Piece { Id = meph, Star = 2 },
+                new ShopTrialModel.Piece { Id = meph, Star = 1 }
+            }, new[] { tal, pat, pat, frost, frost }, level: 10, xp: 0, gold: 80);
+            syncMethod.Invoke(session, null);
+
+            // Equip an item on the 1★ Mephisto to verify gear transfers to the merged 3★ survivor
+            var meph1 = shop.Bench.Single(p => p.Id == meph && p.Star == 1);
+            var gear = run.AddItem("AA", countBudget: false);
+            Assert.That(run.Equip(gear.Instance, meph1.Instance).Success, Is.True);
+
+            // Patriot has 2 copies in shop offers -> only 7 left in pool (< 9 needed)
+            Assert.That(shop.Available(pat), Is.EqualTo(7));
+            Assert.That(shop.Available(frost), Is.EqualTo(8));
+
+            // Purchase the 9th 5-cost Talulah -> triggers 3★ 5-cost Reunion final reward!
+            var buy = session.Purchase(0);
+            Assert.That(buy.Success, Is.True);
+            Assert.That(buy.FinalStar, Is.EqualTo(3));
+
+            // Every natural Reunion member must now be at least 3★ (and 4★ W stays 4★)
+            foreach (var unit in FormationCampaignRules.AllUnits.Where(u => u.Factions.Contains("整合")))
+            {
+                var piece = shop.Bench.FirstOrDefault(p => p.Id == unit.CardId);
+                Assert.That(piece, Is.Not.Null, "Missing Reunion member: " + unit.Name);
+                Assert.That(piece.Star, Is.GreaterThanOrEqualTo(3), unit.Name + " must be >= 3★");
+            }
+            Assert.That(shop.Bench.Single(p => p.Id == wCard).Star, Is.EqualTo(4), "4★ W must keep 4★.");
+
+            // Pool clamped at 0 (never negative) AND existing shop offers for Patriot/FrostNova remain intact!
+            Assert.That(shop.Available(pat), Is.EqualTo(0), "Patriot pool must clamp at 0.");
+            Assert.That(shop.Available(frost), Is.EqualTo(0), "FrostNova pool must clamp at 0.");
+            Assert.That(shop.Offers[1], Is.EqualTo(pat), "Existing Patriot shop offer must stay.");
+            Assert.That(shop.Offers[2], Is.EqualTo(pat), "Second Patriot shop offer must stay.");
+            Assert.That(shop.Offers[3], Is.EqualTo(frost), "Existing FrostNova shop offer must stay.");
+            Assert.That(shop.Offers[4], Is.EqualTo(frost), "Second FrostNova shop offer must stay.");
+            Assert.That(run.PendingDeliveries, Is.EqualTo(0), "No Reunion reward should be stuck in pending deliveries.");
+
+            // Merged Mephisto equipment must transfer to the 3★ survivor
+            var meph3 = shop.Bench.Single(p => p.Id == meph && p.Star == 3);
+            Assert.That(run.Equipment(meph3.Instance).Any(i => i.Instance == gear.Instance), Is.True,
+                "Equipment on merged Reunion copy must transfer to the 3★ survivor.");
+
+            // Selling the independently granted 3★ Patriot & refreshing shop must keep shop stock invariants valid
+            var patPiece = shop.Bench.Single(p => p.Id == pat);
+            Assert.That(session.Sell(patPiece.Instance).Success, Is.True);
+            Assert.That(session.Refresh().Success, Is.True);
+            Assert.DoesNotThrow(() => shop.Validate());
+        }
+
+        [Test]
+        public void PvpReunionHopeMudrockXpRiftbeastAndMerchantSettleAcrossRounds()
+        {
+            using var session = new FormationPvpMatchSession();
+            session.StartLocalVsAi("整合测试", new FormationPvpConfig
+            {
+                StartingHp = 100,
+                PrepSeconds = 0,
+                StartingGold = 20,
+                MapBoard = (int)FormationBattleMaps.Board.Canyon
+            }, seedOverride: 9988);
+
+            var completeOpening = typeof(FormationShopSession).GetMethod("CompleteOpeningDelivery",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            completeOpening.Invoke(session.LocalSession, null);
+
+            var shop = session.LocalSession.Shop;
+            var run = session.LocalSession.Run;
+
+            // Field 3 Reunion + 2 Mudrock + Riftbeast + Cannott (with EE item)
+            shop.Preset(new[]
+            {
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("M17").CardId, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("B01").CardId, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("M25").CardId, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("M27").CardId, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("M28").CardId, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("B22").CardId, Star = 2 },
+                new ShopTrialModel.Piece { Id = FormationCampaignRules.Find("B10").CardId, Star = 2 }
+            }, Array.Empty<string>(), level: 7, xp: 0, gold: 20);
+            typeof(FormationShopSession).GetMethod("Synchronize",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                .Invoke(session.LocalSession, null);
+            var ee = run.AddItem("EE", countBudget: false);
+            run.Equip(ee.Instance, shop.Bench[0].Instance);
+
+            session.AutoDeployFromBenchIfEmpty();
+            Assert.That(run.Hope, Is.EqualTo(0));
+            Assert.That(run.MudrockXP, Is.EqualTo(0));
+            Assert.That(run.MilitaryTradeAvailable, Is.True);
+
+            // Fight round 1 (Creep) and settle
+            Assert.That(session.CommitLocalReady(null), Is.True);
+            session.ActiveBattle.SimulateToCompletion();
+            session.Tick(0.05f, null);
+
+            Assert.That(run.Hope, Is.GreaterThanOrEqualTo(4), "Reunion Hope must increase after PvP round settlement.");
+            Assert.That(session.LastIncome.HopeGained, Is.GreaterThanOrEqualTo(4));
+            Assert.That(run.MudrockXP, Is.GreaterThan(0), "Mudrock XP must sync into Run.MudrockXP.");
+            Assert.That(session.LocalMudrockXp, Is.EqualTo(run.MudrockXP));
+            Assert.That(ee.Stacks, Is.EqualTo(1), "Expedition pack (EE) must stack after PvP round.");
+            var hasReunionProp = typeof(FormationCampaignRun).GetProperty("HasPendingReunionFeedback",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            Assert.That((bool)hasReunionProp.GetValue(run), Is.True, "Reunion hope feedback event must enqueue for UI animation.");
+
+            // Advance to round 2 and verify V08 prep unlocks (Wisadel/Iberia/MilitaryTrade)
+            session.AdvanceToNextRound();
+            Assert.That(run.V08BattleLocked, Is.False, "Next PvP round must unlock pre-battle trait selections.");
+            Assert.That(run.MilitaryTradeAvailable, Is.True);
+        }
+
+        [Test]
+        public void PvpCombatEmitsNativeVfxZonesSuiClawsWisadelShellsAndRideSynergy()
+        {
+            var blue = new FormationPvpRosterSnapshot
+            {
+                PlayerName = "特效蓝",
+                Level = 9,
+                MudrockXp = 85,
+                IberiaChoice = "审判",
+                SarkazPact = 1,
+                SarkazBloodPact = true,
+                Units = new[]
+                {
+                    new FormationPvpUnitSnapshot
+                    {
+                        Instance = 1, CardId = "CARD_TALULAH_TRIAL", ArtId = "TALULAH_TRIAL", Name = "塔露拉",
+                        Star = 2, SpawnX = 2, SpawnY = 3, TalulahCost = 5, Items = new[] { "CF", "CF" }
+                    },
+                    new FormationPvpUnitSnapshot
+                    {
+                        Instance = 2, CardId = "CARD_M14", ArtId = "M14", Name = "霜星",
+                        Star = 2, SpawnX = 3, SpawnY = 5, Items = new[] { "CF", "CF" }
+                    },
+                    new FormationPvpUnitSnapshot
+                    {
+                        Instance = 3, CardId = "CARD_WISADEL_APRIL", ArtId = "WISADEL_APRIL", Name = "维维美",
+                        Star = 2, SpawnX = 2, SpawnY = 1, WisadelSkill = 3, Items = new[] { "CF", "CF" }
+                    },
+                    new FormationPvpUnitSnapshot
+                    {
+                        Instance = 4, CardId = "CARD_B21", ArtId = "B21", Name = "岁界园版",
+                        Star = 2, SpawnX = 4, SpawnY = 4, Items = new[] { "CF", "CF" }
+                    },
+                    new FormationPvpUnitSnapshot
+                    {
+                        Instance = 5, CardId = "CARD_B15", ArtId = "B15", Name = "最后的圣愚",
+                        Star = 2, SpawnX = 5, SpawnY = 2, Items = new[] { "CF", "CF" }
+                    },
+                    new FormationPvpUnitSnapshot
+                    {
+                        Instance = 6, CardId = "CARD_M03", ArtId = "M03", Name = "游击队猎犬",
+                        Star = 2, SpawnX = 6, SpawnY = 3
+                    },
+                    new FormationPvpUnitSnapshot
+                    {
+                        Instance = 7, CardId = "CARD_M18", ArtId = "M18", Name = "盾卫",
+                        Star = 2, SpawnX = 8, SpawnY = 3
+                    },
+                    new FormationPvpUnitSnapshot
+                    {
+                        Instance = 8, CardId = "CARD_B10", ArtId = "B10", Name = "坎诺特",
+                        Star = 2, SpawnX = 1, SpawnY = 4, Items = new[] { "CF", "CF" }
+                    }
+                }
+            };
+            var red = new FormationPvpRosterSnapshot
+            {
+                PlayerName = "沙包红",
+                Level = 9,
+                Units = new[]
+                {
+                    MakeUnit("M28", 3, 8, 2, 101, new[] { "DD", "EE", "CD" }),
+                    MakeUnit("M20", 3, 8, 4, 102, new[] { "DD", "EE", "CD" }),
+                    MakeUnit("M18", 3, 8, 6, 103, new[] { "DD", "EE", "CD" }),
+                    MakeUnit("M25", 3, 3, 3, 104, new[] { "CE", "CC" })
+                }
+            };
+
+            var duel = new FormationPvpBattleModel();
+            duel.SetupPvpMatch(12, 7777, blue, red);
+            duel.StartBattle();
+
+            // Verify Ride ("搭个便车") paired M03 onto heavy carrier M18
+            var carrierMethod = typeof(FormationPvpBattleModel).GetMethod("PresentationCarrier",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var dog = duel.Units.Single(u => u.Side == PvpSide.Blue && u.ArtId == "M03");
+            Assert.That(carrierMethod.Invoke(duel, new object[] { dog }), Is.Not.Null, "Ride 2pc must mount M03 onto heavy carrier M18.");
+
+            // Advance 8 seconds so all 5-cost/4-cost kits fire
+            for (int i = 0; i < 80; i++)
+            {
+                duel.Advance(0.1f);
+                if (!duel.Running) break;
+            }
+
+            var zonesField = typeof(FormationPvpBattleModel).GetField("VisualZones",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var zones = ((System.Collections.IEnumerable)zonesField.GetValue(duel)).Cast<object>().ToArray();
+            var kinds = zones.Select(z => (string)z.GetType().GetField("Kind", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(z)).ToArray();
+
+            Assert.That(kinds, Does.Contain("burn"), "5-cost Talulah must emit Fire Rain burn zone in PvP.");
+            Assert.That(kinds, Does.Contain("snow"), "FrostNova must emit snow zone in PvP.");
+            Assert.That(kinds, Does.Contain("kingdom"), "Last Fool (B15) must emit kingdom zone in PvP.");
+
+            // Scheduled Talulah 5-cost skill hits must preserve non-null Action reference for rain impact FX
+            var talHits = duel.Hits.Where(h => h.SourceArtId == "TALULAH_TRIAL" && h.Skill).ToArray();
+            Assert.That(talHits.Length, Is.GreaterThanOrEqualTo(3));
+            Assert.That(talHits.All(h => h.Action != null && h.Action.Skill), Is.True,
+                "Scheduled Talulah Fire Rain hits must keep their PresentationAction so rain impacts render.");
+
+            // Wisadel S3 must emit child ProjectileOnly actions with Animation == Skill_3_Loop
+            Assert.That(duel.PresentationActions.Any(a => a.ProjectileOnly && a.Animation == "Skill_3_Loop"), Is.True,
+                "Wisadel S3 must emit ProjectileOnly shells for April Fools VFX & comic faces.");
+
+            // Sui (B21) must emit SuiClawStrikes
+            var suiField = typeof(FormationPvpBattleModel).GetField("SuiClawStrikes",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(((System.Collections.ICollection)suiField.GetValue(duel)).Count, Is.GreaterThan(0),
+                "Sui (B21) must emit SuiClawStrikes so the falling claw renders instead of vanishing.");
+
+            // Cannott (B10) first cast must produce PvP BattleGold
+            Assert.That(duel.BattleGoldFor(PvpSide.Blue), Is.GreaterThanOrEqualTo(4),
+                "2★ Cannott first cast must generate 4 BattleGold in PvP.");
+        }
+
         static void PumpBothUntil(FormationPvpMatchSession host, FormationPvpMatchSession client, Func<bool> condition, int timeoutMs, float dt = 0.02f)
         {
             var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);

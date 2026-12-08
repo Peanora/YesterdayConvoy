@@ -164,6 +164,11 @@ namespace YesterdayConvoy
             var result=action();notice=result.Message;
             if(result.Success)
             {
+                if(Campaign!=null&&Campaign.ConsumeTalulahFinalNotice(out string talulahSummary))
+                {
+                    notice=talulahSummary;
+                    PlayFormationUiSound(FormationUiSound.StarUp3);
+                }
                 Session.ApplyTo(Model);
                 if(result.Instance>0&&Shop.Bench.Any(piece=>piece.Instance==result.Instance))selectedPiece=result.Instance;
                 SelectFirstLineup();SyncActors();approvedShop.SyncShopBenchModels();

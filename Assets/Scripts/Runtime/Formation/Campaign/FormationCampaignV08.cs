@@ -15,9 +15,11 @@ namespace YesterdayConvoy
         public int SteamMainDriver { get; set; }
         public Vector2Int? SuiCentre { get; private set; }
         bool wisadelSelected, wisadelSwitched, v08BattleLocked;
+        int pvpTradeStage = 1;
+        int ActiveTradePlane => IsPvpMode ? pvpTradeStage : CurrentNode.Plane;
         public bool V08BattleLocked => v08BattleLocked;
         public bool MilitaryTradeAvailable => !v08BattleLocked && TraitCount("行商") > 0 &&
-            modulus.GetValueOrDefault("v08-trade-" + CurrentNode.Plane) == 0;
+            modulus.GetValueOrDefault("v08-trade-" + ActiveTradePlane) == 0;
 
         public bool SelectIberia(int first, int second)
         {
@@ -44,7 +46,7 @@ namespace YesterdayConvoy
         {
             if(!MilitaryTradeAvailable || HasBlockingChoice || option<0 || option>2)return Fail("军需交易当前不可用");
             if(!shop.UnlimitedGold && shop.Gold<8)return Fail("需要8金币");
-            shop.AddGold(-8);modulus["v08-trade-"+CurrentNode.Plane]=1;
+            shop.AddGold(-8);modulus["v08-trade-"+ActiveTradePlane]=1;
             if (option == 0)
                 RequestComponents("行商军需 · 基础件自选", 6, afterGrant: _ => AchievementTracker?.RecordMilitaryTrade(option));
             else
@@ -56,6 +58,17 @@ namespace YesterdayConvoy
             return Ok("军需交易完成，本位面剩余0次");
         }
         internal void BeginV08Preparation(){v08BattleLocked=false;wisadelSwitched=false;}
+        internal void BeginPvpRound(int stage, int round)
+        {
+            pvpTradeStage = Math.Max(1, stage);
+            BeginV08Preparation();
+            if (round > 1 && modulus.GetValueOrDefault("cannott-3star") != 0 &&
+                modulus.GetValueOrDefault("v08-can-pvp-" + round) == 0)
+            {
+                modulus["v08-can-pvp-" + round] = 1;
+                shop.AddGold(100);
+            }
+        }
         void RefreshV08Economy()
         {
             shop.ExtraPopulation = HasAugment("CP1") ? 1 : 0;

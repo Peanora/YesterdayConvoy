@@ -411,15 +411,31 @@ namespace YesterdayConvoy
             GL.End();
         }
 
+        bool HasNativeOrLegacyProjectileVfx(FormationActor src, bool isSkill)
+        {
+            string id = src.ArtId;
+            if (id is "WISADEL_APRIL" or "TALULAH_TRIAL" or "M11" or "M12" or "M14" or "M16" or "M26" or "M42" or "M36" or "M38")
+                return true;
+            if (formationMonsterArt.TryGetValue(id, out var source))
+            {
+                var bindings = FormationBindings(source.NativeTask);
+                for (int i = 0; i < bindings.Length; i++)
+                    if (bindings[i].kind == "ProjectileSpawn" && bindings[i].attach == "projectile")
+                        return true;
+            }
+            return false;
+        }
+
         void DrawPvpProjectileBolts(double now)
         {
             var actions = ActiveFeedbackActions;
             for (int i = 0; i < actions.Count; i++)
             {
                 var act = actions[i];
-                if (act.ContactAt <= act.LaunchedAt + 0.015 || now < act.LaunchedAt || now > act.ContactAt) continue;
-                float t = Mathf.Clamp01((float)((now - act.LaunchedAt) / (act.ContactAt - act.LaunchedAt)));
+                if (act.ContactAt <= act.LaunchedAt + 0.015 || now < act.LaunchedAt || now > act.ContactAt || act.ProjectileOnly) continue;
                 var src = FormationFeedbackActor(act.ActorId);
+                if (src != null && HasNativeOrLegacyProjectileVfx(src, act.Skill)) continue;
+                float t = Mathf.Clamp01((float)((now - act.LaunchedAt) / (act.ContactAt - act.LaunchedAt)));
                 var dst = FormationFeedbackActor(act.TargetId);
                 Vector3 start = FormationFeedbackContactPoint(src, act.From, .58f);
                 Vector3 end = FormationFeedbackContactPoint(dst, act.To, .54f);

@@ -181,8 +181,11 @@ namespace YesterdayConvoy
             if(!showcaseDrives&&!opening)
             {
                 UpdateFormationSounds();
-                UpdateBossPhaseAudio();
-                UpdateSnowBossAudio();
+                if (!PvpModeActive)
+                {
+                    UpdateBossPhaseAudio();
+                    UpdateSnowBossAudio();
+                }
             }
             UpdateFormationBackgroundMusic();
         }

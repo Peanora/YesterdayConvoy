@@ -37,7 +37,9 @@ namespace YesterdayConvoy
 
         bool IsFormationTalulahRainContact(FormationHit hit)
         {
-            if(hit.SourceArtId!="TALULAH_TRIAL"||Campaign?.TalulahCost!=5||!hit.Skill||hit.Secondary)return false;
+            if(hit.SourceArtId!="TALULAH_TRIAL"||!hit.Skill||hit.Secondary)return false;
+            var source = FormationFeedbackActor(hit.FromId);
+            if(ActorTalulahCost(source)!=5)return false;
             var cast=hit.Action;
             // The six direct segments occur within the opening two seconds. The
             // secondary burn and three-star periodic bonus own no impact flash.
@@ -47,7 +49,7 @@ namespace YesterdayConvoy
         bool PresentFormationTalulahRainPose(FormationUnitArt art, FormationActor actor, int phase, double now,
             ref string key, ref double age, ref bool loop)
         {
-            double rainEnd = Model.TalulahRainEnd(actor);
+            double rainEnd = ActorTalulahRainEnd(actor);
             if (now >= rainEnd || actor.LastSkillAt < actor.LastDeathAt) return false;
             string motion = phase > 0 ? "Skill_2_B" : "Skill_2_A";
             if (!art.HasAction(motion)) return false;
@@ -64,14 +66,21 @@ namespace YesterdayConvoy
 
         void PresentFormationTalulahRain(FormationBattleModel.LegacyZoneSnapshot zone, FormationActor source)
         {
-            if (!ViewingDefenders || !UseFormationBattleCamera || Model.Clock < zone.At || Model.Clock >= zone.Until) return;
+            double now = ActiveFxClock;
+            bool visibleArena = ViewingDefenders || PvpCombatViewActive;
+            if (!visibleArena || !UseFormationBattleCamera || now < zone.At || now >= zone.Until) return;
             var stream = BossRosterSupplementArt.Talulah("original-fire-stream");
             if (!stream.Sequence.Ready) return;
-            const float firstColumn = FormationBattleModel.BattleAreaStart;
-            const float lastColumn = FormationBattleModel.Width - .5f;
+            bool pvp = ActivePvpFxBattle != null;
+            bool fromLeft = !(source is FormationPvpUnit pvpUnit && pvpUnit.Side == PvpSide.Red);
+            float firstColumn = pvp
+                ? (fromLeft ? 0.5f : FormationBattleModel.Width - 0.5f)
+                : FormationBattleModel.BattleAreaStart;
+            float lastColumn = fromLeft ? FormationBattleModel.Width - .5f : .5f;
             const float worldSpeed = TalulahSourceProjectileSpeed * TalulahSourceScale;
-            double zoneAge = Model.Clock - zone.At;
+            double zoneAge = now - zone.At;
             float scale = LegacyScale(source);
+            bool flipStream = DisplayBoardDelta(fromLeft ? Vector2.right : Vector2.left).x < 0f;
             for (float startsAt = 0; startsAt <= zoneAge; startsAt += TalulahSourceWaveInterval / LegacyVisualRate)
             {
                 for (int row = 0; row < FormationBattleModel.Height; row++)
@@ -81,23 +90,30 @@ namespace YesterdayConvoy
                     float laneDelay = row * TalulahScreenSpawnWindow / (FormationBattleModel.Height - 1);
                     double sourceAge = (zoneAge - startsAt) * LegacyVisualRate - laneDelay;
                     if (sourceAge < 0) continue;
-                    float column = firstColumn + (float)sourceAge * worldSpeed;
-                    float stopColumn = Mathf.Min(lastColumn, Model.TalulahRainStopColumn(row));
-                    if (column >= stopColumn) continue;
+                    float travel = (float)sourceAge * worldSpeed;
+                    float column = fromLeft ? firstColumn + travel : firstColumn - travel;
+                    float stopColumn = pvp
+                        ? ActivePvpFxBattle.TalulahRainStopColumn(row, fromLeft ? PvpSide.Blue : PvpSide.Red)
+                        : Mathf.Min(lastColumn, Model.TalulahRainStopColumn(row));
+                    if (fromLeft ? column >= Mathf.Min(lastColumn, stopColumn) : column <= Mathf.Max(lastColumn, stopColumn)) continue;
                     var cell = new Vector2(column, row);
                     var point = ActorWorldPoint(cell) + Vector3.up * .025f;
-                    LegacyDraw(stream.At(sourceAge), legacyHdrMaterial, point, cell, scale, -5, hdr: stream.HdrRange);
+                    LegacyDraw(stream.At(sourceAge), legacyHdrMaterial, point, cell, scale, -5, flip: flipStream, hdr: stream.HdrRange);
                 }
             }
         }
 
-        void PresentFormationTalulahLeftFire(FormationBattleModel.LegacyZoneSnapshot zone)
+        void PresentFormationTalulahLeftFire(FormationBattleModel.LegacyZoneSnapshot zone, FormationActor source = null)
         {
-            if (!ViewingDefenders || !UseFormationBattleCamera || battleCamera == null) return;
+            bool visibleArena = ViewingDefenders || PvpCombatViewActive;
+            if (!visibleArena || !UseFormationBattleCamera || battleCamera == null) return;
             var clip = BossRosterSupplementArt.Talulah(TalulahLeftFireKey);
             if (!clip.Sequence.Ready) return;
-            var frame = clip.At((Model.Clock - zone.At) * LegacyVisualRate);
+            var frame = clip.At((ActiveFxClock - zone.At) * LegacyVisualRate);
             if (frame == null) return;
+
+            bool fromLeft = !(source is FormationPvpUnit pvpUnit && pvpUnit.Side == PvpSide.Red);
+            bool screenFromRight = DisplayBoardDelta(fromLeft ? Vector2.right : Vector2.left).x < 0f;
 
             // Reserve the edge of the screen for the source fire, independently of the lanes.
             // The small offscreen edge reads as a continuous front while the HUD stays clear.
@@ -110,18 +126,20 @@ namespace YesterdayConvoy
             float width = Vector3.Dot(screenSpan, battleCamera.transform.right);
             float height = Vector3.Dot(screenSpan, battleCamera.transform.up);
             float scale = Mathf.Min(maxWidth * width / frame.bounds.size.x, maxHeight * height / frame.bounds.size.y);
-            float x = leftEdge - frame.bounds.min.x * scale / width;
+            float x = screenFromRight
+                ? (1f - leftEdge) + frame.bounds.min.x * scale / width
+                : leftEdge - frame.bounds.min.x * scale / width;
             float y = .5f - frame.bounds.center.y * scale / height;
             var point = battleCamera.ViewportToWorldPoint(new Vector3(x, y, depth));
-            var visibleCell = new Vector2(FormationBattleModel.BattleAreaStart, (FormationBattleModel.Height - 1) * .5f);
-            var effect = LegacyDraw(frame, legacyHdrMaterial, point, visibleCell, scale, 600, hdr: clip.HdrRange, gammaOutput: true);
+            var visibleCell = new Vector2(PvpCombatViewActive ? FormationBattleModel.Width * .5f : FormationBattleModel.BattleAreaStart, (FormationBattleModel.Height - 1) * .5f);
+            var effect = LegacyDraw(frame, legacyHdrMaterial, point, visibleCell, scale, 600, flip: screenFromRight, hdr: clip.HdrRange, gammaOutput: true);
             if (effect != null) effect.name = TalulahLeftFireName;
         }
 
         void PresentFormationTalulahHit(FormationHit hit, FormationFighter source)
         {
             if (hit.Secondary) return;
-            double age = (Model.Clock - hit.At) * LegacyVisualRate;
+            double age = (ActiveFxClock - hit.At) * LegacyVisualRate;
             bool reborn = (hit.Action?.NativePhase ?? source.NativePhase) > 0;
             var target = FormationFeedbackActor(hit.ToId);
             var point = FormationFeedbackContactPoint(target, hit.To, .48f);
@@ -133,7 +151,7 @@ namespace YesterdayConvoy
             if (hit.Action?.Skill != true) return;
 
             // Ignite's original _hitEffects are attached at the actual hit.
-            if (Campaign.TalulahCost <= 3)
+            if (ActorTalulahCost(source) <= 3)
             {
                 LegacyTalulah(reborn ? "ignite-B-target" : "ignite-A-target", age, hit.To, source, 35, position: point);
                 return;

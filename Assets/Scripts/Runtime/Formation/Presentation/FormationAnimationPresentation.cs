@@ -83,10 +83,10 @@ namespace YesterdayConvoy
         Vector3 FormationDisplayPoint(FormationActor actor)
         {
             var point=ActorWorldPoint(actor);
-            if(actor.ArtId=="STEAM"&&battleCamera!=null)point+=battleCamera.transform.up*SteamFlightHeight(actor,Model.Clock);
+            if(actor.ArtId=="STEAM"&&battleCamera!=null)point+=battleCamera.transform.up*SteamFlightHeight(actor,ActiveFxClock);
             if(actor is FormationFighter passenger&&Campaign!=null)
             {
-                var carrier=Model.PresentationCarrier(passenger);
+                var carrier=ActorPresentationCarrier(passenger);
                 if(carrier!=null)
                 {
                     if(Vector2.Distance(carrier.Position,passenger.Position)<.15f)

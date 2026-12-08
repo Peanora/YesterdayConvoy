@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -14,18 +15,25 @@ namespace YesterdayConvoy
         void CastPvpUnitSkill(FormationPvpUnit u, UnitRuntime rt, FormationPvpUnit target)
         {
             var team = Teams[(int)u.Side];
+            float castDur = rt.ActionSeconds;
+            if (u.UnitKey == "M31") castDur = Math.Max(castDur, 1.45f);
+            else if (u.UnitKey == "TAL") castDur = u.TalulahCost == 5 ? 2.0f : u.TalulahCost == 4 ? 1.5f : 1.2f;
+            else if (u.UnitKey == "STEAM") castDur = Math.Max(castDur, 1.85f);
+            else if (u.UnitKey == "WIS" && u.WisadelSkill == 3) castDur = Math.Max(castDur, 1.55f);
+
             u.SkillCharge = 0f;
             u.LastActionAt = Clock;
             u.LastSkillAt = Clock;
-            u.ActionUntil = Clock + rt.ActionSeconds;
+            u.ActionUntil = Clock + castDur;
             u.NextAttackAt = Math.Max(u.NextAttackAt, u.ActionUntil + 0.12);
             u.PresentationAction = "cast";
             u.PresentationStartedAt = Clock;
-            u.PresentationDuration = rt.ActionSeconds;
+            u.PresentationDuration = castDur;
             u.PresentationRate = 2f;
             rt.Casts++;
-            var castAction = RecordPresentationAction(u, target, isSkill: true, isHeal: u.DamageType == "治疗", rt.ActionSeconds, "cast");
+            var castAction = RecordPresentationAction(u, target, isSkill: true, isHeal: u.DamageType == "治疗", castDur, "cast");
             activeAction = castAction;
+            activeImpactIndex = 0;
 
             // Consume BF attack-stacking AP after capturing current skill power, update CC/CF/AF items
             float atk = EffectiveAttack(u, rt);
@@ -44,11 +52,16 @@ namespace YesterdayConvoy
             if (HasItem(u, "AF")) AddStack(rt, "af_ap", 2f, 8f);
             if (HasItem(u, "AC")) GainMana(u, 10f);
 
-            // Prompting / Relay synergy (提词)
+            // Prompting / Relay synergy (提词) — prefer pre-battle chosen partner pair
             int prompt = SynergyLevel(team, "提词");
             if (prompt >= 2 && u.Tags.Contains("提词"))
             {
-                var buddy = Units.Where(a => a.Side == u.Side && a.Alive && a.Id != u.Id && a.SkillRequired > 0f)
+                FormationPvpUnit buddy = null;
+                if (u.Id == team.PromptPairAId && team.PromptPairBId >= 0)
+                    buddy = Units.FirstOrDefault(a => a.Id == team.PromptPairBId && a.Alive && a.SkillRequired > 0f);
+                else if (u.Id == team.PromptPairBId && team.PromptPairAId >= 0)
+                    buddy = Units.FirstOrDefault(a => a.Id == team.PromptPairAId && a.Alive && a.SkillRequired > 0f);
+                buddy ??= Units.Where(a => a.Side == u.Side && a.Alive && a.Id != u.Id && a.SkillRequired > 0f)
                     .OrderByDescending(a => a.Id == team.CarryId ? 1 : 0)
                     .ThenByDescending(a => a.SkillCharge / a.SkillRequired)
                     .ThenBy(a => a.Id)
@@ -67,7 +80,9 @@ namespace YesterdayConvoy
             rt.Stacks.Remove("bf_ap");
             rt.Buffs.Remove("ember");
             rt.Buffs.Remove("res_amp");
+            rt.RevivalShieldSkillStacks = 0;
             activeAction = null;
+            activeImpactIndex = 0;
         }
 
         void ExecuteUnitKit(FormationPvpUnit u, UnitRuntime rt, FormationPvpUnit target, FormationPvpUnit carry, float scaledAtk, bool isEcho)
@@ -284,6 +299,7 @@ namespace YesterdayConvoy
                 }
                 case "M34": // 钵海收割者：4段范围神经吸血斩
                 {
+                    rt.AwakeActive = true;
                     float r = AreaRadius(u, 2.2f);
                     for (int h = 0; h < 4; h++)
                     {
@@ -307,6 +323,7 @@ namespace YesterdayConvoy
                     if (fee <= 3)
                     {
                         float r = AreaRadius(u, 2.2f);
+                        if (!isEcho) AddVisualZone(u, target.Position, r, 6.0, "burn");
                         foreach (var f in NearbyEnemies(u.Side, target.Position, r, 4, target))
                         {
                             DealNativeDamage(u, f, scaledAtk * 2.25f, 1, isSkill: true, isArea: true);
@@ -316,24 +333,33 @@ namespace YesterdayConvoy
                     else if (fee == 4)
                     {
                         float r = AreaRadius(u, 2.5f);
+                        if (!isEcho) AddVisualZone(u, target.Position, r, 6.0, "burn");
                         for (int h = 0; h < 3; h++)
+                        {
+                            int seg = h;
                             Schedule(Clock + h * 0.24, () =>
                             {
                                 if (!u.Alive) return;
+                                activeImpactIndex = seg;
                                 foreach (var f in NearbyEnemies(u.Side, target.Position, r, 5))
                                 {
                                     DealNativeDamage(u, f, scaledAtk * 0.92f, 1, isSkill: true, isArea: true);
                                     ApplyBurnDot(u, f, scaledAtk * 0.28f, 5.0);
                                 }
                             });
+                        }
                         if (u.TalulahEnhanced) GrantShield(u, u, u.MaxHealth * 0.20f, 6.0, "tal_enh");
                     }
-                    else // 5-cost Fire Rain (symmetric: sweeps enemy team with front-row priority!)
+                    else // 5-cost Fire Rain (symmetric: sweeps enemy team with front-row priority + full Fire Rain VFX!)
                     {
+                        if (!isEcho) AddVisualZone(u, target.Position, 100f, 8.0, "burn");
                         for (int h = 0; h < 5; h++)
+                        {
+                            int seg = h;
                             Schedule(Clock + h * 0.30, () =>
                             {
                                 if (!u.Alive) return;
+                                activeImpactIndex = seg;
                                 var enemies = LivingEnemies(u.Side)
                                     .OrderBy(e => u.Side == PvpSide.Blue ? e.Position.x : -e.Position.x)
                                     .Take(5).ToArray();
@@ -345,6 +371,7 @@ namespace YesterdayConvoy
                                     ApplyBurnDot(u, enemies[i], scaledAtk * 0.30f, 6.0);
                                 }
                             });
+                        }
                     }
                     break;
                 }
@@ -362,6 +389,18 @@ namespace YesterdayConvoy
                 }
                 case "B14": // 卡德霍：范围痛吼 + 护盾 + 召犬
                 {
+                    if (!isEcho)
+                    {
+                        CadejoBlinks.Add(new FormationCadejoBlink
+                        {
+                            ActorId = u.Id,
+                            From = u.Position,
+                            To = target.Position,
+                            Facing = u.Facing,
+                            StartedAt = Clock,
+                            ArrivedAt = Clock + 0.18
+                        });
+                    }
                     GrantShield(u, u, u.MaxHealth * 0.22f, 6.0, "b14_shield");
                     foreach (var f in NearbyEnemies(u.Side, target.Position, 2.0f, 3, target))
                         DealNativeDamage(u, f, scaledAtk * 2.10f, 0, isSkill: true, isArea: true);
@@ -382,6 +421,7 @@ namespace YesterdayConvoy
                 case "M14": // 霜星：黑雪大范围寒冷法伤
                 {
                     float r = AreaRadius(u, 2.6f);
+                    if (!isEcho) AddVisualZone(u, target.Position, r, 6.0, "snow");
                     foreach (var f in NearbyEnemies(u.Side, target.Position, r, 5, target))
                     {
                         DealNativeDamage(u, f, scaledAtk * 2.35f, 1, isSkill: true, isArea: true);
@@ -448,6 +488,19 @@ namespace YesterdayConvoy
                 }
                 case "B15": // 最后的圣愚：国度双破防 + 斩杀
                 {
+                    if (!isEcho)
+                    {
+                        var cells = new List<Vector2Int>();
+                        var centerCell = Vector2Int.RoundToInt(target.Position);
+                        for (int dx = -1; dx <= 1; dx++)
+                            for (int dy = -1; dy <= 1; dy++)
+                            {
+                                int cx = centerCell.x + dx, cy = centerCell.y + dy;
+                                if (cx >= 0 && cx < FormationBattleModel.Width && cy >= 0 && cy < FormationBattleModel.Height)
+                                    cells.Add(new Vector2Int(cx, cy));
+                            }
+                        AddVisualZone(u, target.Position, 1.85f, 10.0, "kingdom", cells);
+                    }
                     GiveBuff(runtime[carry.Id], "dmg_amp", 0.22f, 8.0);
                     foreach (var f in NearbyEnemies(u.Side, target.Position, 2.6f, 4, target))
                     {
@@ -534,15 +587,46 @@ namespace YesterdayConvoy
                     else
                     {
                         float r = AreaRadius(u, 2.3f);
+                        var parentCast = activeAction;
+                        rt.WisadelChannelUntil = Clock + 4 * 0.34 + 0.35;
                         for (int s = 0; s < 4; s++)
-                            Schedule(Clock + s * 0.34, () =>
+                        {
+                            int shellIdx = s;
+                            double launchAt = Clock + s * 0.34;
+                            double impactAt = launchAt + 0.26;
+                            var shell = new FormationPresentationAction
+                            {
+                                Sequence = ++presentationSequence,
+                                ParentSequence = parentCast?.Sequence ?? 0,
+                                ProjectileOnly = true,
+                                ProjectileIndex = shellIdx,
+                                ActorId = u.Id,
+                                TargetId = target.Id,
+                                At = launchAt,
+                                LaunchedAt = launchAt,
+                                ContactAt = impactAt,
+                                EndAt = impactAt + 0.25,
+                                From = u.Position,
+                                To = target.Position,
+                                Skill = true,
+                                Rate = 2f,
+                                Animation = "Skill_3_Loop",
+                                ProjectileRaiseHeight = 0.55f,
+                                NativePhase = u.NativePhase
+                            };
+                            PresentationActions.Add(shell);
+                            Schedule(impactAt, () =>
                             {
                                 if (!u.Alive) return;
                                 var t2 = target.Alive ? target : SelectEnemyTarget(u);
                                 if (t2 == null) return;
+                                shell.To = t2.Position;
+                                shell.TargetId = t2.Id;
+                                activeImpactIndex = shellIdx;
                                 foreach (var f in NearbyEnemies(u.Side, t2.Position, r, 4, t2))
                                     DealNativeDamage(u, f, scaledAtk * 0.85f, dt, isSkill: true, isArea: true);
-                            });
+                            }, shell);
+                        }
                     }
                     break;
                 }
@@ -557,12 +641,15 @@ namespace YesterdayConvoy
                     }
                     break;
                 }
-                case "B10": // 坎诺特：高额群疗 + 主C狂暴增益
+                case "B10": // 坎诺特：高额群疗 + 主C狂暴增益 + 首次施法产金
                 {
+                    if (!isEcho && rt.Casts == 1)
+                        team.BattleGold += u.Star >= 3 ? 10 : u.Star == 2 ? 4 : 2;
                     foreach (var ally in LowestHealthAllies(u.Side, 3, u.Position, 20f))
                         ApplyHeal(u, ally, scaledAtk * 2.85f + ally.MaxHealth * 0.14f);
                     GiveBuff(runtime[carry.Id], "atk_buff", u.Star >= 3 ? 0.75f : 0.32f, 9.0);
                     GiveBuff(runtime[carry.Id], "as_buff", u.Star >= 3 ? 0.75f : 0.32f, 9.0);
+                    GiveBuff(runtime[carry.Id], "b10_can_attack", 1f, 9.0);
                     break;
                 }
                 case "B11": // 巫王：主C回蓝+技能增伤 + 全体法抗削减
@@ -592,20 +679,65 @@ namespace YesterdayConvoy
                     GrantShield(u, carry, carry.MaxHealth * 0.18f, 6.0, "saint_shield");
                     break;
                 }
-                case "B21": // 岁界园版：落爪重击 + 撼山河三连震
+                case "B21": // 岁界园版：落爪重击 + 撼山河三连震 + 画中天地减伤 + 岁影回蓝
                 {
-                    float chessBonus = 1f + rt.YiChessStacks * 0.25f;
+                    int usedChess = rt.YiChessStacks;
+                    float chessBonus = 1f + usedChess * 0.25f;
                     rt.YiChessStacks = 0;
+                    if (usedChess > 0 && SynergyLevel(team, "岁影") >= 2)
+                        foreach (var yi in Units.Where(a => a.Side == u.Side && a.Alive && a.UnitKey == "B26"))
+                            GainMana(yi, usedChess * 8f);
+
+                    Vector2 clawCenter = target.Position;
+                    rt.SuiManifestCenter = team.SuiCentre ?? u.Position;
+                    rt.SuiManifestUntil = Clock + 4.5;
+
+                    FormationSuiClawStrike strike = null;
+                    if (!isEcho && activeAction != null)
+                    {
+                        strike = new FormationSuiClawStrike
+                        {
+                            Cast = activeAction,
+                            Wave = 0,
+                            LifeVersion = 0,
+                            Center = clawCenter,
+                            ReturnPoint = u.Position,
+                            Flip = u.Side == PvpSide.Red,
+                            WarningAt = Clock,
+                            ImpactAt = Clock + 0.18,
+                            LiftAt = Clock + 3.45,
+                            Resolved = true,
+                            Landed = true
+                        };
+                        SuiClawStrikes.Add(strike);
+                    }
+
                     int dt = u.Star >= 3 ? 2 : 0;
-                    foreach (var f in NearbyEnemies(u.Side, target.Position, AreaRadius(u, 3.0f), 6, target))
+                    foreach (var f in NearbyEnemies(u.Side, clawCenter, AreaRadius(u, 3.0f), 6, target))
                         DealNativeDamage(u, f, scaledAtk * 2.55f * chessBonus, dt, isSkill: true, isArea: true);
                     for (int wave = 1; wave <= 3; wave++)
-                        Schedule(Clock + wave * 0.9, () =>
+                    {
+                        int w = wave;
+                        double waveAt = Clock + wave * 0.9;
+                        FormationSuiStomp stomp = null;
+                        if (strike != null)
+                        {
+                            stomp = new FormationSuiStomp
+                            {
+                                StartAt = waveAt - 0.12,
+                                EndAt = waveAt + 0.58
+                            };
+                            strike.Stomps.Add(stomp);
+                        }
+                        Schedule(waveAt, () =>
                         {
                             if (!u.Alive) return;
+                            stomp?.ResolvedContacts.Add(Clock);
+                            activeImpactIndex = w;
                             foreach (var f in LivingEnemies(u.Side).Take(6))
                                 DealNativeDamage(u, f, scaledAtk * 0.72f, dt, isSkill: true, isArea: true);
                         });
+                    }
                     break;
                 }
                 default:
@@ -620,9 +752,11 @@ namespace YesterdayConvoy
         {
             for (int h = 0; h < count; h++)
             {
+                int seg = h;
                 Schedule(Clock + h * spacing, () =>
                 {
                     if (!u.Alive) return;
+                    activeImpactIndex = seg;
                     var t = initialTarget.Alive ? initialTarget : SelectEnemyTarget(u);
                     if (t != null) DealNativeDamage(u, t, rawPerHit, dmgType, isSkill: true, isArea: false);
                 });
