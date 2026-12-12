@@ -153,7 +153,7 @@ Shader "YesterdayConvoy/Tactical Actor"
                     pixel=lerp(pixel,pose,_PoseWeight);
                 }
                 fixed3 bodyColor=pixel.rgb*shade.rgb;
-                bodyColor=lerp(bodyColor,max(bodyColor,_ContactPulse.rgb*pixel.a),_ContactPulse.a);
+                bodyColor=lerp(bodyColor,_ContactPulse.rgb*pixel.a,_ContactPulse.a);
                 o.color=fixed4(bodyColor*shade.a,pixel.a*shade.a);
                 // Draw an undistorted billboard, but test depth on the vertical plane at its feet.
                 // This prevents a high tile slicing through the middle of a camera-facing card.
