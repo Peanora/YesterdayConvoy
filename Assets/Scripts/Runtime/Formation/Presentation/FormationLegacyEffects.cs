@@ -569,6 +569,8 @@ namespace YesterdayConvoy
             if(artId=="M32")yield return OriginalCombatVfxArt.Get("common/common_ignite_support").Sequence;
             if(artId=="M38")
                 foreach(string key in new[]{"common/common_magic_trail_01_m","common/common_magic_hit_01_m"})yield return OriginalCombatVfxArt.Get(key).Sequence;
+            foreach(string key in FormationCommonFallbackVfxKeys(artId))
+                yield return OriginalCombatVfxArt.Get(key).Sequence;
             if(artId=="TALULAH_TRIAL")
             {
                 foreach(string key in new[]{"attack-B-caster","attack-B-hit","ambient-B-foot","movement-B-foot","ambient-B-head","ambient-B-wing",
@@ -579,13 +581,31 @@ namespace YesterdayConvoy
                 if(Campaign?.TalulahCost==5||PvpModeActive)yield return BossRosterSupplementArt.Talulah(TalulahLeftFireKey).Sequence;
             }
         }
+        static string[] FormationCommonFallbackVfxKeys(string artId)
+        {
+            switch (artId)
+            {
+                case "SLUG": return new[] { "common/common_enemy_hit_01" };
+                case "M03": case "M13": case "M21": case "M35":
+                    return new[] { "common/common_cuting_hit_01", "common/common_ignite_attack" };
+                case "M17":
+                    return new[] { "common/common_ranger_hit_01", "common/common_heal_start_01", "common/common_heal_hit_01", "common/common_heal_range_01" };
+                case "M18": case "M27": case "M29":
+                    return new[] { "common/common_enemy_hit_01", "common/common_ignite_defense" };
+                case "M24":
+                    return new[] { "common/common_magic_hit_01_m", "common/common_heal_hit_01", "common/common_ignite_attack" };
+                default: return Array.Empty<string>();
+            }
+        }
         internal bool FormationHasLegacyImpact(string artId,bool skill)
         {
             if(artId=="WISADEL_APRIL")return true;
             if(artId=="TALULAH_TRIAL"||artId=="M25"||artId=="M28"||artId=="M32"||artId=="M20")return true;
             switch(artId)
             {
-                case "M11":case "M12":case "M14":case "M16":case "M26":case "M42":case "M30":case "M31":case "M33":case "M34":case "M36":case "M38":return true;
+                case "M11":case "M12":case "M14":case "M16":case "M26":case "M42":case "M30":case "M31":case "M33":case "M34":case "M36":case "M38":
+                case "SLUG":case "M03":case "M13":case "M17":case "M18":case "M21":case "M24":case "M27":case "M29":case "M35":
+                    return true;
                 default:return false;
             }
         }
@@ -819,6 +839,8 @@ namespace YesterdayConvoy
         void PresentLegacyAction(FormationPresentationAction action)
         {
             var actor=ActiveFxFighterById(action.ActorId);if(actor==null)return;
+            // All upgraded monsters render via real-time native Unity VFX prefabs (preserve Wisadel April Fool big-head!)
+            if(actor.ArtId!="WISADEL_APRIL"&&UsesFormationAttackerNativeFx(actor.ArtId))return;
             if(actor.ArtId=="TALULAH_TRIAL"&&action.Cancelled)return;
             double now=ActiveFxClock;
             double age=(now-action.At)*action.Rate;if(age<0)return;
@@ -883,8 +905,21 @@ namespace YesterdayConvoy
                 case "M30":key="enemy_duskls_attack_start";break;
                 case "M36":key=action.Skill?"enemy_dsmant_skill_01_start":"enemy_dsmant_attack_01_start";break;
                 case "M34":if(action.Skill)key="enemy_dslntc_skill_begin_buff";break;
+                case "M03":case "M13":case "M21":case "M35":case "M24":
+                    if(action.Skill)key="common/common_ignite_attack";break;
+                case "M18":case "M27":case "M29":
+                    if(action.Skill)key="common/common_ignite_defense";break;
+                case "M17":
+                    if(action.Skill)key="common/common_heal_range_01";
+                    else if(action.Heal)key="common/common_heal_start_01";
+                    break;
             }
-            if(key!=null)LegacyOriginal(key,age,action.From,12,flat:true,scale:scale);
+            if(key!=null)
+            {
+                bool commonCast = key.StartsWith("common/", StringComparison.Ordinal);
+                float castScale = commonCast ? scale * (action.Skill ? 0.88f : 0.72f) : scale;
+                LegacyOriginal(key,age,action.From,commonCast ? 18 : 12,flat:!commonCast || key=="common/common_heal_range_01",scale:castScale,explicitPosition:commonCast && key!="common/common_heal_range_01" ? origin : (Vector3?)null);
+            }
             if(id=="M36"&&action.Skill&&!action.Cancelled&&actor.Alive&&
                 Math.Abs(actor.LastSkillAt-action.At)<.0001&&Math.Abs(actor.LastActionAt-action.At)<.0001&&now<actor.ActionUntil)
             {
@@ -945,6 +980,8 @@ namespace YesterdayConvoy
         void PresentLegacyHit(FormationHit hit)
         {
             var actor=ActiveFxFighterById(hit.FromId);if(actor==null||!FormationHasLegacyImpact(actor.ArtId,hit.Skill))return;
+            // All upgraded monsters render real-time native Unity hit prefabs (preserve Wisadel April Fool ordinary comic burst!)
+            if(actor.ArtId!="WISADEL_APRIL"&&UsesFormationAttackerNativeFx(actor.ArtId))return;
             double now=ActiveFxClock;
             double age=(now-hit.At)*LegacyVisualRate;if(age<0)return;string id=actor.ArtId;float scale=LegacyScale(actor);
             if(id=="WISADEL_APRIL"&&!hit.Heal)
@@ -970,11 +1007,23 @@ namespace YesterdayConvoy
             {LegacyMudrockBoth(hit.Skill?"attack3":"attack1",age,hit.To,scale,flip:DisplayBoardDelta(actor.Facing).x<0);return;}
             if(id=="M20"&&!hit.Heal)
             {LegacyPatriot(actor.NativePhase>0?"attack_02_hit":"attack_01_hit",age,hit.To,actor,50,point:ActorWorldPoint(hit.To)+battleCamera.transform.up*.7f*scale);return;}
-            if(hit.Heal)return;
+            if(hit.Heal)
+            {
+                if(id=="M17"||id=="M24")
+                {
+                    var healPoint = FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId), hit.To, .58f);
+                    LegacyOriginal("common/common_heal_hit_01",age,hit.To,34,scale:scale*.76f,explicitPosition:healPoint);
+                }
+                return;
+            }
             string key=null;
             switch(id)
             {
                 case "M11":key="common/common_hit_01";break;
+                case "SLUG":case "M18":case "M27":case "M29":key="common/common_enemy_hit_01";break;
+                case "M03":case "M13":case "M21":case "M35":key="common/common_cuting_hit_01";break;
+                case "M17":key="common/common_ranger_hit_01";break;
+                case "M24":key="common/common_magic_hit_01_m";break;
                 case "M12":key="snmage_attack_01_hit";break;
                 // The real snow zone exclusively owns its area layer. A single
                 // AoE must not spawn another full range sprite on every victim.
@@ -989,8 +1038,13 @@ namespace YesterdayConvoy
             {
                 bool ground=id=="M14"&&hit.Skill||id=="M36"&&hit.Skill||id=="M31"&&Math.Abs(hit.At-actor.LastDeathAt)<.05;
                 Vector3? point = ground ? (Vector3?)null : ActorWorldPoint(hit.To) + battleCamera.transform.up * .8f * scale;
-                if (id == "M11") point = FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId), hit.To, .52f);
-                LegacyOriginal(key,age,hit.To,35,flat:ground,scale:scale,explicitPosition:point);
+                bool commonFallback = key.StartsWith("common/", StringComparison.Ordinal);
+                if (id == "M11" || commonFallback) point = FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId), hit.To, .52f);
+                if (!ground && point.HasValue)
+                    point = point.Value - battleCamera.transform.forward * (hit.Skill ? .30f : .16f);
+                // Keep low-cost ordinary hits clean while making skills pop above the melee crowd.
+                float hitScale = commonFallback ? scale * (hit.Skill ? 1.12f : 0.78f) : scale * (hit.Skill ? 1.24f : 1.06f);
+                LegacyOriginal(key,age,hit.To,ground ? -4 : (hit.Skill ? 95 : 55),flat:ground,scale:hitScale,explicitPosition:point);
             }
         }
 
@@ -1043,6 +1097,7 @@ namespace YesterdayConvoy
         void PresentLegacyOwner(FormationFighter actor)
         {
             if(actor.ArtId=="WISADEL_APRIL"){PresentOriginalWisadelOwner(actor);return;}
+            if(UsesFormationAttackerNativeFx(actor.ArtId))return;
             double now=ActiveFxClock;float scale=LegacyScale(actor);string id=actor.ArtId;bool returning=actor.NativePhaseReturningUntil>now;
             double ambientAge=(ActiveFxPhase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:now)*LegacyVisualRate;
             double phaseAge=(now-actor.NativePhaseChangedAt)*LegacyVisualRate;

@@ -256,6 +256,7 @@ namespace YesterdayConvoy
         {
             var state = State(guard);
             var kit = Kit(guard);
+            if (CommanderBlocksDefenderAction(guard)) return;
             if (guard.IsSnowBoss)
             {
                 TickSnowBoss(guard, kit);
@@ -311,7 +312,7 @@ namespace YesterdayConvoy
             if (Clock < guard.ActionUntil) return;
 
             bool attackReady = Clock >= guard.NextAttackAt;
-            bool ready = guard.SkillCharge + 1e-5 >= guard.SkillRequired;
+            bool ready = guard.SkillCharge + 1e-5 >= guard.SkillRequired && !CommanderSilencesDefender(guard);
             if (state.Boss && attackReady && ready && TryGuardBossSkill(guard, state, kit, target)) return;
             if (guard.ArtId == "D22" && threat != null && TryGuardSignature(guard, kit, threat, attackReady)) return;
             if (guard.ArtId == "D23")

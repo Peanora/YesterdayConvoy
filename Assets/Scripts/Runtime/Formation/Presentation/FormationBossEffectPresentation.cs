@@ -88,6 +88,7 @@ namespace YesterdayConvoy
         {
             formationEffects?.Begin();
             formationEffects?.End();
+            HideFormationAttackerNativeFx();
             foreach (var view in formationAuxBodies.Values) if (view != null) view.enabled = false;
             for (int i = 0; i < legacyFxViews.Count; i++) if (legacyFxViews[i].Renderer != null) legacyFxViews[i].Renderer.enabled = false;
             for (int i = 0; i < legacyComicBursts.Count; i++)
@@ -109,10 +110,16 @@ namespace YesterdayConvoy
             formationImpactOwners.Clear();
             formationBeamActions.Clear();
             formationEffects.Begin();double now=ActiveFxClock;
+            BeginFormationAttackerNativeFx(identity, now);
             var actions = ActiveFxActions;
             foreach(var actor in ActiveFxFighters)
             {
                 if(!FormationActorVisibleInView(actor)||!formationMonsterArt.TryGetValue(actor.ArtId,out var source))continue;
+                if(UsesFormationAttackerNativeFx(actor.ArtId))
+                {
+                    PresentFormationAttackerNativeActor(actor,source,actions,now);
+                    continue;
+                }
                 if(actor.ArtId=="STEAM"){PresentFormationSteamEffects(actor);continue;}
                 var bindings=FormationBindings(source.NativeTask);
                 int phase=source.NativeTask=="B08"&&actor.NativePhase>0?3:actor.NativePhase+1;
@@ -201,6 +208,13 @@ namespace YesterdayConvoy
                 double age=(now-hit.At)*FormationVisualRate;if(age<0||age>6||!FormationPointVisibleInView(hit.To))continue;
                 var actor=ActiveFxFighterById(hit.FromId);
                 FormationUnitArt source=null;if(actor!=null)formationMonsterArt.TryGetValue(actor.ArtId,out source);
+                if(actor!=null&&UsesFormationAttackerNativeFx(actor.ArtId))
+                {
+                    if(actor.ArtId=="B26"&&hit.Skill&&!hit.Secondary&&hit.Action!=null&&formationBeamActions.Add(hit.Action.Sequence))
+                        PresentFormationBeams(actor,hit.To,now-hit.At);
+                    if(PresentFormationAttackerNativeHit(hit,actor,source,age))formationImpactOwners.Add(hit);
+                    continue;
+                }
                 if(actor?.ArtId=="STEAM")
                 {if(PresentFormationSteamHit(hit,actor))formationImpactOwners.Add(hit);continue;}
                 if(actor!=null&&FormationHasLegacyImpact(actor.ArtId,hit.Skill))formationImpactOwners.Add(hit);
@@ -223,7 +237,7 @@ namespace YesterdayConvoy
                     }
                 }
             }
-            formationEffects.End();PresentFormationLegacyEffects();
+            formationEffects.End();EndFormationAttackerNativeFx();PresentFormationLegacyEffects();
         }
         bool FormationBindingDirection(BossRosterFxArt.Binding binding,FormationActor actor)
             =>binding.direction!="left"&&binding.direction!="right"||binding.direction==(DisplayBoardDelta(actor.Facing).x<0?"left":"right");
@@ -293,8 +307,13 @@ namespace YesterdayConvoy
             var position=positionOverride??(binding.attach=="owner"?FormationDisplayPoint(actor):ActorWorldPoint(point));
             position+=battleCamera.transform.right*(binding.offsetX*scale*(flip?-1:1))+battleCamera.transform.up*(binding.offsetY*scale)+Vector3.up*(binding.offsetZ*scale+.025f);
             bool ground=binding.attach=="ground";
+            bool prominentSkill=binding.kind=="Impact"||binding.kind=="SkillStart"||binding.kind=="ProjectileSpawn";
+            if(!ground)
+                position-=battleCamera.transform.forward*(prominentSkill?.34f:.16f);
+            float visualScale=prominentSkill&&binding.skill!="attack"&&binding.nativeSkill!="attack"?scale*1.26f:scale*1.08f;
             int order=5000-Mathf.RoundToInt(point.y*50);
-            return formationEffects.Show(clip,age,position,battleCamera,flip,binding.loop,new Vector3(displayDirection.x,0,displayDirection.y),binding.attach=="projectile",ground?-3:6,0,scale,order,ground);
+            int orderOffset=ground?-5:(prominentSkill?95:35);
+            return formationEffects.Show(clip,age,position,battleCamera,flip,binding.loop,new Vector3(displayDirection.x,0,displayDirection.y),binding.attach=="projectile",orderOffset,0,visualScale,order,ground);
         }
 
         void PresentFormationCadejoBlinks(double now)

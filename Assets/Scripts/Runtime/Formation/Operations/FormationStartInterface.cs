@@ -15,7 +15,7 @@ namespace YesterdayConvoy
         static readonly string[] StartStrengthNames = { "", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ" };
         static readonly Dictionary<(int, Color32, int, TextAnchor, bool), GUIStyle> StartLabelStyles = new();
 
-        enum FormationStartPage { Closed, Title, Difficulty, Training, Brief, LineupGuides, Compendium, Achievements, MatchHistory, PvpLobby }
+        enum FormationStartPage { Closed, Title, Difficulty, Training, Commander, Brief, LineupGuides, Compendium, Achievements, MatchHistory, PvpLobby }
 
         FormationDifficultyProgress formationProgress;
         FormationAchievementArchive formationAchievementArchive;
@@ -46,6 +46,7 @@ namespace YesterdayConvoy
             CancelFormationDifficultyPointer();
             int newSeed = Guid.NewGuid().GetHashCode();
             var formalSession = FormationShopSession.StartChallenge(newSeed, FormationProgress, difficulty);
+            formalSession.Run?.SetCommander(SelectedStartCommander);
             formalSession.Run?.AttachAchievementArchive(AchievementArchive);
             RememberFormationAchievementGuide(formalSession.Run);
             ResetFormationAchievementNotice();
@@ -88,6 +89,10 @@ namespace YesterdayConvoy
                     break;
                 case FormationStartPage.Training:
                     TickFormationHandbookTrainingInput();
+                    break;
+                case FormationStartPage.Commander:
+                    if (cancel) formationStartPage = FormationStartPage.Title;
+                    else if (confirm) formationStartPage = FormationStartPage.Difficulty;
                     break;
                 case FormationStartPage.Difficulty:
                     if (cancel)
@@ -172,6 +177,9 @@ namespace YesterdayConvoy
                     return;
                 case FormationStartPage.PvpLobby:
                     DrawFormationPvpLobby();
+                    return;
+                case FormationStartPage.Commander:
+                    DrawFormationCommanderStartPage();
                     return;
                 case FormationStartPage.Brief:
                     DrawFormationDifficultyBrief();

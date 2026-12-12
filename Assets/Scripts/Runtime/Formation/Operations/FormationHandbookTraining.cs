@@ -30,6 +30,11 @@ namespace YesterdayConvoy
                 LeaveHandbookTraining(FormationStartPage.Difficulty);
                 return;
             }
+            if (Print.Action(new Rect(552, 54, 96, 34), "执棋者 ›", 15, Print.Red, true))
+            {
+                LeaveHandbookTraining(FormationStartPage.Commander);
+                return;
+            }
             Print.Text(new Rect(986, 41, 149, 34), "可用属性点", 20, Print.Ink, true, TextAnchor.MiddleRight);
             Print.Text(new Rect(1137, 14, 90, 84), progress.AvailablePoints.ToString(), 64, Print.Red, true, TextAnchor.MiddleRight);
             Print.RuleLine(54, 102, 1173, 2);

@@ -52,22 +52,62 @@ namespace YesterdayConvoy
         [Serializable] internal sealed class SubDelay {public Reference transform;public float delayTime;}
         [Serializable] internal sealed class BackSwitcher {public string _backEffect;}
         [Serializable] internal sealed class Mount {public int _mountPointType,_keepOriginRotation,_followScale,_followScaleSign;public float _scaleMultiplier=1;}
+        [Serializable] internal sealed class AttackerBindingsManifest {public int version;public AttackerBinding[] monsters;}
+        [Serializable] internal sealed class AttackerBinding
+        {
+            public string artId,uid,task,name,model;
+            public string[] attackStart,attackTrail,attackHit,skillStart,skillTrail,skillHit,skillRange,aura,phaseStart,death,lineBeams;
+        }
         static readonly Dictionary<string,Effect> effects=new Dictionary<string,Effect>(StringComparer.Ordinal);
         static readonly Dictionary<string,Bundle> sources=new Dictionary<string,Bundle>(StringComparer.Ordinal);
         static readonly Dictionary<string,AssetBundle> loaded=new Dictionary<string,AssetBundle>(StringComparer.Ordinal);
         static readonly Dictionary<string,GameObject> prefabs=new Dictionary<string,GameObject>(StringComparer.Ordinal);
+        static readonly Dictionary<string,AttackerBinding> attackerBindings=new Dictionary<string,AttackerBinding>(StringComparer.Ordinal);
         static readonly HashSet<string> loadingBundles=new HashSet<string>(StringComparer.Ordinal);
         static readonly HashSet<string> loadingPrefabs=new HashSet<string>(StringComparer.Ordinal);
         static bool read;
         static void Read()
         {
-            if(read)return;var text=Resources.Load<TextAsset>("NativeDefenders/Catalog");if(text==null)return;
+            if(read)return;
+            LoadCatalogResource("NativeDefenders/Catalog", required: false);
+            LoadCatalogResource("NativeAttackers/Catalog", required: false);
+            LoadAttackerBindings("NativeAttackers/Bindings");
+            read=true;
+        }
+        static void LoadAttackerBindings(string resourcePath)
+        {
+            var text=Resources.Load<TextAsset>(resourcePath);
+            if(text==null)return;
+            var data=JsonUtility.FromJson<AttackerBindingsManifest>(text.text);
+            Resources.UnloadAsset(text);
+            if(data?.monsters==null)return;
+            foreach(var m in data.monsters)
+            {
+                if(m==null||string.IsNullOrEmpty(m.artId))continue;
+                attackerBindings[m.artId]=m;
+            }
+        }
+        static void LoadCatalogResource(string resourcePath, bool required)
+        {
+            var text=Resources.Load<TextAsset>(resourcePath);
+            if(text==null)
+            {
+                if(required)throw new FileNotFoundException("Missing original native effect catalog: "+resourcePath);
+                return;
+            }
             var data=JsonUtility.FromJson<Manifest>(text.text);Resources.UnloadAsset(text);
-            if(data==null||data.version!=1||data.effects==null||data.bundles==null)throw new InvalidDataException("Invalid original native effect catalog.");
-            foreach(var b in data.bundles){if(string.IsNullOrEmpty(b.id)||string.IsNullOrEmpty(b.resource)||b.resource.Contains("..")||b.resource.Contains("\\")||sources.ContainsKey(b.id))throw new InvalidDataException("Invalid native bundle record.");sources.Add(b.id,b);}
+            if(data==null||data.version!=1||data.effects==null||data.bundles==null)throw new InvalidDataException("Invalid original native effect catalog: "+resourcePath);
+            foreach(var b in data.bundles)
+            {
+                if(string.IsNullOrEmpty(b.id)||string.IsNullOrEmpty(b.resource)||b.resource.Contains("..")||b.resource.Contains("\\"))
+                    throw new InvalidDataException("Invalid native bundle record.");
+                if(!sources.ContainsKey(b.id))sources.Add(b.id,b);
+            }
             foreach(var e in data.effects)
             {
-                if(string.IsNullOrEmpty(e.key)||!e.key.StartsWith("defender/",StringComparison.Ordinal)||e.key.StartsWith("defender/D27/",StringComparison.Ordinal)||effects.ContainsKey(e.key)||!sources.ContainsKey(e.bundle)||string.IsNullOrEmpty(e.asset))throw new InvalidDataException("Invalid native effect record: "+e?.key);
+                bool validPrefix=e!=null&&!string.IsNullOrEmpty(e.key)&&(e.key.StartsWith("defender/",StringComparison.Ordinal)&&!e.key.StartsWith("defender/D27/",StringComparison.Ordinal)||e.key.StartsWith("attacker/",StringComparison.Ordinal));
+                if(!validPrefix||effects.ContainsKey(e.key)||!sources.ContainsKey(e.bundle)||string.IsNullOrEmpty(e.asset))
+                    throw new InvalidDataException("Invalid native effect record: "+e?.key);
                 // JsonUtility can materialize a JSON null array element as an
                 // empty class. Restore that original empty material slot before
                 // any schema check, expansion or shader/texture restoration.
@@ -79,13 +119,37 @@ namespace YesterdayConvoy
                     }
                 effects.Add(e.key,e);
             }
-            read=true;
         }
         internal static bool Supports(string key){Read();return key!=null&&effects.ContainsKey(key);}
         internal static IEnumerable<string> KeysFor(string artId)
         {
             Read();
             string prefix="defender/"+artId+"/";
+            return effects.Keys.Where(key=>key.StartsWith(prefix,StringComparison.Ordinal));
+        }
+        internal static bool HasAttacker(string artId)
+        {
+            Read();
+            if(string.IsNullOrEmpty(artId))return false;
+            if(attackerBindings.ContainsKey(artId))return true;
+            string prefix="attacker/"+artId+"/";
+            return effects.Keys.Any(k=>k.StartsWith(prefix,StringComparison.Ordinal));
+        }
+        internal static bool TryGetAttackerBindings(string artId,out AttackerBinding binding)
+        {
+            Read();
+            binding=null;
+            return !string.IsNullOrEmpty(artId)&&attackerBindings.TryGetValue(artId,out binding);
+        }
+        internal static IReadOnlyCollection<string> AllAttackerArtIds
+        {
+            get { Read(); return attackerBindings.Keys; }
+        }
+        internal static IEnumerable<string> KeysForAttacker(string artId)
+        {
+            Read();
+            if(string.IsNullOrEmpty(artId))return Array.Empty<string>();
+            string prefix="attacker/"+artId+"/";
             return effects.Keys.Where(key=>key.StartsWith(prefix,StringComparison.Ordinal));
         }
         internal static bool TryGetPlacement(string key,out OriginalNativeFxPlacement placement)
@@ -166,6 +230,15 @@ namespace YesterdayConvoy
             string builtin=material.shader=="Legacy Shaders/Particles/Alpha Blended Premultiply"?"BuiltinPremultiply":material.shader=="Particles/Standard Unlit"?"BuiltinStandardUnlit":null;
             var reference=builtin==null?null:Resources.Load<UnityEngine.Material>("NativeDefenders/Shaders/"+builtin);
             if(reference!=null&&reference.shader!=null&&reference.shader.isSupported)return reference.shader;
+            if(!string.IsNullOrEmpty(material.shader))
+            {
+                var found=Shader.Find(material.shader);
+                if(found!=null&&found.isSupported)return found;
+            }
+            string fallbackRes=material.shader!=null&&material.shader.IndexOf("Add",StringComparison.OrdinalIgnoreCase)>=0
+                ?"NativeDefenders/Shaders/Additive":"NativeDefenders/Shaders/AlphaBlend";
+            var fallback=Resources.Load<Shader>(fallbackRes);
+            if(fallback!=null&&fallback.isSupported)return fallback;
             throw new InvalidDataException("Missing original native builtin shader reference: "+material.shader);
         }
     }

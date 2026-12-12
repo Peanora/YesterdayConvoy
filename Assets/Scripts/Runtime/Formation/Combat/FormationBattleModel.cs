@@ -320,6 +320,7 @@ namespace YesterdayConvoy
                 // Inputs arrive as floats; decimal frame batches such as 7.95f can miss a tick by <1us.
                 if (accumulator + 1e-6 < step) break;
                 accumulator = Math.Max(0, accumulator - step);
+                if (CommanderCountdownFrozen && !double.IsPositiveInfinity(LimitSeconds)) LimitSeconds += step;
                 Clock += step;
                 Tick((float)step);
                 FinishIfAtGate();
@@ -344,6 +345,7 @@ namespace YesterdayConvoy
                     break;
                 }
                 double step = Math.Min(StepSeconds, remaining);
+                if (CommanderCountdownFrozen && !double.IsPositiveInfinity(LimitSeconds)) LimitSeconds += step;
                 Clock += step;
                 elapsed += step;
                 Tick((float)step);

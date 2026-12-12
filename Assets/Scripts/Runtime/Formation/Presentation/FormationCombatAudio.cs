@@ -61,8 +61,21 @@ namespace YesterdayConvoy
             public FormationOriginalCue[] cues;
         }
 
-        const int FormationVoiceLimit = 8;
-        const float FormationAudioVolume = .36f;
+        const int FormationVoiceLimit = 16;
+        const float FormationAudioVolume = .38f;
+        static readonly string[] FallbackImpactClipNames =
+        {
+            "FormationOriginal/e_imp_blkswd_h",
+            "FormationOriginal/e_imp_mediumsword",
+            "FormationOriginal/e_imp_grenade_n",
+            "FormationOriginal/e_imp_bsnake_n",
+            "FormationOriginal/e_imp_magic_longmen",
+            "FormationOriginal/e_imp_magic_n",
+            "FormationOriginal/e_imp_mace_h",
+            "FormationOriginal/e_imp_blunt_n",
+            "FormationOriginal/e_imp_dmbullet_n",
+            "FormationOriginal/e_imp_arrow_n"
+        };
         readonly List<FormationAudioCue> formationAudioFrame = new List<FormationAudioCue>(24);
         readonly Dictionary<string, List<FormationOriginalCue>> formationOriginalCues = new();
         readonly Dictionary<string, AudioClip> formationOriginalClips = new();
@@ -77,6 +90,7 @@ namespace YesterdayConvoy
             if (!formationCueBankLoaded)
             {
                 formationCueBankLoaded = true;
+                foreach (string fb in FallbackImpactClipNames) WarmFormationOriginalClip(fb);
                 var source = Resources.Load<TextAsset>("FormationOriginal/cues");
                 var bank = source != null ? JsonUtility.FromJson<FormationOriginalCueBank>(source.text) : null;
                 if (bank?.version == 1 && bank.cues != null)
@@ -154,7 +168,8 @@ namespace YesterdayConvoy
         }
 
         void AddFormationOriginalAudio(List<FormationAudioCue> destination, FormationOriginalCue cue,
-            double at, double after, double through, int actorId, int sequence, int priority)
+            double at, double after, double through, int actorId, int sequence, int priority,
+            float gainMultiplier = 1f, float pitchMultiplier = 1f)
         {
             if (cue == null) return;
             uint salt = unchecked((uint)(sequence * 1664525 + actorId * 1013904223));
@@ -163,11 +178,31 @@ namespace YesterdayConvoy
             if (sample == null || string.IsNullOrEmpty(sample.resource)) return;
             at += Math.Max(0, sample.delay);
             if (!FormationAudioInWindow(at, after, through)) return;
-            float pitch = Mathf.Lerp(sample.minPitch, sample.maxPitch, (salt & 65535) / 65535f);
-            float volume = Mathf.Lerp(sample.minVolume, sample.maxVolume, (salt >> 16) / 65535f);
+            float pitch = Mathf.Lerp(sample.minPitch, sample.maxPitch, (salt & 65535) / 65535f) * pitchMultiplier;
+            float volume = Mathf.Lerp(sample.minVolume, sample.maxVolume, (salt >> 16) / 65535f) * gainMultiplier;
             AddFormationAudio(destination, new FormationAudioCue(at, actorId, formationOriginalClips[sample.resource],
                 Mathf.Clamp01(FormationAudioVolume * volume), Mathf.Clamp(pitch, .2f, 3f), priority, cue.sourceEvent,
                 cue.maxSoundAllowed, cue.popOldest, sequence, cue.choices is { Length: > 0 } ? cue.sourceEvent : null));
+        }
+
+        string ResolveFallbackImpactResource(FormationHit hit, int tier)
+        {
+            bool heavy = tier >= 2 || hit.Skill || hit.Killed;
+            switch (FormationHitStyle(hit))
+            {
+                case ImpactStyle.Fire:
+                case ImpactStyle.FireRain:
+                case ImpactStyle.Blast:
+                    return heavy ? "FormationOriginal/e_imp_grenade_n" : "FormationOriginal/e_imp_bsnake_n";
+                case ImpactStyle.Magic:
+                    return heavy ? "FormationOriginal/e_imp_magic_longmen" : "FormationOriginal/e_imp_magic_n";
+                case ImpactStyle.Shield:
+                    return heavy ? "FormationOriginal/e_imp_mace_h" : "FormationOriginal/e_imp_blunt_n";
+                case ImpactStyle.Bolt:
+                    return heavy ? "FormationOriginal/e_imp_dmbullet_n" : "FormationOriginal/e_imp_arrow_n";
+                default:
+                    return heavy ? "FormationOriginal/e_imp_blkswd_h" : "FormationOriginal/e_imp_mediumsword";
+            }
         }
 
         static FormationOriginalSample ChooseFormationOriginalSample(FormationOriginalCue cue, uint salt)
@@ -240,15 +275,50 @@ namespace YesterdayConvoy
                     ? FindFormationOriginalCue(artId, hit.Skill ? "skillHit" : "attackHit", hit.Action.Animation,
                         hit.ImpactIndex, hit.Action.NativePhase, hit.Heal, talulahCost: hitTalCost)
                     : null;
-                int priority = hit.Absorbed || hit.Killed || hit.ShowDamageNumber ? 4 : hit.Skill ? 3 : 2;
+                int tier = FormationImpactTier(hit);
+                // Dynamic loudness & pitch hierarchy: quiet routine pokes, weighty heavy skills & kills
+                float tierGain = tier >= 3 ? 1.45f : tier >= 2 ? 1.32f : tier == 1 ? 0.92f : 0.65f;
+                float tierPitch = tier >= 2 && !hit.Killed ? 0.94f : 1.0f;
+                int priority = hit.Killed ? 5 : hit.Absorbed || tier >= 2 ? 4 : hit.Skill ? 3 : 2;
                 if (cue != null)
+                {
                     AddFormationOriginalAudio(destination, cue, hit.At, after, through, hit.FromId,
-                        hit.Action.Sequence, priority);
+                        hit.Action.Sequence, priority, tierGain, tierPitch);
+                }
+                else if (!hit.Heal && hit.Amount > 0 && FormationAudioInWindow(hit.At, after, through))
+                {
+                    // Fallback real Arknights impact clip so no strike or burst ever lands silently!
+                    string fbRes = ResolveFallbackImpactResource(hit, tier);
+                    WarmFormationOriginalClip(fbRes);
+                    if (formationOriginalClips.TryGetValue(fbRes, out var fbClip) && fbClip != null)
+                    {
+                        uint salt = unchecked((uint)(hit.FromId * 1013904223 + hit.ToId * 1664525 + (int)(hit.At * 100)));
+                        float pitchJitter = Mathf.Lerp(0.93f, 1.08f, (salt & 0xFF) / 255f) * tierPitch;
+                        float vol = Mathf.Clamp01(FormationAudioVolume * 0.85f * tierGain);
+                        AddFormationAudio(destination, new FormationAudioCue(hit.At, hit.FromId, fbClip,
+                            vol, Mathf.Clamp(pitchJitter, 0.5f, 1.6f), priority, fbRes, 3, true,
+                            hit.Action?.Sequence ?? (int)(hit.At * 40), fbRes));
+                    }
+                }
                 if (hit.Killed)
                 {
                     var victim = FormationFeedbackActor(hit.ToId);
-                    AddFormationOriginalAudio(destination, FindFormationOriginalCue(victim?.ArtId, "death", null, -1),
-                        hit.At, after, through, hit.ToId, hit.Action?.Sequence ?? (int)(hit.At * 40), 3);
+                    var deathCue = FindFormationOriginalCue(victim?.ArtId, "death", null, -1);
+                    if (deathCue != null)
+                    {
+                        AddFormationOriginalAudio(destination, deathCue,
+                            hit.At, after, through, hit.ToId, hit.Action?.Sequence ?? (int)(hit.At * 40), 4, 1.25f);
+                    }
+                    else if (hit.IsOutgoingDamage && FormationAudioInWindow(hit.At, after, through))
+                    {
+                        // Crisp kill-confirm accent when taking down a defender!
+                        const string killRes = "FormationOriginal/e_imp_blkswd_h";
+                        WarmFormationOriginalClip(killRes);
+                        if (formationOriginalClips.TryGetValue(killRes, out var killClip) && killClip != null)
+                            AddFormationAudio(destination, new FormationAudioCue(hit.At, hit.ToId, killClip,
+                                Mathf.Clamp01(FormationAudioVolume * 1.42f), 1.18f, 5, "kill-confirm", 2, true,
+                                hit.Action?.Sequence ?? (int)(hit.At * 40), "kill-confirm"));
+                    }
                 }
             }
             destination.Sort((first, second) =>

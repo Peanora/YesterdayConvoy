@@ -32,6 +32,13 @@ namespace YesterdayConvoy
                 formationStartPage = FormationStartPage.Title;
                 return;
             }
+            if (FormationPrint.Action(new Rect(978, 9, 108, 36), "执棋者 ↗", 14,
+                FormationPrint.Red, true, TextAnchor.MiddleRight))
+            {
+                CancelFormationDifficultyPointer();
+                formationStartPage = FormationStartPage.Commander;
+                return;
+            }
             if (FormationPrint.Action(new Rect(1097, 9, 115, 36), "属性加点 ↗", 14,
                 FormationPrint.Blue, align: TextAnchor.MiddleRight))
             {
@@ -209,6 +216,32 @@ namespace YesterdayConvoy
                 string next = !cleared && tier < FormationDifficulty.MaxLevel ? $"通关后解锁难度 {tier + 1:00}"
                     : "通关后按剩余队伍生命发放属性点";
                 FormationPrint.Text(new Rect(943, 563, 269, 30), next, 13, FormationPrint.Muted, wrap: true);
+            }
+
+            // Compact selected Commander card on Difficulty screen for 1-click switching
+            var cmdDef = FormationCommanderCatalog.Find(SelectedStartCommander);
+            var cmdRow = new Rect(943, 602, 269, 54);
+            bool cmdHover = GUI.enabled && cmdRow.Contains(Event.current.mousePosition);
+            TrackFormationUiHover("diff-cmd-card", cmdRow, GUI.enabled);
+            if (Event.current.type == EventType.Repaint)
+            {
+                Fill(cmdRow, cmdHover ? new Color(0.95f, 0.90f, 0.80f, 0.95f) : new Color(0.97f, 0.94f, 0.88f, 0.84f));
+                ApprovedUi.Border(cmdRow, cmdHover ? FormationPrint.Red : new Color(0.10f, 0.15f, 0.21f, 0.45f), 1.5f);
+                if (cmdDef != null)
+                {
+                    var hudTex = FormationCommanderArt.Hud(cmdDef.Id);
+                    if (hudTex != null) GUI.DrawTexture(new Rect(cmdRow.x + 5, cmdRow.y + 5, 44, 44), hudTex, ScaleMode.ScaleAndCrop);
+                    ApprovedUi.Border(new Rect(cmdRow.x + 5, cmdRow.y + 5, 44, 44), FormationPrint.Ink);
+                }
+            }
+            FormationPrint.Text(new Rect(cmdRow.x + 58, cmdRow.y + 6, 150, 18), "本局执棋者", 11, FormationPrint.Muted);
+            FormationPrint.Text(new Rect(cmdRow.x + 58, cmdRow.y + 24, 154, 24), cmdDef?.Name ?? "未选择", 16, FormationPrint.Ink, true);
+            FormationPrint.Text(new Rect(cmdRow.xMax - 68, cmdRow.y, 60, cmdRow.height), "更换 ›", 13, FormationPrint.Red, true, TextAnchor.MiddleRight);
+            if (GUI.Button(cmdRow, GUIContent.none, GUIStyle.none))
+            {
+                CancelFormationDifficultyPointer();
+                PlayFormationUiSound(FormationUiSound.Click);
+                formationStartPage = FormationStartPage.Commander;
             }
         }
 

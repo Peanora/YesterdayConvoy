@@ -65,13 +65,11 @@ namespace YesterdayConvoy.Tests
             string shotDir = Environment.GetEnvironmentVariable("FORMATION_IMPACT_SHOT_DIR");
             if (!string.IsNullOrEmpty(shotDir)) Directory.CreateDirectory(shotDir);
 
-            bool sawTrauma = false;
             bool sawRecoil = false;
             bool sawSkill = false;
             bool shotEngage = false;
             bool shotImpact = false;
             bool shotMid = false;
-            float maxObservedTrauma = 0f;
 
             deadline = Time.realtimeSinceStartupAsDouble + 30;
             while (Time.realtimeSinceStartupAsDouble < deadline && controller.Model.Phase == FormationPhase.Fighting)
@@ -80,12 +78,8 @@ namespace YesterdayConvoy.Tests
                 Invoke(controller, "SyncActors");
                 Invoke(controller, "TickFormationCamera", .05f);
 
-                float trauma = (float)Invoke(controller, "ComputeFormationCameraTrauma");
-                if (trauma > 0f)
-                {
-                    sawTrauma = true;
-                    maxObservedTrauma = Mathf.Max(maxObservedTrauma, trauma);
-                }
+                Assert.That((float)Invoke(controller, "ComputeFormationCameraTrauma"), Is.Zero,
+                    "Screen shake has been removed.");
 
                 foreach (var actor in controller.Model.Units.Cast<FormationActor>().Concat(controller.Model.Defenders))
                 {
@@ -117,23 +111,14 @@ namespace YesterdayConvoy.Tests
                     }
                 }
 
-                if (sawTrauma && sawRecoil && sawSkill && (string.IsNullOrEmpty(shotDir) || shotMid))
+                if (sawRecoil && sawSkill && (string.IsNullOrEmpty(shotDir) || shotMid))
                     break;
                 yield return null;
             }
 
-            // Verify pause & accessibility toggle strictly zero out camera trauma.
-            controller.Model.Paused = true;
             Assert.That((float)Invoke(controller, "ComputeFormationCameraTrauma"), Is.Zero,
-                "Paused combat must freeze and zero out camera shake.");
-            controller.Model.Paused = false;
-            Invoke(controller, "SetFormationScreenShakeEnabled", false);
-            Assert.That((float)Invoke(controller, "ComputeFormationCameraTrauma"), Is.Zero,
-                "Disabling screen shake must immediately suppress camera trauma.");
-            Invoke(controller, "SetFormationScreenShakeEnabled", true);
-
+                "Screen shake must stay strictly disabled.");
             Assert.That(sawRecoil, Is.True, "Combat impacts must trigger pure-visual hit recoil.");
-            Assert.That(sawTrauma, Is.True, $"Major hits/skills/kills must drive camera trauma (max={maxObservedTrauma:0.000}).");
             Assert.That(sawSkill, Is.True, "Real combat should trigger skill casts and telegraphs.");
         }
     }

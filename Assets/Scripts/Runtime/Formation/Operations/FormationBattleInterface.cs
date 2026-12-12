@@ -109,8 +109,10 @@ namespace YesterdayConvoy
                         return;
                     }
                     DrawWorldLabels();
+                    DrawCommanderWorldLabels();
                     GUI.enabled=enabled&&!formationMenuOpen;
                     DrawFormationCombatHud();
+                    DrawFormationCommanderCombatHud();
                     DrawFormationRanking();
                     DrawFormationPauseOverlay();
                     GUI.enabled=enabled;
@@ -131,6 +133,7 @@ namespace YesterdayConvoy
                 if (preparing && Campaign?.HasBlockingChoice != true && !FormationDecisionClosing)
                     DrawFormationMarket();
                 if(!PvpModeActive&&!FormationStrategyHistoryOpen)DrawFormationStrategyHistoryToggle();
+                if(!PvpModeActive)DrawFormationCommanderPrepBadge();
                 DrawTrialLineupGuideButton();
                 if(pointerHeld&&shopDragInstance>0&&Vector2.Distance(formationShopPointer,pointerStart)>6)DrawFormationSaleTargets();
                 if(Model.Phase==FormationPhase.Won||Model.Phase==FormationPhase.Lost)
@@ -252,6 +255,18 @@ namespace YesterdayConvoy
                     Shared = true
                 });
             }
+            if (!PvpModeActive && Model?.HasCommander == true && Model.CommanderDamageDone > 0f)
+            {
+                var cmdDef = Model.CommanderDef;
+                rows.Add(new ApprovedShopWidgets.RankingRow
+                {
+                    CardId = "COMMANDER_" + cmdDef.Key,
+                    Name = "执棋者 · " + cmdDef.Name,
+                    Damage = Model.CommanderDamageDone,
+                    Portrait = FormationCommanderArt.HudSprite(cmdDef.Id),
+                    Shared = true
+                });
+            }
             return rows.OrderByDescending(row => row.Damage).ThenBy(row => row.CardId, StringComparer.Ordinal).ToArray();
         }
         void DrawFormationCombatRoster()
@@ -330,8 +345,8 @@ namespace YesterdayConvoy
             float halfMenuButton = (r.width - 30) * .5f;
             if (Button(new Rect(r.x + 12, r.y + 44, halfMenuButton, 30), soundEnabled ? "关闭音效" : "开启音效"))
                 SetFormationSoundEnabled(!soundEnabled);
-            if (Button(new Rect(r.x + 18 + halfMenuButton, r.y + 44, halfMenuButton, 30), screenShakeEnabled ? "关闭震屏" : "开启震屏"))
-                SetFormationScreenShakeEnabled(!screenShakeEnabled);
+            if (Button(new Rect(r.x + 18 + halfMenuButton, r.y + 44, halfMenuButton, 30), bloomEnabled ? "关闭泛光" : "开启泛光"))
+                SetFormationBloomEnabled(!bloomEnabled);
             if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试本关":"重新开始")) { ResetDemo(); return; }
             if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"关卡试玩"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
             if(Button(new Rect(r.x+12,r.y+155,r.width-24,30),"羁绊试玩"))OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);
@@ -571,10 +586,18 @@ namespace YesterdayConvoy
                 var guard = entry.Guard;
                 bool isBoss = entry.IsBoss;
                 var p = entry.Point;
-                float width = isBoss ? 260 : 46;
-                float height = isBoss ? 12 : 5;
-                var bar = new Rect(p.x - width * .5f, p.y, width, height);
+                int barHitTier = 0;
+                float hitPulse = CombatViewActive ? FormationHealthBarHitPulse(actor.Id, out barHitTier) : 0f;
+                float popScaleW = 1f + hitPulse * (barHitTier >= 2 ? .14f : .06f);
+                float popScaleH = 1f + hitPulse * (barHitTier >= 2 ? .32f : .14f);
+                float popLift = hitPulse * (barHitTier >= 2 ? 3.5f : 1.5f);
+                float width = (isBoss ? 260 : 46) * popScaleW;
+                float height = (isBoss ? 12 : 5) * popScaleH;
+                var bar = new Rect(p.x - width * .5f, p.y - popLift, width, height);
                 float fraction = Mathf.Clamp01(actor.Health / actor.MaxHealth);
+                if (hitPulse > 0.15f && barHitTier >= 1)
+                    Fill(new Rect(bar.x - 1, bar.y - 1, bar.width + 2, bar.height + 2),
+                        new Color(1f, .96f, .82f, hitPulse * (barHitTier >= 2 ? .95f : .55f)));
                 Fill(bar, new Color(.015f, .025f, .03f, .9f));
                 if (isBoss)
                 {
@@ -585,9 +608,11 @@ namespace YesterdayConvoy
                 float ghostFraction = ResolveDelayedHealthGhost(actor, guard, fraction);
                 if (ghostFraction > fraction + .004f)
                     Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * ghostFraction, bar.height - 2),
-                        new Color(1f, .94f, .78f, .92f));
-                Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * fraction, bar.height - 2),
-                    isBoss ? BossHealthRed : guard != null ? DefenderHealthRed : Cyan);
+                        new Color(1f, .96f, .84f, .96f));
+                Color hpCol = isBoss ? BossHealthRed : guard != null ? DefenderHealthRed : Cyan;
+                if (hitPulse > 0.05f)
+                    hpCol = Color.Lerp(hpCol, Color.white, hitPulse * (barHitTier >= 2 ? .72f : .38f));
+                Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * fraction, bar.height - 2), hpCol);
                 if (actor.Shield > .5f)
                 {
                     float shieldFraction = Mathf.Clamp01(actor.Shield / actor.MaxHealth);
@@ -646,16 +671,18 @@ namespace YesterdayConvoy
             int tier = hit.Heal ? 1 : FormationImpactTier(hit);
             float lifetime = tier >= 2 ? .82f : tier == 1 ? .70f : .56f;
             if (age >= lifetime) return;
-            var anchor=FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId),hit.To,.68f);
+            var anchor=FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId),hit.To,.90f);
             var point=TacticalViewport.Current.FromScreen(battleCamera.WorldToScreenPoint(anchor));
             if(!labelFrame.Contains(point))return;
 
             float norm = Mathf.Clamp01(age / lifetime);
+            Vector2 hitFlow = DisplayBoardDelta(hit.To - hit.From);
+            float knockBiasX = hit.Heal ? 0f : (hitFlow.x >= 0f ? 1f : -1f) * (tier >= 2 ? 24f : 14f) * (.45f + .85f * norm);
             int lane=(int)Mathf.Repeat(hitIndex+hit.FromId*2,5)-2;
-            float spreadX = lane * (tier >= 2 ? 22f : 14f) * (.55f + .65f * norm);
-            float launchV = tier >= 3 ? 128f : tier >= 2 ? 108f : tier == 1 ? 82f : 56f;
-            float gravity = tier >= 2 ? 135f : 105f;
-            float rise = 10f + launchV * age - .5f * gravity * age * age + (hitIndex % 3) * 6f;
+            float spreadX = knockBiasX + lane * (tier >= 2 ? 20f : 13f) * (.55f + .60f * norm);
+            float launchV = tier >= 3 ? 136f : tier >= 2 ? 114f : tier == 1 ? 86f : 60f;
+            float gravity = tier >= 2 ? 142f : 108f;
+            float rise = 14f + launchV * age - .5f * gravity * age * age + (hitIndex % 3) * 7f;
             const float width=216, height=56;
             float x=Mathf.Clamp(point.x+spreadX-width*.5f,labelFrame.xMin+2,labelFrame.xMax-width-2);
             float y=Mathf.Clamp(point.y-rise-height*.5f,labelFrame.yMin+2,labelFrame.yMax-height-2);

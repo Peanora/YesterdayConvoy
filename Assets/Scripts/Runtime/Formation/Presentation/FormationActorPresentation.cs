@@ -130,6 +130,8 @@ namespace YesterdayConvoy
                 foreach(string key in FormationInitialMotionKeys(source,id))yield return source.WarmWindow(key,0,false);
                 // A preparation choice can refresh the lineup while an effect is loading.
                 foreach(var clip in FormationEffectSequences(source).ToArray())if(!clip.Ready)yield return clip.Warm();
+                if(UsesFormationAttackerNativeFx(id))
+                    yield return OriginalNativeFxCatalog.Prepare(OriginalNativeFxCatalog.KeysForAttacker(id));
             }
             warmedFormationArt.Add(id);warmingFormationArt.Remove(id);
         }
@@ -457,7 +459,11 @@ namespace YesterdayConvoy
                 formationFacingLeft.TryGetValue(actor.Id, out var lastFaceLeft) ? lastFaceLeft : bodyDefaultLeft;
             formationFacingLeft[actor.Id] = bodyFaceLeft;
             if(!pramanix||!frozen)body.flipX=bodyFaceLeft;
-            body.transform.position=FormationDisplayPoint(actor);body.transform.rotation=battleCamera.transform.rotation;
+            body.transform.position=FormationDisplayPoint(actor);
+            float impactTilt = FormationImpactRotationDegrees(actor);
+            body.transform.rotation = Mathf.Abs(impactTilt) > 0.01f
+                ? battleCamera.transform.rotation * Quaternion.Euler(0f, 0f, impactTilt)
+                : battleCamera.transform.rotation;
             float scale = actor is FormationDefender presentedGuard
                 ? FormationGuardBodyScale(presentedGuard, art[bodyArtId])
                 : actor is FormationPvpUnit presentedCreep && presentedCreep.IsCreep
@@ -810,6 +816,7 @@ namespace YesterdayConvoy
         internal void DisposeFormationNativeEffects()
         {
             DisposeFormationLegacyEffects();
+            DisposeFormationAttackerNativeFx();
             formationEffects?.Dispose();formationEffects=null;
             foreach(var view in formationAuxBodies.Values)if(view!=null)Destroy(view.gameObject);
             formationAuxBodies.Clear();
