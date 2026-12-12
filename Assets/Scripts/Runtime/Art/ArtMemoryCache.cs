@@ -85,7 +85,10 @@ namespace YesterdayConvoy
             {
                 texture=new Texture2D(2,2,TextureFormat.RGBA32,false);owner.Objects.Add(texture);
                 if(!ImageConversion.LoadImage(texture,File.ReadAllBytes(source),false))throw new InvalidDataException("Invalid art PNG: "+relative);
-                if(!ArtSourcePaths.PreserveNativeEffectPixels(relative))texture.Compress(true);
+                // Keep character sheets lossless RGBA32 when dimensions fit cleanly; DXT5 block
+                // compression smears fine anime facial linework and dark outlines.
+                if(!ArtSourcePaths.PreserveNativeEffectPixels(relative) && (long)texture.width * texture.height > 2048L * 2048L)
+                    texture.Compress(true);
                 texture.Apply(false,!readable);RuntimePngLoads++;
             }
             TextureLoads++;texture.name=relative;texture.filterMode=FilterMode.Bilinear;texture.wrapMode=TextureWrapMode.Clamp;return texture;

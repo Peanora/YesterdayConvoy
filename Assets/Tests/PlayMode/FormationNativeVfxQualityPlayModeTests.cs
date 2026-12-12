@@ -105,6 +105,7 @@ namespace YesterdayConvoy.Tests
                 if (!string.IsNullOrEmpty(shotDir)) Directory.CreateDirectory(shotDir);
 
                 int maxNativeVisible = 0;
+                float minObservedFov = 40f;
                 bool sawPostProcessActive = false;
                 bool sawDimSpotlight = false;
                 bool sawB08Skill = false;
@@ -135,6 +136,9 @@ namespace YesterdayConvoy.Tests
 
                     var postProcess = controller.battleCamera.GetComponent<FormationCombatPostProcess>();
                     Assert.That(postProcess, Is.Not.Null);
+                    Assert.That((float)Invoke(controller, "ComputeFormationCameraTrauma"), Is.Zero,
+                        "Screen shake must remain strictly disabled.");
+                    minObservedFov = Mathf.Min(minObservedFov, controller.battleCamera.fieldOfView);
                     Assert.That(controller.battleCamera.allowHDR, Is.False,
                         "Camera must stay in Gamma LDR to prevent signed-half-float artifacts on ported GLES3 shaders.");
                     if (GetProp<float>(postProcess, "ActiveWeight") > 0.9f && GetProp<bool>(postProcess, "IsPipelineReady"))
@@ -205,6 +209,7 @@ namespace YesterdayConvoy.Tests
                     "B08/B25/B26 must render live native Unity ParticleSystem/Mesh renderers in battle.");
                 Assert.That(sawPostProcessActive, Is.True, "Combat selective bloom post-process must activate during battle.");
                 Assert.That(sawDimSpotlight, Is.True, "Flagship 4/5-cost skill casts must drive smooth battlefield dimming.");
+                Assert.That(minObservedFov, Is.LessThan(39.4f), "Flagship 4/5-cost skill casts must smoothly zoom camera FOV without screen shake.");
                 Assert.That(sawB08Skill && sawB25Skill, Is.True, "Prototype carries B08 and B25 must cast their native skills.");
                 Assert.That(errorLogs, Is.Zero, "Must produce zero Error/Exception logs during native VFX playback.");
             }

@@ -305,8 +305,13 @@ namespace YesterdayConvoy
             var position=positionOverride??(binding.attach=="owner"?FormationDisplayPoint(actor):ActorWorldPoint(point));
             position+=battleCamera.transform.right*(binding.offsetX*scale*(flip?-1:1))+battleCamera.transform.up*(binding.offsetY*scale)+Vector3.up*(binding.offsetZ*scale+.025f);
             bool ground=binding.attach=="ground";
+            bool prominentSkill=binding.kind=="Impact"||binding.kind=="SkillStart"||binding.kind=="ProjectileSpawn";
+            if(!ground)
+                position-=battleCamera.transform.forward*(prominentSkill?.34f:.16f);
+            float visualScale=prominentSkill&&binding.skill!="attack"&&binding.nativeSkill!="attack"?scale*1.26f:scale*1.08f;
             int order=5000-Mathf.RoundToInt(point.y*50);
-            return formationEffects.Show(clip,age,position,battleCamera,flip,binding.loop,new Vector3(displayDirection.x,0,displayDirection.y),binding.attach=="projectile",ground?-3:6,0,scale,order,ground);
+            int orderOffset=ground?-5:(prominentSkill?95:35);
+            return formationEffects.Show(clip,age,position,battleCamera,flip,binding.loop,new Vector3(displayDirection.x,0,displayDirection.y),binding.attach=="projectile",orderOffset,0,visualScale,order,ground);
         }
 
         void PresentFormationCadejoBlinks(double now)

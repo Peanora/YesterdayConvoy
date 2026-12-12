@@ -1036,9 +1036,11 @@ namespace YesterdayConvoy
                 Vector3? point = ground ? (Vector3?)null : ActorWorldPoint(hit.To) + battleCamera.transform.up * .8f * scale;
                 bool commonFallback = key.StartsWith("common/", StringComparison.Ordinal);
                 if (id == "M11" || commonFallback) point = FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId), hit.To, .52f);
-                // Keep low-cost ordinary hits subtle so 4/5-cost ultimates stay the visual focal point.
-                float hitScale = commonFallback ? scale * (hit.Skill ? 0.92f : 0.68f) : scale;
-                LegacyOriginal(key,age,hit.To,35,flat:ground,scale:hitScale,explicitPosition:point);
+                if (!ground && point.HasValue)
+                    point = point.Value - battleCamera.transform.forward * (hit.Skill ? .30f : .16f);
+                // Keep low-cost ordinary hits clean while making skills pop above the melee crowd.
+                float hitScale = commonFallback ? scale * (hit.Skill ? 1.12f : 0.78f) : scale * (hit.Skill ? 1.24f : 1.06f);
+                LegacyOriginal(key,age,hit.To,ground ? -4 : (hit.Skill ? 95 : 55),flat:ground,scale:hitScale,explicitPosition:point);
             }
         }
 

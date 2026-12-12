@@ -280,81 +280,9 @@ namespace YesterdayConvoy
             return age >= 0 && age < stopDuration ? hit.At : motionNow;
         }
 
-        internal float ComputeFormationCameraTrauma()
-        {
-            if (!ActiveFeedbackInBattle || !UseFormationBattleCamera || ActiveFeedbackPaused || CameraTransitioning || !screenShakeEnabled) return 0f;
-            double now = ActiveFeedbackClock;
-            float trauma = 0f;
-            bool fighting = PvpCombatViewActive ? pvpSession?.ActiveBattle?.Phase == FormationPhase.Fighting : Model.Phase == FormationPhase.Fighting;
-            if (fighting)
-            {
-                // Deduplicate simultaneous multi-target AoE hits by (At, FromId) so AoE scales cleanly without buzzing.
-                double lastAt = double.NegativeInfinity;
-                int lastFrom = int.MinValue;
-                float groupMax = 0f;
-                foreach (var hit in ActiveFeedbackHits)
-                {
-                    if (hit.Heal || hit.Amount <= 0) continue;
-                    double age = now - hit.At;
-                    if (age < 0 || age >= .40) continue;
-                    bool steam = hit.SourceArtId == "STEAM" && !hit.Secondary;
-                    int tier = FormationImpactTier(hit);
-                    if (!steam && tier < 2) continue;
-                    float weight = 0f;
-                    if (hit.Killed)
-                    {
-                        var victim = FormationFeedbackActor(hit.ToId);
-                        bool eliteOrBoss = !PvpCombatViewActive && victim is FormationDefender gd && (Model.IsBossDefender(gd) || gd.HasBossHealthPhases);
-                        weight = eliteOrBoss ? .62f : (victim is FormationDefender || PvpCombatViewActive) ? .34f : .18f;
-                    }
-                    else if (steam)
-                        weight = hit.Skill ? .44f : .22f;
-                    else if (tier >= 2)
-                        weight = hit.Skill && IsMajorImpactHit(hit) ? .32f : .22f;
-                    float decayed = weight * Mathf.Exp((float)(-age * 7.5));
-                    if (Math.Abs(hit.At - lastAt) < .0001 && hit.FromId == lastFrom)
-                    {
-                        if (decayed > groupMax) { trauma += decayed - groupMax; groupMax = decayed; }
-                    }
-                    else
-                    {
-                        lastAt = hit.At;
-                        lastFrom = hit.FromId;
-                        groupMax = decayed;
-                        trauma += decayed;
-                    }
-                }
-                if (!PvpCombatViewActive && Model != null)
-                {
-                    foreach (var guard in Model.Defenders)
-                    {
-                        if (!guard.Alive || !guard.IsSnowBoss) continue;
-                        double transAge = now - guard.SnowBossTransitionStartedAt;
-                        if (transAge >= 0 && transAge < .45)
-                            trauma += .52f * Mathf.Exp((float)(-transAge * 6.0));
-                    }
-                }
-            }
-            if (formationBreakthroughAt > double.NegativeInfinity)
-            {
-                double breakAge = now - formationBreakthroughAt;
-                if (breakAge >= 0 && breakAge < .38)
-                    trauma += .28f * Mathf.Exp((float)(-breakAge * 7.5));
-            }
-            return Mathf.Clamp01(trauma);
-        }
+        internal float ComputeFormationCameraTrauma() => 0f;
 
-        internal Vector3 FormationImpactCameraOffset()
-        {
-            if (battleCamera == null) return Vector3.zero;
-            float trauma = ComputeFormationCameraTrauma();
-            if (trauma <= .001f) return Vector3.zero;
-            float shake = trauma * trauma;
-            float t = (float)(ActiveFeedbackClock * 36.0);
-            float sx = (Mathf.Sin(t * 1.73f) + .45f * Mathf.Sin(t * 3.17f)) * (.135f * shake / 1.45f);
-            float sy = (Mathf.Sin(t * 2.31f + 1.1f) + .45f * Mathf.Sin(t * 3.89f)) * (.085f * shake / 1.45f);
-            return battleCamera.transform.right * sx + battleCamera.transform.up * sy;
-        }
+        internal Vector3 FormationImpactCameraOffset() => Vector3.zero;
 
         internal float FormationImpactAudioDuckFactor()
         {
@@ -382,6 +310,7 @@ namespace YesterdayConvoy
             GL.Begin(GL.TRIANGLES);
             DrawFormationGroundDecals(now);
             DrawFormationSkillTelegraphs(now);
+            DrawFormationAttackerSkillStreams(now);
             if (!PvpCombatViewActive) DrawFormationMotionDust(now);
             else DrawPvpProjectileBolts(now);
             foreach (var hit in ActiveFeedbackHits)
@@ -452,6 +381,71 @@ namespace YesterdayConvoy
                 GL.Color(col);
                 GL.Vertex(tail - perp * .45f); GL.Vertex(tail + perp * .45f); GL.Vertex(head + perp);
                 GL.Vertex(tail - perp * .45f); GL.Vertex(head + perp); GL.Vertex(head - perp);
+            }
+        }
+
+        // High-readability player attacker skill beams & elemental burst shockwaves so
+        // allied 3-5 cost ultimates always stand out vividly above crowded teamfights.
+        void DrawFormationAttackerSkillStreams(double now)
+        {
+            var hits = ActiveFeedbackHits;
+            int streams = 0;
+            for (int i = hits.Count - 1; i >= 0 && streams < 28; i--)
+            {
+                var hit = hits[i];
+                if (!hit.Skill || hit.Heal || hit.Amount <= 0) continue;
+                double age = now - hit.At;
+                if (age < 0) continue;
+                if (age > 0.34) break;
+                if (!FormationPointVisibleInView(hit.To)) continue;
+
+                var src = FormationFeedbackActor(hit.FromId);
+                if (src is not FormationFighter) continue;
+                if (src is FormationPvpUnit pu && !IsPvpFriendlyUnit(pu)) continue;
+
+                int tier = FormationActorVisualTier(src);
+                if (tier < 1) continue;
+
+                var dst = FormationFeedbackActor(hit.ToId);
+                Vector3 toPt = FormationFeedbackContactPoint(dst, hit.To, 0.56f) - battleCamera.transform.forward * 0.35f;
+                Color accent = FormationActorAccentColor(src);
+
+                // 1. Expanding elemental impact shockwave ring at hit point (deduplicated per burst)
+                if (!hit.Secondary && age < 0.32)
+                {
+                    float p = (float)(age / 0.32);
+                    float ease = 1f - (1f - p) * (1f - p);
+                    float alpha = Mathf.Pow(1f - p, 1.35f) * (tier >= 3 ? 0.92f : tier >= 2 ? 0.78f : 0.60f);
+                    float maxR = tier >= 4 ? 1.45f : tier >= 3 ? 1.15f : tier >= 2 ? 0.88f : 0.64f;
+                    float rad = 0.16f + ease * maxR;
+                    FeedbackRing(toPt, battleCamera.transform.right, battleCamera.transform.up,
+                        rad, (0.09f + tier * 0.018f) * (1f - p * 0.55f),
+                        new Color(accent.r, accent.g, accent.b, alpha * 0.80f), 18);
+                    FeedbackRing(toPt, battleCamera.transform.right, battleCamera.transform.up,
+                        rad * 0.82f, 0.036f * (1f - p * 0.6f),
+                        new Color(1f, 0.97f, 0.90f, alpha * 0.95f), 16);
+                }
+
+                // 2. Crisp luminous energy tracer from caster to target on ranged/mid-range skill hits
+                if (age < 0.18 && (hit.To - hit.From).sqrMagnitude > 0.85f)
+                {
+                    Vector3 fromPt = FormationFeedbackContactPoint(src, hit.From, 0.56f) - battleCamera.transform.forward * 0.25f;
+                    float p = (float)(age / 0.18);
+                    float alpha = (1f - p) * (tier >= 3 ? 0.88f : 0.72f);
+                    Vector3 delta = toPt - fromPt;
+                    if (delta.sqrMagnitude > 0.01f)
+                    {
+                        Vector3 dir = delta.normalized;
+                        Vector3 perp = Vector3.Cross(dir, battleCamera.transform.forward).normalized;
+                        float halfW = (tier >= 3 ? 0.11f : 0.075f) * (1f - p * 0.5f);
+                        Vector3 tail = Vector3.Lerp(fromPt, toPt, p * 0.55f);
+                        Color outerCol = new Color(accent.r, accent.g, accent.b, alpha * 0.72f);
+                        Color coreCol = new Color(1f, 0.98f, 0.92f, alpha);
+                        ContactQuad(tail - perp * halfW, tail + perp * halfW, toPt + perp * (halfW * 0.35f), toPt - perp * (halfW * 0.35f), outerCol);
+                        ContactQuad(tail - perp * (halfW * 0.42f), tail + perp * (halfW * 0.42f), toPt + perp * (halfW * 0.18f), toPt - perp * (halfW * 0.18f), coreCol);
+                    }
+                }
+                streams++;
             }
         }
 

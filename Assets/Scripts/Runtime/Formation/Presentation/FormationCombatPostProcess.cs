@@ -23,13 +23,13 @@ namespace YesterdayConvoy
 
         internal bool EnabledInCombat { get; set; } = true;
         internal float ActiveWeight { get; set; }
-        internal float BloomThreshold { get; set; } = 0.82f;
-        internal float BloomSoftKnee { get; set; } = 0.36f;
-        internal float BloomIntensity { get; set; } = 0.88f;
-        internal float BloomChromaWeight { get; set; } = 0.24f;
-        internal float BloomScatter { get; set; } = 1.25f;
+        internal float BloomThreshold { get; set; } = 0.76f;
+        internal float BloomSoftKnee { get; set; } = 0.38f;
+        internal float BloomIntensity { get; set; } = 1.12f;
+        internal float BloomChromaWeight { get; set; } = 0.28f;
+        internal float BloomScatter { get; set; } = 1.32f;
         internal float DimAmount { get; set; }
-        internal float VignetteAmount { get; set; } = 0.09f;
+        internal float VignetteAmount { get; set; } = 0.11f;
         internal Color AccentTint { get; set; } = new Color(1f, 0.95f, 0.88f, 0f);
 
         internal bool IsPipelineReady =>
@@ -178,8 +178,8 @@ namespace YesterdayConvoy
             {
                 ActiveWeight = 0f,
                 DimAmount = 0f,
-                BloomIntensity = 0.88f,
-                VignetteAmount = 0.09f,
+                BloomIntensity = 1.12f,
+                VignetteAmount = 0.11f,
                 AccentTint = new Color(1f, 0.96f, 0.90f, 0f)
             };
 
@@ -236,18 +236,18 @@ namespace YesterdayConvoy
 
                 if (tier >= 4) // 3-star 5-cost ultimate
                 {
-                    accent.a = 0.16f * env;
-                    ConsiderSpotlight(0.22f * env, 0.34f * env, 0.14f * env, accent);
+                    accent.a = 0.20f * env;
+                    ConsiderSpotlight(0.28f * env, 0.56f * env, 0.18f * env, accent);
                 }
                 else if (tier >= 3) // 5-cost carry or Boss defender skill
                 {
-                    accent.a = 0.11f * env;
-                    ConsiderSpotlight(0.14f * env, 0.22f * env, 0.09f * env, accent);
+                    accent.a = 0.14f * env;
+                    ConsiderSpotlight(0.21f * env, 0.38f * env, 0.13f * env, accent);
                 }
                 else // 4-cost core skill
                 {
-                    accent.a = 0.06f * env;
-                    ConsiderSpotlight(0.065f * env, 0.11f * env, 0.045f * env, accent);
+                    accent.a = 0.09f * env;
+                    ConsiderSpotlight(0.11f * env, 0.22f * env, 0.07f * env, accent);
                 }
             }
 
@@ -278,8 +278,8 @@ namespace YesterdayConvoy
             }
 
             state.DimAmount = bestDim;
-            state.BloomIntensity = 0.88f + bestBloomBoost;
-            state.VignetteAmount = 0.09f + bestVignetteBoost;
+            state.BloomIntensity = 1.12f + bestBloomBoost;
+            state.VignetteAmount = 0.11f + bestVignetteBoost;
             state.AccentTint = bestAccent;
             return state;
         }

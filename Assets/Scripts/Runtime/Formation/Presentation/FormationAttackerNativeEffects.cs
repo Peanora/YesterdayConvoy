@@ -115,15 +115,23 @@ namespace YesterdayConvoy
             if (Mathf.Abs(placement.HeightOffset) > 0.001f && !pointOverride.HasValue)
                 anchor += Vector3.up * placement.HeightOffset;
 
+            // Pull non-ground attacker VFX forward toward the 60-deg camera so crowded melee sprites
+            // and tilted ground tiles never slice through or bury player skill visuals.
+            if (!ground)
+            {
+                float depthBias = orderOffset >= 100 ? 0.48f : orderOffset >= 60 ? 0.30f : 0.14f;
+                anchor -= battleCamera.transform.forward * depthBias;
+            }
+
             float finalScale = ground || projectile
-                ? Mathf.Clamp(bodyScale * 1.05f, 0.95f, 1.48f)
-                : Mathf.Clamp(bodyScale * 1.04f, 0.92f, 1.48f);
+                ? Mathf.Clamp(bodyScale * 1.18f, 1.05f, 1.65f)
+                : Mathf.Clamp(bodyScale * 1.16f, 1.04f, 1.68f);
             if (placement.ScaleMultiplier > 0.01f && Mathf.Abs(placement.ScaleMultiplier - 1f) > 0.01f)
                 finalScale *= placement.ScaleMultiplier;
 
             var pose = new OriginalNativeFxPose(anchor, rotation, aim, flip, Vector3.one * finalScale)
             {
-                FormationSortingOrder = LegacyOrder(cell, ground ? -4 : orderOffset)
+                FormationSortingOrder = LegacyOrder(cell, ground ? -6 : orderOffset)
             };
 
             bool repeats = loop && (definition.loop || placement.IsLoop);
@@ -212,9 +220,9 @@ namespace YesterdayConvoy
                         Vector2 cell = binding.attach is "target" or "ground" ? action.To : actor.Position;
                         ShowFormationAttackerNativeEffect(
                             actor, task, binding.key, actInstance + "/start",
-                            (now - action.At) * action.Rate, cell, scale, action.To - action.From,
+                            (now - action.At) * action.Rate, cell, action.Skill ? scale * 1.18f : scale, action.To - action.From,
                             loop: binding.loop, flat: binding.attach == "ground",
-                            orderOffset: binding.attach == "ground" ? -4 : 22,
+                            orderOffset: binding.attach == "ground" ? -6 : (action.Skill ? 95 : 55),
                             recipient: targetActor);
                     }
                     else if (binding.kind == "ProjectileSpawn" && now >= action.LaunchedAt)
@@ -239,8 +247,8 @@ namespace YesterdayConvoy
                         Vector3 flight = Vector3.Lerp(startPt, endPt, t) + Vector3.up * arc;
                         ShowFormationAttackerNativeEffect(
                             actor, task, binding.key, actInstance + "/proj",
-                            launchAge, cell, scale, action.To - action.From,
-                            loop: true, pointOverride: flight, projectile: true, orderOffset: 28);
+                            launchAge, cell, action.Skill ? scale * 1.24f : scale * 1.08f, action.To - action.From,
+                            loop: true, pointOverride: flight, projectile: true, orderOffset: action.Skill ? 115 : 75);
                     }
                     else if (binding.kind == "StateEnd" && !action.ProjectileOnly && now >= end)
                     {
@@ -257,23 +265,26 @@ namespace YesterdayConvoy
                     double skillAge = (now - action.At) * action.Rate;
                     if (task == "B08")
                     {
-                        // Full fiery cast burst on caster + fiery lockon sigil on primary target during windup
+                        // Full fiery cast burst on caster + fiery lockon sigil + twin molten ground fissures
                         string castClip = actor.NativePhase > 0 ? "enemy_fthlgj_phase_2_skill_2_start" : "enemy_fthlgj_phase_1_skill_2_start";
                         ShowFormationAttackerNativeEffect(actor, task, castClip, actInstance + "/sig-cast",
-                            skillAge, action.From, scale, action.To - action.From, orderOffset: 24);
-                        if (now < action.ContactAt + 0.15)
+                            skillAge, action.From, scale * 1.28f, action.To - action.From, orderOffset: 105);
+                        if (now < action.ContactAt + 0.25)
                         {
                             var targetActor = FormationFeedbackActor(action.TargetId);
                             ShowFormationAttackerNativeEffect(actor, task, "enemy_fthlgj_phase_1_skill_2_lockon",
-                                actInstance + "/sig-lockon", skillAge, action.To, scale, action.To - action.From,
-                                loop: true, orderOffset: 26, recipient: targetActor);
+                                actInstance + "/sig-lockon", skillAge, action.To, scale * 1.25f, action.To - action.From,
+                                loop: true, orderOffset: 110, recipient: targetActor);
                         }
-                        if (now >= action.ContactAt && now < action.ContactAt + 2.2)
+                        if (now >= action.ContactAt && now < action.ContactAt + 2.6)
                         {
                             double groundAge = (now - action.ContactAt) * action.Rate;
                             ShowFormationAttackerNativeEffect(actor, task, "enemy_fthlgj_phase_2_skill_3_ground",
-                                actInstance + "/sig-ground", groundAge, action.To, scale, action.To - action.From,
-                                flat: true, orderOffset: -3);
+                                actInstance + "/sig-ground", groundAge, action.To, scale * 1.48f, action.To - action.From,
+                                flat: true, orderOffset: -5);
+                            ShowFormationAttackerNativeEffect(actor, task, "enemy_fthlgj_phase_2_skill_3_ground_2",
+                                actInstance + "/sig-ground-2", groundAge, action.To, scale * 1.38f, action.To - action.From,
+                                flat: true, orderOffset: -4);
                         }
                     }
                     else if (task == "B26")
@@ -281,15 +292,15 @@ namespace YesterdayConvoy
                         if (!matchedSkillCast)
                         {
                             ShowFormationAttackerNativeEffect(actor, task, "enemy_dylbhm_skill_2_start_01",
-                                actInstance + "/sig-cast", skillAge, action.From, scale, action.To - action.From, orderOffset: 24);
+                                actInstance + "/sig-cast", skillAge, action.From, scale * 1.26f, action.To - action.From, orderOffset: 105);
                             ShowFormationAttackerNativeEffect(actor, task, "enemy_dylbhm_buff_02",
-                                actInstance + "/sig-aura", skillAge, action.From, scale, action.To - action.From, orderOffset: 22);
+                                actInstance + "/sig-aura", skillAge, action.From, scale * 1.22f, action.To - action.From, orderOffset: 95);
                         }
-                        if (now >= action.ContactAt && now < action.ContactAt + 1.6)
+                        if (now >= action.ContactAt && now < action.ContactAt + 1.8)
                         {
                             double impactAge = (now - action.ContactAt) * action.Rate;
                             ShowFormationAttackerNativeEffect(actor, task, "enemy_dylbhm_buff_01",
-                                actInstance + "/sig-collide", impactAge, action.To, scale * 0.92f, action.To - action.From, orderOffset: 30);
+                                actInstance + "/sig-collide", impactAge, action.To, scale * 1.28f, action.To - action.From, orderOffset: 135);
                         }
                     }
                 }
@@ -352,18 +363,18 @@ namespace YesterdayConvoy
                 if (task == "B08" && hit.Skill && !hit.Heal)
                 {
                     shown |= ShowFormationAttackerNativeEffect(actor, task, "enemy_fthlgj_phase_1_skill_1_hit",
-                        hitId + "/burn", age, hit.To, scale * 0.78f, hit.To - hit.From,
-                        pointOverride: ActorWorldPoint(hit.To) + Vector3.up * 0.08f, orderOffset: 24, recipient: targetActor);
+                        hitId + "/burn", age, hit.To, scale * 1.12f, hit.To - hit.From,
+                        pointOverride: ActorWorldPoint(hit.To) + Vector3.up * 0.14f, orderOffset: 125, recipient: targetActor);
                 }
                 else if (task == "B25" && hit.Skill && !hit.Heal)
                 {
                     // Every 3rd cast bonus magic burst around the target
                     shown |= ShowFormationAttackerNativeEffect(actor, task, "enemy_presaint_boom_01",
-                        hitId + "/boom", age, hit.To, scale * 0.95f, hit.To - hit.From,
-                        pointOverride: contactPoint, orderOffset: 30, recipient: targetActor);
+                        hitId + "/boom", age, hit.To, scale * 1.32f, hit.To - hit.From,
+                        pointOverride: contactPoint, orderOffset: 145, recipient: targetActor);
                     shown |= ShowFormationAttackerNativeEffect(actor, task, "enemy_presaint_fire_hit_01",
-                        hitId + "/fire", age, hit.To, scale * 0.9f, hit.To - hit.From,
-                        pointOverride: contactPoint, orderOffset: 32, recipient: targetActor);
+                        hitId + "/fire", age, hit.To, scale * 1.25f, hit.To - hit.From,
+                        pointOverride: contactPoint, orderOffset: 148, recipient: targetActor);
                 }
                 return shown;
             }
@@ -375,6 +386,7 @@ namespace YesterdayConvoy
             int index = hit.ImpactIndex;
             string attackTrack = hit.Skill ? null : FormationOrdinaryEffectTrack(source, actor);
 
+            float hitScale = hit.Skill ? (task == "B08" ? scale * 1.42f : scale * 1.24f) : scale * 1.05f;
             foreach (var binding in FormationBindings(task).Where(b =>
                 b.kind == "Impact" &&
                 (b.phase < 0 || b.phase == phase) &&
@@ -385,19 +397,19 @@ namespace YesterdayConvoy
                 bool ground = binding.attach == "ground";
                 shown |= ShowFormationAttackerNativeEffect(
                     actor, task, binding.key, hitId + "/" + binding.key,
-                    age, hit.To, scale, hit.To - hit.From,
+                    age, hit.To, hitScale, hit.To - hit.From,
                     flat: ground,
                     pointOverride: ground ? (Vector3?)null : contactPoint,
-                    orderOffset: ground ? -3 : 30,
+                    orderOffset: ground ? -5 : (hit.Skill ? 140 : 85),
                     recipient: targetActor);
             }
 
-            // Extra B25 multi-hit climax flare on final hit of the 8-hit barrage
-            if (task == "B25" && hit.Skill && hit.ImpactIndex >= 6)
+            // Extra B25 multi-hit climax flare on late hits of the 8-hit barrage
+            if (task == "B25" && hit.Skill && hit.ImpactIndex >= 4)
             {
                 shown |= ShowFormationAttackerNativeEffect(actor, task, "enemy_presaint_skill_02_hit_02",
-                    hitId + "/climax", age, hit.To, scale * 0.85f, hit.To - hit.From,
-                    pointOverride: contactPoint, orderOffset: 34, recipient: targetActor);
+                    hitId + "/climax", age, hit.To, scale * 1.18f, hit.To - hit.From,
+                    pointOverride: contactPoint, orderOffset: 150, recipient: targetActor);
             }
             return shown;
         }

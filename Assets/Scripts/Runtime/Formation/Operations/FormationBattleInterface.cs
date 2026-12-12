@@ -342,12 +342,10 @@ namespace YesterdayConvoy
             OperationsLabel(new Rect(r.x+14,r.y+9,r.width-60,27),"菜单",18,FormationHudChrome.IvoryText,true);
             FormationHudChrome.DrawDivider(r.x+12,r.y+38,r.width-24);
             if(Button(new Rect(r.xMax-36,r.y+9,24,24),"×"))CloseFormationMenu();
-            float thirdMenuButton = (r.width - 34) / 3f;
-            if (Button(new Rect(r.x + 12, r.y + 44, thirdMenuButton, 30), soundEnabled ? "关音效" : "开音效"))
+            float halfMenuButton = (r.width - 30) * .5f;
+            if (Button(new Rect(r.x + 12, r.y + 44, halfMenuButton, 30), soundEnabled ? "关闭音效" : "开启音效"))
                 SetFormationSoundEnabled(!soundEnabled);
-            if (Button(new Rect(r.x + 17 + thirdMenuButton, r.y + 44, thirdMenuButton, 30), screenShakeEnabled ? "关震屏" : "开震屏"))
-                SetFormationScreenShakeEnabled(!screenShakeEnabled);
-            if (Button(new Rect(r.x + 22 + thirdMenuButton * 2f, r.y + 44, thirdMenuButton, 30), bloomEnabled ? "关泛光" : "开泛光"))
+            if (Button(new Rect(r.x + 18 + halfMenuButton, r.y + 44, halfMenuButton, 30), bloomEnabled ? "关闭泛光" : "开启泛光"))
                 SetFormationBloomEnabled(!bloomEnabled);
             if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试本关":"重新开始")) { ResetDemo(); return; }
             if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"关卡试玩"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);

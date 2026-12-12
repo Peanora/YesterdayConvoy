@@ -223,13 +223,66 @@ namespace YesterdayConvoy
             return minX <= maxX && minY <= maxY;
         }
 
+        void ComputeUltimateCameraPunch(out float fovDelta, out Vector3 focusLean)
+        {
+            fovDelta = 0f;
+            focusLean = Vector3.zero;
+            if (!Ready || !ActiveFeedbackInBattle || !UseFormationBattleCamera || CameraTransitioning ||
+                FormationStartOverlayVisible || FormationBoardUnfoldActive || FormationBattleOpeningActive)
+                return;
+            double now = ActiveFeedbackClock;
+            var actions = ActiveFeedbackActions;
+            float bestWeight = 0f;
+            Vector3 bestFocusWorld = Vector3.zero;
+
+            for (int i = actions.Count - 1; i >= 0; i--)
+            {
+                var action = actions[i];
+                if (action.Cancelled || !action.Skill) continue;
+                double age = now - action.At;
+                if (age < 0) continue;
+                if (age > 1.25) break;
+
+                var actor = FormationFeedbackActor(action.ActorId);
+                if (actor is not FormationFighter || !FormationActorVisibleInView(actor)) continue;
+                int tier = FormationActorVisualTier(actor);
+                if (tier < 2) continue;
+
+                float duration = tier >= 4 ? 1.15f : tier >= 3 ? 0.90f : 0.62f;
+                if (age >= duration) continue;
+                float t = (float)(age / duration);
+                // Smooth ease-out attack (0..0.18) then gentle glide back (0.18..1.0), zero jitter!
+                float env = t < 0.18f
+                    ? Mathf.SmoothStep(0f, 1f, t / 0.18f)
+                    : Mathf.Pow(1f - (t - 0.18f) / 0.82f, 1.6f);
+                float strength = (tier >= 4 ? 1.0f : tier >= 3 ? 0.72f : 0.42f) * env;
+                if (strength > bestWeight)
+                {
+                    bestWeight = strength;
+                    Vector2 midpoint = Vector2.Lerp(action.From, action.To, 0.55f);
+                    bestFocusWorld = ActorWorldPoint(midpoint);
+                }
+            }
+
+            if (bestWeight <= 0.001f) return;
+            fovDelta = -4.8f * bestWeight;
+            Vector3 boardCenter = WorldPoint(new Vector2(
+                (FormationBattleModel.BattleAreaStart + FormationBattleModel.Width - 1) * 0.5f,
+                (FormationBattleModel.Height - 1) * 0.5f));
+            Vector3 offset = bestFocusWorld - boardCenter;
+            offset.y = 0f;
+            if (offset.magnitude > 4.5f) offset = offset.normalized * 4.5f;
+            focusLean = offset * (0.20f * bestWeight);
+        }
+
         void ApplyFormationCamera(Vector3 position)
         {
+            ComputeUltimateCameraPunch(out float fovDelta, out Vector3 focusLean);
             battleCamera.orthographic = false;
             battleCamera.usePhysicalProperties = false;
-            battleCamera.fieldOfView = FormationCameraFov;
+            battleCamera.fieldOfView = FormationCameraFov + fovDelta;
             battleCamera.lensShift = Vector2.zero;
-            battleCamera.transform.SetPositionAndRotation(position + FormationImpactCameraOffset(), FormationCameraRotation);
+            battleCamera.transform.SetPositionAndRotation(position + focusLean, FormationCameraRotation);
         }
     }
 }

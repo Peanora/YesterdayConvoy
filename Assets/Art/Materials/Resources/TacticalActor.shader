@@ -32,6 +32,7 @@ Shader "YesterdayConvoy/Tactical Actor"
             #include "UnitySprites.cginc"
             fixed4 _EnvironmentTint;
             float _BodyHeight;
+            float4 _MainTex_TexelSize;
             sampler2D _PoseTex;
             float _PoseWeight;
             float4 _PoseUv, _PoseRect, _ContactPulse;
@@ -61,14 +62,88 @@ Shader "YesterdayConvoy/Tactical Actor"
                 o.plane=dot(foot-_WorldSpaceCameraPos,GroundNormal());
                 return o;
             }
+
+            float4 SamplePremult(float2 uv)
+            {
+                float4 s = SampleSpriteTexture(uv);
+                s.rgb *= s.a;
+                return s;
+            }
+
+            // Adaptive 2D anime sprite clarity filter:
+            // - High-res minified sprites (>1.25 texels/px): 4x rotated-grid supersampling eliminates
+            //   shimmering and broken dark outlines on mip-less atlas pages.
+            // - Lower-PPU / close-up sprites: contrast-adaptive RCAS line-art sharpening restores
+            //   crisp eyes, armor edges and ink linework without overshoot halos.
+            float4 SampleCrispActorSprite(float2 uv)
+            {
+                float2 dx = ddx(uv);
+                float2 dy = ddy(uv);
+                float2 texel = _MainTex_TexelSize.xy;
+                float2 pxTexels = float2(
+                    length(float2(dx.x, dy.x)) * _MainTex_TexelSize.z,
+                    length(float2(dx.y, dy.y)) * _MainTex_TexelSize.w);
+                float footprint = max(pxTexels.x, pxTexels.y);
+
+                float4 center = SamplePremult(uv);
+                float4 baseSample = center;
+
+                if (footprint > 1.20)
+                {
+                    // 4x Rotated-Grid Supersampling (RGSS) keeps thin line art continuous
+                    float4 s0 = SamplePremult(uv + dx * 0.375 + dy * 0.125);
+                    float4 s1 = SamplePremult(uv - dx * 0.375 - dy * 0.125);
+                    float4 s2 = SamplePremult(uv - dx * 0.125 + dy * 0.375);
+                    float4 s3 = SamplePremult(uv + dx * 0.125 - dy * 0.375);
+                    float4 rgss = (s0 + s1 + s2 + s3) * 0.25;
+                    float ssWeight = saturate((footprint - 1.20) / 0.90);
+                    baseSample = lerp(center, rgss, ssWeight);
+                }
+
+                // Contrast-Adaptive Sharpening (RCAS-inspired) for crisp line art & facial detail
+                if (baseSample.a > 0.04)
+                {
+                    float2 stepUv = max(texel, float2(length(dx), length(dy)) * 0.75);
+                    float4 n = SamplePremult(uv + float2(0.0,  stepUv.y));
+                    float4 s = SamplePremult(uv + float2(0.0, -stepUv.y));
+                    float4 e = SamplePremult(uv + float2( stepUv.x, 0.0));
+                    float4 w = SamplePremult(uv + float2(-stepUv.x, 0.0));
+
+                    // Un-premultiply safely inside interior so transparent borders stay halo-free
+                    float3 cCol = baseSample.rgb / max(baseSample.a, 1e-4);
+                    float3 nCol = n.a > 0.05 ? n.rgb / n.a : cCol;
+                    float3 sCol = s.a > 0.05 ? s.rgb / s.a : cCol;
+                    float3 eCol = e.a > 0.05 ? e.rgb / e.a : cCol;
+                    float3 wCol = w.a > 0.05 ? w.rgb / w.a : cCol;
+
+                    float3 avg = (nCol + sCol + eCol + wCol) * 0.25;
+                    float3 mn = min(cCol, min(min(nCol, sCol), min(eCol, wCol)));
+                    float3 mx = max(cCol, max(max(nCol, sCol), max(eCol, wCol)));
+
+                    // Stronger sharpening on lower-PPU / near-1:1 sprites, gentler polish on minified sprites
+                    float sharpAmt = lerp(0.54, 0.28, saturate((footprint - 0.85) / 1.40));
+                    float interior = saturate(min(min(n.a, s.a), min(e.a, w.a)) * 1.4);
+                    float3 sharpened = cCol + (cCol - avg) * (sharpAmt * (0.45 + 0.55 * interior));
+                    // Soft local range clamp prevents ringing halos around dark ink strokes
+                    sharpened = clamp(sharpened, mn * 0.92, min(float3(1.0, 1.0, 1.0), mx * 1.06));
+                    baseSample.rgb = sharpened * baseSample.a;
+
+                    // Subtle alpha edge crispness reduces fuzzy sprite silhouettes
+                    float aAvg = (n.a + s.a + e.a + w.a) * 0.25;
+                    float crispA = saturate(baseSample.a + (baseSample.a - aAvg) * 0.22);
+                    baseSample.rgb *= crispA / max(baseSample.a, 1e-4);
+                    baseSample.a = crispA;
+                }
+                return baseSample;
+            }
+
             struct actor_output { fixed4 color : SV_Target; float depth : SV_Depth; };
             actor_output frag(actor_v2f i)
             {
                 actor_output o;
                 fixed4 shade=i.color;
                 shade.rgb*=lerp(_EnvironmentTint.rgb,fixed3(1,1,1),i.bodyHeight);
-                fixed4 pixel=SampleSpriteTexture(i.uv);
-                pixel.rgb*=pixel.a;
+                float4 pixel=SampleCrispActorSprite(i.uv);
                 if(_PoseWeight>0)
                 {
                     fixed4 pose=tex2D(_PoseTex,clamp(i.poseUv,_PoseRect.xy,_PoseRect.zw));
