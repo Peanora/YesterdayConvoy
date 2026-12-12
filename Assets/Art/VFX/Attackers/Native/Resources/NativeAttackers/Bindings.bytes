@@ -1,0 +1,1628 @@
+{
+  "version": 1,
+  "monsters": [
+    {
+      "artId": "ORIGINIUM_SLUG",
+      "uid": "SLUG",
+      "task": "ORIGINIUM_SLUG",
+      "name": "源石虫",
+      "model": "enemy_1007_slime",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M03",
+      "uid": "M03",
+      "task": "M03",
+      "name": "游击队猎犬",
+      "model": "enemy_1077_sotihd",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M11",
+      "uid": "M11",
+      "task": "M11",
+      "name": "雪怪狙击手",
+      "model": "enemy_1066_snbow",
+      "attackStart": [],
+      "attackTrail": [
+        "common_gongjian_trail_01"
+      ],
+      "attackHit": [
+        "common_hit_01"
+      ],
+      "skillStart": [],
+      "skillTrail": [
+        "common_gongjian_trail_01"
+      ],
+      "skillHit": [
+        "common_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M17",
+      "uid": "M17",
+      "task": "M17",
+      "name": "游击队传令兵",
+      "model": "enemy_1080_sotidp",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "sotidp_buff_01_range"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M21",
+      "uid": "M21",
+      "task": "M21",
+      "name": "宿主士兵",
+      "model": "enemy_1043_zomsbr",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M35",
+      "uid": "M35",
+      "task": "M35",
+      "name": "壳海狂奔者",
+      "model": "enemy_1147_dshond",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "B01",
+      "uid": "B01",
+      "task": "B01",
+      "name": "W",
+      "model": "enemy_1504_cqbw",
+      "attackStart": [],
+      "attackTrail": [
+        "enemy_cqbw_attack_01_trail"
+      ],
+      "attackHit": [
+        "enemy_cqbw_attack_01_hit"
+      ],
+      "skillStart": [],
+      "skillTrail": [
+        "enemy_cqbw_attack_01_trail"
+      ],
+      "skillHit": [
+        "enemy_cqbw_skill_02_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "skulsr_buff_01_start",
+        "enemy_cqbw_skill_01_buff"
+      ],
+      "phaseStart": [],
+      "death": [
+        "enemy_cqbw_die_01_start"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B22",
+      "uid": "B22",
+      "task": "B22",
+      "name": "狂躁异质裂兽",
+      "model": "enemy_1571_mirbst",
+      "attackStart": [
+        "enemy_mirbst_a_attack_01_start",
+        "enemy_mirbst_a_attack_01_start_02"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_mirbst_a_attack_01_hit",
+        "enemy_mirbst_a_attack_01_hit_02"
+      ],
+      "skillStart": [
+        "enemy_mirbst_b_skill_01_start",
+        "enemy_mirbst_b_skill_01_start_02"
+      ],
+      "skillTrail": [
+        "enemy_mirbst_b_skill_01_trail"
+      ],
+      "skillHit": [
+        "enemy_mirbst_b_skill_01_hit",
+        "enemy_mirbst_b_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_mirbst_a_debuff_01",
+        "enemy_mirbst_b_buff_01"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M12",
+      "uid": "M12",
+      "task": "M12",
+      "name": "雪怪术师",
+      "model": "enemy_1068_snmage",
+      "attackStart": [
+        "snmage_attack_01_start"
+      ],
+      "attackTrail": [
+        "snmage_attack_01_trail"
+      ],
+      "attackHit": [
+        "snmage_attack_01_hit"
+      ],
+      "skillStart": [
+        "snmage_skill_01_start"
+      ],
+      "skillTrail": [
+        "snmage_attack_01_trail"
+      ],
+      "skillHit": [
+        "snmage_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "snmage_skill_01_buff"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M13",
+      "uid": "M13",
+      "task": "M13",
+      "name": "雪怪小队凿冰人",
+      "model": "enemy_1069_icebrk",
+      "attackStart": [
+        "icebrk_attack_01_start",
+        "icebrk_attack_02_start"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "icebrk_attack_01_hit"
+      ],
+      "skillStart": [
+        "icebrk_attack_01_start"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "icebrk_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M16",
+      "uid": "M16",
+      "task": "M16",
+      "name": "游击队狙击手",
+      "model": "enemy_1079_sotisp",
+      "attackStart": [],
+      "attackTrail": [
+        "sotisp_attack_01_trail"
+      ],
+      "attackHit": [
+        "sotisp_attack_01_hit"
+      ],
+      "skillStart": [],
+      "skillTrail": [
+        "sotisp_attack_01_trail"
+      ],
+      "skillHit": [
+        "sotisp_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "sotidp_buff_01_start"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M25",
+      "uid": "M25",
+      "task": "B02",
+      "name": "梅菲斯特",
+      "model": "enemy_1507_mephi",
+      "attackStart": [
+        "mephi_attack_01_start"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "mephi_attack_01_hit"
+      ],
+      "skillStart": [
+        "mephi_attack_01_start"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "mephi_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "mephi_buff_01_start"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M27",
+      "uid": "M27",
+      "task": "M27",
+      "name": "泥岩小队践行者",
+      "model": "enemy_1091_mdhmmr",
+      "attackStart": [
+        "haxe_attack_01_start"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "haxe_attack_01_hit"
+      ],
+      "skillStart": [
+        "haxe_attack_01_start"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "haxe_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_mdhmmr_buff_01_start",
+        "enemy_mdhmmr_buff_02_start"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M29",
+      "uid": "M29",
+      "task": "M29",
+      "name": "深池方阵战士",
+      "model": "enemy_1169_duphlx",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_duphx_2_attack_01_hit"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_duphx_2_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_duphx_2_buff",
+        "enemy_dushdo_2_buff_01"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M30",
+      "uid": "M30",
+      "task": "M30",
+      "name": "深池逐火战士",
+      "model": "enemy_1288_duskls",
+      "attackStart": [
+        "enemy_duskls_attack_start"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_duskls_attack_hit"
+      ],
+      "skillStart": [
+        "enemy_duskls_attack_start"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_duskls_attack_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_duskls_idle_2",
+        "enemy_duskls_weapon_buff"
+      ],
+      "phaseStart": [
+        "enemy_duskls_revive_2",
+        "enemy_duskls_revive_3"
+      ],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M33",
+      "uid": "M33",
+      "task": "M33",
+      "name": "囊海爬行者",
+      "model": "enemy_1152_dsurch",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_dsurch_01_start"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_dsurch_01_start"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M38",
+      "uid": "M38",
+      "task": "M38",
+      "name": "萨卡兹术师",
+      "model": "enemy_1022_dmage",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillStart": [
+        "dmage_skill_01_start"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "dmage_skill_01_buff"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": [
+        "dmage_skill_01_line"
+      ]
+    },
+    {
+      "artId": "B03",
+      "uid": "B03",
+      "task": "B03",
+      "name": "弑君者",
+      "model": "enemy_1502_crowns",
+      "attackStart": [
+        "crowns_attack_01_start_left",
+        "crowns_attack_01_start_right"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "crowns_attack_01_hit"
+      ],
+      "skillStart": [
+        "crowns_attack_01_start_left"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "crowns_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "B05",
+      "uid": "B05",
+      "task": "B05",
+      "name": "大总统汉科",
+      "model": "enemy_2139_shdbj2",
+      "attackStart": [
+        "enemy_shdbjg_attack_start_01",
+        "enemy_shdbjg_attack_start_02"
+      ],
+      "attackTrail": [
+        "enemy_shdbjg_attack_trail_01",
+        "enemy_shdbjg_light_trail_01"
+      ],
+      "attackHit": [
+        "enemy_shdbjg_attack_hit_01",
+        "enemy_shdbjg_attack_hit_02"
+      ],
+      "skillStart": [
+        "enemy_shdbjg_attack_start_01"
+      ],
+      "skillTrail": [
+        "enemy_shdbjg_attack_trail_01"
+      ],
+      "skillHit": [
+        "enemy_shdbjg_light_hit"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M18",
+      "uid": "M18",
+      "task": "M18",
+      "name": "游击队盾卫",
+      "model": "enemy_1081_sotisd",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "common_enemy_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "sotisd_buff_01_start"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M24",
+      "uid": "M24",
+      "task": "M24",
+      "name": "萨卡兹宿主百夫长",
+      "model": "enemy_1114_rgrdmn",
+      "attackStart": [
+        "enemy_rgrdmn_attack_01_start"
+      ],
+      "attackTrail": [
+        "enemy_rgrdmn_attack_01_trail"
+      ],
+      "attackHit": [
+        "enemy_rgrdmn_attack_01_hit"
+      ],
+      "skillStart": [
+        "enemy_rgrdmn_attack_01_start"
+      ],
+      "skillTrail": [
+        "enemy_rgrdmn_attack_01_trail"
+      ],
+      "skillHit": [
+        "enemy_rgrdmn_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_rgrdmn_passive_buff"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M42",
+      "uid": "M42",
+      "task": "M42",
+      "name": "泥岩小队掷能者组长",
+      "model": "enemy_1090_mdsnpr_2",
+      "attackStart": [
+        "enemy_mdsnpr_attack_01_start"
+      ],
+      "attackTrail": [
+        "enemy_mdsnpr_attack_01_trail"
+      ],
+      "attackHit": [
+        "enemy_mdsnpr_attack_01_hit"
+      ],
+      "skillStart": [
+        "enemy_mdsnpr_attack_01_start"
+      ],
+      "skillTrail": [
+        "enemy_mdsnpr_attack_01_trail"
+      ],
+      "skillHit": [
+        "enemy_mdsnpr_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M31",
+      "uid": "M31",
+      "task": "M31",
+      "name": "深池焚毁者",
+      "model": "enemy_1173_duspfr",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_duspfr_2_attack_01_hit"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_duspfr_2_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [
+        "enemy_duspfr_2_die_01",
+        "enemy_duspfr_2_die_01_hit"
+      ],
+      "lineBeams": [
+        "enemy_duspfr_2_attack_01_front_start2"
+      ]
+    },
+    {
+      "artId": "M34",
+      "uid": "M34",
+      "task": "M34",
+      "name": "钵海收割者",
+      "model": "enemy_1151_dslntc",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_dslntc_attack_01_hit"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_dslntc_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_dslntc_buff_01",
+        "enemy_dslntc_skill_begin_buff"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "TALULAH_TRIAL",
+      "uid": "TAL",
+      "task": "B16",
+      "name": "塔露拉",
+      "model": "enemy_1515_bsnake",
+      "attackStart": [
+        "enemy_bsnake_attack_01_start",
+        "enemy_bsnake_attack_01_start_02"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_bsnake_attack_01_hit",
+        "enemy_bsnake_attack_01_hit_reborn"
+      ],
+      "skillStart": [
+        "enemy_bsnake_skill_01_start",
+        "enemy_bsnake_skill_01_start_02",
+        "enemy_bsnake_skill_01_start_03"
+      ],
+      "skillTrail": [
+        "enemy_bsnake_reborn_01_trail",
+        "enemy_bsnake_reborn_01_trail_hit_01"
+      ],
+      "skillHit": [
+        "enemy_bsnake_skill_01_hit",
+        "enemy_bsnake_skill_01_hit_reborn",
+        "enemy_bsnake_skill_02_hit"
+      ],
+      "skillRange": [
+        "enemy_bsnake_skill_02_range",
+        "enemy_bsnake_skill_02_range_reborn"
+      ],
+      "aura": [
+        "enemy_bsnake_buff_01_start",
+        "enemy_bsnake_buff_01_start_reborn"
+      ],
+      "phaseStart": [
+        "enemy_bsnake_attack_01_hit_reborn",
+        "enemy_bsnake_attack_01_start_02_reborn"
+      ],
+      "death": [
+        "enemy_bsnake_die_01_end",
+        "enemy_bsnake_die_01_start"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B09",
+      "uid": "B09",
+      "task": "B09",
+      "name": "酒神",
+      "model": "enemy_1568_dirctr",
+      "attackStart": [
+        "enemy_dirctr_a_attack_start_01",
+        "enemy_dirctr_b_attack_start_01"
+      ],
+      "attackTrail": [
+        "enemy_dirctr_a_attack_trail_01",
+        "enemy_dirctr_b_attack_01_trail_01"
+      ],
+      "attackHit": [
+        "enemy_dirctr_a_attack_hit_01",
+        "enemy_dirctr_b_attack_hit_01"
+      ],
+      "skillStart": [
+        "enemy_dirctr_a_skill_01_start_01",
+        "enemy_dirctr_skill_01_start_01",
+        "enemy_dirctr_skill_03_start_01"
+      ],
+      "skillTrail": [
+        "enemy_dirctr_a_skill_01_trail_01",
+        "enemy_dirctr_skill_01_trail_01"
+      ],
+      "skillHit": [
+        "enemy_dirctr_a_skill_01_hit_01",
+        "enemy_dirctr_skill_01_hit_01",
+        "enemy_dirctr_a_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_dirctr_revive_loop_01",
+        "enemy_dirctr_revive_loop_end"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "B14",
+      "uid": "B14",
+      "task": "B14",
+      "name": "卡德霍黑流之源",
+      "model": "enemy_2145_cadejo",
+      "attackStart": [
+        "enemy_cadejo_attack_01_start_01"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_cadejo_attack_01_hit_01",
+        "enemy_shsdgo_attack_hit_01"
+      ],
+      "skillStart": [
+        "enemy_cadejo_skill_01_start_01",
+        "enemy_cadejo_skill_01_start_02",
+        "enemy_cadejo_skill_02_start_01"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_shsdgo_skill_01_hit_01",
+        "enemy_shsdgo_skill_01_hit_02",
+        "enemy_shsdgo_skill_01_hit_03"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_cadejo_01_buff_01",
+        "enemy_cadejo_01_buff_02"
+      ],
+      "phaseStart": [
+        "enemy_cadejo_revive_01_end",
+        "enemy_cadejo_revive_02_end"
+      ],
+      "death": [
+        "enemy_cadejo_die_01"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B23",
+      "uid": "B23",
+      "task": "B23",
+      "name": "安纳斯塔西奥赎罪者",
+      "model": "enemy_1561_crzjdg",
+      "attackStart": [
+        "enemy_crzjdg_attack_start_01",
+        "enemy_crzjdg_attack_start_02"
+      ],
+      "attackTrail": [
+        "enemy_crzjdg_attack_trail_01"
+      ],
+      "attackHit": [
+        "enemy_crzjdg_attack_hit_01",
+        "enemy_crzjdg_attack_hit_02"
+      ],
+      "skillStart": [
+        "enemy_crzjdg_skill_03_start_01",
+        "enemy_crzjdg_skill_03_start_02",
+        "enemy_crzjdg_skill_01_call_01"
+      ],
+      "skillTrail": [
+        "enemy_crzjdg_attack_trail_01"
+      ],
+      "skillHit": [
+        "enemy_crzjdg_attack_hit_01"
+      ],
+      "skillRange": [
+        "enemy_crzjdg_skill_02_range_01",
+        "enemy_crzjdg_attack_range_01"
+      ],
+      "aura": [
+        "enemy_crzjdg_buff_01",
+        "enemy_crzjdg_buff_shield_01"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M14",
+      "uid": "M14",
+      "task": "B18",
+      "name": "霜星",
+      "model": "enemy_1510_frstar2",
+      "attackStart": [
+        "firstar_attack_01_start",
+        "firstar_attack_02_start"
+      ],
+      "attackTrail": [
+        "frstar2_attack_01_trail"
+      ],
+      "attackHit": [
+        "frstar2_attack_01_hit"
+      ],
+      "skillStart": [
+        "firstar_skill_02_start",
+        "frstar2_skill_03_start"
+      ],
+      "skillTrail": [
+        "firstar_skill_02_trail"
+      ],
+      "skillHit": [
+        "frstar2_attack_01_hit"
+      ],
+      "skillRange": [
+        "firstar_skill_02_range",
+        "firstar_skill_02_range_02"
+      ],
+      "aura": [
+        "frstar2_buff_01_start",
+        "frstar2_buff_02_start"
+      ],
+      "phaseStart": [],
+      "death": [
+        "frstar2_die_01_start"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "M28",
+      "uid": "M28",
+      "task": "B19",
+      "name": "泥岩",
+      "model": "enemy_1511_mdrock",
+      "attackStart": [
+        "enemy_mdrock_attack_01_start",
+        "enemy_mdrock_attack_01_start_02"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_mdrock_attack_01_hit",
+        "enemy_mdrock_attack_02_hit"
+      ],
+      "skillStart": [
+        "enemy_mdrock_skill_01_start"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_mdrock_attack_03_hit",
+        "enemy_mdrock_attack_03_hit_02"
+      ],
+      "skillRange": [
+        "enemy_mdrock_skill_01_range"
+      ],
+      "aura": [
+        "enemy_mdrock_buff_01_start_02",
+        "enemy_mdrock_buff_02_start_02"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "M32",
+      "uid": "M32",
+      "task": "B06",
+      "name": "蔓德拉",
+      "model": "enemy_1523_mandra",
+      "attackStart": [
+        "enemy_mandra_c1_attack_start_01",
+        "enemy_mandra_c1_attack_start_02"
+      ],
+      "attackTrail": [
+        "enemy_mandra_c2_attack_01_trail_01"
+      ],
+      "attackHit": [
+        "enemy_mandra_c1_attack_hit",
+        "enemy_mandra_c2_attack_01_hit"
+      ],
+      "skillStart": [
+        "enemy_mandra_c2_skill_03_start_01",
+        "enemy_mandra_c2_skill_03_start_02",
+        "enemy_mandra_c1_skill_01_beamshield_01"
+      ],
+      "skillTrail": [
+        "enemy_mandra_c2_attack_01_trail_01"
+      ],
+      "skillHit": [
+        "enemy_mandra_c1_skill_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_mandra_reborn_loop_01",
+        "enemy_mandra_reborn_loop_02"
+      ],
+      "phaseStart": [
+        "enemy_mandra_reborn_end_01",
+        "enemy_mandra_reborn_end_02"
+      ],
+      "death": [
+        "enemy_mandra_c2_die_01"
+      ],
+      "lineBeams": [
+        "enemy_mandra_c1_skill_01_beam"
+      ]
+    },
+    {
+      "artId": "M36",
+      "uid": "M36",
+      "task": "M36",
+      "name": "首言者",
+      "model": "enemy_1154_dsmant",
+      "attackStart": [
+        "enemy_dsmant_attack_01_start",
+        "enemy_dsmant_attack_02_start"
+      ],
+      "attackTrail": [
+        "enemy_dsmant_attack_01_trail"
+      ],
+      "attackHit": [
+        "enemy_dsmant_attack_01_hit",
+        "enemy_dsmant_attack_02_hit"
+      ],
+      "skillStart": [
+        "enemy_dsmant_skill_01_start"
+      ],
+      "skillTrail": [
+        "enemy_dsmant_attack_01_trail"
+      ],
+      "skillHit": [
+        "enemy_dsmant_skill_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_dsmant_skill_01_buff",
+        "enemy_dsmant_skill_01_buff_02"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "B04",
+      "uid": "B04",
+      "task": "B04",
+      "name": "锏",
+      "model": "enemy_1525_blkswb",
+      "attackStart": [
+        "enemy_blkswb_attack_a_start_01",
+        "enemy_blkswb_attack_b_start_01"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_blkswb_attack_a_hit_01",
+        "enemy_blkswb_attack_b_hit_01"
+      ],
+      "skillStart": [
+        "enemy_blkswb_skill_01_start_01",
+        "enemy_blkswb_skill_02_a_start_01",
+        "enemy_blkswb_skill_02_a_start_02"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_blkswb_skill_02_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_blkswb_buff_01",
+        "enemy_blkswb_buff_02"
+      ],
+      "phaseStart": [
+        "enemy_blkswb_reborn_start_01",
+        "enemy_blkswb_reborn_weapon_01"
+      ],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "B07",
+      "uid": "B07",
+      "task": "B07",
+      "name": "爱布拉娜",
+      "model": "enemy_1536_ncrmcr",
+      "attackStart": [
+        "enemy_ncrmcr_attack_start_01",
+        "enemy_ncrmcr_attack_start_02_01"
+      ],
+      "attackTrail": [
+        "enemy_ncrmcr_attack_trail_01"
+      ],
+      "attackHit": [
+        "enemy_ncrmcr_attack_hit_01",
+        "enemy_ncrmcr_attack_hit_02_01"
+      ],
+      "skillStart": [
+        "enemy_ncrmcr_skill_01_start_01",
+        "enemy_ncrmcr_skill_03_start_01",
+        "enemy_ncrmcr_skill_03_start_finger_01"
+      ],
+      "skillTrail": [
+        "enemy_ncrmcr_skill_01_trail_01"
+      ],
+      "skillHit": [
+        "enemy_ncrmcr_skill_01_hit_01",
+        "enemy_ncrmcr_attack_hit_02_02"
+      ],
+      "skillRange": [
+        "enemy_ncrmcr_skill_03_range_out_01"
+      ],
+      "aura": [
+        "enemy_ncrmcr_buff_01",
+        "enemy_ncrmcr_c2_buff_eye_01"
+      ],
+      "phaseStart": [
+        "enemy_ncrmcr_reborn_01",
+        "enemy_ncrmcr_reborn_02"
+      ],
+      "death": [
+        "enemy_ncrmcr_die_01"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B15",
+      "uid": "B15",
+      "task": "B15",
+      "name": "最后的圣愚",
+      "model": "enemy_1603_hlystp",
+      "attackStart": [
+        "enemy_hlystp_attack_start"
+      ],
+      "attackTrail": [
+        "enemy_hlystp_attack_trail"
+      ],
+      "attackHit": [
+        "enemy_hlystp_attack_hit"
+      ],
+      "skillStart": [
+        "enemy_hlystp_skill01_end",
+        "enemy_hlystp_skill01_strat",
+        "enemy_hlystp_skill02"
+      ],
+      "skillTrail": [
+        "enemy_hlystp_attack_trail"
+      ],
+      "skillHit": [
+        "enemy_hlystp_skill02_hit"
+      ],
+      "skillRange": [
+        "enemy_hlystp_skill01_range"
+      ],
+      "aura": [
+        "enemy_hlystp_buff"
+      ],
+      "phaseStart": [],
+      "death": [
+        "enemy_hlystp_die"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B24",
+      "uid": "B24",
+      "task": "B24",
+      "name": "不死的黑蛇",
+      "model": "enemy_1602_blksnk",
+      "attackStart": [
+        "enemy_blksnk_attack",
+        "enemy_blksnk_attack_02"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_blksnk_attack_hit"
+      ],
+      "skillStart": [
+        "enemy_blksnk_skill01_start",
+        "enemy_blksnk_skill02_start",
+        "enemy_blksnk_skill03"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_blksnk_skill02_hit"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_blksnk_buff"
+      ],
+      "phaseStart": [],
+      "death": [
+        "enemy_blksnk_die"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B25",
+      "uid": "B25",
+      "task": "B25",
+      "name": "圣徒瓦列里奥",
+      "model": "enemy_1594_presaint",
+      "attackStart": [
+        "enemy_presaint_attack_01_start"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_presaint_attack_01_hit",
+        "enemy_presaint_fire_hit_01"
+      ],
+      "skillStart": [
+        "enemy_presaint_skill_01_start",
+        "enemy_presaint_skill_01_start_loop",
+        "enemy_presaint_skill_02_start_end"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_presaint_skill_01_hit",
+        "enemy_presaint_skill_01_hit_loop",
+        "enemy_presaint_skill_02_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_presaint_buff_a_01",
+        "enemy_presaint_buff_a_02"
+      ],
+      "phaseStart": [],
+      "death": [
+        "enemy_klhz_die_01"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B26",
+      "uid": "B26",
+      "task": "B26",
+      "name": "易",
+      "model": "enemy_2118_dylbhm",
+      "attackStart": [
+        "enemy_dylbhm_attack_1_start_01",
+        "enemy_dylbhm_attack_2_start_01"
+      ],
+      "attackTrail": [
+        "enemy_dylbhm_attack_1_trail_01",
+        "enemy_dylbhm_attack_2_trail_01"
+      ],
+      "attackHit": [
+        "enemy_dylbhm_attack_1_hit_01",
+        "enemy_dylbhm_attack_2_hit_01"
+      ],
+      "skillStart": [
+        "enemy_dylbhm_skill_1_start_01",
+        "enemy_dylbhm_skill_2_start_01",
+        "enemy_dylbhm_skill_2_start_02"
+      ],
+      "skillTrail": [
+        "enemy_dylbhm_attack_1_trail_01"
+      ],
+      "skillHit": [
+        "enemy_dylbhm_attack_1_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_dylbhm_buff_01",
+        "enemy_dylbhm_buff_02"
+      ],
+      "phaseStart": [],
+      "death": [
+        "enemy_dylbhm_die_01",
+        "enemy_dylbhm_die_loop_01"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "M20",
+      "uid": "M20",
+      "task": "B17",
+      "name": "爱国者",
+      "model": "enemy_1506_patrt",
+      "attackStart": [
+        "patrt_attack_01_start",
+        "patrt_attack_02_start"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "patrt_attack_01_hit",
+        "patrt_attack_02_hit"
+      ],
+      "skillStart": [
+        "patrt_skill_01_start",
+        "patrt_skill_01_start_02",
+        "patrt_skill_01_end"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "patrt_skill_01_hit",
+        "patrt_skill_01_hit_02"
+      ],
+      "skillRange": [
+        "patrt_buff_03_range"
+      ],
+      "aura": [
+        "patrt_buff_01_start",
+        "patrt_buff_02_start"
+      ],
+      "phaseStart": [],
+      "death": [
+        "patrt_die_01_start"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "WISADEL_APRIL",
+      "uid": "WIS",
+      "task": "WIS_APRIL_G9",
+      "name": "维维美",
+      "model": "char_1035_wisdel@game#9",
+      "attackStart": [
+        "wisdel_attack_c_start",
+        "wisdel_attack_down_a_start"
+      ],
+      "attackTrail": [
+        "wisdel_attack_01_trail"
+      ],
+      "attackHit": [
+        "wisdel_attack_01_hit",
+        "wisdel_attack_01_hit_02"
+      ],
+      "skillStart": [
+        "wisdel_skill_01_start",
+        "wisdel_skill_01_start_02",
+        "wisdel_skill_02_overload_start"
+      ],
+      "skillTrail": [
+        "wisdel_skill_01_trail",
+        "wisdel_skill_03_trail_game#9"
+      ],
+      "skillHit": [
+        "wisdel_skill_01_hit",
+        "wisdel_skill_01_hit_02",
+        "wisdel_skill_01_hit_03"
+      ],
+      "skillRange": [],
+      "aura": [
+        "wisdel_bomb_buff_01",
+        "wisdel_skill_02_buff"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "B08",
+      "uid": "B08",
+      "task": "B08",
+      "name": "万火归一",
+      "model": "enemy_1563_fthlgj",
+      "attackStart": [
+        "enemy_fthlgj_phase_1_attack_start",
+        "enemy_fthlgj_phase_2_attack_start"
+      ],
+      "attackTrail": [
+        "enemy_fthlgj_phase_1_attack_trail",
+        "enemy_fthlgj_phase_2_attack_trail"
+      ],
+      "attackHit": [
+        "enemy_fthlgj_phase_1_attack_hit",
+        "enemy_fthlgj_phase_2_attack_hit"
+      ],
+      "skillStart": [
+        "enemy_fthlgj_phase_1_skill_2_start",
+        "enemy_fthlgj_phase_2_skill_2_start",
+        "enemy_fthlgj_phase_1_skill_2_lockon"
+      ],
+      "skillTrail": [
+        "enemy_fthlgj_phase_1_skill_1_trail",
+        "enemy_fthlgj_phase_1_skill_2_trail"
+      ],
+      "skillHit": [
+        "enemy_fthlgj_phase_1_skill_1_hit",
+        "enemy_fthlgj_phase_1_skill_2_hit",
+        "enemy_fthlgj_phase_1_skill_2_hit_buff"
+      ],
+      "skillRange": [
+        "enemy_fthlgj_phase_2_skill_3_ground",
+        "enemy_fthlgj_phase_2_skill_3_ground_2"
+      ],
+      "aura": [
+        "enemy_fthlgj_buff_1",
+        "enemy_fthlgj_buff_2"
+      ],
+      "phaseStart": [
+        "enemy_fthlgj_phase_1_attack_hit",
+        "enemy_fthlgj_phase_1_attack_start"
+      ],
+      "death": [
+        "enemy_fthlgj_phase_die_end_1",
+        "enemy_fthlgj_phase_die_end_2"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B10",
+      "uid": "B10",
+      "task": "B10",
+      "name": "坎诺特",
+      "model": "enemy_2036_syshop",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_syshop_skill_buff_01"
+      ],
+      "skillStart": [
+        "enemy_syshop_skill_buff_start",
+        "enemy_syshop_skill_start"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_syshop_skill_buff_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_syshop_skill_buff_01",
+        "enemy_syshop_skill_buff_02"
+      ],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "B11",
+      "uid": "B11",
+      "task": "B11",
+      "name": "赫尔昏佐伦巫王",
+      "model": "enemy_1548_ltniak",
+      "attackStart": [
+        "enemy_ltniak_a_attack_start_01",
+        "enemy_ltniak_b_attack_start_01"
+      ],
+      "attackTrail": [
+        "enemy_ltniak_a_attack_trail_01",
+        "enemy_ltniak_b_attack_trail_01"
+      ],
+      "attackHit": [
+        "enemy_dthmak_attack_hit_01"
+      ],
+      "skillStart": [
+        "enemy_ltniak_a_skill_1_start_02",
+        "enemy_ltniak_a_skill_1_start_03",
+        "enemy_ltniak_a_skill_1_start_l_01"
+      ],
+      "skillTrail": [
+        "enemy_ltniak_a_attack_trail_01"
+      ],
+      "skillHit": [
+        "enemy_ltniak_a_skill_2_swallow_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_ltnia_revive_2_loop_01",
+        "enemy_ltniak_block_buff_01"
+      ],
+      "phaseStart": [
+        "enemy_ltnia_revive_2_start_01"
+      ],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "B12",
+      "uid": "B12",
+      "task": "B12",
+      "name": "阿米娅炉芯终曲",
+      "model": "enemy_2092_skzamy",
+      "attackStart": [
+        "enemy_skzamy_attack_b_start_01"
+      ],
+      "attackTrail": [
+        "enemy_skzamy_attack_a_trail_01",
+        "enemy_skzamy_attack_b_trail_01"
+      ],
+      "attackHit": [
+        "enemy_skzamy_attack_a_hit_01",
+        "enemy_skzamy_attack_b_hit_01"
+      ],
+      "skillStart": [
+        "enemy_skzamy_a_skill_start_01",
+        "enemy_skzamy_b_skill_1_start_01",
+        "enemy_skzamy_b_skill_2_start_01"
+      ],
+      "skillTrail": [
+        "enemy_skzamy_attack_a_trail_01"
+      ],
+      "skillHit": [
+        "enemy_skzamy_attack_a_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [
+        "enemy_skzamy_buff_01",
+        "enemy_skzamy_revive_loop_01"
+      ],
+      "phaseStart": [
+        "enemy_skzamy_revive_end"
+      ],
+      "death": [
+        "enemy_skzamy_b_die_01",
+        "enemy_skzamy_c_die_01"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B13",
+      "uid": "B13",
+      "task": "B13",
+      "name": "圣徒",
+      "model": "enemy_1567_pope",
+      "attackStart": [
+        "enemy_pope_phase_1_attack_start",
+        "enemy_pope_phase_2_attack_start"
+      ],
+      "attackTrail": [
+        "enemy_pope_phase_2_attack_trail"
+      ],
+      "attackHit": [
+        "enemy_pope_phase_1_attack_hit",
+        "enemy_pope_phase_2_attack_hit"
+      ],
+      "skillStart": [
+        "enemy_pope_phase_2_skill_start_01",
+        "enemy_pope_phase_2_skill_start_01_2",
+        "enemy_pope_phase_2_skill_start_02"
+      ],
+      "skillTrail": [
+        "enemy_pope_phase_2_attack_trail"
+      ],
+      "skillHit": [
+        "enemy_pope_phase_2_range_hit"
+      ],
+      "skillRange": [
+        "enemy_pope_phase_2_range",
+        "enemy_pope_phase_2_range_hit"
+      ],
+      "aura": [
+        "enemy_pope_phase_1_idle_01",
+        "enemy_pope_phase_1_idle_02"
+      ],
+      "phaseStart": [
+        "enemy_pope_phase_1_attack_hit",
+        "enemy_pope_phase_1_attack_start"
+      ],
+      "death": [
+        "enemy_pope_phase_2_die"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "B21",
+      "uid": "B21",
+      "task": "B21",
+      "name": "岁界园版",
+      "model": "enemy_2119_dyshhj",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_dyshhj_skill_01_hit_01"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_dyshhj_skill_01_hit_01",
+        "enemy_dyshhj_skill_02_hit_01"
+      ],
+      "skillRange": [
+        "enemy_dyshhj_skill_02_range_01"
+      ],
+      "aura": [],
+      "phaseStart": [],
+      "death": [
+        "enemy_dyshhj_die",
+        "enemy_dyshhj_die_02_hit_01"
+      ],
+      "lineBeams": []
+    },
+    {
+      "artId": "STEAM",
+      "uid": "STEAM",
+      "task": "STEAM",
+      "name": "蒸汽骑士驾驶员",
+      "model": "enemy_1533_stmkgt",
+      "attackStart": [
+        "stmkgt_attack_start_01"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "stmkgt_attack_hit_01"
+      ],
+      "skillStart": [
+        "stmkgt_skill_01_start_01",
+        "stmkgt_skill_01_start_02",
+        "stmkgt_skill_01_start_03"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "stmkgt_skill_01_hit_01",
+        "stmkgt_skill_02_hit_01",
+        "stmkgt_skill_02_hit_02"
+      ],
+      "skillRange": [],
+      "aura": [
+        "stmkgt_immortal_buff_01",
+        "stmkgt_presure_buff_01"
+      ],
+      "phaseStart": [
+        "stmkgt_reborn_01",
+        "stmkgt_reborn_02"
+      ],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "GOLEM",
+      "uid": "GOLEM",
+      "task": "GOLEM",
+      "name": "泥岩巨像",
+      "model": "enemy_1092_mdgint",
+      "attackStart": [
+        "enemy_mdgint_attack_01_start"
+      ],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_mdgint_attack_01_hit"
+      ],
+      "skillStart": [
+        "enemy_mdgint_attack_01_start"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_mdgint_attack_01_hit"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "P14H",
+      "uid": "P14H",
+      "task": "P14H",
+      "name": "卡德霍猎犬",
+      "model": "enemy_2137_shsdgo",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_shsdgo_attack_hit_01",
+        "enemy_shsdgo_buff_01_hit_01"
+      ],
+      "skillStart": [
+        "enemy_shsdgo_skill_01_start"
+      ],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_shsdgo_skill_01_hit_01",
+        "enemy_shsdgo_skill_01_hit_02",
+        "enemy_shsdgo_skill_01_hit_03"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    },
+    {
+      "artId": "P26",
+      "uid": "P26",
+      "task": "P26",
+      "name": "易的梁",
+      "model": "enemy_2122_dybgzd",
+      "attackStart": [],
+      "attackTrail": [],
+      "attackHit": [
+        "enemy_dylbhm_skill_2_hit_01"
+      ],
+      "skillStart": [],
+      "skillTrail": [],
+      "skillHit": [
+        "enemy_dylbhm_skill_2_hit_01"
+      ],
+      "skillRange": [],
+      "aura": [],
+      "phaseStart": [],
+      "death": [],
+      "lineBeams": []
+    }
+  ]
+}

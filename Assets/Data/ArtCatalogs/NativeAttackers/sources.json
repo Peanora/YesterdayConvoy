@@ -1,22 +1,653 @@
 {
   "date": "2026-12-12",
-  "status": "PREPARED_NATIVE_ATTACKER_PROTOTYPES",
-  "rights": "Original proprietary Hypergryph media. Local integration does not grant open redistribution permission.",
-  "scope": "Native Unity ParticleSystem/Mesh/Animator/Shader VFX prototypes for attackers: B08, B25, B26. Shared dependency bundles reused from NativeDefenders.",
-  "tasks": [
-    "B08",
-    "B25",
-    "B26"
-  ],
-  "effectCount": 66,
-  "reusedBundles": 28,
-  "newBundles": 5,
-  "newBundlesTotalBytes": 19690985,
+  "status": "PREPARED_ALL_50_NATIVE_ATTACKERS",
+  "rights": "Original proprietary Hypergryph media from local PC Arknights client. Local integration does not grant open redistribution permission.",
+  "scope": "Full 50 active attackers & summons (47 playable cards + 3 summons) native Unity ParticleSystem/Mesh/Animator/Trail/Line/Torappu-Shader VFX package.",
+  "monsterCount": 50,
+  "uniquePrefabs": 603,
+  "effectEntries": 624,
+  "reusedBundles": 15,
+  "newBundles": 54,
+  "newBundlesTotalBytes": 123391546,
+  "skippedPrefabs": {},
   "bundles": [
     {
-      "id": "b_beeea1ee7d65a891fefbbbbb",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\[uc]shaders.ab",
-      "sourceSHA256": "beeea1ee7d65a891fefbbbbb5737b86d6e617269e19206558adaa3c24d41463c",
+      "id": "b_d6e5e73e148a73de36217b87",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\[uc]shaders.dd62c9.ab",
+      "sourceSHA256": "d6e5e73e148a73de36217b87f8b8471e79344525d371c0c3914a1ba31ab2401d",
+      "convertedSHA256": "a56ed7fbc7a36240592c4fc6c7cf724e7ebcbc01a43c578749b70f89ff68d4c4",
+      "bytes": 356849,
+      "keptWindowsNativeTextures": 0,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_5ca7e99f4a6833ba00023e45",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\battle\\prefabs\\effects\\trap.984751.ab",
+      "sourceSHA256": "5ca7e99f4a6833ba00023e45ffb7e9a3cabba98ad10c7eb655f46e15da9692ed",
+      "convertedSHA256": "506637db5f51716e018fe7dd7b39d957ed48f06ea620ec377d5d7d581b1650d1",
+      "bytes": 7482924,
+      "keptWindowsNativeTextures": 166,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 1697,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_0885f6dd42e5bb9f2a0c5326",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\pkgrps\\btl_pfb_fx_enemy_18.ab",
+      "sourceSHA256": "0885f6dd42e5bb9f2a0c532637a2e38a8921b9d5414751380a4a8c9f57618fa5",
+      "convertedSHA256": "521a90ef5449bf52a5f7b47ccc948957347519aa0668cc4ea43f983efdc6be67",
+      "bytes": 3582990,
+      "keptWindowsNativeTextures": 63,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 580,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_9e5de5a8678cdb582f3ea0af",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\pkgrps\\btl_pfb_fx_enemy_19.b83a58.ab",
+      "sourceSHA256": "9e5de5a8678cdb582f3ea0afef5701897a3b442f3a90fd0ae72d94f35f44126a",
+      "convertedSHA256": "198f4f9a1c626b576d4096c78c77ef0d39a9cdd302916cb6c3142dcf20cec6df",
+      "bytes": 3133290,
+      "keptWindowsNativeTextures": 72,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 657,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_0a327ab0411a0697dd97ed47",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\pkgrps\\btl_pfb_fx_enemy_2.ab",
+      "sourceSHA256": "0a327ab0411a0697dd97ed47988f26ff300be1712b094b2e02d0eac43c05ee46",
+      "convertedSHA256": "8c1a60bd3f9530031f70fd902700b34ad7352122c8bf82ce44b6778ccd3be7b3",
+      "bytes": 2172306,
+      "keptWindowsNativeTextures": 45,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 665,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_d44fd138fd71c306a4298994",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\pkgrps\\btl_pfb_fx_enemy_20.240301.ab",
+      "sourceSHA256": "d44fd138fd71c306a429899497822c1aef86ea8eb59be82b01b6131646554d1c",
+      "convertedSHA256": "da973f1fe77d209197aa3e435369d1e51be96f0dae0f25f0c1f31ccc7725ce87",
+      "bytes": 3989772,
+      "keptWindowsNativeTextures": 88,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 637,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_12b06bd3b8c41ec82ae19723",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\pkgrps\\btl_pfb_fx_enemy_4.ab",
+      "sourceSHA256": "12b06bd3b8c41ec82ae19723290e1496aa51422aca7badbea88ca2a7b897c55d",
+      "convertedSHA256": "c23caafb2e78d050b36660e8be68851ed87492937f5e786f45b35726c0241beb",
+      "bytes": 2175952,
+      "keptWindowsNativeTextures": 39,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 566,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_f7d0af32ae738f898bbd2e29",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\pkgrps\\btl_pfb_fx_enemy_7.8274b5.ab",
+      "sourceSHA256": "f7d0af32ae738f898bbd2e2940007dfd9c49cd1858055edaa72858ccaa6e20a3",
+      "convertedSHA256": "f70689a0d6646a4c646ea38564b8ee22b05df4b55b61bcba925cc3a4d2dde173",
+      "bytes": 2373153,
+      "keptWindowsNativeTextures": 42,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 672,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_77bf96e08eec82de4cb213e3",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\pkgrps\\btl_pfb_fx_enemy_8.ab",
+      "sourceSHA256": "77bf96e08eec82de4cb213e396e2e3531414bd21b3f38290f3d6d84ae16fcbc4",
+      "convertedSHA256": "cbfa7a75c66661e427d1ff2a5e267c1deca9618c5c5ccb8e0f09139939930a1d",
+      "bytes": 2534986,
+      "keptWindowsNativeTextures": 65,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 564,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_4a9ed368ddc746a8d96c7926",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\sharedbattle.2ec11c.ab",
+      "sourceSHA256": "4a9ed368ddc746a8d96c79269187f61b68538204626670c9f11990607c23e32a",
+      "convertedSHA256": "2b117cad8d004390756de25a5cda79546ec5372510876878c254eafd1e7c3b81",
+      "bytes": 3535272,
+      "keptWindowsNativeTextures": 119,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_f93a6eb11ab242183e6de466",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\color.760e54.ab",
+      "sourceSHA256": "f93a6eb11ab242183e6de4662df045f2a17d14f5a0975b66585e7ae28c33cb87",
+      "convertedSHA256": "6225d3a73c4795c438d668a30b2ed4def922f68ef7bd800be2300fae49cae45d",
+      "bytes": 1269834,
+      "keptWindowsNativeTextures": 250,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_6344247b74dd05f965be07c7",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\flipbook.b30d99.ab",
+      "sourceSHA256": "6344247b74dd05f965be07c70241ad06bddefefd868d476c924c43e7cc87c4d4",
+      "convertedSHA256": "a97c6566312ebcc9daee19330e8640aa7cac46374da8bb93bdded782dd586dba",
+      "bytes": 2870507,
+      "keptWindowsNativeTextures": 167,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_0f241f9ec6236762a84b90d8",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\flow.a138e6.ab",
+      "sourceSHA256": "0f241f9ec6236762a84b90d8ee4efff65a4277b6a2b2ffd62893dd6688fc10f7",
+      "convertedSHA256": "addf751278de2805a7b7b71c86f700ff36c26ff7ee0db12c0371b4fb934a375b",
+      "bytes": 12873140,
+      "keptWindowsNativeTextures": 460,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_a5372d81512fc00472b267dd",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\mask.a3bb52.ab",
+      "sourceSHA256": "a5372d81512fc00472b267ddb0913f8097999be8361d06118e240aeec4bfa6e7",
+      "convertedSHA256": "0a79a09af59d6382ec7a21774efe0b6e9da9b9bf9c2b8336a3ff5c6b2c6fb824",
+      "bytes": 3509354,
+      "keptWindowsNativeTextures": 465,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_0b554c4fb2e891a776631590",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\object.a199e0.ab",
+      "sourceSHA256": "0b554c4fb2e891a776631590e0c0443520c5312fc0d946d99e990f00ab165e13",
+      "convertedSHA256": "50d84ca2676713bced1ec17229348e2fd5c57aec419a16a858cec4ef00f67e70",
+      "bytes": 8683404,
+      "keptWindowsNativeTextures": 615,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_52587c5c1d07d2c849f75ee6",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\pattern.d2ff23.ab",
+      "sourceSHA256": "52587c5c1d07d2c849f75ee678855a8392423ceb0e17ec69780089c13557f8d2",
+      "convertedSHA256": "834f3ee51f4ba04a54af1cd64dfecc352f7ce3e7fed4657241040b39c8b8d8de",
+      "bytes": 507161,
+      "keptWindowsNativeTextures": 18,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_30e9fb65cf426de10360f477",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\star.c11362.ab",
+      "sourceSHA256": "30e9fb65cf426de10360f4776c85ce60d3f93796106570eb546eb759a6c5e02c",
+      "convertedSHA256": "5f020e14dfd033e35298cf456745a41d8cc76b1f90adc5b7a0a0b7251c075d66",
+      "bytes": 5888522,
+      "keptWindowsNativeTextures": 481,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_c688bd5f18c55f173298dbc5",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\trail.c08ccb.ab",
+      "sourceSHA256": "c688bd5f18c55f173298dbc5fab7501db16d152132bc2b407dd6775b8e7cf642",
+      "convertedSHA256": "cd273f36598d90d2a0cd9e064844d5fcc1990f21ba4d5a0ef002167f65d937d6",
+      "bytes": 9966927,
+      "keptWindowsNativeTextures": 716,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_437ba10e90c3547b3750278d",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\vein.ab",
+      "sourceSHA256": "437ba10e90c3547b3750278dba8fd22255caf225c5b107a2d9520c0ede726889",
+      "convertedSHA256": "2861ef66f548e7e40ee1ef33ccf4e899a084b129685e7840a32a6248ab5c8a52",
+      "bytes": 1634525,
+      "keptWindowsNativeTextures": 38,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_64b6a7c06e27d0d66128bcf2",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\PersistentData\\Bundles\\refs\\fx\\texture\\water.ab",
+      "sourceSHA256": "64b6a7c06e27d0d66128bcf251466bd13df08ae84f6c0d4c3bcf8de34b3a9c9f",
+      "convertedSHA256": "e66c35d15b6546486a39752942d8585727248e51eb0b950179cf47deeda3b046",
+      "bytes": 2449458,
+      "keptWindowsNativeTextures": 116,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_1c27b979df21fbf5e77d1a6a",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\arts\\effects\\[pack]map.f23ddc.ab",
+      "sourceSHA256": "1c27b979df21fbf5e77d1a6a07855a3ebffe6afa302c6376a83f955e36ace41e",
+      "convertedSHA256": "c5df5e242c6f016fad1b05af23b9f3b4d0b4881e4e71a33f67f519f9902b2a17",
+      "bytes": 111621,
+      "keptWindowsNativeTextures": 17,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_a227ec1189a3436e3faa331b",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\common.5176c4.ab",
+      "sourceSHA256": "a227ec1189a3436e3faa331b301fab4e1ab35ecfe57eb52495134e53aebd8060",
+      "convertedSHA256": "b98e327c368276fe70703c6b10c6072cec52d89a77aaefae62c7516fc45a1624",
+      "bytes": 1642690,
+      "keptWindowsNativeTextures": 72,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 350,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_f1b6a05dd89126deba28fad9",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\crowns.8475cf.ab",
+      "sourceSHA256": "f1b6a05dd89126deba28fad9ceb4b790b5c2eb37f9a63a7ef965f7e62f21f6ed",
+      "convertedSHA256": "fb87a086a40f0a4d015bbe5b1c76e687e3c6e1388a322eef76315c447b344d83",
+      "bytes": 40731,
+      "keptWindowsNativeTextures": 0,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 3,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_9bd81f2a8f39c15bc071353c",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\dmage.49ecd5.ab",
+      "sourceSHA256": "9bd81f2a8f39c15bc071353ccb12ccbd9a5cba8009a39887268ddd79c50e410c",
+      "convertedSHA256": "a40d1951db60e4ce519a53cbd4d23b6abeb994037eb73b88146161640c9cb74a",
+      "bytes": 53973,
+      "keptWindowsNativeTextures": 0,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 8,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_caaf78ec127cd411f4cb050b",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\firstar.e0ecf2.ab",
+      "sourceSHA256": "caaf78ec127cd411f4cb050b0ce1a9766ecaf35ce5b8c9e87e561b9beae4fa98",
+      "convertedSHA256": "1224fc2c1a65fb176164460a4a4e420cc9a4d530284bfa9b3bd2193ea1a1251c",
+      "bytes": 226513,
+      "keptWindowsNativeTextures": 3,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 18,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_2c6e9433c25d1874c50c01b6",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\frstar2.0fbe63.ab",
+      "sourceSHA256": "2c6e9433c25d1874c50c01b609225e75c655c9a2915c3821a8d2ef31537a87b3",
+      "convertedSHA256": "5ee17db401dd973ad264a9c2f54a9b0cc944e99ff3850e522b7d817559ca7920",
+      "bytes": 417302,
+      "keptWindowsNativeTextures": 10,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 26,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_fb5bc5dfbf8a5f5152dbc78d",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\haxe.57241d.ab",
+      "sourceSHA256": "fb5bc5dfbf8a5f5152dbc78db8791caff835e139d582bb94d386e714e24fa207",
+      "convertedSHA256": "f699ad7634af52e318883faa2522f4687b2efb4fa941fab75d4311d36fff3092",
+      "bytes": 60924,
+      "keptWindowsNativeTextures": 1,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 3,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_08463de2d6680c65d41afa09",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\icebrk.ae9ff6.ab",
+      "sourceSHA256": "08463de2d6680c65d41afa09f4382a830672079f1d0b09bd982d6ad14eedae92",
+      "convertedSHA256": "a0689de57bf1937fa06baae8fc605a1cb94ddf0fa42e29df019f833c724aa5a0",
+      "bytes": 122818,
+      "keptWindowsNativeTextures": 1,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 9,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_4e09d141630cd13e609c77ee",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\map.56f809.ab",
+      "sourceSHA256": "4e09d141630cd13e609c77ee303dd604b699747dd4dc3cb8f8de03bf78ff3d77",
+      "convertedSHA256": "914fb02a64366ad154fd43d8d62ba84a2d4f5518ebde8330a7412c59e4537718",
+      "bytes": 4615112,
+      "keptWindowsNativeTextures": 125,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 676,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_abc438619b9e3c995ff999af",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\mephi.d90a45.ab",
+      "sourceSHA256": "abc438619b9e3c995ff999af7d84591ace4f53f13e61b448219334511e673eb2",
+      "convertedSHA256": "37b2c506911d645b9715c2a1ffb2afab9b53198e760e74b28fc852e644465b1a",
+      "bytes": 47534,
+      "keptWindowsNativeTextures": 0,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 6,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_c6874e403d6fecff6ce16e97",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\patrt.6c2f3a.ab",
+      "sourceSHA256": "c6874e403d6fecff6ce16e97b873376049195b2cff16dbdbcb60989a478a705d",
+      "convertedSHA256": "4fa038f2ce447b11d15e9e50087c9d9932bb388a4d0804cfb904dea5b50fd7ea",
+      "bytes": 291518,
+      "keptWindowsNativeTextures": 17,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 36,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_efd41176a9b8bae16d2be955",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\screen.53db8b.ab",
+      "sourceSHA256": "efd41176a9b8bae16d2be9553e6cd9634319de6d16507e83fed6b4d2accd2304",
+      "convertedSHA256": "ddbe70a97e033d0819f048104d6cd69d6232f7f37cd8b0227aba4440b555df02",
+      "bytes": 640045,
+      "keptWindowsNativeTextures": 17,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 170,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_8efadad5d4a47b1266569499",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\skulsr.13837a.ab",
+      "sourceSHA256": "8efadad5d4a47b12665694998bcd39251cd1138fd3437f11cd6be1e24b87c888",
+      "convertedSHA256": "bfad0f5fd5b03e712937c1ce5251093442818d272087e27067ade05b3a867962",
+      "bytes": 89359,
+      "keptWindowsNativeTextures": 1,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 8,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_1fe26ba3c9915e2bbe5a934b",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\snmage.c466ea.ab",
+      "sourceSHA256": "1fe26ba3c9915e2bbe5a934baf0e3c7352bef06d994bbf8c3c1fb81bb2e365bb",
+      "convertedSHA256": "423fb86630c7f91b47f9c564cd1297ca7ac0dfb6206ad606ff48fa25a1c0ece5",
+      "bytes": 100392,
+      "keptWindowsNativeTextures": 1,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 14,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_1794715a6c553e3bbf90e2e3",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\sotidp.69044e.ab",
+      "sourceSHA256": "1794715a6c553e3bbf90e2e349c5ebade99829c902af68a8de59d9e5439178e9",
+      "convertedSHA256": "01e4922bffedb6765791af01045923046e0fbae5558db81c65c93411601e4f5b",
+      "bytes": 47920,
+      "keptWindowsNativeTextures": 2,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 3,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_883462dd30016bfe52fcb1e4",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\sotisd.bb565b.ab",
+      "sourceSHA256": "883462dd30016bfe52fcb1e4b59e8c2dd1ca1dacef5d1479c438213b243fb98c",
+      "convertedSHA256": "fb8b6a903d2563cd4e29c0ac784d989c9eeb1019f53731341d37df806d85852d",
+      "bytes": 33452,
+      "keptWindowsNativeTextures": 1,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 2,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_953c586f27c375bb2e7b42b5",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\sotisp.7d4130.ab",
+      "sourceSHA256": "953c586f27c375bb2e7b42b5785b961f2f8271f36c4c75174d9975033314763f",
+      "convertedSHA256": "a7af47b38df214a4fc02186acecdd36730cc3b1fe938bc1eea4f940b92951170",
+      "bytes": 35265,
+      "keptWindowsNativeTextures": 0,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 2,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_1279302a056d7917f2fd6662",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\stmkgt.33d5d1.ab",
+      "sourceSHA256": "1279302a056d7917f2fd666272d22b18977a3e52b142a12abd901dd3cda9faac",
+      "convertedSHA256": "8e238f6d2e754ec7ad077f353fdb4d9c5fd379e49db3d24ad155e5de0feaef88",
+      "bytes": 249360,
+      "keptWindowsNativeTextures": 8,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 58,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_105e91c0e424abc96d91fd6f",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\tile.05e863.ab",
+      "sourceSHA256": "105e91c0e424abc96d91fd6fa461607f829ea38a0e037cf9bb01d88d702fd6b8",
+      "convertedSHA256": "645ab4b052aa079ef9274e79d28284082f9d03e7f39b789a5c58647c8c8cf5e9",
+      "bytes": 731461,
+      "keptWindowsNativeTextures": 9,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 99,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_e2d384411aa6872766e82f35",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\battle\\prefabs\\effects\\wisdel.503d53.ab",
+      "sourceSHA256": "e2d384411aa6872766e82f357fdd3f5b3e0dc7dfdb637351dba8cb4cc330cf97",
+      "convertedSHA256": "f7f7cab5e2fc5ea3f2dcf0b4719318544bad699a603fbb785d13329d9bc33285",
+      "bytes": 1642375,
+      "keptWindowsNativeTextures": 19,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 222,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_9fbf79259dda97757d25a3e3",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_enemy_0.9be152.ab",
+      "sourceSHA256": "9fbf79259dda97757d25a3e3a8e3b4522b5bcc8745fa0ce05eb42cfd1deef310",
+      "convertedSHA256": "3579a3faf3c11b886724d56e169881b6ec469f4db06f23cd8ff3bd12445e9c99",
+      "bytes": 2197727,
+      "keptWindowsNativeTextures": 56,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 684,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_79ddb3d8a12577856bf86468",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_enemy_1.8e91c0.ab",
+      "sourceSHA256": "79ddb3d8a12577856bf8646827037c23ba87537da118b4e12d7f04411165cd29",
+      "convertedSHA256": "ad55b70a562ee147648877d3894f2e618dccec3854df8d1f947e725629b4d40c",
+      "bytes": 2324694,
+      "keptWindowsNativeTextures": 55,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 740,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_e974b5ae2163122f04b3447f",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_enemy_10.10ac76.ab",
+      "sourceSHA256": "e974b5ae2163122f04b3447f95539de563b6b29fd58d4c3bfb83638ca8621150",
+      "convertedSHA256": "a1da5c2b36b20f50e00738c019d59c45426f013848f4cf01f135bcbadba73a73",
+      "bytes": 2390221,
+      "keptWindowsNativeTextures": 47,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 626,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_7d93a60b5fae4fbbad144142",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_enemy_11.69bbf0.ab",
+      "sourceSHA256": "7d93a60b5fae4fbbad1441428f61a20ff699db43413f77a6b28c41b1d16598cf",
+      "convertedSHA256": "f47b25854eefc7b88e0320ce4d1de970b97865e502265c037377bad427c3794e",
+      "bytes": 3064818,
+      "keptWindowsNativeTextures": 51,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 771,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_f6674e78af4a813530481702",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_enemy_12.75e94f.ab",
+      "sourceSHA256": "f6674e78af4a81353048170256a01d64e442309aa52a69e4a18a77b50fadf0aa",
+      "convertedSHA256": "8e92eb8bf6b3dc4623b48d6f17084ddd55621ed3ab25ac462e988671fe9dac57",
+      "bytes": 2311679,
+      "keptWindowsNativeTextures": 48,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 664,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_4399094af60de21245b80f85",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_enemy_15.ed0c55.ab",
+      "sourceSHA256": "4399094af60de21245b80f85109000112b598dfad6628cd959b0805a9f21f3fc",
+      "convertedSHA256": "274930d55f37745d98b423d76892d2cb75e941322076a2af1612b8d414bb8ef9",
+      "bytes": 2757857,
+      "keptWindowsNativeTextures": 36,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 552,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_1e605fb8039b01fffd854865",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_enemy_3.3b3e6d.ab",
+      "sourceSHA256": "1e605fb8039b01fffd8548655b60ec2ead4b6a3ea0246f9d2d053c27a7801dd8",
+      "convertedSHA256": "72e03f893ff5f1c8b8bcb2861b7ec8df28c2365add49985cc7b35c52c983d061",
+      "bytes": 2006602,
+      "keptWindowsNativeTextures": 51,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 625,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_d594ed9bb945016c43d3f6dd",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_enemy_5.aa638e.ab",
+      "sourceSHA256": "d594ed9bb945016c43d3f6ddaae706519dcee388456ddf583c41993bac9297f6",
+      "convertedSHA256": "7d3ee1bcee67de06b940cea69ec2608694db2b77c1d9bfa6bfec7f62ec0b7483",
+      "bytes": 2573211,
+      "keptWindowsNativeTextures": 57,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 690,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_0eca84a36e17c43fa37f094b",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_enemy_9.617ed9.ab",
+      "sourceSHA256": "0eca84a36e17c43fa37f094b366564f9db9d2dcbd16724a1add05f35849b3b80",
+      "convertedSHA256": "335ac4a106f5b2ccaa30f0de1337e7c2746d3fad175ee6c7b2ce223e5f480263",
+      "bytes": 2352107,
+      "keptWindowsNativeTextures": 52,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 594,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_8da84c72fd2fe7b118dbf542",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\pkgrps\\btl_pfb_fx_mapeff_7.1f767b.ab",
+      "sourceSHA256": "8da84c72fd2fe7b118dbf542ce62ea006eff9fe0ef2ca07e9af7a18303d12c9d",
+      "convertedSHA256": "eaba8e8956c6e5e459ea62e7692562d5ec07d7a40c20d20b5ecc444ec034ddf8",
+      "bytes": 2098547,
+      "keptWindowsNativeTextures": 14,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 514,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_066267f3593e8f0086a325cc",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\material.d75653.ab",
+      "sourceSHA256": "53e01422e18f06641dd8e893d61aa9914fb65f7058767f7ea7c47b85ccfd7eff",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_262c5501ed0bb37c6c1e72f1",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\model\\special.5cb131.ab",
+      "sourceSHA256": "262c5501ed0bb37c6c1e72f118d164c2bdecfac6cea4120e6f5205b1b2be5f2d",
+      "convertedSHA256": "f1f533696f0b2d30a23c649b9d50f2a5c6876e4ba080ad789c8420f87a09144a",
+      "bytes": 11593,
+      "keptWindowsNativeTextures": 0,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_50c4cd6c2393040b772a6d4c",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture.b98728.ab",
+      "sourceSHA256": "74876b92133333b0966936a2c1bbf7f48d803740d93a6afd39e1f66bedb783b6",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_4cb4ccbed4b1bf9537ed6014",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\blood.6617dc.ab",
+      "sourceSHA256": "0c9553c6e0dde37531a1d8640bdc739bda307b77f0bfef50d61fa8423adc19e0",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_eea37e76323662984f752514",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\fire.fe1906.ab",
+      "sourceSHA256": "5b3828a9de88a5b051ef01d229b025c2a1c8ffaedf8ff66f2e309fdd383f0554",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_633df9bcaad97bda3546a35f",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\lighting.bceae2.ab",
+      "sourceSHA256": "798dfdfe6986d101d4d4ffdac97a7fe96d7b3a2f72e36b344c3e0ca5b2922cdf",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_2fe0be3f8b3ba5f3798936da",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\overseas\\char_003_kalts_sale#14.51981f.ab",
+      "sourceSHA256": "522ba7f71c04ef37efe116cddde852d4e183f2595c763cd652a6f8712cbf194d",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_9d9c7b28b0975c10caa36f71",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\overseas\\char_010_chen_sale#10.cca000.ab",
+      "sourceSHA256": "78fe71a5f5b1fcd8f897b30e8114dac3e28e8264af985e8172470b638dcedbab",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_690e3b80cf83abef37883715",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\overseas\\char_1037_amiya3_sale#13.dc1646.ab",
+      "sourceSHA256": "a4e7653f000141cbac9e2295fb40521ee61339341dc07790f62a325254b5df05",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_7340b9329252a884eb97356a",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\overseas\\char_103_angel_sale#8.9c144c.ab",
+      "sourceSHA256": "604990a59852369932fec8181b5b30a407a400270aae5205a1c418c3d8625e2a",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_a04225fadfb69ab11add5d01",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\overseas\\live2d\\dyn_char_1037_amiya3_sale#13.991441.ab",
+      "sourceSHA256": "b8dfb192f4924a4866c6964520ef47781d483aa30da530c00d988c3661ea5c70",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_89fb3ff9948e17da78017215",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\ray.21a0d3.ab",
+      "sourceSHA256": "abf838bd0a0581db20276db52fa53540ec525eb628dd3ea22e3135cd4b3b8059",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_57737333c738fa8904eab306",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\smoke.b5ab88.ab",
+      "sourceSHA256": "3a12e1947eaa79c539a2b04759bdad8697d01dda5b655db2da9fca91254df36b",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_57b1594343b4ec5b66e18f69",
+      "source": "E:\\Hypergryph Launcher\\games\\Arknights Game\\Arknights_Data\\StreamingAssets\\AB\\Windows\\refs\\fx\\texture\\ui.eee1b7.ab",
+      "sourceSHA256": "6846f15aedf7686c087ace929de9a034e924cb9a6eb31dff50cef72c2bbf5cc2",
       "reusedFromNativeDefenders": true
     },
     {
@@ -32,203 +663,36 @@
       "reusedFromNativeDefenders": true
     },
     {
-      "id": "b_066267f3593e8f0086a325cc",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\material.ab",
-      "sourceSHA256": "066267f3593e8f0086a325cc80850ba94917cf72d6a1738d50a9f4d569b5e1f4",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_89f4abb28b1643d0ba465e41",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\sharedbattle.ab",
-      "sourceSHA256": "89f4abb28b1643d0ba465e41d4d3324311f477b46ce4d96138025f6a84ff372c",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_50c4cd6c2393040b772a6d4c",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture.ab",
-      "sourceSHA256": "50c4cd6c2393040b772a6d4c5b1ece9481126a605a9f0e67a3c7ba44ad593317",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_4cb4ccbed4b1bf9537ed6014",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\blood.ab",
-      "sourceSHA256": "4cb4ccbed4b1bf9537ed6014c259948d25221dcc33cefd902dac43baf52e6709",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_60631769702c003e6a638ce3",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\color.ab",
-      "sourceSHA256": "60631769702c003e6a638ce3c9b0d2681f20c905a7e0519f6810fe72cd7de3b3",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_eea37e76323662984f752514",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\fire.ab",
-      "sourceSHA256": "eea37e76323662984f752514d2bf9ed0d2016fa15eb18d7f5bf3efabd3185c7a",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_980fe0ceed171f6b15b4a2a5",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\flipbook.ab",
-      "sourceSHA256": "980fe0ceed171f6b15b4a2a5a41a8cbd572a02735794824906b3e66e9f0bc5d1",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_e9fabfe551166bc1d9a050e8",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\flow.ab",
-      "sourceSHA256": "e9fabfe551166bc1d9a050e82a78cae473025ad924a8127914428ca9c47c9566",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_633df9bcaad97bda3546a35f",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\lighting.ab",
-      "sourceSHA256": "633df9bcaad97bda3546a35fcca280007868cb3daaf9edc4b29d3d68025232d8",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_72a3b4613d9ce62fc6f2fb74",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\mask.ab",
-      "sourceSHA256": "72a3b4613d9ce62fc6f2fb74ca7c344a1823fa816284930f2b7b5e2da59800f8",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_df0cc40126db4ca7f11b06d5",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\object.ab",
-      "sourceSHA256": "df0cc40126db4ca7f11b06d5e8e8b373e8aa2c14517cfc422be1246d2c4080c4",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_2fe0be3f8b3ba5f3798936da",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\char_003_kalts_sale#14.ab",
-      "sourceSHA256": "2fe0be3f8b3ba5f3798936daabe4ee1812421e1180de50e8e452fd76c0384ee5",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_9d9c7b28b0975c10caa36f71",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\char_010_chen_sale#10.ab",
-      "sourceSHA256": "9d9c7b28b0975c10caa36f71fc02302499e6c3db9be812a36c59ea9d3fbed6e8",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_690e3b80cf83abef37883715",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\char_1037_amiya3_sale#13.ab",
-      "sourceSHA256": "690e3b80cf83abef3788371569237403f0f1ab2427128035dfc1ee7b970269ee",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_7340b9329252a884eb97356a",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\char_103_angel_sale#8.ab",
-      "sourceSHA256": "7340b9329252a884eb97356a9a88afd4886b82f98eb1f60c02a56f2d1f3f4614",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_a04225fadfb69ab11add5d01",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\live2d\\dyn_char_1037_amiya3_sale#13.ab",
-      "sourceSHA256": "a04225fadfb69ab11add5d01c120359adf42e311deb18eefbe82019c4744b900",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_e3f8d7ed8ae7bd011156c117",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\pattern.ab",
-      "sourceSHA256": "e3f8d7ed8ae7bd011156c11796738413f89fdb10997e2a11fdc47311e53a00cc",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_89fb3ff9948e17da78017215",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\ray.ab",
-      "sourceSHA256": "89fb3ff9948e17da78017215d758d8507a0212f175a8984763b60aa4c7252eff",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_57737333c738fa8904eab306",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\smoke.ab",
-      "sourceSHA256": "57737333c738fa8904eab306ccd94e0e29415d9c6c99047a64d10b09dd1ee937",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_a21ea224961db2237d13073c",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\star.ab",
-      "sourceSHA256": "a21ea224961db2237d13073cf5310375cfe0d22aa10e5a9e0bd2fef458f0e087",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_e13c0950fc8414bbe5090ae5",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\trail.ab",
-      "sourceSHA256": "e13c0950fc8414bbe5090ae5fa1a194c6519e1ace37663368680f56dc51dfe0a",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_57b1594343b4ec5b66e18f69",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\ui.ab",
-      "sourceSHA256": "57b1594343b4ec5b66e18f69f2d51d42d62b091ad46b9a0b1e37b69ecebc9fbc",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_3800c93ee0acbed1a0a213e1",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\vein.ab",
-      "sourceSHA256": "3800c93ee0acbed1a0a213e1754d1c921020b83c2ece04d0a3b05e7da22aa220",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_90055e9344fdfd8718d8ddf1",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\water.ab",
-      "sourceSHA256": "90055e9344fdfd8718d8ddf1a414b4c9706dd5948dc7c2a17a663881db4e3734",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_9ded9b434ec46fbfd584587f",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-06_原作特效整备-v1\\monsters\\source-bundles\\battle\\prefabs\\effects\\common.ab",
-      "sourceSHA256": "9ded9b434ec46fbfd584587f63f8fa071ed36e93fb49c69a124e1b15aeb76c33",
-      "reusedFromNativeDefenders": true
-    },
-    {
-      "id": "b_7844a78f36fdd040cffcb097",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-06_原作特效整备-v1\\monsters\\source-bundles\\pkgrps\\btl_pfb_fx_enemy_4.ab",
-      "sourceSHA256": "7844a78f36fdd040cffcb097e40f16e2b27018616b17655e27a4791f5c0403f0",
-      "convertedSHA256": "1da1e7fac0dfb3a2e63dc6d2fbd9c0fd72f0efc9aa6d8eff4b14c3f05d7d1728",
-      "bytes": 3298434,
-      "decodedTextures": 39,
-      "removedMonoBehaviourReferences": 566,
-      "reusedFromNativeDefenders": false
-    },
-    {
-      "id": "b_9f1dec6dfcbaffa321fa9b00",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-06_原作特效整备-v1\\monsters\\source-bundles\\pkgrps\\btl_pfb_fx_enemy_5.ab",
-      "sourceSHA256": "9f1dec6dfcbaffa321fa9b00d725b38d17824e5d6995d968a5699f2370c6169f",
-      "convertedSHA256": "6bc7beee73ee7f6bc123652c7436853ecff7ca0cd9c70449b7bd53743543e1e7",
-      "bytes": 5183315,
-      "decodedTextures": 57,
-      "removedMonoBehaviourReferences": 690,
-      "reusedFromNativeDefenders": false
-    },
-    {
-      "id": "b_9523834d9a8d3c7272e014a8",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-11_26位Boss原作整备-v1\\native-fx\\source-bundles\\arts\\effects\\[pack]map.ab",
-      "sourceSHA256": "9523834d9a8d3c7272e014a80364c54277262006eb6a9dd7305e41eca4399f8f",
-      "convertedSHA256": "9ded34cab09d17fba0727ac239116172b83fdc7e079663395f5bfecd89012f3c",
-      "bytes": 310112,
-      "decodedTextures": 17,
+      "id": "b_d88fcf676cc2941cd5e7e016",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\arts\\maps\\common\\trap\\trap_14.ab",
+      "sourceSHA256": "d88fcf676cc2941cd5e7e0162b657ba7e2cb44f8aa833fb088e0127ec8b2c600",
+      "convertedSHA256": "e12753c60d49492bcc99cf066c3a9f8f0ed39b20c9baef09370f306deb4f5ec6",
+      "bytes": 3559219,
+      "keptWindowsNativeTextures": 0,
+      "transcodedTextures": 9,
       "removedMonoBehaviourReferences": 0,
       "reusedFromNativeDefenders": false
     },
     {
-      "id": "b_5f215576332fea23bab6132d",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-11_26位Boss原作整备-v1\\native-fx\\source-bundles\\pkgrps\\btl_pfb_fx_enemy_19.ab",
-      "sourceSHA256": "5f215576332fea23bab6132d8ed4f879921a80edd83300169ef0adfc28d547ce",
-      "convertedSHA256": "3784bc14cea4e4444b15a62a2a36f6ab0e001a75fc0486d7397d30a32cc0c9c3",
-      "bytes": 5582075,
-      "decodedTextures": 74,
-      "removedMonoBehaviourReferences": 657,
+      "id": "b_f4df71296e59e92918cb800f",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\arts\\maps\\common\\trap\\trap_18.ab",
+      "sourceSHA256": "f4df71296e59e92918cb800f332ee129905e3f16744bc8307af08a06160277be",
+      "convertedSHA256": "4991056ea859ec93420ae344e318487379775f3c4b75ceb50320ae51e230d410",
+      "bytes": 1880074,
+      "keptWindowsNativeTextures": 0,
+      "transcodedTextures": 3,
+      "removedMonoBehaviourReferences": 0,
       "reusedFromNativeDefenders": false
     },
     {
-      "id": "b_6f1d2928df3e73ae8a2bf1c5",
-      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-11_26位Boss原作整备-v1\\native-fx\\source-bundles\\pkgrps\\btl_pfb_fx_enemy_20.ab",
-      "sourceSHA256": "6f1d2928df3e73ae8a2bf1c55baa6f69c4c9a97967851b0a7d7ad4e1fd7b10d0",
-      "convertedSHA256": "bcb41acca67a3214a6cc5d10538ef1b8771bddde3d81713f962ad63167c4aae4",
-      "bytes": 5317049,
-      "decodedTextures": 59,
-      "removedMonoBehaviourReferences": 340,
+      "id": "b_621543c0c8356b0f1cd8b065",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\shaders\\special.ab",
+      "sourceSHA256": "621543c0c8356b0f1cd8b065587104915c77b2e7346b0ed1bd02a4b149c06000",
+      "convertedSHA256": "47f545e306eb582b1329fd4ca5e13769678bcdb991e1cd071ad112200524b616",
+      "bytes": 1672506,
+      "keptWindowsNativeTextures": 0,
+      "transcodedTextures": 0,
+      "removedMonoBehaviourReferences": 0,
       "reusedFromNativeDefenders": false
     }
   ]

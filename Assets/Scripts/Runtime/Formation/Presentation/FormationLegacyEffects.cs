@@ -839,6 +839,8 @@ namespace YesterdayConvoy
         void PresentLegacyAction(FormationPresentationAction action)
         {
             var actor=ActiveFxFighterById(action.ActorId);if(actor==null)return;
+            // All upgraded monsters render via real-time native Unity VFX prefabs (preserve Wisadel April Fool big-head!)
+            if(actor.ArtId!="WISADEL_APRIL"&&UsesFormationAttackerNativeFx(actor.ArtId))return;
             if(actor.ArtId=="TALULAH_TRIAL"&&action.Cancelled)return;
             double now=ActiveFxClock;
             double age=(now-action.At)*action.Rate;if(age<0)return;
@@ -978,6 +980,8 @@ namespace YesterdayConvoy
         void PresentLegacyHit(FormationHit hit)
         {
             var actor=ActiveFxFighterById(hit.FromId);if(actor==null||!FormationHasLegacyImpact(actor.ArtId,hit.Skill))return;
+            // All upgraded monsters render real-time native Unity hit prefabs (preserve Wisadel April Fool ordinary comic burst!)
+            if(actor.ArtId!="WISADEL_APRIL"&&UsesFormationAttackerNativeFx(actor.ArtId))return;
             double now=ActiveFxClock;
             double age=(now-hit.At)*LegacyVisualRate;if(age<0)return;string id=actor.ArtId;float scale=LegacyScale(actor);
             if(id=="WISADEL_APRIL"&&!hit.Heal)
@@ -1093,6 +1097,7 @@ namespace YesterdayConvoy
         void PresentLegacyOwner(FormationFighter actor)
         {
             if(actor.ArtId=="WISADEL_APRIL"){PresentOriginalWisadelOwner(actor);return;}
+            if(UsesFormationAttackerNativeFx(actor.ArtId))return;
             double now=ActiveFxClock;float scale=LegacyScale(actor);string id=actor.ArtId;bool returning=actor.NativePhaseReturningUntil>now;
             double ambientAge=(ActiveFxPhase==FormationPhase.Preparation?Time.unscaledTimeAsDouble:now)*LegacyVisualRate;
             double phaseAge=(now-actor.NativePhaseChangedAt)*LegacyVisualRate;

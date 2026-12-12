@@ -218,5 +218,143 @@ namespace YesterdayConvoy.Tests
                 Application.logMessageReceived -= OnLog;
             }
         }
+
+        [UnityTest]
+        public IEnumerator AllTierUpgradedMonstersRenderLiveNativeVfxWithZeroErrors()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("Requires GPU D3D11 rendering.");
+
+            int errorLogs = 0;
+            string firstError = null;
+            void OnLog(string condition, string stackTrace, LogType type)
+            {
+                if (type is LogType.Error or LogType.Exception or LogType.Assert)
+                {
+                    errorLogs++;
+                    firstError ??= condition + "\n" + stackTrace;
+                }
+            }
+            Application.logMessageReceived += OnLog;
+            try
+            {
+                var baseTrial = FormationSynergyTrial.All.First(t => t.Trait.Id == "复苏");
+                var ctor = typeof(FormationSynergyTrial).GetConstructor(
+                    BindingFlags.Instance | BindingFlags.NonPublic,
+                    null,
+                    new[] { typeof(FormationCampaignRules.DataRecord), typeof(int), typeof(string[]), typeof(string[]), typeof(string), typeof(string), typeof(string) },
+                    null);
+                Assert.That(ctor, Is.Not.Null);
+                int node24 = Array.FindIndex(FormationCampaignRules.Nodes, n => n.Id == "2-4");
+                var allTierTrial = (FormationSynergyTrial)ctor.Invoke(new object[]
+                {
+                    baseTrial.Trait,
+                    node24,
+                    new[] { "CARD_B11", "CARD_TALULAH_TRIAL", "CARD_B04", "CARD_M14", "CARD_M31", "CARD_M12" },
+                    Array.Empty<string>(),
+                    "All-50 Native VFX Verification: B11 + TAL + B04 + M14 + M31 + M12",
+                    "vfx-all50-verify",
+                    "全怪物原版特效验证"
+                });
+
+                var startTrial = typeof(FormationShopSession).GetMethod("StartSynergyTrial",
+                    BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.That(startTrial, Is.Not.Null);
+                startTrial.Invoke(null, new object[] { 20261213, allTierTrial });
+
+                yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+                double deadline = Time.realtimeSinceStartupAsDouble + 180;
+                while (Time.realtimeSinceStartupAsDouble < deadline)
+                {
+                    controller = Object.FindAnyObjectByType<FormationBattleController>();
+                    if (controller != null && controller.Ready && controller.Model != null) break;
+                    yield return null;
+                }
+                Assert.That(controller, Is.Not.Null);
+                Assert.That(controller.Ready, Is.True);
+
+                Invoke(controller, "EndFormationBoardUnfold");
+                deadline = Time.realtimeSinceStartupAsDouble + 180;
+                while (!controller.RosterArtReady && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(controller.RosterArtReady, Is.True);
+
+                controller.StartBattle();
+                Assert.That(controller.Model.Phase, Is.EqualTo(FormationPhase.Fighting));
+                yield return null;
+
+                string shotDir = Environment.GetEnvironmentVariable("FORMATION_VFX_SHOT_DIR");
+                if (!string.IsNullOrEmpty(shotDir)) Directory.CreateDirectory(shotDir);
+
+                int maxNativeVisible = 0;
+                bool sawSkillCast = false;
+                bool shotEarly = false;
+                bool shotClimax = false;
+                bool shotLate = false;
+                double firstClimaxAt = -1;
+
+                bool HasAnyMonsterSkill(double pad)
+                {
+                    double now = controller.Model.Clock;
+                    return controller.Model.PresentationActions.Any(a =>
+                        !a.Cancelled && a.Skill &&
+                        now >= a.At + 0.12 && now <= Math.Max(a.EndAt, a.ContactAt) + pad &&
+                        controller.Model.Units.Any(u => u.Id == a.ActorId));
+                }
+
+                deadline = Time.realtimeSinceStartupAsDouble + 75;
+                while (Time.realtimeSinceStartupAsDouble < deadline && controller.Model.Phase == FormationPhase.Fighting)
+                {
+                    controller.Model.Advance(.05f);
+                    Invoke(controller, "SyncActors");
+                    Invoke(controller, "TickFormationCamera", .05f);
+
+                    int nativeVisible = GetProp<int>(controller, "FormationAttackerNativeVisibleCount");
+                    if (nativeVisible > maxNativeVisible) maxNativeVisible = nativeVisible;
+                    bool skillNow = HasAnyMonsterSkill(0.45);
+                    if (skillNow) sawSkillCast = true;
+
+                    if (!string.IsNullOrEmpty(shotDir))
+                    {
+                        if (!shotEarly && controller.Model.Clock >= 9.5 && controller.Model.Hits.Count >= 4 && nativeVisible >= 4)
+                        {
+                            yield return new WaitForEndOfFrame();
+                            ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "05-all50-early-combat.png"));
+                            shotEarly = true;
+                        }
+                        else if (!shotClimax && skillNow && controller.Model.Clock >= 11.5 && nativeVisible >= 10)
+                        {
+                            for (int s = 0; s < 4 && controller.Model.Phase == FormationPhase.Fighting; s++)
+                            {
+                                controller.Model.Advance(.05f);
+                                Invoke(controller, "SyncActors");
+                                Invoke(controller, "TickFormationCamera", .05f);
+                            }
+                            yield return new WaitForEndOfFrame();
+                            ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "06-all50-boss-ultimates.png"));
+                            shotClimax = true;
+                            firstClimaxAt = controller.Model.Clock;
+                        }
+                        else if (shotClimax && !shotLate && skillNow && controller.Model.Clock >= firstClimaxAt + 2.4 && nativeVisible >= 10)
+                        {
+                            yield return new WaitForEndOfFrame();
+                            ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "07-all50-second-climax.png"));
+                            shotLate = true;
+                        }
+                    }
+
+                    if (controller.Model.Clock >= 28.0 || (sawSkillCast && maxNativeVisible >= 10 && (string.IsNullOrEmpty(shotDir) || (shotEarly && shotClimax && shotLate))))
+                        break;
+                    yield return null;
+                }
+
+                Assert.That(maxNativeVisible, Is.GreaterThan(0), "Upgraded 2-5 cost lineup must render live native Unity VFX.");
+                Assert.That(sawSkillCast, Is.True, "Upgraded 2-5 cost lineup must cast real native skills during live battle.");
+                Assert.That(errorLogs, Is.Zero, "Must produce zero Error/Exception logs across upgraded 2-5 cost lineup: " + firstError);
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+            }
+        }
     }
 }

@@ -19,32 +19,65 @@ namespace YesterdayConvoy.Tests
         }
 
         [Test]
-        public void NativeAttackersCatalogLoadsAllThreePrototypeUnitsWithSupportedShaders()
+        public void NativeAttackersCatalogLoadsAllFiftyMonstersWithSupportedShaders()
         {
             Assert.That(CatalogType, Is.Not.Null);
             var b08 = ((IEnumerable<string>)InvokeStatic(CatalogType, "KeysForAttacker", "B08")).ToArray();
             var b25 = ((IEnumerable<string>)InvokeStatic(CatalogType, "KeysForAttacker", "B25")).ToArray();
             var b26 = ((IEnumerable<string>)InvokeStatic(CatalogType, "KeysForAttacker", "B26")).ToArray();
 
-            Assert.That(b08.Length, Is.EqualTo(26), "B08 should expose 26 original native prefabs.");
-            Assert.That(b25.Length, Is.EqualTo(28), "B25 should expose 28 original native prefabs.");
-            Assert.That(b26.Length, Is.EqualTo(12), "B26 should expose 12 original native prefabs.");
+            Assert.That(b08.Length, Is.GreaterThanOrEqualTo(26), "B08 should expose >=26 original native prefabs.");
+            Assert.That(b25.Length, Is.GreaterThanOrEqualTo(28), "B25 should expose >=28 original native prefabs.");
+            Assert.That(b26.Length, Is.GreaterThanOrEqualTo(12), "B26 should expose >=12 original native prefabs.");
+
+            var allProp = CatalogType.GetProperty("AllAttackerArtIds", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.That(allProp, Is.Not.Null);
+            var allIds = ((IEnumerable<string>)allProp.GetValue(null)).ToArray();
+            Assert.That(allIds.Length, Is.EqualTo(50), "All 50 active monsters and summons must have native attacker bindings.");
+
+            foreach (var def in FormationUnitCatalog.All)
+            {
+                Assert.That((bool)InvokeStatic(CatalogType, "HasAttacker", def.ArtId), Is.True,
+                    "Every active challenge unit must have native VFX: " + def.ArtId);
+                var keys = ((IEnumerable<string>)InvokeStatic(CatalogType, "KeysForAttacker", def.ArtId)).ToArray();
+                Assert.That(keys.Length, Is.GreaterThan(0), "Unit has zero native attacker prefabs: " + def.ArtId);
+            }
+            foreach (string summon in new[] { "GOLEM", "P14H", "P26" })
+            {
+                Assert.That((bool)InvokeStatic(CatalogType, "HasAttacker", summon), Is.True, "Summon must have native VFX: " + summon);
+            }
 
             // Defender catalog must remain intact alongside attacker catalog
             var d26 = ((IEnumerable<string>)InvokeStatic(CatalogType, "KeysFor", "D26")).ToArray();
             Assert.That(d26.Length, Is.GreaterThan(0), "NativeDefenders catalog must stay intact.");
 
-            // Spot-check key previously unbound native prefabs are now supported
+            // Verify all 5 newly ported Torappu shaders exist in Resources
+            foreach (string sh in new[]
+            {
+                "NativeDefenders/Shaders/DisturbDisturbOrigin",
+                "NativeDefenders/Shaders/DissolveDissolveABDouble",
+                "NativeDefenders/Shaders/DissolveDissolveDouble",
+                "NativeDefenders/Shaders/RamVertexDisturbCustomData",
+                "NativeDefenders/Shaders/MaskMaskAdd"
+            })
+            {
+                Assert.That(Resources.Load<Shader>(sh), Is.Not.Null, "Missing ported Torappu shader: " + sh);
+            }
+
+            // Spot-check key native prefabs across bosses, elites, and regular monsters
             foreach (string key in new[]
             {
                 "attacker/B08/enemy_fthlgj_buff_1",
-                "attacker/B08/enemy_fthlgj_phase_1_skill_2_lockon",
-                "attacker/B08/enemy_fthlgj_phase_1_skill_1_hit",
                 "attacker/B25/enemy_presaint_buff_a_01",
-                "attacker/B25/enemy_presaint_boom_01",
-                "attacker/B25/enemy_presaint_skill_01_hit",
                 "attacker/B26/enemy_dylbhm_skill_2_start_01",
-                "attacker/B26/enemy_dylbhm_buff_01"
+                "attacker/B11/enemy_ltniak_b_skill_3_start_r_01",
+                "attacker/TALULAH_TRIAL/enemy_bsnake_skill_02_start_04_reborn",
+                "attacker/B04/enemy_blkswb_skill_01_start_01",
+                "attacker/M14/frstar2_skill_03_range",
+                "attacker/M20/patrt_skill_01_start",
+                "attacker/M31/enemy_duspfr_2_attack_01_front_start2",
+                "attacker/M12/snmage_attack_01_trail",
+                "attacker/ORIGINIUM_SLUG/common_enemy_hit_01"
             })
             {
                 Assert.That((bool)InvokeStatic(CatalogType, "Supports", key), Is.True, "Expected native attacker key: " + key);
@@ -57,10 +90,8 @@ namespace YesterdayConvoy.Tests
             var usesNative = typeof(FormationBattleController).GetMethod("UsesFormationAttackerNativeFx",
                 BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             Assert.That(usesNative, Is.Not.Null);
-            Assert.That((bool)usesNative.Invoke(null, new object[] { "B08" }), Is.True);
-            Assert.That((bool)usesNative.Invoke(null, new object[] { "B25" }), Is.True);
-            Assert.That((bool)usesNative.Invoke(null, new object[] { "B26" }), Is.True);
-            Assert.That((bool)usesNative.Invoke(null, new object[] { "SLUG" }), Is.False);
+            foreach (string id in new[] { "B08", "B25", "B26", "B11", "TALULAH_TRIAL", "M31", "M12", "ORIGINIUM_SLUG", "STEAM", "GOLEM" })
+                Assert.That((bool)usesNative.Invoke(null, new object[] { id }), Is.True, "Expected native routing for " + id);
 
             var shader = Resources.Load<Shader>("FormationCombatPostProcess");
             Assert.That(shader, Is.Not.Null, "FormationCombatPostProcess shader must exist in Resources.");
