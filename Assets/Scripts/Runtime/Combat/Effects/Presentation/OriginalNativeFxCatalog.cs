@@ -61,13 +61,32 @@ namespace YesterdayConvoy
         static bool read;
         static void Read()
         {
-            if(read)return;var text=Resources.Load<TextAsset>("NativeDefenders/Catalog");if(text==null)return;
+            if(read)return;
+            LoadCatalogResource("NativeDefenders/Catalog", required: false);
+            LoadCatalogResource("NativeAttackers/Catalog", required: false);
+            read=true;
+        }
+        static void LoadCatalogResource(string resourcePath, bool required)
+        {
+            var text=Resources.Load<TextAsset>(resourcePath);
+            if(text==null)
+            {
+                if(required)throw new FileNotFoundException("Missing original native effect catalog: "+resourcePath);
+                return;
+            }
             var data=JsonUtility.FromJson<Manifest>(text.text);Resources.UnloadAsset(text);
-            if(data==null||data.version!=1||data.effects==null||data.bundles==null)throw new InvalidDataException("Invalid original native effect catalog.");
-            foreach(var b in data.bundles){if(string.IsNullOrEmpty(b.id)||string.IsNullOrEmpty(b.resource)||b.resource.Contains("..")||b.resource.Contains("\\")||sources.ContainsKey(b.id))throw new InvalidDataException("Invalid native bundle record.");sources.Add(b.id,b);}
+            if(data==null||data.version!=1||data.effects==null||data.bundles==null)throw new InvalidDataException("Invalid original native effect catalog: "+resourcePath);
+            foreach(var b in data.bundles)
+            {
+                if(string.IsNullOrEmpty(b.id)||string.IsNullOrEmpty(b.resource)||b.resource.Contains("..")||b.resource.Contains("\\"))
+                    throw new InvalidDataException("Invalid native bundle record.");
+                if(!sources.ContainsKey(b.id))sources.Add(b.id,b);
+            }
             foreach(var e in data.effects)
             {
-                if(string.IsNullOrEmpty(e.key)||!e.key.StartsWith("defender/",StringComparison.Ordinal)||e.key.StartsWith("defender/D27/",StringComparison.Ordinal)||effects.ContainsKey(e.key)||!sources.ContainsKey(e.bundle)||string.IsNullOrEmpty(e.asset))throw new InvalidDataException("Invalid native effect record: "+e?.key);
+                bool validPrefix=e!=null&&!string.IsNullOrEmpty(e.key)&&(e.key.StartsWith("defender/",StringComparison.Ordinal)&&!e.key.StartsWith("defender/D27/",StringComparison.Ordinal)||e.key.StartsWith("attacker/",StringComparison.Ordinal));
+                if(!validPrefix||effects.ContainsKey(e.key)||!sources.ContainsKey(e.bundle)||string.IsNullOrEmpty(e.asset))
+                    throw new InvalidDataException("Invalid native effect record: "+e?.key);
                 // JsonUtility can materialize a JSON null array element as an
                 // empty class. Restore that original empty material slot before
                 // any schema check, expansion or shader/texture restoration.
@@ -79,13 +98,19 @@ namespace YesterdayConvoy
                     }
                 effects.Add(e.key,e);
             }
-            read=true;
         }
         internal static bool Supports(string key){Read();return key!=null&&effects.ContainsKey(key);}
         internal static IEnumerable<string> KeysFor(string artId)
         {
             Read();
             string prefix="defender/"+artId+"/";
+            return effects.Keys.Where(key=>key.StartsWith(prefix,StringComparison.Ordinal));
+        }
+        internal static IEnumerable<string> KeysForAttacker(string task)
+        {
+            Read();
+            if(string.IsNullOrEmpty(task))return Array.Empty<string>();
+            string prefix="attacker/"+task+"/";
             return effects.Keys.Where(key=>key.StartsWith(prefix,StringComparison.Ordinal));
         }
         internal static bool TryGetPlacement(string key,out OriginalNativeFxPlacement placement)

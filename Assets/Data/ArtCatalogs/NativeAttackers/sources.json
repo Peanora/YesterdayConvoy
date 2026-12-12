@@ -1,0 +1,235 @@
+{
+  "date": "2026-12-12",
+  "status": "PREPARED_NATIVE_ATTACKER_PROTOTYPES",
+  "rights": "Original proprietary Hypergryph media. Local integration does not grant open redistribution permission.",
+  "scope": "Native Unity ParticleSystem/Mesh/Animator/Shader VFX prototypes for attackers: B08, B25, B26. Shared dependency bundles reused from NativeDefenders.",
+  "tasks": [
+    "B08",
+    "B25",
+    "B26"
+  ],
+  "effectCount": 66,
+  "reusedBundles": 28,
+  "newBundles": 5,
+  "newBundlesTotalBytes": 19690985,
+  "bundles": [
+    {
+      "id": "b_beeea1ee7d65a891fefbbbbb",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\[uc]shaders.ab",
+      "sourceSHA256": "beeea1ee7d65a891fefbbbbb5737b86d6e617269e19206558adaa3c24d41463c",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_c4f4f9173bd004cb6b599edb",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\anon\\12d257c4e2903e954f4f90d4d2c2f6cb.bin",
+      "sourceSHA256": "c4f4f9173bd004cb6b599edbeaf7bcfc3e6a1a4bd7f91437370dca75bd37eadd",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_4a2ee8fa82533e4eaf0aed69",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\anon\\33b097cf1de33a1bc2942aa4ec7963ac.bin",
+      "sourceSHA256": "4a2ee8fa82533e4eaf0aed69dc13d4f19f212e8716ce8759b483ba68e630a402",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_066267f3593e8f0086a325cc",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\material.ab",
+      "sourceSHA256": "066267f3593e8f0086a325cc80850ba94917cf72d6a1738d50a9f4d569b5e1f4",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_89f4abb28b1643d0ba465e41",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\sharedbattle.ab",
+      "sourceSHA256": "89f4abb28b1643d0ba465e41d4d3324311f477b46ce4d96138025f6a84ff372c",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_50c4cd6c2393040b772a6d4c",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture.ab",
+      "sourceSHA256": "50c4cd6c2393040b772a6d4c5b1ece9481126a605a9f0e67a3c7ba44ad593317",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_4cb4ccbed4b1bf9537ed6014",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\blood.ab",
+      "sourceSHA256": "4cb4ccbed4b1bf9537ed6014c259948d25221dcc33cefd902dac43baf52e6709",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_60631769702c003e6a638ce3",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\color.ab",
+      "sourceSHA256": "60631769702c003e6a638ce3c9b0d2681f20c905a7e0519f6810fe72cd7de3b3",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_eea37e76323662984f752514",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\fire.ab",
+      "sourceSHA256": "eea37e76323662984f752514d2bf9ed0d2016fa15eb18d7f5bf3efabd3185c7a",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_980fe0ceed171f6b15b4a2a5",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\flipbook.ab",
+      "sourceSHA256": "980fe0ceed171f6b15b4a2a5a41a8cbd572a02735794824906b3e66e9f0bc5d1",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_e9fabfe551166bc1d9a050e8",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\flow.ab",
+      "sourceSHA256": "e9fabfe551166bc1d9a050e82a78cae473025ad924a8127914428ca9c47c9566",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_633df9bcaad97bda3546a35f",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\lighting.ab",
+      "sourceSHA256": "633df9bcaad97bda3546a35fcca280007868cb3daaf9edc4b29d3d68025232d8",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_72a3b4613d9ce62fc6f2fb74",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\mask.ab",
+      "sourceSHA256": "72a3b4613d9ce62fc6f2fb74ca7c344a1823fa816284930f2b7b5e2da59800f8",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_df0cc40126db4ca7f11b06d5",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\object.ab",
+      "sourceSHA256": "df0cc40126db4ca7f11b06d5e8e8b373e8aa2c14517cfc422be1246d2c4080c4",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_2fe0be3f8b3ba5f3798936da",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\char_003_kalts_sale#14.ab",
+      "sourceSHA256": "2fe0be3f8b3ba5f3798936daabe4ee1812421e1180de50e8e452fd76c0384ee5",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_9d9c7b28b0975c10caa36f71",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\char_010_chen_sale#10.ab",
+      "sourceSHA256": "9d9c7b28b0975c10caa36f71fc02302499e6c3db9be812a36c59ea9d3fbed6e8",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_690e3b80cf83abef37883715",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\char_1037_amiya3_sale#13.ab",
+      "sourceSHA256": "690e3b80cf83abef3788371569237403f0f1ab2427128035dfc1ee7b970269ee",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_7340b9329252a884eb97356a",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\char_103_angel_sale#8.ab",
+      "sourceSHA256": "7340b9329252a884eb97356a9a88afd4886b82f98eb1f60c02a56f2d1f3f4614",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_a04225fadfb69ab11add5d01",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\overseas\\live2d\\dyn_char_1037_amiya3_sale#13.ab",
+      "sourceSHA256": "a04225fadfb69ab11add5d01c120359adf42e311deb18eefbe82019c4744b900",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_e3f8d7ed8ae7bd011156c117",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\pattern.ab",
+      "sourceSHA256": "e3f8d7ed8ae7bd011156c11796738413f89fdb10997e2a11fdc47311e53a00cc",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_89fb3ff9948e17da78017215",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\ray.ab",
+      "sourceSHA256": "89fb3ff9948e17da78017215d758d8507a0212f175a8984763b60aa4c7252eff",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_57737333c738fa8904eab306",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\smoke.ab",
+      "sourceSHA256": "57737333c738fa8904eab306ccd94e0e29415d9c6c99047a64d10b09dd1ee937",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_a21ea224961db2237d13073c",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\star.ab",
+      "sourceSHA256": "a21ea224961db2237d13073cf5310375cfe0d22aa10e5a9e0bd2fef458f0e087",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_e13c0950fc8414bbe5090ae5",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\trail.ab",
+      "sourceSHA256": "e13c0950fc8414bbe5090ae5fa1a194c6519e1ace37663368680f56dc51dfe0a",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_57b1594343b4ec5b66e18f69",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\ui.ab",
+      "sourceSHA256": "57b1594343b4ec5b66e18f69f2d51d42d62b091ad46b9a0b1e37b69ecebc9fbc",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_3800c93ee0acbed1a0a213e1",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\vein.ab",
+      "sourceSHA256": "3800c93ee0acbed1a0a213e1754d1c921020b83c2ece04d0a3b05e7da22aa220",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_90055e9344fdfd8718d8ddf1",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-05_泥岩原作技能-v1\\client-assets\\refs\\fx\\texture\\water.ab",
+      "sourceSHA256": "90055e9344fdfd8718d8ddf1a414b4c9706dd5948dc7c2a17a663881db4e3734",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_9ded9b434ec46fbfd584587f",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-06_原作特效整备-v1\\monsters\\source-bundles\\battle\\prefabs\\effects\\common.ab",
+      "sourceSHA256": "9ded9b434ec46fbfd584587f63f8fa071ed36e93fb49c69a124e1b15aeb76c33",
+      "reusedFromNativeDefenders": true
+    },
+    {
+      "id": "b_7844a78f36fdd040cffcb097",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-06_原作特效整备-v1\\monsters\\source-bundles\\pkgrps\\btl_pfb_fx_enemy_4.ab",
+      "sourceSHA256": "7844a78f36fdd040cffcb097e40f16e2b27018616b17655e27a4791f5c0403f0",
+      "convertedSHA256": "1da1e7fac0dfb3a2e63dc6d2fbd9c0fd72f0efc9aa6d8eff4b14c3f05d7d1728",
+      "bytes": 3298434,
+      "decodedTextures": 39,
+      "removedMonoBehaviourReferences": 566,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_9f1dec6dfcbaffa321fa9b00",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-06_原作特效整备-v1\\monsters\\source-bundles\\pkgrps\\btl_pfb_fx_enemy_5.ab",
+      "sourceSHA256": "9f1dec6dfcbaffa321fa9b00d725b38d17824e5d6995d968a5699f2370c6169f",
+      "convertedSHA256": "6bc7beee73ee7f6bc123652c7436853ecff7ca0cd9c70449b7bd53743543e1e7",
+      "bytes": 5183315,
+      "decodedTextures": 57,
+      "removedMonoBehaviourReferences": 690,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_9523834d9a8d3c7272e014a8",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-11_26位Boss原作整备-v1\\native-fx\\source-bundles\\arts\\effects\\[pack]map.ab",
+      "sourceSHA256": "9523834d9a8d3c7272e014a80364c54277262006eb6a9dd7305e41eca4399f8f",
+      "convertedSHA256": "9ded34cab09d17fba0727ac239116172b83fdc7e079663395f5bfecd89012f3c",
+      "bytes": 310112,
+      "decodedTextures": 17,
+      "removedMonoBehaviourReferences": 0,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_5f215576332fea23bab6132d",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-11_26位Boss原作整备-v1\\native-fx\\source-bundles\\pkgrps\\btl_pfb_fx_enemy_19.ab",
+      "sourceSHA256": "5f215576332fea23bab6132d8ed4f879921a80edd83300169ef0adfc28d547ce",
+      "convertedSHA256": "3784bc14cea4e4444b15a62a2a36f6ab0e001a75fc0486d7397d30a32cc0c9c3",
+      "bytes": 5582075,
+      "decodedTextures": 74,
+      "removedMonoBehaviourReferences": 657,
+      "reusedFromNativeDefenders": false
+    },
+    {
+      "id": "b_6f1d2928df3e73ae8a2bf1c5",
+      "source": "E:\\珍贵资料\\昨日圆车_美术预览\\2026-11-11_26位Boss原作整备-v1\\native-fx\\source-bundles\\pkgrps\\btl_pfb_fx_enemy_20.ab",
+      "sourceSHA256": "6f1d2928df3e73ae8a2bf1c55baa6f69c4c9a97967851b0a7d7ad4e1fd7b10d0",
+      "convertedSHA256": "bcb41acca67a3214a6cc5d10538ef1b8771bddde3d81713f962ad63167c4aae4",
+      "bytes": 5317049,
+      "decodedTextures": 59,
+      "removedMonoBehaviourReferences": 340,
+      "reusedFromNativeDefenders": false
+    }
+  ]
+}

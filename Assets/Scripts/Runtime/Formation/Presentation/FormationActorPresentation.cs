@@ -130,6 +130,8 @@ namespace YesterdayConvoy
                 foreach(string key in FormationInitialMotionKeys(source,id))yield return source.WarmWindow(key,0,false);
                 // A preparation choice can refresh the lineup while an effect is loading.
                 foreach(var clip in FormationEffectSequences(source).ToArray())if(!clip.Ready)yield return clip.Warm();
+                if(UsesFormationAttackerNativeFx(id))
+                    yield return OriginalNativeFxCatalog.Prepare(OriginalNativeFxCatalog.KeysForAttacker(id));
             }
             warmedFormationArt.Add(id);warmingFormationArt.Remove(id);
         }
@@ -810,6 +812,7 @@ namespace YesterdayConvoy
         internal void DisposeFormationNativeEffects()
         {
             DisposeFormationLegacyEffects();
+            DisposeFormationAttackerNativeFx();
             formationEffects?.Dispose();formationEffects=null;
             foreach(var view in formationAuxBodies.Values)if(view!=null)Destroy(view.gameObject);
             formationAuxBodies.Clear();

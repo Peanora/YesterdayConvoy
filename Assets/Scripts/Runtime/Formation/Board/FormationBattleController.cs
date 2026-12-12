@@ -131,6 +131,7 @@ namespace YesterdayConvoy
             if (FormationStartOverlayVisible)
             {
                 if (bossPhaseAudioBattle != null) StopBossPhaseAudio();
+                SyncFormationCombatPostProcess();
                 UpdateFormationBackgroundMusic();
                 TickFormationStartInput();
                 return;
@@ -477,6 +478,7 @@ namespace YesterdayConvoy
         internal void SyncActors()
         {
             if(!Ready)return;
+            SyncFormationCombatPostProcess();
             if(PvpModeActive){SyncPvpActors();return;}
             CollectFormationContactReactions();
             var current=new HashSet<int>();

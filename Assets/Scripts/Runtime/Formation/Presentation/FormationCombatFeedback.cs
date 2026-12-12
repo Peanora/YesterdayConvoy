@@ -380,6 +380,7 @@ namespace YesterdayConvoy
             if (!ActiveFeedbackInBattle || !lineMaterial.SetPass(0)) return;
             double now = ActiveFeedbackClock;
             GL.Begin(GL.TRIANGLES);
+            DrawFormationGroundDecals(now);
             DrawFormationSkillTelegraphs(now);
             if (!PvpCombatViewActive) DrawFormationMotionDust(now);
             else DrawPvpProjectileBolts(now);
@@ -454,6 +455,61 @@ namespace YesterdayConvoy
             }
         }
 
+        void DrawFormationGroundDecals(double now)
+        {
+            const double decalLifetime = 2.6;
+            int drawn = 0;
+            var hits = ActiveFeedbackHits;
+            for (int i = hits.Count - 1; i >= 0 && drawn < 22; i--)
+            {
+                var hit = hits[i];
+                if (hit.Heal || hit.Amount <= 0) continue;
+                double age = now - hit.At;
+                if (age < 0) continue;
+                if (age >= decalLifetime) break;
+                if (!FormationPointVisibleInView(hit.To)) continue;
+
+                int tier = FormationImpactTier(hit);
+                if (!hit.Killed && (tier < 2 || hit.Secondary)) continue;
+
+                // Deduplicate same-tick AoE impacts on overlapping tiles
+                if (i < hits.Count - 1 && Math.Abs(hits[i + 1].At - hit.At) < 0.0001 &&
+                    hits[i + 1].FromId == hit.FromId && (hits[i + 1].To - hit.To).sqrMagnitude < 0.16f)
+                    continue;
+
+                var style = FormationHitStyle(hit);
+                float t = (float)(age / decalLifetime);
+                float grow = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((float)(age / 0.16)));
+                float fade = Mathf.Pow(1f - t, 1.5f);
+                Vector3 foot = ActorWorldPoint(hit.To) + Vector3.up * 0.022f;
+
+                Color darkCore;
+                Color glowRim;
+                float radius = (hit.Killed ? 0.68f : 0.56f) * (0.72f + 0.28f * grow);
+                if (style is ImpactStyle.Fire or ImpactStyle.FireRain or ImpactStyle.Blast)
+                {
+                    darkCore = new Color(0.08f, 0.03f, 0.02f, 0.42f * fade);
+                    glowRim = new Color(1f, 0.44f, 0.12f, 0.44f * fade * fade);
+                }
+                else if (hit.SourceArtId is "M14" or "M12" or "D27" or "D26")
+                {
+                    darkCore = new Color(0.14f, 0.28f, 0.42f, 0.34f * fade);
+                    glowRim = new Color(0.54f, 0.90f, 1f, 0.40f * fade * fade);
+                }
+                else
+                {
+                    darkCore = new Color(0.06f, 0.05f, 0.06f, 0.32f * fade);
+                    var src = FormationFeedbackActor(hit.FromId);
+                    var accent = FormationActorAccentColor(src);
+                    glowRim = new Color(accent.r, accent.g, accent.b, 0.34f * fade * fade);
+                }
+
+                SoftGroundDisc(foot, radius, darkCore, 14);
+                SoftGroundRing(foot + Vector3.up * 0.004f, radius * 0.78f, radius * 0.26f, glowRim, 16);
+                drawn++;
+            }
+        }
+
         void DrawFormationSkillTelegraphs(double now)
         {
             IEnumerable<FormationActor> actors = PvpCombatViewActive && pvpSession?.ActiveBattle != null
@@ -462,33 +518,69 @@ namespace YesterdayConvoy
             foreach (var actor in actors)
             {
                 if (!actor.Alive || actor.LastSkillAt < 0 || !FormationActorVisibleInView(actor)) continue;
+                int tier = FormationActorVisualTier(actor);
+                float duration = tier >= 3 ? .62f : tier >= 2 ? .52f : tier >= 1 ? .40f : .26f;
                 float age = (float)(now - actor.LastSkillAt);
-                if (age < 0 || age >= .44f) continue;
+                if (age < 0 || age >= duration) continue;
+
                 bool isDefender = actor is FormationDefender || (actor is FormationPvpUnit pu && !IsPvpFriendlyUnit(pu));
-                float progress = age / .44f;
+                float progress = age / duration;
                 float easeOut = 1f - (1f - progress) * (1f - progress);
-                float alpha = (1f - progress) * (isDefender ? .90f : .84f);
-                Vector3 foot = ActorWorldPoint(actor) + Vector3.up * .04f;
-                Color primary = isDefender ? new Color(1f, .30f, .20f, alpha) : new Color(1f, .86f, .34f, alpha);
-                Color outer = isDefender ? new Color(1f, .62f, .24f, alpha * .75f) : new Color(.42f, .94f, 1f, alpha * .72f);
-                Color backing = new Color(.06f, .05f, .04f, alpha * .52f);
-                float radius = .34f + easeOut * (isDefender ? .76f : .64f);
-                float width = .085f * (1f - progress * .35f);
-                GroundFeedbackRing(foot, radius + .025f, width + .04f, backing, 20);
-                GroundFeedbackRing(foot, radius, width, primary, 20);
-                GroundFeedbackRing(foot, .22f + easeOut * .32f, .055f, outer, 16);
-                if (actor.TargetId >= 0 && age < .36f)
+                float alpha = Mathf.Pow(1f - progress, 1.35f);
+                Vector3 foot = ActorWorldPoint(actor) + Vector3.up * .038f;
+                Color accent = FormationActorAccentColor(actor);
+
+                // Tier 0 (1-2 cost units): ultra-subtle compact pulse so low-cost units never clutter the screen
+                if (tier <= 0)
+                {
+                    float smallRad = .24f + easeOut * .32f;
+                    SoftGroundRing(foot, smallRad, .055f, new Color(accent.r, accent.g, accent.b, alpha * .36f), 14);
+                    continue;
+                }
+
+                float maxRadius = tier >= 4 ? 1.18f : tier >= 3 ? .98f : tier >= 2 ? .80f : .58f;
+                float radius = .28f + easeOut * maxRadius;
+                float mainAlpha = alpha * (tier >= 3 ? .90f : tier >= 2 ? .76f : .56f);
+
+                // Soft dark contrast underlay + radiant elemental halo
+                SoftGroundDisc(foot - Vector3.up * .004f, radius * .92f, new Color(.04f, .03f, .04f, mainAlpha * .24f), 18);
+                SoftGroundRing(foot, radius, .14f * (1f - progress * .3f), new Color(accent.r, accent.g, accent.b, mainAlpha * .55f), 22);
+                GroundFeedbackRing(foot + Vector3.up * .004f, radius * .96f, .036f * (1f - progress * .4f),
+                    new Color(Mathf.Lerp(accent.r, 1f, .55f), Mathf.Lerp(accent.g, 1f, .55f), Mathf.Lerp(accent.b, 1f, .55f), mainAlpha), 24);
+
+                // Tier 2+ (4/5 cost carries & 6-star/boss defenders): rotating arcane sigil ticks & inner rune ring
+                if (tier >= 2)
+                {
+                    float innerRad = .20f + easeOut * (maxRadius * .58f);
+                    float spin = age * (isDefender ? -2.4f : 2.6f);
+                    Color coreCol = new Color(Mathf.Lerp(accent.r, 1f, .65f), Mathf.Lerp(accent.g, 1f, .65f), Mathf.Lerp(accent.b, 1f, .65f), mainAlpha * .88f);
+                    SoftGroundRing(foot + Vector3.up * .005f, innerRad, .075f, new Color(accent.r, accent.g, accent.b, mainAlpha * .68f), 18);
+                    int ticks = tier >= 3 ? 6 : 4;
+                    for (int k = 0; k < ticks; k++)
+                    {
+                        float ang = spin + k * (2f * Mathf.PI / ticks);
+                        Vector3 dir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                        Vector3 side = new Vector3(-dir.z, 0f, dir.x);
+                        Vector3 p0 = foot + Vector3.up * .007f + dir * (innerRad * .85f);
+                        Vector3 p1 = foot + Vector3.up * .007f + dir * (radius * 1.08f);
+                        float halfW = tier >= 3 ? .032f : .022f;
+                        ContactQuad(p0 - side * halfW, p0 + side * halfW, p1 + side * (halfW * .35f), p1 - side * (halfW * .35f), coreCol);
+                    }
+                }
+
+                // Target lock reticle only for Tier 2+ casts so battlefield stays clean & readable
+                if (tier >= 2 && actor.TargetId >= 0 && age < .42f)
                 {
                     var target = FormationFeedbackActor(actor.TargetId);
                     if (target != null && target.Alive && FormationActorVisibleInView(target))
                     {
-                        float tProg = age / .36f;
-                        float tAlpha = (1f - tProg) * (isDefender ? .78f : .56f);
-                        Vector3 targetFoot = ActorWorldPoint(target) + Vector3.up * .04f;
-                        float tRad = .62f - tProg * .24f;
-                        GroundFeedbackRing(targetFoot, tRad + .02f, .085f, new Color(.06f, .04f, .04f, tAlpha * .48f), 18);
-                        GroundFeedbackRing(targetFoot, tRad, .058f,
-                            isDefender ? new Color(1f, .26f, .20f, tAlpha) : new Color(1f, .88f, .40f, tAlpha), 18);
+                        float tProg = age / .42f;
+                        float tAlpha = Mathf.Pow(1f - tProg, 1.25f) * (isDefender ? .82f : .64f);
+                        Vector3 targetFoot = ActorWorldPoint(target) + Vector3.up * .042f;
+                        float tRad = .64f - tProg * .24f;
+                        Color tCol = isDefender ? new Color(1f, .28f, .22f, tAlpha) : new Color(accent.r, accent.g, accent.b, tAlpha);
+                        SoftGroundRing(targetFoot, tRad, .085f, new Color(tCol.r, tCol.g, tCol.b, tAlpha * .55f), 18);
+                        GroundFeedbackRing(targetFoot + Vector3.up * .003f, tRad, .028f, new Color(1f, .96f, .86f, tAlpha * .9f), 18);
                     }
                 }
             }
@@ -543,6 +635,52 @@ namespace YesterdayConvoy
                 (FormationBattleModel.Height - 1) * .5f)) + Vector3.up * .045f;
             GroundFeedbackRing(center, .8f + easeOut * 4.2f, .12f * (1f - progress * .5f),
                 new Color(.52f, .96f, 1f, alpha), 28);
+        }
+
+        static void SoftGroundDisc(Vector3 center, float radius, Color centerColor, int sides)
+        {
+            Color edgeColor = new Color(centerColor.r, centerColor.g, centerColor.b, 0f);
+            Vector3 previous = Vector3.right;
+            for (int i = 1; i <= sides; i++)
+            {
+                float angle = i * (2 * Mathf.PI / sides);
+                Vector3 next = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                GL.Color(centerColor); GL.Vertex(center);
+                GL.Color(edgeColor); GL.Vertex(center + previous * radius);
+                GL.Color(edgeColor); GL.Vertex(center + next * radius);
+                previous = next;
+            }
+        }
+
+        static void SoftGroundRing(Vector3 center, float radius, float halfWidth, Color peakColor, int sides)
+        {
+            float inner = Mathf.Max(0.005f, radius - halfWidth);
+            float outer = radius + halfWidth;
+            Color transparent = new Color(peakColor.r, peakColor.g, peakColor.b, 0f);
+            Vector3 previous = Vector3.right;
+            for (int i = 1; i <= sides; i++)
+            {
+                float angle = i * (2 * Mathf.PI / sides);
+                Vector3 next = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                Vector3 pIn = center + previous * inner, nIn = center + next * inner;
+                Vector3 pMid = center + previous * radius, nMid = center + next * radius;
+                Vector3 pOut = center + previous * outer, nOut = center + next * outer;
+                // Inner soft ramp
+                GL.Color(transparent); GL.Vertex(pIn);
+                GL.Color(transparent); GL.Vertex(nIn);
+                GL.Color(peakColor); GL.Vertex(nMid);
+                GL.Color(transparent); GL.Vertex(pIn);
+                GL.Color(peakColor); GL.Vertex(nMid);
+                GL.Color(peakColor); GL.Vertex(pMid);
+                // Outer soft ramp
+                GL.Color(peakColor); GL.Vertex(pMid);
+                GL.Color(peakColor); GL.Vertex(nMid);
+                GL.Color(transparent); GL.Vertex(nOut);
+                GL.Color(peakColor); GL.Vertex(pMid);
+                GL.Color(transparent); GL.Vertex(nOut);
+                GL.Color(transparent); GL.Vertex(pOut);
+                previous = next;
+            }
         }
 
         static void GroundFeedbackRing(Vector3 center, float radius, float width, Color color, int sides)

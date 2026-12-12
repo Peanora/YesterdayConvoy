@@ -88,6 +88,7 @@ namespace YesterdayConvoy
         {
             formationEffects?.Begin();
             formationEffects?.End();
+            HideFormationAttackerNativeFx();
             foreach (var view in formationAuxBodies.Values) if (view != null) view.enabled = false;
             for (int i = 0; i < legacyFxViews.Count; i++) if (legacyFxViews[i].Renderer != null) legacyFxViews[i].Renderer.enabled = false;
             for (int i = 0; i < legacyComicBursts.Count; i++)
@@ -109,11 +110,17 @@ namespace YesterdayConvoy
             formationImpactOwners.Clear();
             formationBeamActions.Clear();
             formationEffects.Begin();double now=ActiveFxClock;
+            BeginFormationAttackerNativeFx(identity, now);
             var actions = ActiveFxActions;
             foreach(var actor in ActiveFxFighters)
             {
                 if(!FormationActorVisibleInView(actor)||!formationMonsterArt.TryGetValue(actor.ArtId,out var source))continue;
                 if(actor.ArtId=="STEAM"){PresentFormationSteamEffects(actor);continue;}
+                if(UsesFormationAttackerNativeFx(actor.ArtId)&&!string.IsNullOrEmpty(source.NativeTask))
+                {
+                    PresentFormationAttackerNativeActor(actor,source,actions,now);
+                    continue;
+                }
                 var bindings=FormationBindings(source.NativeTask);
                 int phase=source.NativeTask=="B08"&&actor.NativePhase>0?3:actor.NativePhase+1;
                 bool legacyCore=new[]{"TALULAH_TRIAL","M14","M20","M25","M28","M32"}.Contains(actor.ArtId);
@@ -206,6 +213,11 @@ namespace YesterdayConvoy
                 if(actor!=null&&FormationHasLegacyImpact(actor.ArtId,hit.Skill))formationImpactOwners.Add(hit);
                 if(actor?.ArtId=="B26"&&hit.Skill&&!hit.Secondary&&hit.Action!=null&&formationBeamActions.Add(hit.Action.Sequence))
                     PresentFormationBeams(actor,hit.To,now-hit.At);
+                if(actor!=null&&source!=null&&UsesFormationAttackerNativeFx(actor.ArtId)&&!string.IsNullOrEmpty(source.NativeTask))
+                {
+                    if(PresentFormationAttackerNativeHit(hit,actor,source,age))formationImpactOwners.Add(hit);
+                    continue;
+                }
                 if(actor?.ArtId=="B08"&&hit.Skill&&hit.Secondary&&!hit.Heal&&source!=null)
                     PresentFormationBurnContact(hit,actor,source,age);
                 if(!formationImpactOwners.Contains(hit)&&actor!=null&&source!=null&&!hit.Heal&&!hit.Secondary&&actor.ArtId!="B21")
@@ -223,7 +235,7 @@ namespace YesterdayConvoy
                     }
                 }
             }
-            formationEffects.End();PresentFormationLegacyEffects();
+            formationEffects.End();EndFormationAttackerNativeFx();PresentFormationLegacyEffects();
         }
         bool FormationBindingDirection(BossRosterFxArt.Binding binding,FormationActor actor)
             =>binding.direction!="left"&&binding.direction!="right"||binding.direction==(DisplayBoardDelta(actor.Facing).x<0?"left":"right");
