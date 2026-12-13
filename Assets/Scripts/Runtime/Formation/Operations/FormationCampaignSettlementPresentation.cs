@@ -64,6 +64,8 @@ namespace YesterdayConvoy
         void StartCampaignSettlementPresentation(int battleGold)
         {
             campaignSettlementElapsed = 0;
+            battleReviewOpen = false;
+            reviewFocusInstance = 0;
             campaignSettlementBattleGold = battleGold;
             campaignSettlementHasLootRow = Campaign.LastBattleSettlement.Drops.Count > 0;
             PlayFormationUiSound(Campaign.LastBattleSettlement.Won ? FormationUiSound.BattleVictory : FormationUiSound.BattleDefeat);
@@ -212,7 +214,7 @@ namespace YesterdayConvoy
                     FormationHudChrome.DrawTinted(halo, SettlementVictoryAura(), new Color(1f, 1f, 1f, appear * pulse));
                 }
                 Fill(new Rect(r.x + 4, r.y + 8, r.width, r.height), SettlementFade(new Color32(2, 4, 10, 145), appear));
-                var bezel = FormationHudChrome.NavyConsoleBezel("settlement-cw-bezel-v2", 736, 560, 6f, 18f, 6f, 18f);
+                var bezel = FormationHudChrome.CampaignResult.Texture;
                 FormationHudChrome.DrawTinted(r, bezel, new Color(1f, 1f, 1f, appear));
 
                 // Header banner surface
@@ -238,13 +240,20 @@ namespace YesterdayConvoy
             float x = r.x + 32, right = r.xMax - 32, y = r.y, width = right - x;
             DrawCampaignSettlementHeader(result, x, right, y, width, elapsed, appear);
 
-            if (result.Won)
-                DrawCampaignVictoryHighlights(result, x, right, y, elapsed);
+            if (BattleReviewVisible)
+            {
+                DrawFormationBattleReview(r);
+            }
             else
-                DrawCampaignSettlementLife(result, x, right, y, elapsed);
+            {
+                if (result.Won)
+                    DrawCampaignVictoryHighlights(result, x, right, y, elapsed);
+                else
+                    DrawCampaignSettlementLife(result, x, right, y, elapsed);
 
-            if (CampaignSettlementLedgerVisible)
-                DrawCampaignSettlementLedger(result, x, right, y, elapsed);
+                if (CampaignSettlementLedgerVisible)
+                    DrawCampaignSettlementLedger(result, x, right, y, elapsed);
+            }
             DrawCampaignSettlementAction(result.Won, elapsed);
         }
 
@@ -435,7 +444,7 @@ namespace YesterdayConvoy
             if (mvp != null)
             {
                 var portraitRect = new Rect(mvpRect.x + 14, mvpRect.y + 32, 62, 62);
-                int mvpCost = Shop?.Definition(mvp.CardId)?.Cost ?? 1;
+                int mvpCost = DamageRowCost(mvp.CardId);
                 if (Event.current.type == EventType.Repaint)
                 {
                     FormationHudChrome.DrawTinted(portraitRect,
@@ -780,7 +789,7 @@ namespace YesterdayConvoy
             if (alpha <= 0) return;
             var panel = CampaignSettlementPanelRect;
             var rect = CampaignSettlementContinueRect;
-            string next = Campaign.HasBlockingChoice ? "请先完成选择" : Campaign.Finished ? "查看结算" : "下一关";
+            string next = Campaign.HasBlockingChoice ? "请先完成选择" : Campaign.Finished ? "全局结算" : "下一关";
             bool wasEnabled = GUI.enabled;
             bool available = wasEnabled && CampaignSettlementActionsVisible && !Campaign.HasBlockingChoice && openingGroundBall == null;
             TrackFormationUiHover("settlement-continue", rect, available);
@@ -790,8 +799,14 @@ namespace YesterdayConvoy
                 ? "请先完成当前弹出的抉择面板"
                 : Campaign.Finished ? "本局征程已完结，查看完整评级与解锁进度"
                 : won ? "战利品与收益已入账，继续推进下一节点" : "可继续下一节点并重新整备阵容";
-            SettlementText(new Rect(panel.x + 32, rect.y, rect.x - panel.x - 48, rect.height),
-                footerHint, 12, SettlementMuted, alpha * .92f);
+            bool reviewAvailable = BattleReviewAvailable;
+            if (reviewAvailable) DrawBattleReviewToggle(available);
+            if (reviewAvailable && !won && !Campaign.HasBlockingChoice && !Campaign.Finished &&
+                Model.Phase == FormationPhase.Lost)
+                footerHint = BattleLossDetail(Model);
+            SettlementText(new Rect(panel.x + 32, rect.y, rect.x - panel.x - (reviewAvailable ? 192 : 48), rect.height),
+                battleReviewOpen ? "移到角色行查看装备实效，仅统计上阵本体" : footerHint,
+                12, SettlementMuted, alpha * .92f);
 
             if (Event.current.type == EventType.Repaint)
             {

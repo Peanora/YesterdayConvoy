@@ -149,7 +149,9 @@ namespace YesterdayConvoy.Tests
             var model=Fixture("M11",out var run);
             typeof(FormationCampaignRun).GetProperty("NodeIndex").SetValue(run,Array.FindIndex(FormationCampaignRules.Nodes,n=>n.Id==node));
             FormationBalanceV09.SelectDefense(FormationBalanceV09.DefenseProfile.Previous);model.BindCampaign(run);
-            var before=model.Defenders.Select(d=>(d.ArtId,d.Position,d.MaxHealth,d.Attack)).ToArray();
+            var makotoScale = typeof(FormationDefender).GetProperty("MakotoHealthScale", BindingFlags.Instance | BindingFlags.NonPublic);
+            var before=model.Defenders.Select(d=>(d.ArtId,d.Position,d.MaxHealth,d.Attack,
+                Makoto:(float)makotoScale.GetValue(d))).ToArray();
             FormationBalanceV09.SelectDefense(FormationBalanceV09.DefenseProfile.Pressure);
             for(int repeat=0;repeat<3;repeat++)
             {
@@ -158,7 +160,18 @@ namespace YesterdayConvoy.Tests
                 {
                     Assert.That(model.Defenders[i].ArtId,Is.EqualTo(before[i].ArtId));
                     Assert.That(model.Defenders[i].Position,Is.EqualTo(before[i].Position));
-                    Assert.That(model.Defenders[i].MaxHealth,Is.EqualTo(before[i].MaxHealth*hp).Within(.1));
+                    if (model.Defenders[i].IsMakotoBoss)
+                    {
+                        // The first of three bars receives the remainder after the other two are rounded.
+                        // Scaling an already rounded first bar would turn 13,030 HP into 13,030.5.
+                        float scale = before[i].Makoto * hp;
+                        Assert.That((float)makotoScale.GetValue(model.Defenders[i]), Is.EqualTo(scale).Within(.000001));
+                        float second = Mathf.Round(160000 * scale), third = Mathf.Round(150000 * scale);
+                        float total = Mathf.Round((FormationCampaignRules.MakotoBoss.Health + 310000) * scale);
+                        Assert.That(model.Defenders[i].MaxHealth, Is.EqualTo(total - second - third));
+                        Assert.That(Call(model, "GuardFutureHealth", model.Defenders[i]), Is.EqualTo(second + third));
+                    }
+                    else Assert.That(model.Defenders[i].MaxHealth,Is.EqualTo(before[i].MaxHealth*hp).Within(.1));
                     Assert.That(model.Defenders[i].Attack,Is.EqualTo(before[i].Attack*attack).Within(.01));
                 }
                 Assert.That(model.LimitSeconds,Is.EqualTo(run.CurrentNode.TimeLimit));

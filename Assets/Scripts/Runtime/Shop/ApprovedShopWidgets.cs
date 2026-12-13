@@ -75,7 +75,7 @@ namespace YesterdayConvoy
                 {
                     if (Event.current.type == EventType.Repaint)
                     {
-                        var bezel = FormationHudChrome.NavyConsoleBezel("ranking-cw-bezel", 252, 224, 4f, 12f, 4f, 12f, goldCorners: false);
+                        var bezel = FormationHudChrome.DamageRanking.Texture;
                         FormationHudChrome.DrawTinted(local, bezel, Color.white);
                     }
                     GUI.Label(new Rect(11, 6, 118, 24), "伤害统计", LoopText(15, TextAnchor.MiddleLeft, FormationHudChrome.IvoryText, 700));

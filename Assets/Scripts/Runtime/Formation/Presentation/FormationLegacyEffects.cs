@@ -1182,7 +1182,15 @@ namespace YesterdayConvoy
             EnsureLegacyMaterials();legacyFxUsed=0;legacyComicUsed=0;wisadelOrdinaryTrailsUsed=0;
             foreach(var action in ActiveFxActions)PresentLegacyAction(action);
             foreach(var actor in ActiveFxFighters)PresentLegacyOwner(actor);
-            foreach(var hit in ActiveFxHits)PresentLegacyHit(hit);
+            foreach (var hit in ActiveFxHits)
+            {
+                // The retained ScreenAttack impact uses the same sampled sheet as the ground wave.
+                if (hit.Skill && !hit.Secondary && hit.SourceArtId == "TALULAH_TRIAL" &&
+                    UsesFormationAttackerNativeFx(hit.SourceArtId) && ActiveFxFighterById(hit.FromId) is { } caster &&
+                    ActorTalulahCost(caster) == 5)
+                    PresentFormationTalulahHit(hit, caster);
+                else PresentLegacyHit(hit);
+            }
             if(!ActiveFxIsPvp)
             {
                 PresentFormationGuardEffects();

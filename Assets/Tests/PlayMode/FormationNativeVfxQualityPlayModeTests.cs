@@ -36,14 +36,41 @@ namespace YesterdayConvoy.Tests
             return (T)prop.GetValue(target);
         }
 
+        [Serializable] sealed class EffectKey { public string key = null; }
+        [Serializable] sealed class DefenderCatalog { public EffectKey[] effects = null; }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AllDefenderEffectsLoadWithoutDetachedScriptReferences()
+        {
+            var text = Resources.Load<TextAsset>("NativeDefenders/Catalog");
+            Assert.That(text, Is.Not.Null);
+            var keys = JsonUtility.FromJson<DefenderCatalog>(text.text).effects.Select(e => e.key).ToArray();
+            Resources.UnloadAsset(text);
+            Assert.That(keys.Distinct().Count(), Is.GreaterThanOrEqualTo(187));
+            Assert.That(keys, Does.Contain("defender/D21/whitw2_skill_03_buff_start"));
+            var catalog = typeof(FormationBattleController).Assembly.GetType("YesterdayConvoy.OriginalNativeFxCatalog", true);
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+            var prepare = catalog.GetMethod("Prepare", flags);
+            var get = catalog.GetMethod("TryPrepared", flags);
+            yield return (IEnumerator)prepare.Invoke(null, new object[] { keys });
+            foreach (string key in keys)
+            {
+                var args = new object[] { key, null, null };
+                Assert.That(get.Invoke(null, args), Is.True, key);
+                var prefab = args[2] as GameObject;
+                Assert.That(prefab != null, Is.True, key);
+                Assert.That(prefab.GetComponentsInChildren<Component>(true).Any(c => c == null), Is.False, key);
+            }
+            LogAssert.NoUnexpectedReceived();
+        }
+
         [UnityTest]
         public IEnumerator PrototypesB08B25B26RenderNativeUnityParticlesWithSelectiveBloomAndDimming()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 Assert.Ignore("Requires GPU D3D11 rendering.");
 
-            // Archived Arknights AssetBundles retain unused MonoBehaviour objects on first load;
-            // verify zero Errors/Exceptions while allowing that documented one-time load warning.
+            // The catalog test checks every defender prefab. Check actual playback here.
             int errorLogs = 0;
             void OnLog(string condition, string stackTrace, LogType type)
             {
@@ -200,7 +227,8 @@ namespace YesterdayConvoy.Tests
                     }
 
                     if (maxNativeVisible > 0 && sawPostProcessActive && sawDimSpotlight &&
-                        sawB08Skill && sawB25Skill && (string.IsNullOrEmpty(shotDir) || (shotB08 && shotB25Compare && (shotB26 || controller.Model.Clock >= 22.0))))
+                        sawB08Skill && sawB25Skill && sawB26Skill &&
+                        (string.IsNullOrEmpty(shotDir) || (shotB08 && shotB25Compare && shotB26)))
                         break;
                     yield return null;
                 }
@@ -210,7 +238,8 @@ namespace YesterdayConvoy.Tests
                 Assert.That(sawPostProcessActive, Is.True, "Combat selective bloom post-process must activate during battle.");
                 Assert.That(sawDimSpotlight, Is.True, "Flagship 4/5-cost skill casts must drive smooth battlefield dimming.");
                 Assert.That(minObservedFov, Is.LessThan(39.4f), "Flagship 4/5-cost skill casts must smoothly zoom camera FOV without screen shake.");
-                Assert.That(sawB08Skill && sawB25Skill, Is.True, "Prototype carries B08 and B25 must cast their native skills.");
+                Assert.That(sawB08Skill && sawB25Skill && sawB26Skill, Is.True,
+                    "All three prototype carries must cast their native skills.");
                 Assert.That(errorLogs, Is.Zero, "Must produce zero Error/Exception logs during native VFX playback.");
             }
             finally

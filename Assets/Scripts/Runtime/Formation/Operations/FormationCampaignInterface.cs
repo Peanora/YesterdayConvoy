@@ -226,7 +226,7 @@ namespace YesterdayConvoy
                         SettlementVictoryAura(), new Color(1f, 1f, 1f, .75f));
                 Fill(new Rect(r.x + 4, r.y + 8, r.width, r.height), new Color(.01f, .02f, .05f, .62f));
                 FormationHudChrome.DrawTinted(r,
-                    FormationHudChrome.NavyConsoleBezel("practice-result-bezel-v2", 620, 390, 6f, 16f, 6f, 16f), Color.white);
+                    FormationHudChrome.PracticeResult.Texture, Color.white);
                 FormationHudChrome.DrawTinted(new Rect(r.x + 2, r.y + 2, r.width - 4, 88),
                     SettlementHeaderBanner(won || riftbeastTrial), Color.white);
             }
@@ -268,7 +268,7 @@ namespace YesterdayConvoy
                         FormationHudChrome.RecessedWell("practice-mvp-well", 572, 78, 4f, 10f, 4f, 10f, FormationHudChrome.MutedGold), Color.white);
                     Fill(new Rect(mvpCard.x + 1, mvpCard.y + 8, 3, mvpCard.height - 16), FormationHudChrome.WarmGold);
                     var portraitRect = new Rect(mvpCard.x + 14, mvpCard.y + 11, 56, 56);
-                    int cost = Shop?.Definition(mvp.CardId)?.Cost ?? 1;
+                    int cost = DamageRowCost(mvp.CardId);
                     FormationHudChrome.DrawTinted(portraitRect, FormationHudChrome.BenchOccupiedBackdrop(cost, 56, 56), Color.white);
                     ApprovedShopPresentation.DrawTestPortrait(new Rect(portraitRect.x + 2, portraitRect.y + 2, 52, 52), mvp.Portrait);
                     ApprovedUi.Border(portraitRect, FormationHudChrome.WarmGold, 1.5f);
@@ -415,8 +415,9 @@ namespace YesterdayConvoy
             if (key.Length == 1 && !string.IsNullOrWhiteSpace(data.Effect)) return data.Effect;
             var names=new Dictionary<string,string>{{"attack_pct","攻击"},{"attack_speed","攻速"},{"hp_pct","最大生命"},{"power","能力强度"},{"armor","护甲"},{"mr","法抗"},{"sp_per_second","自然技力/秒"}};
             string stats=string.Join(" / ",data.Stats.Select(p=>(names.TryGetValue(p.Key,out var name)?name:p.Key)+"+"+(p.Key=="attack_pct"||p.Key=="attack_speed"||p.Key=="hp_pct"||p.Key=="power"?(p.Value*100).ToString("0.#")+"%":p.Value.ToString("0.##"))));
-            return string.IsNullOrWhiteSpace(stats) ? data.Effect :
-                string.IsNullOrWhiteSpace(data.Effect) ? stats : stats + "\n" + data.Effect;
+            var effect = FormationAssaultTuning.Describe(data.Id, data.Effect, PvpModeActive);
+            return string.IsNullOrWhiteSpace(stats) ? effect :
+                string.IsNullOrWhiteSpace(effect) ? stats : stats + "\n" + effect;
         }
         string CampaignPieceName(int instance)
         {var p=Shop.Bench.FirstOrDefault(x=>x.Instance==instance);return p==null?"自动推荐":Shop.Definition(p.Id).Name;}
@@ -448,6 +449,9 @@ namespace YesterdayConvoy
             }
             GUI.EndScrollView();
         }
+        static string ApproachSide(FormationDefender post) =>
+            post.Position.y >= 5 ? "上路" : post.Position.y <= 2 ? "下路" : "中路";
+
         void DrawCampaignScouting()
         {
             var trial=Campaign.SynergyTrial;
@@ -464,6 +468,16 @@ namespace YesterdayConvoy
                 return;
             }
             var r=CampaignWindow("守军信息",title+" · "+time);
+            if (Model.EscalationEnabled)
+            {
+                bool focus = Model.EncirclementEnabled;
+                OperationsLabel(new Rect(r.x+237,r.y+(focus?5:17),r.width-317,32),FormationBattleModel.EscalationScouting,
+                    14,FormationHudChrome.WarmGoldLight,true,TextAnchor.MiddleRight);
+                if (focus)
+                    OperationsLabel(new Rect(r.x+237,r.y+33,r.width-317,23),
+                        $"合围　最后一名守军被 {FormationBattleModel.EncirclementBodies} 名不同本体击伤后，本体后续普攻与主技直伤 +{FormationBattleModel.EncirclementBonus}%",
+                        13,FormationHudChrome.IvoryText,true,TextAnchor.MiddleRight);
+            }
             if(Button(new Rect(r.x+22,r.y+74,112,29),"本关守军",true,!campaignScoutOwn))
             {campaignScoutOwn=false;campaignScoutScroll=Vector2.zero;}
             if(Button(new Rect(r.x+140,r.y+74,112,29),"我方阵容",true,campaignScoutOwn))
@@ -498,6 +512,15 @@ namespace YesterdayConvoy
                 OperationsLabel(new Rect(r.x+22,r.y+151,r.width-44,24),$"攻击×{FormationCampaignRules.EncounterAttackScale(tier):0.##}  ·  额外奖励：{reward}",12,FormationHudChrome.WarmGold,true);
             }
             float top=encounter?182:114;
+            if (Model.Phase == FormationPhase.Preparation && Model.Defenders.Find(d => d.ExposedPost) is { } point)
+            {
+                var medic = Model.Defenders.Find(d => d.Healer);
+                string aid = Campaign.CurrentNode.Id == "3-5" ? "     同翼 · 超新星" :
+                    medic == null ? "" : $"     医疗   {ShortBattleName(medic)} · {ApproachSide(medic)}";
+                OperationsLabel(new Rect(r.x + 269, r.y + 74, r.width - 448, 29),
+                    $"前哨   {ShortBattleName(point)} · {ApproachSide(point)}{aid}", 13,
+                    FormationHudChrome.WarmGoldLight, true);
+            }
             var view=new Rect(r.x+22,r.y+top,r.width-44,r.height-top-18);
             campaignScoutScroll=ApprovedUi.BeginDragScrollView(view,campaignScoutScroll,new Rect(0,0,view.width-18,Mathf.Max(view.height,Model.Defenders.Count*110)));
             int row=0;
@@ -510,7 +533,7 @@ namespace YesterdayConvoy
                 ApprovedUi.Border(card, new Color(0.32f, 0.42f, 0.58f, 0.50f));
                 var guard=FormationCampaignRules.DefenderByArtId(d.ArtId);
                 bool front=d.FrontGuardPost ?? (guard != null && guard.Role<=2);
-                string role=guard==null?"":(front?"前排":"后排")+(guard.Rarity==6?" · 六星":"");
+                string role=Model.IsBossDefender(d)?"首领":guard==null?"":(d.ExposedPost?"前哨":d.Healer?"医疗":front?"前排":"后排")+(guard.Rarity==6?" · 六星":"");
                 Color accent=front ? (Color)FormationHudChrome.TechCyan : FormationHudChrome.CrimsonAccent;
                 Fill(new Rect(0,y,3,102),accent);
                 OperationsLabel(new Rect(12,y+6,80,25),role,12,accent,true);
@@ -518,18 +541,30 @@ namespace YesterdayConvoy
                 string life = d.HasBossHealthPhases
                     ? $"总生命 {d.MaxHealth + Model.GuardFutureHealth(d):0}（{d.BossHealthPhaseCount}段）"
                     : $"生命 {d.MaxHealth:0}";
-                OperationsLabel(new Rect(300,y+4,card.width-398,30),$"{life}　攻击 {d.Attack:0}　护甲 {d.Armor:0}　法抗 {d.MagicResistance:0}　射程 {d.Range:0.0}",
+                float range = d.IsMakotoBoss && d.MakotoBossPhase <= 1 ? FormationBattleModel.MakotoHumanRange : d.Range;
+                OperationsLabel(new Rect(300,y+4,card.width-398,30),$"{life}　攻击 {d.Attack:0}　护甲 {d.Armor:0}　法抗 {d.MagicResistance:0}　射程 {range:0.0}",
                     12,FormationHudChrome.IvoryText,true);
                 FormationHudChrome.DrawDivider(12,y+36,card.width-120);
-                OperationsLabel(new Rect(12,y+42,card.width-115,20),$"技力 {d.SkillCharge:0}/{d.SkillRequired:0}　攻速 {d.Interval:0.00}s　格位 {d.Position}",11,FormationHudChrome.MutedText);
+                OperationsLabel(new Rect(12,y+42,card.width-115,20),$"技力 {d.SkillCharge:0}/{d.SkillRequired:0}　攻速 {d.Interval:0.00}s　格位 {d.Position}" +
+                    (d.ExposedPost ? "　前哨的生命配额较低，可从同侧尝试突破" :
+                        d.IsMakotoBoss && Model.UsesMakotoFiringLine ?
+                            "　第一阶段有本体贴身时，后排可按自身射程停步" : ""),11,FormationHudChrome.MutedText);
                 string effect = Model.PlaneBossEffect(d) ?? (Campaign.StandaloneBoss is { } boss && d.ArtId == boss.ArtId
                     ? boss.Effect : FormationCampaignRules.DefenderSkillDescription(Campaign.CurrentNode.Id, d.ArtId));
                 CampaignLabel(new Rect(12,y+63,card.width-115,37),effect,12);
-                if (Event.current.type == EventType.Repaint && art.TryGetValue(d.ArtId,out var source)
-                    && !source.Auxiliary && !source.Rear && source.Portrait is Sprite portrait)
+                if (Event.current.type == EventType.Repaint && art.TryGetValue(d.IsSnowBoss ? PramanixBossBodyArt : d.ArtId,out var source)
+                    && !source.Auxiliary && !source.Rear)
+                {
+                    // The special boss bodies don't have a separate portrait in the catalog.
+                    var portrait = d.IsSnowBoss || d.ArtId == FormationCampaignRules.MakotoBossArtId
+                        ? source.Clips["idle"].Frames[0] : source.Portrait;
                     ApprovedShopPresentation.DrawTestPortrait(new Rect(card.xMax-95,y+5,87,92),portrait);
+                }
             }
             GUI.EndScrollView();
+            if (Event.current.type == EventType.Repaint && Model.Phase == FormationPhase.Preparation &&
+                Model.Defenders.Count == 1 && Model.Defenders[0].HasBossHealthPhases && Model.IsBossDefender(Model.Defenders[0]))
+                DrawBossScouting(r, Model.Defenders[0]);
         }
         void DrawCampaignSynergies() => DrawFormationTraitSidebar();
         bool ProcessCampaignSeaPointer(EventType type,Vector2 point)

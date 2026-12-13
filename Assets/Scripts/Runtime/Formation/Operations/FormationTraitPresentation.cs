@@ -371,7 +371,8 @@ namespace YesterdayConvoy
 
             var body = new Rect(panel.x + 13, panel.y + 69, panel.width - 19, panel.height - 78);
             float width = body.width - 17;
-            var effect = new GUIContent(ColorFormationTraitValues(view, view.Rule.Effect));
+            string ruleText = FormationAssaultTuning.Describe(view.Id, view.Rule.Effect, PvpModeActive);
+            var effect = new GUIContent(ColorFormationTraitValues(view, ruleText));
             string extraDescription = view.Rule.Extra;
             if (view.Id == "连击")
                 extraDescription += $" 裂兽在6与8人档每次补击额外多回{FormationBattleModel.RiftbeastComboSPBonus}点自然技力。";

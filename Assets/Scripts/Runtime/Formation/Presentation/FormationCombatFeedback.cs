@@ -515,6 +515,7 @@ namespace YesterdayConvoy
                 Vector3 center = FormationFeedbackContactPoint(target, hit.To, hit.Heal ? .68f : .56f);
                 DrawContactShape(hit, style, center, age, artId == "B22");
             }
+            if (!PvpCombatViewActive && Model?.Campaign != null) DrawFormationTurningPoint(now);
             if (!PvpCombatViewActive && formationBreakthroughAt > double.NegativeInfinity)
             {
                 float breakAge = (float)(now - formationBreakthroughAt);
@@ -569,10 +570,12 @@ namespace YesterdayConvoy
 
         // High-readability player attacker skill beams & elemental burst shockwaves so
         // allied 3-5 cost ultimates always stand out vividly above crowded teamfights.
+        readonly HashSet<int> skillImpactTargets = new();
         void DrawFormationAttackerSkillStreams(double now)
         {
             var hits = ActiveFeedbackHits;
             int streams = 0;
+            skillImpactTargets.Clear();
             for (int i = hits.Count - 1; i >= 0 && streams < 28; i--)
             {
                 var hit = hits[i];
@@ -587,6 +590,15 @@ namespace YesterdayConvoy
                 if (src is FormationPvpUnit pu && !IsPvpFriendlyUnit(pu)) continue;
 
                 int tier = FormationActorVisualTier(src);
+                if (!PvpCombatViewActive)
+                {
+                    // Only the featured cast gets the full secondary impact layer. The original
+                    // character VFX and simulation hits keep their exact contacts and timing.
+                    if (src == focusCaster && focusCast != null && now - focusCast.At < focusDuration + .35)
+                        tier = Mathf.Max(tier, focusTier);
+                    else if (!hit.Killed) tier = Mathf.Min(tier, 1);
+                    if (hit.Secondary || !skillImpactTargets.Add(hit.ToId)) continue;
+                }
                 if (tier < 1) continue;
 
                 var dst = FormationFeedbackActor(hit.ToId);
@@ -610,7 +622,7 @@ namespace YesterdayConvoy
                 }
 
                 // 2. Crisp luminous energy tracer from caster to target on ranged/mid-range skill hits
-                if (age < 0.18 && (hit.To - hit.From).sqrMagnitude > 0.85f)
+                if (PvpCombatViewActive && age < 0.18 && (hit.To - hit.From).sqrMagnitude > 0.85f)
                 {
                     Vector3 fromPt = FormationFeedbackContactPoint(src, hit.From, 0.56f) - battleCamera.transform.forward * 0.25f;
                     float p = (float)(age / 0.18);
@@ -655,6 +667,11 @@ namespace YesterdayConvoy
 
                 int tier = FormationImpactTier(hit);
                 if (tier <= 0 && !hit.IsOutgoingDamage) continue;
+                if (!PvpCombatViewActive && !hit.Killed)
+                {
+                    if (tier < 2 && (!hit.IsOutgoingDamage || hit.Secondary || formationImpactOwners.Contains(hit))) continue;
+                    if (TryCampaignFocus(out float weight) && weight > .25f && hit.FromId != focusCaster.Id && tier < 2) continue;
+                }
 
                 float life = tier >= 3 ? 0.30f : tier >= 2 ? 0.24f : 0.17f;
                 if (age >= life) continue;
@@ -765,6 +782,7 @@ namespace YesterdayConvoy
 
                 int tier = FormationImpactTier(hit);
                 if (!hit.Killed && (tier < 2 || hit.Secondary)) continue;
+                if (!PvpCombatViewActive && !hit.Killed && !IsMajorImpactHit(hit)) continue;
 
                 // Deduplicate same-tick AoE impacts on overlapping tiles
                 if (i < hits.Count - 1 && Math.Abs(hits[i + 1].At - hit.At) < 0.0001 &&
@@ -813,6 +831,11 @@ namespace YesterdayConvoy
             {
                 if (!actor.Alive || actor.LastSkillAt < 0 || !FormationActorVisibleInView(actor)) continue;
                 int tier = FormationActorVisualTier(actor);
+                if (!PvpCombatViewActive && TryCampaignFocus(out float weight))
+                {
+                    if (actor == focusCaster) tier = Mathf.Max(tier, focusTier);
+                    else if (weight > .15f && actor is FormationFighter) tier = Mathf.Min(tier, 1);
+                }
                 float duration = tier >= 3 ? .62f : tier >= 2 ? .52f : tier >= 1 ? .40f : .26f;
                 float age = (float)(now - actor.LastSkillAt);
                 if (age < 0 || age >= duration) continue;
@@ -863,9 +886,12 @@ namespace YesterdayConvoy
                 }
 
                 // Target lock reticle only for Tier 2+ casts so battlefield stays clean & readable
-                if (tier >= 2 && actor.TargetId >= 0 && age < .42f)
+                int markedId = actor.TargetId;
+                if (!PvpCombatViewActive && actor == focusCaster && focusCast is { TargetId: >= 0 } &&
+                    Math.Abs(actor.LastSkillAt - focusCast.At) < .025) markedId = focusCast.TargetId;
+                if (tier >= 2 && markedId >= 0 && age < .42f)
                 {
-                    var target = FormationFeedbackActor(actor.TargetId);
+                    var target = FormationFeedbackActor(markedId);
                     if (target != null && target.Alive && FormationActorVisibleInView(target))
                     {
                         float tProg = age / .42f;
@@ -917,6 +943,48 @@ namespace YesterdayConvoy
             {
                 float innerAlpha = (1f - progress / .65f) * .65f;
                 GroundFeedbackRing(foot, .12f + easeOut * .48f, .05f, new Color(1f, .96f, .82f, innerAlpha), 14);
+            }
+        }
+
+        void DrawFormationTurningPoint(double now)
+        {
+            var review = Model.Review;
+            if (review.FirstDefeat != null && now - review.FirstDefeatAt < .52)
+                DrawBreakMarker(review.FirstDefeat, (float)(now - review.FirstDefeatAt), new Color(1f, .72f, .24f));
+            if (review.MedicDefeat != null && review.MedicDefeat != review.FirstDefeat && now - review.MedicDefeatAt < .52)
+                DrawBreakMarker(review.MedicDefeat, (float)(now - review.MedicDefeatAt), new Color(.31f, 1f, .85f));
+            if (Model.Phase != FormationPhase.Exiting) return;
+            var runner = Model.LeadingBody();
+            if (runner == null) return;
+            float pulse = .5f + .5f * Mathf.Sin((float)(now - review.ClearedAt) * (Model.FastExit ? 2.6f : 10));
+            Vector3 foot = ActorWorldPoint(runner) + Vector3.up * .06f;
+            var cyan = new Color(.30f, .94f, 1f, .65f + .3f * pulse);
+            GroundFeedbackRing(foot, .45f + .06f * pulse, .047f, cyan, 24);
+            SoftGroundRing(foot, .56f, .09f, new Color(.32f, .93f, 1f, .24f), 24);
+            for (int j = 0; j < 3; j++)
+            {
+                Vector3 tip = foot + Vector3.right * (.9f + j * .30f + pulse * .12f);
+                if (runner.Position.x + 1f + .30f * j > FormationBattleModel.Width - 1) break;
+                Vector3 tail = tip - Vector3.right * .18f;
+                ContactQuad(tip, tip - Vector3.right * .09f, tail + Vector3.forward * .14f, tail + Vector3.forward * .22f, cyan);
+                ContactQuad(tip, tail - Vector3.forward * .22f, tail - Vector3.forward * .14f, tip - Vector3.right * .09f, cyan);
+            }
+        }
+
+        void DrawBreakMarker(FormationDefender post, float age, Color tint)
+        {
+            if (age < 0 || !FormationPointVisibleInView(post.Position)) return;
+            Vector3 centre = ActorWorldPoint(post) + Vector3.up * .065f;
+            float t = age / .52f, ease = 1 - (1 - t) * (1 - t);
+            float radius = .44f + 1.18f * ease;
+            tint.a = .86f * (1 - t);
+            SoftGroundRing(centre, radius, .14f * (1 - t), tint, 32);
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI / 4 + .16f;
+                var axis = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                ImpactDiamond(centre + axis * (radius + .25f * ease), axis, Vector3.Cross(axis, Vector3.up),
+                    (i % 2 == 0 ? .28f : .16f) * (1 - t), .048f, tint);
             }
         }
 

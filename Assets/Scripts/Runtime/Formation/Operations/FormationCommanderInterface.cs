@@ -511,7 +511,7 @@ namespace YesterdayConvoy
             var dock = CommanderDockRect;
             if (Event.current.type == EventType.Repaint)
             {
-                var bezel = FormationHudChrome.NavyConsoleBezel("cmd-dock-bezel", 536, 78, 6f, 14f, 6f, 14f, goldCorners: true);
+                var bezel = FormationHudChrome.CommanderDock.Texture;
                 FormationHudChrome.DrawTinted(dock, bezel, Color.white);
                 Fill(new Rect(dock.x + 1, dock.y + 6, 3, dock.height - 12), def.AccentColor);
             }

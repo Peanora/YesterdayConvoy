@@ -48,6 +48,7 @@ namespace YesterdayConvoy
         bool BeginSnowBossTransition(FormationDefender guard)
         {
             if (!guard.IsSnowBoss || guard.SnowBossPhase != 1 || SnowBossTransitionActive(guard)) return false;
+            Review.Signal(Clock, BattleSignal.PhaseChange, guard, null);
             guard.SnowBossTransitionStartedAt = Clock;
             guard.SnowBossTransitionUntil = snowBossFrozenUntil = Clock + SnowBossTransitionSeconds;
             snowBossFrozen.UnionWith(Units.Concat(Summons).Where(unit => unit.Enabled && unit.Alive).Select(unit => unit.Id));

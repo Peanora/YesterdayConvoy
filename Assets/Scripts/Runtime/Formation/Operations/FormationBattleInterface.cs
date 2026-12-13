@@ -51,6 +51,7 @@ namespace YesterdayConvoy
             try
             {
                 if (FormationStartOverlayVisible) { DrawFormationStartOverlay(); return; }
+                if (!PvpModeActive) WarmCombatText();
                 if(!Ready){DrawFormationStartupLoading(1f);return;}
                 if (FormationBoardUnfoldActive)
                 {
@@ -124,7 +125,7 @@ namespace YesterdayConvoy
                     !(EquipmentCombinationPending && EquipmentCombinationRect.Contains(input.mousePosition));
                 DrawWorldLabels();DrawFormationTraitActivation();DrawFormationHeader();DrawFormationSidebars();
                 DrawCampaignToolbar();
-                DrawFormationSupplies();
+                if (!CampaignSettlementResultVisible) DrawFormationSupplies();
                 bool preparing=Model.Phase==FormationPhase.Preparation;
                 DrawFormationPreparation();
                 DrawFormationResources(preparing);
@@ -214,6 +215,7 @@ namespace YesterdayConvoy
         }
         void DrawFormationRanking()
         {
+            if (battleReviewOpen && CampaignSettlementResultVisible) return;
             if (Model.Phase == FormationPhase.Preparation)
             {
                 formationRankingScroll = Vector2.zero;
@@ -226,6 +228,15 @@ namespace YesterdayConvoy
             ApprovedShopWidgets.DrawPrintedRanking(rows, rows.Sum(row => row.Damage), state, ApprovedUi.Font(null),
                 ref formationRankingScroll, ref formationRankingScrollbar, panelPosition);
         }
+
+        const string CommanderRankingPrefix = "COMMANDER_";
+
+        // Commander contributions use a stable ranking id, never an entry in shop inventory.
+        static bool IsCommanderRanking(string id) =>
+            id?.StartsWith(CommanderRankingPrefix, StringComparison.Ordinal) == true;
+
+        int DamageRowCost(string cardId) => IsCommanderRanking(cardId) ? 0 :
+            Shop?.Roles.FirstOrDefault(role => role.Id == cardId)?.Cost ?? 1;
 
         internal ApprovedShopWidgets.RankingRow[] FormationDamageRankingRows()
         {
@@ -260,7 +271,7 @@ namespace YesterdayConvoy
                 var cmdDef = Model.CommanderDef;
                 rows.Add(new ApprovedShopWidgets.RankingRow
                 {
-                    CardId = "COMMANDER_" + cmdDef.Key,
+                    CardId = CommanderRankingPrefix + cmdDef.Key,
                     Name = "执棋者 · " + cmdDef.Name,
                     Damage = Model.CommanderDamageDone,
                     Portrait = FormationCommanderArt.HudSprite(cmdDef.Id),
@@ -303,11 +314,6 @@ namespace YesterdayConvoy
             SyncFormationBackgroundMusicMute();
         }
 
-        internal void SetFormationScreenShakeEnabled(bool enabled)
-        {
-            screenShakeEnabled = enabled;
-        }
-
         void DrawFormationMenuControls()
         {
             bool operations = Ready && Campaign != null && !CombatViewActive;
@@ -342,11 +348,14 @@ namespace YesterdayConvoy
             OperationsLabel(new Rect(r.x+14,r.y+9,r.width-60,27),"菜单",18,FormationHudChrome.IvoryText,true);
             FormationHudChrome.DrawDivider(r.x+12,r.y+38,r.width-24);
             if(Button(new Rect(r.xMax-36,r.y+9,24,24),"×"))CloseFormationMenu();
-            float halfMenuButton = (r.width - 30) * .5f;
-            if (Button(new Rect(r.x + 12, r.y + 44, halfMenuButton, 30), soundEnabled ? "关闭音效" : "开启音效"))
+            float itemWidth = (r.width - 36) / 3;
+            Rect Setting(int slot) => new(r.x + 12 + slot * (itemWidth + 6), r.y + 44, itemWidth, 30);
+            if (Button(Setting(0), soundEnabled ? "关闭音效" : "开启音效"))
                 SetFormationSoundEnabled(!soundEnabled);
-            if (Button(new Rect(r.x + 18 + halfMenuButton, r.y + 44, halfMenuButton, 30), bloomEnabled ? "关闭泛光" : "开启泛光"))
+            if (Button(Setting(1), bloomEnabled ? "关闭泛光" : "开启泛光"))
                 SetFormationBloomEnabled(!bloomEnabled);
+            if (Button(Setting(2), skillCameraEnabled ? "关闭运镜" : "开启运镜"))
+                skillCameraEnabled = !skillCameraEnabled;
             if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试本关":"重新开始")) { ResetDemo(); return; }
             if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"关卡试玩"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
             if(Button(new Rect(r.x+12,r.y+155,r.width-24,30),"羁绊试玩"))OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);
@@ -454,10 +463,34 @@ namespace YesterdayConvoy
         }
         struct HealthGhostState
         {
-            public float Fraction;
-            public double HoldUntil;
-            public double UpdatedAt;
-            public double LastRefillAt;
+            bool ready;
+            float fraction, previousHealth;
+            double holdUntil, updatedAt, previousRefill;
+
+            public float Sample(double now, double refillAt, float health)
+            {
+                if (!ready || updatedAt > now + .0001 || previousRefill != refillAt ||
+                    health > previousHealth + .001f || health >= fraction - .001f)
+                {
+                    fraction = health;
+                    holdUntil = now;
+                }
+                else
+                {
+                    // Start a hold on the edge of a new hit. Re-testing the remaining gap each
+                    // frame would keep resetting the timer and leave a full white bar forever.
+                    if (previousHealth - health >= .015f && fraction <= previousHealth + .001f)
+                        holdUntil = now + .16;
+                    double elapsed = now - Math.Max(updatedAt, holdUntil);
+                    if (elapsed > 0)
+                        fraction = Mathf.MoveTowards(fraction, health, (float)elapsed * 1.35f);
+                }
+                ready = true;
+                previousHealth = health;
+                previousRefill = refillAt;
+                updatedAt = now;
+                return fraction;
+            }
         }
 
         struct WorldLabelEntry
@@ -484,35 +517,10 @@ namespace YesterdayConvoy
             }
             double now = ActiveFeedbackClock;
             double refillAt = guard != null ? guard.BossHealthRefillAt : double.NegativeInfinity;
-            if (!formationHealthGhost.TryGetValue(actor.Id, out var state) || state.UpdatedAt > now + 1e-4 ||
-                state.LastRefillAt != refillAt || currentFraction > state.Fraction + .001f)
-            {
-                state = new HealthGhostState
-                {
-                    Fraction = currentFraction,
-                    HoldUntil = now,
-                    UpdatedAt = now,
-                    LastRefillAt = refillAt
-                };
-            }
-            else if (currentFraction < state.Fraction - .001f)
-            {
-                if (state.Fraction - currentFraction >= .015f && now >= state.HoldUntil)
-                    state.HoldUntil = now + .16;
-                if (now >= state.HoldUntil)
-                {
-                    float dt = Mathf.Clamp((float)(now - state.UpdatedAt), 0f, .1f);
-                    state.Fraction = Mathf.MoveTowards(state.Fraction, currentFraction, dt * 1.35f);
-                }
-                state.UpdatedAt = now;
-            }
-            else
-            {
-                state.Fraction = currentFraction;
-                state.UpdatedAt = now;
-            }
+            formationHealthGhost.TryGetValue(actor.Id, out var state);
+            float visible = state.Sample(now, refillAt, currentFraction);
             formationHealthGhost[actor.Id] = state;
-            return Mathf.Max(currentFraction, state.Fraction);
+            return visible;
         }
 
         Vector2 FormationWorldLabelPoint(FormationActor actor)
@@ -520,6 +528,152 @@ namespace YesterdayConvoy
             float top = formationLabelHeights.TryGetValue(actor.Id, out var labelTop) ? labelTop : ActorPresentationHeight(actor);
             var anchor = FormationDisplayPoint(actor) + battleCamera.transform.up * (top + .12f);
             return TacticalViewport.Current.FromScreen(battleCamera.WorldToScreenPoint(anchor));
+        }
+
+        readonly List<Rect> visibleNameAreas = new(20);
+        readonly Dictionary<int, Rect> battleNameByActor = new(20);
+
+        // Resolve the full name widths against all bars, then reserve those spaces for hit text.
+        // A crowded unit keeps its bar even when its name cannot fit.
+        void PlaceBattleNames(Rect frame)
+        {
+            visibleNameAreas.Clear();
+            battleNameByActor.Clear();
+            if (!CombatViewActive || PvpModeActive || Model.Campaign == null) return;
+            var last = Model.LastPost;
+            for (int priority = 3; priority >= 0; --priority)
+            {
+                foreach (var label in formationWorldLabels)
+                {
+                    var actor = label.Actor;
+                    bool named = actor == focusCaster && focusCast != null && Model.Clock - focusCast.At < focusDuration ||
+                        actor is FormationFighter f && f.Instance == Campaign.MainCarryInstance;
+                    bool cast = actor.LastSkillAt >= 0 && Model.Clock - actor.LastSkillAt < .65;
+                    bool phase = label.Guard is { HasBossHealthPhases: true };
+                    int rank = label.IsBoss || phase || actor == last ? 3 : named ? 2 : cast ? 1 : 0;
+                    if (priority != rank || priority == 0 && label.Crowded) continue;
+                    float width = phase ? 162 : Mathf.Clamp((actor.Name?.Length ?? 0) * 12 + 9, 29, 136);
+                    var rect = new Rect(label.Point.x - width * .5f, label.Point.y - 19, width, 18);
+                    if (rect.yMin < frame.yMin || rect.xMin < 0 || rect.xMax > frame.xMax) continue;
+                    bool fits = true;
+                    foreach (var other in formationWorldLabels)
+                    {
+                        if (other.Actor == actor) continue;
+                        var half = other.IsBoss ? 132 : 25;
+                        if (!rect.Overlaps(new Rect(other.Point.x - half, other.Point.y - 3, half * 2, other.IsBoss ? 20 : 14))) continue;
+                        fits = false;
+                        break;
+                    }
+                    if (!fits && !label.IsBoss) continue;
+                    foreach (var taken in visibleNameAreas)
+                        if (rect.Overlaps(taken)) { fits = false; break; }
+                    if (!fits && !label.IsBoss) continue;
+                    visibleNameAreas.Add(rect);
+                    battleNameByActor[actor.Id] = rect;
+                }
+            }
+        }
+
+        // A guard's bar stays on its body during scouting. Offset only the name in dense rows.
+        // Draw leaders underneath all text so the front and medic can be picked out at a glance.
+        readonly Dictionary<FormationDefender, (Vector2 anchor, Rect rect)> scoutPlacements = new(12);
+
+        bool ScoutPositionsChanged()
+        {
+            int count = 0;
+            foreach (var entry in formationWorldLabels)
+            {
+                if (entry.Guard == null) continue;
+                if (!scoutPlacements.TryGetValue(entry.Guard, out var last) ||
+                    (entry.Point - last.anchor).sqrMagnitude > 4) return true;
+                ++count;
+            }
+            return count != scoutPlacements.Count;
+        }
+
+        void PlaceScoutNames(Rect frame)
+        {
+            scoutPlacements.Clear();
+            const float height = 21;
+            for (int priority = 1; priority >= 0; --priority)
+            foreach (var entry in formationWorldLabels)
+            {
+                var guard = entry.Guard;
+                if (guard == null || priority != (guard.ExposedPost || guard.Healer ? 1 : 0)) continue;
+                float width = Mathf.Max(38, guard.Name.Length * 12 + 14 + priority * 39);
+                Vector2 anchor = entry.Point;
+                float best = float.MaxValue;
+                Rect chosen = default;
+                for (int row = 0; row < 5; ++row)
+                for (int col = -5; col <= 5; ++col)
+                {
+                    float dx = col * 27;
+                    float score = Mathf.Abs(dx) + row * 33;
+                    if (score >= best) continue;
+                    var line = new Rect(anchor.x + dx - width * .5f, Mathf.Max(104, anchor.y - 25 - row * 24), width, height);
+                    if (line.xMin < frame.xMin || line.xMax > frame.xMax || line.yMax > anchor.y - 2) continue;
+                    bool free = true;
+                    var room = new Rect(line.x - 2, line.y - 1, width + 4, height + 2);
+                    // Prefer a side label over a long stem crossing a second unit in the same column.
+                    var stem = new Rect(anchor.x - 2, line.yMax, 4, anchor.y - line.yMax);
+                    foreach (var other in formationWorldLabels)
+                    {
+                        if (other.Guard == null || other.Actor == guard) continue;
+                        var body = new Rect(other.Point.x - 25, other.Point.y - 1, 50, 54);
+                        if (row > 0 && stem.Overlaps(body)) score += 120;
+                        if (!room.Overlaps(body)) continue;
+                        free = false;
+                        break;
+                    }
+                    if (free)
+                        foreach (var taken in visibleNameAreas)
+                        {
+                            if (taken.Overlaps(stem)) score += 120;
+                            if (taken.Overlaps(room)) { free = false; break; }
+                        }
+                    if (!free || score >= best) continue;
+                    chosen = line;
+                    best = score;
+                }
+                if (best == float.MaxValue) continue;
+                visibleNameAreas.Add(chosen);
+                scoutPlacements.Add(guard, (anchor, chosen));
+            }
+        }
+
+        void DrawScoutNames(Rect frame)
+        {
+            // Subpixel animation and supersampled camera jitter must not switch label lanes.
+            if (ScoutPositionsChanged()) PlaceScoutNames(frame);
+            visibleNameAreas.Clear();
+            foreach (var entry in formationWorldLabels)
+            {
+                var guard = entry.Guard;
+                if (guard == null || !scoutPlacements.TryGetValue(guard, out var slot)) continue;
+                var chosen = slot.rect;
+                visibleNameAreas.Add(chosen);
+                battleNameByActor.Add(guard.Id, chosen);
+                var anchor = entry.Point;
+                if (Mathf.Abs(chosen.center.x - anchor.x) < 3 && anchor.y - chosen.yMax < 8) continue;
+                var color = guard.ExposedPost ? (Color)FormationHudChrome.WarmGoldLight :
+                    guard.Healer ? BattleMint : new Color(.82f, .90f, 1, .85f);
+                float start = Mathf.Clamp(anchor.x, chosen.xMin + 6, chosen.xMax - 6);
+                float y = chosen.yMax + 1;
+                Fill(new Rect(Mathf.Min(start, anchor.x), y, Mathf.Abs(start - anchor.x), 1.4f), color);
+                Fill(new Rect(anchor.x - .7f, y, 1.4f, anchor.y - y), color);
+                Fill(new Rect(anchor.x - 1.6f, anchor.y - 3.2f, 3.2f, 3.2f), color);
+            }
+            foreach (var entry in formationWorldLabels)
+            {
+                var guard = entry.Guard;
+                if (guard == null || !battleNameByActor.TryGetValue(guard.Id, out var rect)) continue;
+                string role = guard.ExposedPost ? "前哨 · " : guard.Healer ? "医疗 · " : "";
+                Color ink = guard.ExposedPost ? (Color)FormationHudChrome.WarmGoldLight :
+                    guard.Healer ? BattleMint : FormationHudChrome.IvoryText;
+                Fill(rect, new Color(.025f, .055f, .09f, .89f));
+                if (role.Length > 0) Fill(new Rect(rect.x, rect.y + 1, 2, rect.height - 2), ink);
+                Label(rect, role + guard.Name, 12, ink, TextAnchor.MiddleCenter);
+            }
         }
 
         void DrawWorldLabels()
@@ -533,6 +687,9 @@ namespace YesterdayConvoy
                 var guard = actor as FormationDefender;
                 bool isBoss = guard != null && Model.IsBossDefender(guard);
                 var p = FormationWorldLabelPoint(actor);
+                // The feet can still be well inside the board when a giant's head meets the
+                // HUD during a zoom. Reserve space for its name, HP and skill charge together.
+                if (CombatViewActive && isBoss) p.y = Mathf.Max(labelFrame.yMin + 20, p.y);
                 if(p.y<labelFrame.yMin+5||p.y>labelFrame.yMax-3)continue;
                 formationWorldLabels.Add(new WorldLabelEntry
                 {
@@ -579,6 +736,11 @@ namespace YesterdayConvoy
                     }
                 }
             }
+            PlaceBattleNames(labelFrame);
+            bool scouting = Model.Phase == FormationPhase.Preparation && ViewingDefenders &&
+                !PvpModeActive && Model.Campaign != null && Model.Defenders.Count > 1 && !CameraTransitioning;
+            bool placeNames = CombatViewActive && !PvpModeActive && Model.Campaign != null;
+            var lastPost = placeNames ? Model.LastPost : null;
             for (int index = 0; index < formationWorldLabels.Count; index++)
             {
                 var entry = formationWorldLabels[index];
@@ -594,6 +756,12 @@ namespace YesterdayConvoy
                 float width = (isBoss ? 260 : 46) * popScaleW;
                 float height = (isBoss ? 12 : 5) * popScaleH;
                 var bar = new Rect(p.x - width * .5f, p.y - popLift, width, height);
+                if (actor == lastPost)
+                {
+                    Color rim = Model.EncircledAt(lastPost) >= 0 ? FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText;
+                    Fill(new Rect(bar.xMin - 4, bar.yMin - 1, 2, bar.height + 3), rim);
+                    Fill(new Rect(bar.xMax + 2, bar.yMin - 1, 2, bar.height + 3), rim);
+                }
                 float fraction = Mathf.Clamp01(actor.Health / actor.MaxHealth);
                 if (hitPulse > 0.15f && barHitTier >= 1)
                     Fill(new Rect(bar.x - 1, bar.y - 1, bar.width + 2, bar.height + 2),
@@ -632,23 +800,31 @@ namespace YesterdayConvoy
                 }
                 bool showPhase = guard is { HasBossHealthPhases: true } && !isBoss && CombatViewActive;
                 bool recentlyCasting = CombatViewActive && actor.LastSkillAt >= 0 && Model.Clock - actor.LastSkillAt < .65;
-                bool showName = !CombatViewActive || isBoss || showPhase || recentlyCasting || !entry.Crowded;
-                if (showName)
+                bool showName = placeNames ? battleNameByActor.ContainsKey(actor.Id) :
+                    !CombatViewActive || isBoss || showPhase || recentlyCasting || !entry.Crowded;
+                if (showName && !(scouting && guard != null))
                 {
-                    string name = showPhase ? $"{actor.Name} {guard.BossHealthPhase}/{guard.BossHealthPhaseCount}" : actor.Name;
+                    bool point = !CombatViewActive && guard is { ExposedPost: true };
+                    string name = point ? $"前哨 · {actor.Name}" :
+                        showPhase ? $"{actor.Name} {guard.BossHealthPhase}/{guard.BossHealthPhaseCount}" : actor.Name;
                     float nameWidth = showPhase ? 164 : 130;
-                    var nameRect = new Rect(p.x - nameWidth * .5f, p.y - 18, nameWidth, 18);
-                    int nameSize = isBoss ? 13 : 11;
-                    float nameAlpha = CombatViewActive && !isBoss && !showPhase && !recentlyCasting ? .74f : 1f;
+                    var nameRect = placeNames ? battleNameByActor[actor.Id] :
+                        new Rect(p.x - nameWidth * .5f, p.y - 18, nameWidth, 18);
+                    int nameSize = isBoss ? 13 : placeNames ? 12 : 11;
+                    float nameAlpha = CombatViewActive && !isBoss && !showPhase && !recentlyCasting ? .84f : 1f;
+                    if (placeNames)
+                        Fill(new Rect(nameRect.x, nameRect.y + 2, nameRect.width, 15), new Color(.025f, .055f, .09f, .57f));
                     Label(new Rect(nameRect.x + 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.92f * nameAlpha), TextAnchor.MiddleCenter);
                     Label(new Rect(nameRect.x - 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.72f * nameAlpha), TextAnchor.MiddleCenter);
-                    Color ink = isBoss ? (Color)FormationHudChrome.WarmGoldLight : recentlyCasting ? new Color(1f, .93f, .62f, 1f) : FormationHudChrome.IvoryText;
+                    Color ink = isBoss || point || actor == lastPost ? (Color)FormationHudChrome.WarmGoldLight : recentlyCasting ? new Color(1f, .93f, .62f, 1f) : FormationHudChrome.IvoryText;
                     ink.a *= nameAlpha;
                     Label(nameRect, name, nameSize, ink, TextAnchor.MiddleCenter);
                 }
                 if (Model.Phase == FormationPhase.Preparation && actor is FormationFighter fighter)
                     DrawEquippedItemStrip(fighter.Instance, BoardEquipmentStrip(p));
             }
+            if (scouting) DrawScoutNames(labelFrame);
+            else if (scoutPlacements.Count > 0) scoutPlacements.Clear();
             if(Model.Phase==FormationPhase.Preparation)
                 foreach(var u in Model.Units.Where(u=>u.Enabled))
                 {
@@ -657,6 +833,11 @@ namespace YesterdayConvoy
                     Label(new Rect(p.x-44,p.y-6,88,22),new string('★',u.Star),11,Gold,TextAnchor.MiddleCenter);
                 }
             if(Event.current.type!=EventType.Repaint)return;
+            if (Model.Campaign != null && !PvpModeActive)
+            {
+                DrawBattlePopups(labelFrame);
+                return;
+            }
             for(int i=0;i<Model.Hits.Count;i++)
             {
                 var h=Model.Hits[i];
@@ -666,20 +847,226 @@ namespace YesterdayConvoy
             }
         }
 
-        void DrawFormationHealthPopup(FormationHit hit, float age, Rect labelFrame, int hitIndex = 0)
+        internal struct BattlePopup
+        {
+            internal FormationHit Sample, First;
+            internal int Bucket, Tier, Count;
+            internal float Total;
+            internal double Start;
+        }
+
+        readonly List<BattlePopup> battlePopups = new(40);
+        readonly List<Rect> busyPopupAreas = new(48);
+        int firstPopupArea;
+        Rect bossLabelArea;
+
+        // Group in fixed simulation-time windows. An expiring earlier hit never changes the lane
+        // or groups of unrelated damage. Keep the lethal amount separate from the preceding hits.
+        internal static void GroupBattleHits(IReadOnlyList<FormationHit> hits, double now, List<BattlePopup> groups)
+        {
+            groups.Clear();
+            for (int i = hits.Count - 1; i >= 0; --i)
+            {
+                var h = hits[i];
+                if (h.At > now || h.Amount <= 0) continue;
+                if (now - h.At > 1.05) break;
+                if (!h.ShowDamageNumber && !h.Heal) continue;
+                int tier = h.Heal ? 1 : FormationImpactTier(h);
+                int bucket = (int)Math.Floor((h.At + .00001) * 5);
+                bool grouped = false;
+                for (int j = groups.Count - 1; !h.Killed && j >= 0; --j)
+                {
+                    var g = groups[j];
+                    if (g.Bucket != bucket) break;
+                    var other = g.Sample;
+                    if (other.Killed || h.ToId != other.ToId || other.Heal != h.Heal ||
+                        h.DamageType != other.DamageType || other.IsOutgoingDamage != h.IsOutgoingDamage) continue;
+                    if (tier > g.Tier || tier == g.Tier && h.Amount > other.Amount) g.Sample = h;
+                    g.Total += h.Amount;
+                    g.Count++;
+                    g.Start = h.At;
+                    g.First = h;
+                    g.Tier = Mathf.Max(g.Tier, tier);
+                    groups[j] = g;
+                    grouped = true;
+                    break;
+                }
+                if (!grouped)
+                    groups.Add(new BattlePopup { Sample = h, First = h, Total = h.Amount, Count = 1, Bucket = bucket, Tier = tier, Start = h.At });
+            }
+            groups.Sort((a, b) =>
+            {
+                int rank = b.Tier.CompareTo(a.Tier);
+                if (rank != 0) return rank;
+                int time = a.Start.CompareTo(b.Start);
+                return time != 0 ? time : a.Sample.ToId.CompareTo(b.Sample.ToId);
+            });
+        }
+
+        Dictionary<FormationHit, Vector2> popupOffsets = new(32), nextPopupOffsets = new(32);
+
+        void DrawBattlePopups(Rect frame)
+        {
+            GroupBattleHits(Model.Hits, Model.Clock, battlePopups);
+            nextPopupOffsets.Clear();
+            busyPopupAreas.Clear();
+            busyPopupAreas.AddRange(visibleNameAreas);
+            bossLabelArea = default;
+            foreach (var label in formationWorldLabels)
+            {
+                if (label.IsBoss)
+                {
+                    // Include the widest possible hit pulse, name and secondary bar.
+                    bossLabelArea = new Rect(label.Point.x - 151, label.Point.y - 19, 302, 42);
+                    busyPopupAreas.Add(bossLabelArea);
+                }
+                else busyPopupAreas.Add(new Rect(label.Point.x - 24, label.Point.y - 2, 48, 11));
+            }
+            firstPopupArea = busyPopupAreas.Count;
+            foreach (var g in battlePopups)
+            {
+                if (!FormationPointVisibleInView(g.Sample.To)) continue;
+                int lane = (g.Sample.ToId * 7 + g.Bucket * 3 + g.Sample.DamageType + (g.Sample.Heal ? 2 : 0)) & 31;
+                DrawFormationHealthPopup(g.Sample, (float)(Model.Clock - g.Start), frame, lane, g.Total, g.Count, g.First);
+            }
+            (popupOffsets, nextPopupOffsets) = (nextPopupOffsets, popupOffsets);
+        }
+
+        bool PopupLaneClear(Rect area)
+        {
+            if (bossLabelArea.Overlaps(area)) return false;
+            for (int i = firstPopupArea; i < busyPopupAreas.Count; i++)
+                if (area.Overlaps(busyPopupAreas[i])) return false;
+            return true;
+        }
+
+        // A faster hit can catch an older one halfway through its arc. Prefer the nearest
+        // open edge in this column. Carry the adjustment forward so text never snaps back.
+        bool SeparateRisingPopup(ref Rect area, Rect frame)
+        {
+            var start = area;
+            var best = start;
+            float distance = start.height + 8;
+            void TryEdge(float y)
+            {
+                float delta = Mathf.Abs(y - start.y);
+                if (delta >= distance || y < frame.yMin || y + start.height > frame.yMax) return;
+                var moved = start;
+                moved.y = y;
+                if (!PopupLaneClear(moved)) return;
+                distance = delta;
+                best = moved;
+            }
+
+            for (int i = firstPopupArea; i < busyPopupAreas.Count; i++)
+            {
+                var used = busyPopupAreas[i];
+                if (used.xMax <= start.xMin || used.xMin >= start.xMax) continue;
+                TryEdge(used.yMax + 2);
+                TryEdge(used.yMin - start.height - 2);
+            }
+            if (best.y == start.y) return false;
+            area = best;
+            return true;
+        }
+
+        bool ReservePopupArea(ref Rect rect, Rect frame, float font, int digits, int tier, bool heal,
+            FormationHit first, float rise)
+        {
+            float w = Mathf.Clamp(font * .67f * digits + 7, 29, rect.width);
+            float h = font + 6;
+            // Once a number has launched it rises in screen space. Neither a new sample in the
+            // group nor a camera push should pull it sideways into a neighbouring column.
+            if (popupOffsets.TryGetValue(first, out var offset))
+            {
+                nextPopupOffsets[first] = offset;
+                if (offset.x < 0) return false;
+                rect.center = new Vector2(offset.x, Mathf.Max(frame.yMin + h * .5f, offset.y - rise));
+                var area = new Rect(rect.center.x - w * .5f, rect.center.y - h * .5f, w, h);
+                if (bossLabelArea.Overlaps(area))
+                {
+                    // A moving boss bar can catch a rising popup. Let minor hits expire here.
+                    // Keep major numbers below the bar, allowing for the outlined type.
+                    if (tier < 2)
+                    {
+                        nextPopupOffsets[first] = Vector2.left;
+                        return false;
+                    }
+                    area.y = bossLabelArea.yMax + 3;
+                    rect.center = area.center;
+                }
+                if (!PopupLaneClear(area))
+                {
+                    if (tier < 2 || !SeparateRisingPopup(ref area, frame))
+                    {
+                        nextPopupOffsets[first] = Vector2.left;
+                        return false;
+                    }
+                    rect.center = area.center;
+                    nextPopupOffsets[first] = area.center + Vector2.up * rise;
+                }
+                busyPopupAreas.Add(area);
+                return true;
+            }
+
+            // Prefer going up to crossing into a different group of actors.
+            Vector2 center = rect.center;
+            int rows = tier >= 2 ? 5 : 3;
+            float best = float.MaxValue;
+            Rect chosen = default;
+            for (int i = 0; i < rows * 3; i++)
+            {
+                int row = i / 3 == 4 ? -1 : i / 3;
+                int side = i % 3 == 0 ? 0 : i % 3 == 1 ? -1 : 1;
+                float x = center.x + side * Mathf.Min(112, w + 3);
+                float y = center.y - row * (h + 3) - (heal ? 11 : 0);
+                var candidate = new Rect(x - w * .5f, y - h * .5f, w, h);
+                if (candidate.yMin < frame.yMin || candidate.yMax > frame.yMax ||
+                    candidate.xMin < frame.xMin + 4 || candidate.xMax > frame.xMax - 4) continue;
+                if (!PopupLaneClear(candidate)) continue;
+                float overlap = 0;
+                for (int j = 0; j < firstPopupArea; ++j)
+                {
+                    var used = busyPopupAreas[j];
+                    if (!candidate.Overlaps(used)) continue;
+                    overlap += (Mathf.Min(candidate.xMax, used.xMax) - Mathf.Max(candidate.xMin, used.xMin)) *
+                               (Mathf.Min(candidate.yMax, used.yMax) - Mathf.Max(candidate.yMin, used.yMin));
+                    if (tier < 2 || overlap >= best) break;
+                }
+                if (overlap > 0 && tier < 2) continue;
+                float score = overlap + (row < 0 ? 25 : row * 6) + Mathf.Abs(side) * 9;
+                if (score >= best) continue;
+                best = score;
+                chosen = candidate;
+                if (best == 0) break;
+            }
+            if (best == float.MaxValue) return false;
+            busyPopupAreas.Add(chosen);
+            rect.center = chosen.center;
+            nextPopupOffsets[first] = chosen.center + Vector2.up * rise;
+            return true;
+        }
+
+        void DrawFormationHealthPopup(FormationHit hit, float age, Rect labelFrame, int hitIndex = 0,
+            float combined = -1, int count = 1, FormationHit first = null)
         {
             int tier = hit.Heal ? 1 : FormationImpactTier(hit);
+            bool grouped = combined >= 0;
             float lifetime = tier >= 2 ? .82f : tier == 1 ? .70f : .56f;
+            if (grouped && tier < 2) lifetime = count > 1 ? .65f : tier == 1 ? .54f : .42f;
             if (age >= lifetime) return;
-            var anchor=FormationFeedbackContactPoint(FormationFeedbackActor(hit.ToId),hit.To,.90f);
+            var origin = first ?? hit;
+            var anchor=FormationFeedbackContactPoint(FormationFeedbackActor(origin.ToId),origin.To,.90f);
             var point=TacticalViewport.Current.FromScreen(battleCamera.WorldToScreenPoint(anchor));
             if(!labelFrame.Contains(point))return;
 
             float norm = Mathf.Clamp01(age / lifetime);
-            Vector2 hitFlow = DisplayBoardDelta(hit.To - hit.From);
+            Vector2 hitFlow = DisplayBoardDelta(origin.To - origin.From);
             float knockBiasX = hit.Heal ? 0f : (hitFlow.x >= 0f ? 1f : -1f) * (tier >= 2 ? 24f : 14f) * (.45f + .85f * norm);
-            int lane=(int)Mathf.Repeat(hitIndex+hit.FromId*2,5)-2;
-            float spreadX = knockBiasX + lane * (tier >= 2 ? 20f : 13f) * (.55f + .60f * norm);
+            int lane=(int)Mathf.Repeat(hitIndex+origin.FromId*2,5)-2;
+            float spreadX = grouped
+                ? (hit.Heal ? 0f : Mathf.Sign(hitFlow.x) * 8) + lane * 5
+                : knockBiasX + lane * (tier >= 2 ? 20f : 13f) * (.55f + .60f * norm);
             float launchV = tier >= 3 ? 136f : tier >= 2 ? 114f : tier == 1 ? 86f : 60f;
             float gravity = tier >= 2 ? 142f : 108f;
             float rise = 14f + launchV * age - .5f * gravity * age * age + (hitIndex % 3) * 7f;
@@ -702,14 +1089,22 @@ namespace YesterdayConvoy
             {
                 size = Mathf.SmoothStep(peakSize, settleSize, Mathf.InverseLerp(.085f, .22f, age));
             }
+            if (grouped && tier < 3)
+            {
+                float scale = hit.Heal ? .86f : !hit.IsOutgoingDamage ? .78f : hit.Secondary ? .84f : 1;
+                size *= scale;
+                peakSize *= scale;
+            }
             float baseAlpha = tier == 0 && !hit.Heal ? .76f : 1f;
             float alpha = baseAlpha * (1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(lifetime * .52f, lifetime, age)));
             formationDamageNumberStyle??=ApprovedUi.Text(null,32,TextAnchor.MiddleCenter,Color.white,650);
             var style=formationDamageNumberStyle;
             style.fontSize=Mathf.Clamp(Mathf.RoundToInt(size), 12, 52);
             bool outgoing = PvpMirrorDisplayX ? !hit.IsOutgoingDamage : hit.IsOutgoingDamage;
-            string amount=hit.Amount is > 0 and < 1 ? hit.Amount.ToString("0.0#") : hit.Amount.ToString("0");
+            float displayed = grouped ? combined : hit.Amount;
+            string amount = displayed is > 0 and < 1 ? displayed.ToString("0.0#") : displayed.ToString("0");
             string number=hit.Heal?"+"+amount : hit.Killed && outgoing ? amount + "!" : amount;
+            if (grouped && !ReservePopupArea(ref rect, labelFrame, peakSize, number.Length, tier, hit.Heal, first, rise)) return;
             style.normal.textColor=hit.Heal?new Color(.035f,.13f,.045f,alpha):new Color(.11f,.02f,.03f,alpha);
             foreach(var offset in DamageNumberOutline)
                 GUI.Label(new Rect(rect.position+offset,rect.size),number,style);

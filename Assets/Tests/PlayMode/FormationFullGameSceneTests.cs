@@ -31,7 +31,7 @@ namespace YesterdayConvoy.Tests
             double deadline = Time.realtimeSinceStartupAsDouble + 12;
             while (run.OpeningRewardsPending && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
             Assert.That(run.OpeningRewardsPending, Is.False, "The scene lands grants without opening ground rewards.");
-            Assert.That(board.Shop.Gold, Is.EqualTo(4));
+            Assert.That(board.Shop.Gold, Is.EqualTo(8));
             Assert.That(board.Shop.Bench.Select(piece => piece.Id), Is.EquivalentTo(reserved));
             Assert.That(board.Shop.Bench.All(piece => piece.Star == 1 && board.Shop.Definition(piece.Id).Cost is >= 1 and <= 3), Is.True);
             Assert.That(board.Shop.RewardReservations, Is.Empty);
@@ -380,7 +380,7 @@ namespace YesterdayConvoy.Tests
             typeof(FormationBattleController).GetMethod("StartNewFormationChallenge",commands).Invoke(controller,new object[]{true});
             Assert.That(controller.Campaign.CurrentNode.Id,Is.EqualTo("1-1"));
             Assert.That(controller.Shop.UnlimitedGold,Is.False);
-            Assert.That(controller.Shop.Gold,Is.EqualTo(4));
+            Assert.That(controller.Shop.Gold,Is.EqualTo(8));
         }
 
         [UnityTest]
@@ -393,7 +393,7 @@ namespace YesterdayConvoy.Tests
             {controller=UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();if(controller!=null&&controller.Ready)break;yield return null;}
             Assert.That(controller,Is.Not.Null);Assert.That(controller.Ready,Is.True);
             Assert.That(controller.Campaign,Is.Not.Null);Assert.That(controller.Shop.UnlimitedGold,Is.False);
-            Assert.That(controller.Shop.Gold,Is.EqualTo(4));Assert.That(controller.Shop.Level,Is.EqualTo(3));
+            Assert.That(controller.Shop.Gold,Is.EqualTo(8));Assert.That(controller.Shop.Level,Is.EqualTo(3));
             Assert.That(controller.Shop.Roles.Count,Is.EqualTo(47));
             controller.StartBattle();Assert.That(controller.Model.Phase,Is.EqualTo(FormationPhase.Preparation),"Automatic opening delivery must finish before combat.");
             yield return WaitForOpeningDelivery(controller);

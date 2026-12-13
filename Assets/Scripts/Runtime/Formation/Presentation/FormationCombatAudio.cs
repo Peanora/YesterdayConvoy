@@ -62,7 +62,7 @@ namespace YesterdayConvoy
         }
 
         const int FormationVoiceLimit = 16;
-        const float FormationAudioVolume = .38f;
+        const float FormationAudioVolume = .36f;
         static readonly string[] FallbackImpactClipNames =
         {
             "FormationOriginal/e_imp_blkswd_h",
@@ -83,6 +83,8 @@ namespace YesterdayConvoy
         readonly FormationAudioCue[] formationPlayingCues = new FormationAudioCue[FormationVoiceLimit];
         bool formationCueBankLoaded, formationAudioPaused;
         FormationBattleModel formationAudioModel;
+        double prioritySoundUntil;
+        float combatBed = 1f, combatHeadroom = 1f;
         float formationMaxCueDelay;
 
         void WarmFormationCombatAudio(string artId)
@@ -328,6 +330,26 @@ namespace YesterdayConvoy
             });
         }
 
+        // Preserve individual combat events for simulation and cue inspection. Only collapse
+        // identical samples in the final 2D mix, before they compete for a voice. Three copies
+        // of the same waveform at the same pitch and sample offset otherwise add almost 10 dB.
+        static void CoalesceIdenticalWaveforms(List<FormationAudioCue> frame)
+        {
+            for (int i = frame.Count - 1; i > 0; i--)
+            {
+                var cue = frame[i];
+                for (int j = i - 1; j >= 0; j--)
+                {
+                    var prior = frame[j];
+                    if (cue.At - prior.At > .0001) break; // Collected in time, then priority order.
+                    if (cue.Clip != prior.Clip || cue.Pitch != prior.Pitch ||
+                        cue.Gain != prior.Gain || cue.Priority != prior.Priority) continue;
+                    frame.RemoveAt(i);
+                    break;
+                }
+            }
+        }
+
         void UpdateFormationSounds()
         {
             bool pvp = PvpCombatViewActive && pvpSession?.ActiveBattle != null;
@@ -341,6 +363,8 @@ namespace YesterdayConvoy
                 formationAudioModel = preparing || pvp ? null : Model;
                 formationAudioPaused = false;
                 lastSoundAt = -10;
+                prioritySoundUntil = 0;
+                combatBed = combatHeadroom = 1;
                 if (preparing) return;
             }
             if (formationAudioPaused != paused)
@@ -358,13 +382,44 @@ namespace YesterdayConvoy
             {
                 formationAudioFrame.Clear();
                 CollectFormationAudio(Math.Max(lastSoundAt, now - .22), now, formationAudioFrame);
+                if (!pvp)
+                {
+                    CoalesceIdenticalWaveforms(formationAudioFrame);
+                    foreach (var cue in formationAudioFrame)
+                        if (cue.Priority >= 3) prioritySoundUntil = Math.Max(prioritySoundUntil, cue.At + (cue.Priority >= 5 ? .36 : .22));
+                    float target = now < prioritySoundUntil ? .48f : 1;
+                    float elapsed = (float)Math.Min(.12, Math.Max(0, now - lastSoundAt));
+                    combatBed = Mathf.MoveTowards(combatBed, target, elapsed * (target < combatBed ? 15 : 3));
+                    // Leave room for a whole volley before starting the new voices. A single
+                    // character still plays at the approved mix, with a gentler release after a burst.
+                    int concurrent = formationAudioFrame.Count;
+                    foreach (var voice in formationCombatVoices)
+                        if (voice != null && voice.isPlaying) ++concurrent;
+                    float ceiling = Mathf.Lerp(1, .78f, Mathf.InverseLerp(8, 15, concurrent));
+                    combatHeadroom = Mathf.MoveTowards(combatHeadroom, ceiling,
+                        elapsed * (ceiling < combatHeadroom ? 8 : .75f));
+                    for (int j = 0; j < formationCombatVoices.Length; j++)
+                    {
+                        var voice = formationCombatVoices[j];
+                        if (voice != null && voice.isPlaying) voice.volume = CombatVoiceGain(formationPlayingCues[j]);
+                    }
+                }
                 foreach (var cue in formationAudioFrame) PlayFormationAudioCue(cue);
             }
             lastSoundAt = now;
         }
 
+        float CombatVoiceGain(FormationAudioCue cue) =>
+            PvpCombatViewActive ? cue.Gain : cue.Gain * combatHeadroom * (cue.Priority >= 3 ? 1 : combatBed);
+
         void PlayFormationAudioCue(FormationAudioCue cue)
         {
+            // Coalesce only identical low-priority transients. Skill starts, releases and
+            // deaths retain their source timing and voice-bank limits.
+            if (!PvpCombatViewActive && cue.Priority <= 2)
+                for (int i = 0; i < formationCombatVoices.Length; i++)
+                    if (formationCombatVoices[i] != null && formationCombatVoices[i].isPlaying &&
+                        formationPlayingCues[i].Clip == cue.Clip && Math.Abs(cue.At - formationPlayingCues[i].At) < .045) return;
             int chosen = -1;
             if (cue.MaxSoundAllowed > 0)
             {
@@ -405,7 +460,7 @@ namespace YesterdayConvoy
             }
             source.Stop();
             source.clip = cue.Clip;
-            source.volume = cue.Gain;
+            source.volume = CombatVoiceGain(cue);
             source.pitch = cue.Pitch;
             source.mute = !soundEnabled;
             formationPlayingCues[chosen] = cue;

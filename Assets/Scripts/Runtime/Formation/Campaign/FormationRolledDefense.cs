@@ -11,13 +11,15 @@ namespace YesterdayConvoy
         internal readonly FormationGuardLayout Layout;
         internal readonly string[] ArtIds;
         internal readonly int[] Health;
+        internal readonly int PointIndex;
 
-        internal FormationRolledDefense(FormationDefenseChoice choice, FormationGuardLayout layout, string[] artIds, int[] health)
+        internal FormationRolledDefense(FormationDefenseChoice choice, FormationGuardLayout layout, string[] artIds, int[] health, int pointIndex = -1)
         {
             Choice = choice;
             Layout = layout;
             ArtIds = artIds;
             Health = health;
+            PointIndex = pointIndex;
         }
     }
 
@@ -103,6 +105,7 @@ namespace YesterdayConvoy
                 AddCampaignDefender(node, slot.Wing, plan.ArtIds[index], slot.Cell, tier, boss,
                     rolledHealth: plan.Health[index], formationAttackScale: plan.Choice.AttackScale,
                     frontPost: slot.Front, approachCoverage: coverage);
+                Defenders[^1].ExposedPost = index == plan.PointIndex;
             }
             return true;
         }
@@ -115,9 +118,16 @@ namespace YesterdayConvoy
                 var choice = new FormationDefenseChoice(authored.Id, authored.Name, 1, 1f, 1f);
                 var artIds = authored.Layout.Guards.Select(guard => guard.ArtId).ToArray();
                 var health = artIds.Select(id => GuardBaseHealth(node, FormationCampaignRules.DefenderByArtId(id))).ToArray();
+                // Move some durability out of the exposed post. Keep the total, the back line and the
+                // roster deterministic, so a flanking start and a central start have different openings.
+                var posts = authored.Layout.Guards;
+                int point = Enumerable.Range(0, posts.Count).Where(i => posts[i].Front)
+                    .OrderBy(i => posts[i].Cell.x).ThenBy(i => health[i]).First();
+                int weightPercent = node.Plane == 3 ? 46 : 68;
+                health[point] = Math.Max(1, (health[point] * weightPercent + 50) / 100);
                 AssignHealthBudget(health, Enumerable.Range(0, health.Length),
                     FormationRandomDefenseRules.HealthBudget(node.Id));
-                return new FormationRolledDefense(choice, authored.Layout, artIds, health);
+                return new FormationRolledDefense(choice, authored.Layout, artIds, health, point);
             }
 
             var random = new FormationRandom(unchecked((uint)Campaign.DefenseSeed ^
@@ -153,8 +163,19 @@ namespace YesterdayConvoy
                 if (roll >= 0) continue;
                 var layout = candidate.Layouts[random.Next(candidate.Layouts.Count)];
                 string[] artIds = DrawGuardIdentities(layout, ref random);
+                int flank = -1;
+                if (node.Id == "3-5" && AssaultLoadout)
+                {
+                    // Both dual-elite formations have two wings. Leave a weak frontliner
+                    // in front of Supernova, while Makoto anchors the opposite wing.
+                    var wing = layout.Guards.First(s => s.ArtId == FormationCampaignRules.SupernovaBoss.ArtId).Wing;
+                    flank = Enumerable.Range(0, artIds.Length)
+                        .Where(i => layout.Guards[i].Front && layout.Guards[i].Wing == wing &&
+                                    FormationCampaignRules.DefenderByArtId(artIds[i]).Rarity != 6)
+                        .OrderBy(i => layout.Guards[i].Cell.x).ThenBy(i => i).First();
+                }
                 return new FormationRolledDefense(candidate.Choice, layout, artIds,
-                    AllocateGuardHealth(node, boss, candidate.Choice, artIds));
+                    AllocateGuardHealth(node, boss, candidate.Choice, artIds, flank), flank);
             }
             throw new InvalidOperationException($"Could not draw a defense for {node.Id}.");
         }
@@ -185,7 +206,7 @@ namespace YesterdayConvoy
                 node.HealthScale, guard.Rarity == 6 ? 1.35m : 1m);
 
         static int[] AllocateGuardHealth(FormationCampaignRules.NodeDefinition node,
-            FormationCampaignRules.BossDefinition boss, FormationDefenseChoice choice, string[] artIds)
+            FormationCampaignRules.BossDefinition boss, FormationDefenseChoice choice, string[] artIds, int flank)
         {
             if (node.Kind == "奖励")
                 return artIds.Select(artId => Math.Max(1, (int)Math.Round(GuardBaseHealth(node,
@@ -201,6 +222,8 @@ namespace YesterdayConvoy
                 else ordinary.Add(index);
             }
 
+            // Redistribute only the ordinary guard pool. Neither elite's phased budget changes.
+            if (flank >= 0) health[flank] = Math.Max(1, (health[flank] * 40 + 50) / 100);
             AssignHealthBudget(health, ordinary, budget);
             return health;
         }

@@ -199,7 +199,7 @@ namespace YesterdayConvoy
         {
             var loadout = guide.LoadoutFor(unit.Id);
             var items = loadout?.ItemKeys ?? Array.Empty<string>();
-            string skill = unit.Id != "TAL" ? unit.Effect : cost switch
+            string skill = unit.Id != "TAL" ? FormationAssaultTuning.Describe(unit.Id, unit.Effect, PvpModeActive) : cost switch
             {
                 5 => "火雨分六波落下，每波造成 200% 攻击力的法术伤害。灼烧持续 8 秒，每秒造成 40% 攻击力的法术伤害。每行仅命中最前方存活守军。三星每波改为 2500% 真伤，首次施法免伤。",
                 4 => "焚城对半径 2.5 格内至多 6 人造成三段各 280% 攻击力的法术伤害。灼烧持续 6 秒，每秒造成 35% 攻击力的法术伤害。选择强化后增加一段，并获得 20% 最大生命护盾。",

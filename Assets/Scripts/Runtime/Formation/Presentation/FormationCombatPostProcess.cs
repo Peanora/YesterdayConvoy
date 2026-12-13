@@ -211,9 +211,15 @@ namespace YesterdayConvoy
                 }
             }
 
-            // Evaluate recent high-tier skill casts (4-cost, 5-cost, 3-star 5-cost, and bosses)
+            if (!PvpCombatViewActive && TryCampaignFocus(out float focus))
+            {
+                float energy = focus * (focusTier >= 4 ? 1f : focusTier >= 3 ? .82f : .52f);
+                Color accent = FormationActorAccentColor(focusCaster);
+                accent.a = .165f * energy;
+                ConsiderSpotlight(.24f * energy, .54f * energy, .16f * energy, accent);
+            }
             var actions = ActiveFeedbackActions;
-            for (int i = actions.Count - 1; i >= 0; i--)
+            for (int i = PvpCombatViewActive ? actions.Count - 1 : -1; i >= 0; i--)
             {
                 var action = actions[i];
                 if (action.Cancelled || !action.Skill) continue;
@@ -251,18 +257,26 @@ namespace YesterdayConvoy
                 }
             }
 
-            // Boss phase transitions & Snow boss freeze
+            // A transition needs an actual event. An untouched timestamp at the start of a battle
+            // must never trigger a phase change. Keep the accent distinct from the final clear.
             if (!PvpCombatViewActive && Model != null)
             {
-                foreach (var guard in Model.Defenders)
+                var review = Model.Review;
+                double transitionAge = now - review.TransitionAt;
+                if (review.TransitionGuard is { Alive: true } guard && transitionAge >= 0 && transitionAge < 1.1)
                 {
-                    if (!guard.Alive || !guard.IsSnowBoss) continue;
-                    double transAge = now - guard.SnowBossTransitionStartedAt;
-                    if (transAge >= 0 && transAge < 1.1)
-                    {
-                        float env = Mathf.Clamp01(1f - (float)(transAge / 1.1));
-                        ConsiderSpotlight(0.18f * env, 0.26f * env, 0.12f * env, new Color(0.62f, 0.88f, 1f, 0.14f * env));
-                    }
+                    float strength = 1 - (float)(transitionAge / 1.1);
+                    Color tint = guard.IsSnowBoss ? new Color(.62f, .88f, 1f) : FormationActorAccentColor(guard);
+                    tint.a = .14f * strength;
+                    ConsiderSpotlight(.18f * strength, .26f * strength, .12f * strength, tint);
+                }
+                double clearAge = now - review.ClearedAt;
+                if (review.ClearedAt >= 0 && clearAge >= 0 && clearAge < .48 &&
+                    Model.Campaign?.CurrentNode.Kind != "奖励")
+                {
+                    float strength = 1 - Mathf.SmoothStep(0, 1, (float)clearAge / .48f);
+                    ConsiderSpotlight(.14f * strength, .44f * strength, .10f * strength,
+                        new Color(1f, .79f, .36f, .12f * strength));
                 }
             }
 

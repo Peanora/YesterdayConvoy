@@ -69,7 +69,14 @@ namespace YesterdayConvoy
         }
         bool SteamFx(string key,double sourceAge,FormationActor actor,Vector2 cell,Vector3 position,bool loop=false,int order=28)
         {
-            if(sourceAge<0||!BossRosterFxArt.TryGet("boss/STEAM/"+key,out var clip)||!clip.Sequence.Ready)return false;
+            if (sourceAge < 0) return false;
+            if (UsesFormationAttackerNativeFx("STEAM"))
+            {
+                string id = "steam/" + FxTime(actor.Alive ? actor.PresentationStartedAt : actor.LastDeathAt);
+                return ShowFormationAttackerNativeEffect(actor, "STEAM", "stmkgt_" + key, id,
+                    sourceAge, cell, 1, actor.Facing, loop: loop, pointOverride: position, orderOffset: order);
+            }
+            if(!BossRosterFxArt.TryGet("boss/STEAM/"+key,out var clip)||!clip.Sequence.Ready)return false;
             return formationEffects.Show(clip,sourceAge,position,battleCamera,DisplayBoardDelta(actor.Facing).x<0,loop,Vector3.zero,false,order);
         }
         void PresentFormationSteamEffects(FormationFighter actor)
@@ -135,7 +142,12 @@ namespace YesterdayConvoy
             string key=!hit.Skill?"attack_hit_01":hit.DamageType==1?"skill_02_hit_01":"skill_01_hit_01";
             var target=FormationFeedbackActor(hit.ToId);
             var point=key=="skill_02_hit_01"?ActorWorldPoint(hit.To)+Vector3.up*.025f:FormationFeedbackContactPoint(target,hit.To,.48f);
-            return SteamFx(key,(ActiveFxClock-hit.At)*(hit.Action?.Rate??2),actor,hit.To,point,false,36);
+            double age = (ActiveFxClock - hit.At) * (hit.Action?.Rate ?? 2);
+            if (UsesFormationAttackerNativeFx("STEAM"))
+                return ShowFormationAttackerNativeEffect(actor, "STEAM", "stmkgt_" + key,
+                    "impact/" + FxTime(hit.At) + "/" + hit.ToId + "/" + hit.ImpactIndex, age, hit.To, 1,
+                    hit.To - hit.From, pointOverride: point, orderOffset: 130, recipient: target);
+            return SteamFx(key,age,actor,hit.To,point,false,36);
         }
         Vector3 SteamImpactCameraOffset()
         {

@@ -42,10 +42,15 @@ namespace YesterdayConvoy
             // goes through the original skill transaction and its ordered queue.
             suiClawStrikes.RemoveAll(strike => SuiClawEnd(strike) < Clock ||
                 !presentationActions.Contains(strike.Cast));
+            // The first landing may be anchored manually for an allied defensive aura.
+            // Later landings already resolve on guards. Warn at that same guard, not at spawn.
+            bool follow = anchor != null && AssaultLoadout && (wave != 0 || !Campaign.SuiCentre.HasValue);
+            Vector2 center = follow ? anchor.Position : Campaign.SuiCentre.HasValue
+                ? (Vector2)Campaign.SuiCentre.Value : owner.SpawnCenter;
             var cue = new FormationSuiClawStrike
             {
                 Cast=cast, Wave=wave, LifeVersion=State(owner).LifeVersion,
-                AnchorId=-1, Center=Campaign.SuiCentre.HasValue?(Vector2)Campaign.SuiCentre.Value:owner.SpawnCenter,
+                AnchorId=follow ? anchor.Id : -1, Center=center,
                 WarningAt=Clock, ImpactAt=impactAt, LiftAt=impactAt+plantedSeconds, Flip=owner.Facing.x<0
             };
             suiClawStrikes.Add(cue);
@@ -153,6 +158,16 @@ namespace YesterdayConvoy
             }
         }
 
+        Vector2 ResolveSuiLanding(FormationSuiClawStrike strike)
+        {
+            if (strike.AnchorId < 0) return strike.Center;
+            // A different carry may finish the warned target before contact.
+            var anchor = Defenders.FirstOrDefault(d => d.Alive && d.Id == strike.AnchorId) ??
+                Defenders.Where(d => d.Alive).OrderBy(d => (d.Position - strike.Center).sqrMagnitude)
+                    .ThenBy(d => d.Id).FirstOrDefault();
+            return anchor?.Position ?? strike.Center;
+        }
+
         void StartSuiClawSkill(FormationFighter owner, FormationDefender target, FormationSuiClawStrike opening)
         {
             var state = State(owner);
@@ -160,6 +175,7 @@ namespace YesterdayConvoy
             state.Stacks["chess"] = 0;
             double firstContact = Clock;
             float radius = AreaRadius(owner,3);
+            opening.Center = ResolveSuiLanding(opening);
             var victims = Nearby(opening.Center,radius,100,target);
             bool foundVictimInClawArea = victims.Length > 0;
             if (!foundVictimInClawArea)

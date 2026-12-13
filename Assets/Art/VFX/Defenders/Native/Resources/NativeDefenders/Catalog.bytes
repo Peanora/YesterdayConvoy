@@ -236,8 +236,8 @@
     {
       "id": "b_6f99368aff7e65139b7b0513",
       "resource": "NativeDefenders/Bundles/b_6f99368aff7e65139b7b0513",
-      "sha256": "880c88cc958037592f8b9ce2e8d5f866bf52784f84a6edcf852be87717c70e1c",
-      "bytes": 2427493,
+      "sha256": "231a874bcbc4c45795dc93d7836bb361a6d98fca15faae34972a8d87800c2146",
+      "bytes": 2426784,
       "dependencies": [
         "b_4a2ee8fa82533e4eaf0aed69",
         "b_57737333c738fa8904eab306",
@@ -259,8 +259,8 @@
     {
       "id": "b_cfab1ff8f1b43a5e0929f92e",
       "resource": "NativeDefenders/Bundles/b_cfab1ff8f1b43a5e0929f92e",
-      "sha256": "b7dd49b3aaa23d82e4f27c01e5615175693c770e1e3640c6820b620bb0645cb3",
-      "bytes": 3244135,
+      "sha256": "e4bc9385747434aacb0253b791f5aa2adf3674f2a829beaf257ea28d3accb7c9",
+      "bytes": 3242798,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -280,8 +280,8 @@
     {
       "id": "b_95d4f65e9d0faf3061132a98",
       "resource": "NativeDefenders/Bundles/b_95d4f65e9d0faf3061132a98",
-      "sha256": "13edb5e5867150b5b2301a0aa4f01ffd7cf0bac356cd45ae56d964a13d9b47c3",
-      "bytes": 19827904,
+      "sha256": "0ec222c183eea9dc5cb069df4d1528d4a6cae98ad2d5b5fb9f992baa7200ec99",
+      "bytes": 19824356,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_2fe0be3f8b3ba5f3798936da",
@@ -305,8 +305,8 @@
     {
       "id": "b_e345ac45857f284069b65165",
       "resource": "NativeDefenders/Bundles/b_e345ac45857f284069b65165",
-      "sha256": "be67814b2eddeb2e52468203b64ee9e6ce1ba356dfd3fd1e8b75699732dd8288",
-      "bytes": 3090101,
+      "sha256": "965b156dc10f1211ccf9f8fb41d67484373a70792c3b3b4b58ba8219404761d0",
+      "bytes": 3087597,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -329,8 +329,8 @@
     {
       "id": "b_e300231905773bfb388fe7d1",
       "resource": "NativeDefenders/Bundles/b_e300231905773bfb388fe7d1",
-      "sha256": "a5ba0202def37bb100ad8d3617ce856f6eb6ff9bc5bd7c35364f26dd216263e6",
-      "bytes": 2762962,
+      "sha256": "3d1afd20866d09590bb464174ac1c677d32bbece0a43b7fb986cbee302a89a81",
+      "bytes": 2758870,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_2fe0be3f8b3ba5f3798936da",
@@ -353,8 +353,8 @@
     {
       "id": "b_0ba1db8c3b6bd1b48d1dbcb0",
       "resource": "NativeDefenders/Bundles/b_0ba1db8c3b6bd1b48d1dbcb0",
-      "sha256": "2eb6a38ece4f0b16b60260ea088d104b1de36eb56cb53e8ba851c624ff4d9cf8",
-      "bytes": 16786277,
+      "sha256": "747b38f1412058d2905b86ea4f4179956636d430091bd434254a26d83251c779",
+      "bytes": 16780000,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_2fe0be3f8b3ba5f3798936da",
@@ -377,8 +377,8 @@
     {
       "id": "b_2e78dbe4bd284087ea07b3ab",
       "resource": "NativeDefenders/Bundles/b_2e78dbe4bd284087ea07b3ab",
-      "sha256": "3eb690538d5520e4fa34cf9614515cd01ea2e2fc07979ef91bbb481f1056eea4",
-      "bytes": 446550,
+      "sha256": "2f5f2ce9ebebb598b1cc4d45241d9151db3757c4342d45e6fdf58a2b2b59c7e6",
+      "bytes": 446407,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -395,8 +395,8 @@
     {
       "id": "b_dfd473ed8c918a1a112e7467",
       "resource": "NativeDefenders/Bundles/b_dfd473ed8c918a1a112e7467",
-      "sha256": "1eb84d96964d5302532c16590d54b9dddfa52203ae980aef2d801f6c72fc1ab1",
-      "bytes": 2424813,
+      "sha256": "06a5ec26549abfb136b553162b709d044002ca8f5dbe1ea9ae9dd55663341d51",
+      "bytes": 2423803,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -419,8 +419,8 @@
     {
       "id": "b_62d7aa295f03ffa156a5a4fd",
       "resource": "NativeDefenders/Bundles/b_62d7aa295f03ffa156a5a4fd",
-      "sha256": "ffba66b2019c6b827fe3057bdeb100cbeb4bfc4a97ad06033d174e9c8844ab3a",
-      "bytes": 4012745,
+      "sha256": "b455ee503a95eb64d3f528c4a8fb584d8b80b89b8486b9a540cafb79f6a7101f",
+      "bytes": 4011244,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -441,8 +441,8 @@
     {
       "id": "b_9ded9b434ec46fbfd584587f",
       "resource": "NativeDefenders/Bundles/b_9ded9b434ec46fbfd584587f",
-      "sha256": "1ade7c3c1ededaab50d1fd1f572790a55700b25fefa9441e501486834962f6fb",
-      "bytes": 2926146,
+      "sha256": "b10d17dc229116d2b5eea44eb2964ec296e5e1e72e5f8cc92ecb2e69e2aece3f",
+      "bytes": 2923781,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -465,8 +465,8 @@
     {
       "id": "b_1910690c9d640e6a1e586e39",
       "resource": "NativeDefenders/Bundles/b_1910690c9d640e6a1e586e39",
-      "sha256": "4661f2bba07bf31e5453758e70c558b30f9bbb29588adef6f818f3d998a18010",
-      "bytes": 1647861,
+      "sha256": "071027e5fb741193186a828df176697fc0ac041a195f76c10c7067588f20b081",
+      "bytes": 1647707,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -485,8 +485,8 @@
     {
       "id": "b_8514fd33f6611efb693110d3",
       "resource": "NativeDefenders/Bundles/b_8514fd33f6611efb693110d3",
-      "sha256": "9914e67b09a8938f719204f0a8a6e2e3340c06962f0bfa18b8f3cbad5bdd82ff",
-      "bytes": 3061601,
+      "sha256": "08b8f7b463e2b0761d61e39e7248a4e59819a66f91b94b68967d7f6125877774",
+      "bytes": 3061108,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -508,8 +508,8 @@
     {
       "id": "b_9dfa7d1b4d02c4eee3b2784c",
       "resource": "NativeDefenders/Bundles/b_9dfa7d1b4d02c4eee3b2784c",
-      "sha256": "398d1789f510de2d596b3417b8b12c58183395c284fb39240edc751ad0ddd2ee",
-      "bytes": 133564,
+      "sha256": "d3f4ae54f55a5f220cd1548806dcf10aa66b56b0f77ed02ca7ce15c75df55272",
+      "bytes": 133396,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -526,8 +526,8 @@
     {
       "id": "b_3f57a877b10c2fef17e0fece",
       "resource": "NativeDefenders/Bundles/b_3f57a877b10c2fef17e0fece",
-      "sha256": "da1bdd9230b2a4deaed77b33909fe95435bf5781737e3c1fada3d0061bac4eef",
-      "bytes": 2254506,
+      "sha256": "a066ddbc9110963a56f91644d4f9b2488ece998e0abc3b2609f869e952153eea",
+      "bytes": 2254242,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -546,8 +546,8 @@
     {
       "id": "b_2295855845a1468add2478a2",
       "resource": "NativeDefenders/Bundles/b_2295855845a1468add2478a2",
-      "sha256": "2968a3f1efa83e9d0918033456744e5c69fce09c87619ba31f592984a1a7f32e",
-      "bytes": 1809585,
+      "sha256": "7b9deb9c3fb9e35cc15c021a0aa4539b4a34630b1125e6bd8fb67d8a062bc056",
+      "bytes": 1808447,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",
@@ -570,8 +570,8 @@
     {
       "id": "b_09624878a2371bca41ea44d3",
       "resource": "NativeDefenders/Bundles/b_09624878a2371bca41ea44d3",
-      "sha256": "c90c4e6cee68af15b96f5064e3c61729fbe75fbc3b4bd4f415150dffd55e9403",
-      "bytes": 5207762,
+      "sha256": "135bf7736fa6973662482ec82a39d7ad477edd84c0fff263a3744178c9017e9e",
+      "bytes": 5205597,
       "dependencies": [
         "b_066267f3593e8f0086a325cc",
         "b_4a2ee8fa82533e4eaf0aed69",

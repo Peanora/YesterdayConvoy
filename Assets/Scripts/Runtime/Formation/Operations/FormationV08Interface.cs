@@ -26,7 +26,25 @@ namespace YesterdayConvoy
             if(v08SuiRow<0)
             {
                 var rows=Enumerable.Range(0,FormationBattleModel.Height).Select(row=>new DecisionOption{Name=$"第{row+1}行",Outcome="选择后指定列",Icon="mark"}).ToArray();
-                return new DecisionRequest{Key="tactical:v08-sui-row",Title="画境中心 · 选行",Subtitle="我方部署区；后排画境可保护支援队伍。",Navigation=true,Options=rows,Back=true,Confirm=index=>{v08SuiRow=index;return true;},Close=()=>tacticalDecisionPage=null};
+                bool canFollow = FormationAssaultTuning.Applies(run.IsPvpMode);
+                if (canFollow)
+                    rows = rows.Append(new DecisionOption { Name = "跟随守军目标", Outcome = "首击落在目标处", Icon = "mark", Current = !run.SuiCentre.HasValue }).ToArray();
+                return new DecisionRequest
+                {
+                    Key = "tactical:v08-sui-row", Title = "画境中心 · 选行",
+                    Subtitle = canFollow ? "默认跟随守军。手选己方格，可让首轮显现保护附近队友。" : "在我方部署区选择画境，保护支援队伍。",
+                    Navigation = true, Options = rows, Back = true,
+                    Confirm = index =>
+                    {
+                        if ((uint)index >= (uint)rows.Length) return false;
+                        if (index < FormationBattleModel.Height) { v08SuiRow = index; return true; }
+                        if (!run.FollowSuiTarget()) return false;
+                        tacticalDecisionPage = null;
+                        RefreshCampaignPreparation();
+                        return true;
+                    },
+                    Close = () => tacticalDecisionPage = null
+                };
             }
             int rowIndex=v08SuiRow;
             var cells=Enumerable.Range(0,FormationBattleModel.DeploymentColumns).Select(col=>new Vector2Int(col,rowIndex)).ToArray();

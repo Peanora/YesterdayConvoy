@@ -51,8 +51,10 @@ namespace YesterdayConvoy
             var ordinary = FormationCampaignRules.Nodes.Single(entry => entry.Id == ordinaryId);
             // Anchor the whole boss fight to the late ordinary fight at encounter tier one.
             // The result already includes its balance profile. Player difficulty is applied by combat.
+            decimal share = FormationBalanceV09.Active == FormationBalanceV09.Variant.Baseline ? OrdinaryHealthShare :
+                drawIndex switch { 0 => 1.08m, 1 => 1.20m, _ => 1.05m };
             int totalHealth = (int)FormationCampaignRules.RoundedGuardStat(
-                FormationRandomDefenseRules.HealthBudget(ordinaryId), FormationBalanceV09.GuardHealth(ordinaryId), OrdinaryHealthShare);
+                FormationRandomDefenseRules.HealthBudget(ordinaryId), FormationBalanceV09.BossReferenceHealth(ordinaryId), share);
             float ordinaryAttack = FormationCampaignRules.RoundedGuardStat(
                 FormationCampaignRules.Defenders[MeleeRole].Attack, ordinary.AttackScale, 1m);
             // Each attack share accounts for the corresponding boss's damage multipliers and target count.

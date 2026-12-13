@@ -22,6 +22,41 @@ namespace YesterdayConvoy.Tests
         bool previousEnabled;
         bool capturedDriver;
 
+        [Test]
+        public void SamePitchSameInstantClipsShareOneVoiceButKeepDifferentLayersAndFollowUps()
+        {
+            var owner = typeof(FormationBattleController);
+            var type = owner.GetNestedType("FormationAudioCue", BindingFlags.NonPublic);
+            var frame = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(type));
+            var ctor = type.GetConstructors(Members).Single(c => c.GetParameters().Length == 11);
+            var first = AudioClip.Create("Volley A", 256, 1, 48000, false);
+            var second = AudioClip.Create("Volley B", 256, 1, 48000, false);
+            try
+            {
+                void Add(int id, AudioClip clip, float gain = .4f, float pitch = 1f, int priority = 5, double at = 22.0)
+                {
+                    frame.Add(ctor.Invoke(new object[] { at, id, clip, gain, pitch, priority, "contact", 3, true, frame.Count, "contact" }));
+                }
+                Add(100, first);
+                Add(100, first);
+                Add(101, first);
+                Add(102, second);
+                Add(103, first, gain: .3f);
+                Add(104, first, pitch: 1.1f);
+                Add(105, first, priority: 3);
+                Add(106, first, at: 22.025);
+                owner.GetMethod("CoalesceIdenticalWaveforms", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, new object[] { frame });
+                CollectionAssert.AreEqual(new[] { 100, 102, 103, 104, 105, 106 },
+                    frame.Cast<object>().Select(cue => Field<int>(cue, "ActorId")));
+            }
+            finally
+            {
+                Object.Destroy(first);
+                Object.Destroy(second);
+            }
+        }
+
         [SetUp] public void SaveClock() { previousScale = Time.timeScale;capturedDriver=false; }
         [TearDown] public void Freeze()
         {
@@ -80,6 +115,7 @@ namespace YesterdayConvoy.Tests
             if(!capturedDriver){previousEnabled=controller.enabled;capturedDriver=true;}
             // NUnit can reuse this test instance and scene. Re-disable the automatic
             // unscaled driver on every fixture, including after TearDown restored it.
+            Invoke(controller, "EndFormationBoardUnfold");
             controller.enabled=false;
             yield return (IEnumerator)Invoke(controller, "PrepareShowcaseFixture", ids, talulahCost, wisadelSkill);
             Invoke(controller, "RefreshFormationAnimationProfiles");
@@ -121,7 +157,7 @@ namespace YesterdayConvoy.Tests
         {
             RequireGpu();
             yield return Fixture(new[] { "B10" });
-            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D09", false, true);
+            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D09", false, true, 1);
             Begin();
             var guard = controller.Model.Defenders.Single();
             yield return Until(() => controller.Model.PresentationActions.Any(action => action.ActorId == guard.Id && !action.Skill), 4);
@@ -152,7 +188,7 @@ namespace YesterdayConvoy.Tests
         {
             RequireGpu();
             yield return Fixture(new[] { "B10" });
-            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D24", false, true);
+            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D24", false, true, 1);
             Begin();
             var guard = controller.Model.Defenders.Single();
             var body = Body(guard);
@@ -175,7 +211,7 @@ namespace YesterdayConvoy.Tests
         {
             RequireGpu();
             yield return Fixture(new[] { "B10" });
-            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D32", false, true);
+            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D32", false, true, 1);
             Begin();
             var model = controller.Model;
             var guard = model.Defenders.Single();
@@ -205,6 +241,19 @@ namespace YesterdayConvoy.Tests
                 }
             }
             Assert.That(cast.At + 20 - model.Clock, Is.GreaterThan(15));
+
+            // The native guard effects use the built-in particle shader on D3D11.
+            var particles = Resources.FindObjectsOfTypeAll<Material>().Where(m => m != null &&
+                m.name.StartsWith("Original Native / ", StringComparison.Ordinal) &&
+                m.shader != null && m.shader.name == "Particles/Standard Unlit").ToArray();
+            Assert.That(particles, Is.Not.Empty);
+            foreach (var material in particles)
+            {
+                Assert.That(material.renderQueue, Is.EqualTo(3000));
+                Assert.That(material.mainTexture, Is.Not.Null);
+                Assert.That(material.IsKeywordEnabled("_ALPHABLEND_ON"), Is.True);
+                Assert.That(material.GetFloat("_ZWrite"), Is.Zero);
+            }
         }
 
         [UnityTest] public IEnumerator RestoredGuardCanBeSelectedAndRetriedOnTheCurrentBoard()
@@ -227,7 +276,7 @@ namespace YesterdayConvoy.Tests
         {
             RequireGpu();
             yield return Fixture(new[] { "B10" });
-            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D28", false, true);
+            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D28", false, true, 1);
             Begin();
             var model = controller.Model;
             var guard = model.Defenders.Single();
@@ -277,7 +326,7 @@ namespace YesterdayConvoy.Tests
         {
             RequireGpu();
             yield return Fixture(new[] { "B10" });
-            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D30", false, true);
+            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D30", false, true, 1);
             Begin();
             var model = controller.Model;
             var guard = model.Defenders.Single();
@@ -304,7 +353,7 @@ namespace YesterdayConvoy.Tests
         {
             RequireGpu();
             yield return Fixture(new[] { "B10" });
-            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D23", false, true);
+            yield return (IEnumerator)Invoke(controller, "PrepareShowcaseRoleFixture", new[] { "B10" }, 3, 3, "D23", false, true, 1);
             Begin();
             var guard = controller.Model.Defenders.Single();
             var attacks = new List<FormationPresentationAction>();
@@ -538,7 +587,7 @@ namespace YesterdayConvoy.Tests
                 sawContact|=controller.GetComponentsInChildren<SpriteRenderer>().Any(r=>r.enabled&&
                     r.name=="Formation Talulah / rain impact"&&HasPaint(r.sprite))&&model.Hits.Any(h=>h.FromId==caster.Id&&h.Skill);
                 sawExplosion|=model.PresentationActions.Any(a=>a.ActorId==caster.Id&&a.Skill&&model.Clock<a.ContactAt)&&
-                    LegacyLayers().Any(r=>r.sprite.name.Contains("explode-A-target")&&HasPaint(r.sprite));
+                    Native("TALULAH_TRIAL/enemy_bsnake_skill_02_hit", "/target/").Length >= 2;
                 fire=LegacyLayers().Where(r=>r.sprite.name.Contains("original-fire-stream")).ToArray();
                 if(fire.Length==0)return false;
                 waveStart=Math.Min(waveStart,model.Clock);
@@ -595,15 +644,65 @@ namespace YesterdayConvoy.Tests
             yield return Fixture(new[]{"TAL"},talulahCost:4);
             Assert.That(fire.All(r=>r==null||!r.enabled),Is.True);
             Begin();
-            yield return Until(()=>LegacyLayers().Any(r=>r.sprite.name.Contains("explode-A-target")&&HasPaint(r.sprite)),45);
+            yield return Until(() => Native("TALULAH_TRIAL/enemy_bsnake_skill_02_hit", "/target/").Length >= 2, 45);
+            Step(.1f);
+            Assert.That(Native("TALULAH_TRIAL/enemy_bsnake_skill_01_start"), Is.Empty);
+            Assert.That(FormationNativeProbe.Pixels(controller,
+                Native("TALULAH_TRIAL/enemy_bsnake_skill_02_hit", "/target/"), "talulah-explosion"), Is.GreaterThan(0));
             Assert.That(controller.Model.Clock,Is.LessThan(controller.Model.PresentationActions.Single(a=>a.Skill).ContactAt));
             Assert.That(LegacyLayers().Any(r=>r.sprite.name.Contains("original-energy-stream")||r.sprite.name.Contains("original-fire-stream")),Is.False);
             Assert.That(LeftFire(),Is.Null);
 
             yield return Fixture(new[]{"TAL"},talulahCost:3);
             Begin();
-            yield return Until(()=>LegacyLayers().Any(r=>r.sprite.name.Contains("ignite-A-target")&&HasPaint(r.sprite)),45);
+            yield return Until(() => Native("TALULAH_TRIAL/enemy_bsnake_skill_01_hit").Length > 0, 45);
+            Step(.1f);
+            Assert.That(Native("TALULAH_TRIAL/enemy_bsnake_skill_02_hit"), Is.Empty);
+            Assert.That(FormationNativeProbe.Pixels(controller,
+                Native("TALULAH_TRIAL/enemy_bsnake_skill_01_hit"), "talulah-ignite"), Is.GreaterThan(0));
             Assert.That(controller.Model.Clock,Is.GreaterThanOrEqualTo(controller.Model.PresentationActions.Single(a=>a.Skill).ContactAt));
+        }
+
+        [UnityTest] public IEnumerator FlamerazerUsesTheMatchingPoseAndMuzzleOnBothSides()
+        {
+            RequireGpu();
+            foreach (var (delta, direction, x, y) in new[]
+            {
+                (new Vector2(1.45f, 1.3f), "up", 81f, 135f),
+                (new Vector2(1.45f, -1.35f), "down", 88f, 31f),
+                (new Vector2(-1.9f, 0), "front", 88f, 87f)
+            })
+            {
+                yield return Fixture(new[] { "M31" });
+                Begin();
+                var model = controller.Model;
+                var actor = model.Units.Single();
+                var target = model.Defenders[0];
+                actor.Position = new Vector2(15, 3.5f);
+                target.Position = actor.Position + delta;
+                target.Health = target.MaxHealth = 99999;
+                foreach (var other in model.Defenders.Skip(1)) other.Position = new Vector2(21, 6);
+                actor.SkillCharge = actor.SkillRequired;
+                yield return Until(() => model.PresentationActions.Any(a => a.Skill && a.ActorId == actor.Id), 3);
+                var cast = model.PresentationActions.First(a => a.Skill && a.ActorId == actor.Id);
+                Assert.That(cast.TargetId, Is.EqualTo(target.Id));
+                yield return Until(() => model.Clock >= cast.At + .8, 2);
+                var source = FormationUnitArt.For(actor.ArtId);
+                var motion = Selected(source, actor, "cast");
+                Assert.That(motion.key, Is.EqualTo("extra_skill_" + direction + "_loop"));
+                yield return WarmFrame(source, motion.key, motion.age, motion.loop);
+                Invoke(controller, "SyncActors");
+                var body = Body(actor);
+                Assert.That(body.sprite, Is.SameAs(source.Frame(motion.key, motion.age, motion.loop)));
+                Assert.That(body.flipX, Is.EqualTo(delta.x < 0));
+                var muzzle = body.transform.TransformPoint(new Vector3(body.flipX ? -x : x, y, 0) / body.sprite.pixelsPerUnit);
+                var end = (Vector3)Invoke(controller, "FormationFeedbackContactPoint", target, target.Position, .48f);
+                var jet = Native("M31/enemy_duspfr_2_attack_01_front_start2", "/act/" + cast.Sequence + "/line/").Single();
+                var beam = jet.GetComponentsInChildren<LineRenderer>().First(r => r.enabled);
+                Assert.That(Vector3.Distance(beam.GetPosition(0), muzzle), Is.LessThan(.03f));
+                Assert.That(Vector3.Distance(beam.GetPosition(1), end), Is.LessThan(.03f));
+                Assert.That(FormationNativeProbe.Pixels(controller, new[] { jet }, "jet-" + direction), Is.GreaterThan(0));
+            }
         }
 
         [UnityTest] public IEnumerator FlamerazerPaintsAContinuousJetDuringTheActualSkill()
@@ -612,23 +711,38 @@ namespace YesterdayConvoy.Tests
             yield return Fixture(new[]{"M31"});
             Begin();
             var actor=controller.Model.Units.Single();
-            SpriteRenderer jet=null;
-            yield return Until(()=>
+            // Let the flamer use its actual range so we can see the whole jet between actors.
+            foreach (var target in controller.Model.Defenders) target.Range = 2.5f;
+            const string key = "M31/enemy_duspfr_2_attack_01_front_start2";
+            yield return Until(() => controller.Model.Hits.Any(hit => hit.FromId == actor.Id && hit.Skill), 45);
+            var cast = controller.Model.PresentationActions.Single(a => a.ActorId == actor.Id && a.Skill);
+            string id = "/act/" + cast.Sequence + "/line/";
+            var firstFrame = Native(key, id).Single();
+            double age = FormationNativeProbe.Age(firstFrame);
+            var line = firstFrame.GetComponentsInChildren<LineRenderer>().First(r => r.enabled);
+            Assert.That(line.positionCount, Is.GreaterThanOrEqualTo(2));
+            // Body-to-contact distance still exercises long range. The visible beam
+            // now starts out at the nozzle instead of inside the actor's torso.
+            var targetActor = controller.Model.Defenders.Single(d => d.Id == cast.TargetId);
+            Assert.That(Vector2.Distance(actor.Position, targetActor.Position), Is.GreaterThan(2.25f));
+            var contact = (Vector3)Invoke(controller, "FormationFeedbackContactPoint", targetActor, targetActor.Position, .48f);
+            Assert.That(Vector3.Distance(line.GetPosition(1), contact), Is.LessThan(.03f));
+            Assert.That(Vector3.Distance(line.GetPosition(0), contact), Is.GreaterThan(1f));
+            double sprayStart = controller.Model.Clock;
+            // Check the first, middle and last portions of real, continuous emission.
+            for (int sample = 0; sample < 3; ++sample)
             {
-                jet=controller.GetComponentsInChildren<SpriteRenderer>().FirstOrDefault(r=>r.enabled&&r.name=="Formation Flamerazer / fire jet");
-                return jet!=null&&controller.Model.Hits.Any(hit=>hit.FromId==actor.Id&&hit.Skill)&&HasPaint(jet.sprite);
-            },45);
-            var cast=controller.Model.PresentationActions.Single(a=>a.ActorId==actor.Id&&a.Skill);
-            var firstFrame=jet.sprite;
-            yield return Until(()=>
-            {
-                var flames=controller.GetComponentsInChildren<SpriteRenderer>();
-                return flames.Any(r=>r.enabled&&r.name=="Formation Flamerazer / fire jet"&&r.sprite!=firstFrame)&&
-                    flames.Any(r=>r.enabled&&r.name=="Formation Flamerazer / outer flame"&&HasPaint(r.sprite));
-            },.6);
-            Assert.That(controller.Model.Clock,Is.LessThan(cast.EndAt));
-            yield return Until(()=>controller.Model.Clock>=cast.EndAt,4);
-            Assert.That(controller.GetComponentsInChildren<SpriteRenderer>().Any(r=>r.enabled&&r.name=="Formation Flamerazer / fire jet"),Is.False);
+                double at = sprayStart + (cast.EndAt - sprayStart) * (.15 + .35 * sample);
+                yield return Until(() => controller.Model.Clock >= at, 2);
+                Assert.That(Native(key, id).Single(), Is.SameAs(firstFrame));
+                Assert.That(FormationNativeProbe.Age(firstFrame), Is.GreaterThan(age));
+                age = FormationNativeProbe.Age(firstFrame);
+                Assert.That(FormationNativeProbe.Pixels(controller, new[]{firstFrame}, "flame-jet-" + sample), Is.GreaterThan(0));
+            }
+            Assert.That(controller.Model.Clock, Is.LessThan(cast.EndAt));
+            yield return Until(() => controller.Model.Clock >= cast.EndAt, 4);
+            // The actual line stops emitting after its 0.35 s tail, independent of the next attack.
+            yield return Until(() => !Native(key, id).Any(root => !Field<bool>(root, "Stopped")), 1);
             var sprayHits=controller.Model.Hits.Where(hit=>hit.FromId==actor.Id&&hit.Skill&&hit.Action==cast).ToArray();
             Assert.That(sprayHits.Select(hit=>hit.ImpactIndex).Distinct().Count(),Is.GreaterThan(1));
             var type=typeof(FormationBattleController).GetNestedType("FormationAudioCue",BindingFlags.NonPublic);
@@ -758,7 +872,8 @@ namespace YesterdayConvoy.Tests
             for(int i=0;i<contacts.Count;i++)
             {
                 Assert.That(stomps[i].At-stomps[0].At,Is.EqualTo((contacts[i]-contacts[0])/2).Within(.026));
-                Assert.That(stomps[i].Amount,Is.EqualTo(actor.Attack*2).Within(.01));
+                // The v0.8 balance pass kept three source contacts but set the full pulse to 480%.
+                Assert.That(stomps[i].Amount,Is.EqualTo(actor.Attack * 4.8f / 3).Within(.01));
             }
             Assert.That(model.Hits.Where(hit=>hit.FromId==actor.Id&&hit.At>=resolved+3.9).Count(),Is.EqualTo(3*model.Defenders.Count));
             double lift=Field<double>(opening,"LiftAt");
@@ -849,9 +964,11 @@ namespace YesterdayConvoy.Tests
                 var burn = model.Hits.LastOrDefault(hit => hit.FromId == actor.Id && hit.Skill && hit.Secondary && !hit.Heal);
                 if (burn == null || model.Clock - burn.At >= .35) return false;
                 var point = controller.ActorWorldPoint(burn.To);
-                return controller.GetComponentsInChildren<SpriteRenderer>().Any(renderer => renderer.enabled &&
-                    renderer.name == "Boss FX / boss/B08/enemy_fthlgj_phase_1_skill_1_hit" &&
-                    Vector3.Distance(renderer.transform.position, point) < .25f && HasPaint(renderer.sprite));
+                var layers = Native("B08/enemy_fthlgj_phase_1_skill_1_hit", "/burn/");
+                return layers.Any(root => Vector2.Distance(
+                    controller.battleCamera.WorldToViewportPoint(root.transform.position),
+                    controller.battleCamera.WorldToViewportPoint(point)) < .04f && FormationNativeProbe.Age(root) > .1) &&
+                    FormationNativeProbe.Pixels(controller, layers, "allfire-burn") > 0;
             }, 45);
         }
 
@@ -898,7 +1015,11 @@ namespace YesterdayConvoy.Tests
             actor.Position=guard.Position+Vector2.left;
             Invoke(controller,"SetShowcaseTargetPressure",actor.Armor+actor.MaxHealth*.26f,1.5f);
             yield return Until(() => controller.Model.Hits.Any(hit=>hit.FromId==actor.Id&&hit.ToId==guard.Id) &&
-                LegacyLayers().Any(layer=>layer.sprite.name.Contains("enemy_dsurch_01_start")&&HasPaint(layer.sprite)),4);
+                Native("M33/enemy_dsurch_01_start", "/counter/").Length >= 2, 4);
+            Step(.10f);
+            var pulses = Native("M33/enemy_dsurch_01_start", "/counter/");
+            Assert.That(pulses.All(root => Vector3.Distance(root.transform.position, controller.ActorWorldPoint(actor.Position)) < .15f), Is.True);
+            Assert.That(FormationNativeProbe.Pixels(controller, pulses, "crawler"), Is.GreaterThan(0));
         }
 
         [UnityTest] public IEnumerator TalulahRealActionsShowRestoredLayersPauseAndClearThroughProductionReset()
@@ -907,22 +1028,22 @@ namespace YesterdayConvoy.Tests
             yield return Fixture(new[] { "TAL" }, talulahCost: 3);
             Begin();
             var actor = controller.Model.Units.Single();
-            bool ordinary = false, caster = false, impact = false;
+            bool ordinary = false, ordinaryHit = false, caster = false, impact = false;
             yield return Until(() =>
             {
-                var live = LegacyLayers();
-                ordinary |= live.Any(r => r.sprite.name.Contains("attack-A-caster"));
-                caster |= live.Any(r => r.sprite.name.Contains("ignite-A-caster"));
-                impact |= live.Any(r => r.sprite.name.Contains("hit"));
+                // The live hit buffer holds only the last three seconds. Track the entire attack.
+                ordinaryHit |= controller.Model.Hits.Any(h => h.FromId == actor.Id && !h.Skill && h.Amount > 0);
+                ordinary |= Native("TALULAH_TRIAL/enemy_bsnake_attack_01_start").Length > 0;
+                caster |= Native("TALULAH_TRIAL/enemy_bsnake_skill_01_start").Length > 0;
+                impact |= Native("TALULAH_TRIAL/enemy_bsnake_skill_01_hit").Length > 0;
                 return ordinary && caster && impact && controller.Model.Hits.Any(h => h.FromId == actor.Id && h.Skill);
             }, 45);
             Assert.That(controller.Model.PresentationActions.Any(a => a.ActorId == actor.Id && a.Skill), Is.True);
-            Assert.That(controller.Model.Hits.Any(h => h.FromId == actor.Id && !h.Skill && h.Amount > 0), Is.True);
-            var layers = LegacyLayers();
+            Step(.12f);
+            var layers = Native("TALULAH_TRIAL/");
             Assert.That(layers, Is.Not.Empty);
-            var painted = layers.FirstOrDefault(r => HasPaint(r.sprite));
-            Assert.That(painted, Is.Not.Null, "A restored production layer must contain real GPU pixels.");
-            var before = layers.ToDictionary(r => r, r => (r.sprite, r.transform.position, r.transform.localScale));
+            Assert.That(FormationNativeProbe.Pixels(controller, layers, "talulah-pause"), Is.GreaterThan(0));
+            var before = layers.ToDictionary(r => r, r => (age: FormationNativeProbe.Age(r), r.transform.position, r.transform.localScale));
             double clock = controller.Model.Clock;
             int actions = controller.Model.PresentationActions.Count, hits = controller.Model.Hits.Count;
             controller.Model.Paused = true;
@@ -933,17 +1054,22 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Model.Hits.Count, Is.EqualTo(hits));
             foreach (var snapshot in before)
             {
-                Assert.That(snapshot.Key.enabled, Is.True);
-                Assert.That(snapshot.Key.sprite, Is.SameAs(snapshot.Value.sprite));
+                Assert.That(snapshot.Key.gameObject.activeInHierarchy, Is.True);
+                Assert.That(FormationNativeProbe.Age(snapshot.Key), Is.EqualTo(snapshot.Value.age));
                 Assert.That(snapshot.Key.transform.position, Is.EqualTo(snapshot.Value.position));
                 Assert.That(snapshot.Key.transform.localScale, Is.EqualTo(snapshot.Value.localScale));
             }
+            // A fully charged main cast can legitimately preempt the first ordinary hit.
+            controller.Model.Paused = false;
+            yield return Until(() => ordinaryHit || controller.Model.Hits.Any(h => h.FromId == actor.Id && !h.Skill && h.Amount > 0), 8);
             yield return Fixture(new[] { "TAL" }, talulahCost: 3);
             yield return null;
-            Assert.That(layers.All(r => r == null || !r.enabled), Is.True, "Preparing the next production fixture disposes the old native effect renderers.");
+            Assert.That(layers.All(r => r == null || !r.gameObject.activeInHierarchy), Is.True, "Preparing the next fixture resets native emitters.");
             Assert.That(controller.Model.PresentationActions, Is.Empty);
             Assert.That(controller.Model.Hits, Is.Empty);
         }
+
+        Component[] Native(string clip, string eventId = "") => FormationNativeProbe.Roots(controller, clip, eventId);
 
         SpriteRenderer[] LegacyLayers() => controller.GetComponentsInChildren<SpriteRenderer>()
             .Where(r => r.enabled && r.sprite != null && r.name.StartsWith("Formation original / ", StringComparison.Ordinal)).ToArray();

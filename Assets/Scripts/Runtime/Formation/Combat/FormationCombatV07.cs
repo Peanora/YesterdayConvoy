@@ -15,8 +15,20 @@ namespace YesterdayConvoy
         public int BattleGold { get; private set; }
         public int InitialDefenderCount { get; private set; }
         public bool BossAlive => Defenders.Any(d => d.Alive && State(d).Boss);
-        public float EncounterProgress => initialGuardHealth <= 0 ? 0 : Mathf.Clamp01(1 - Defenders.Where(d => State(d).InitialGuard).Sum(d =>
-            State(d).LowestHealth + GuardFutureHealth(d)) / initialGuardHealth);
+        public float EncounterProgress
+        {
+            get
+            {
+                if (initialGuardHealth <= 0) return 0;
+                double remaining = 0;
+                foreach (var guard in Defenders)
+                {
+                    var state = State(guard);
+                    if (state.InitialGuard) remaining += state.LowestHealth + GuardFutureHealth(guard);
+                }
+                return Mathf.Clamp01(1 - (float)remaining / initialGuardHealth);
+            }
+        }
         internal float GuardFutureHealth(FormationDefender guard) =>
             guard.IsMakotoBoss ? MakotoFutureHealth(guard) : guard.BossHealthPhase == 1 ? guard.MaxHealth : 0;
         internal bool IsInitialGuard(FormationDefender guard) => State(guard).InitialGuard;
@@ -109,6 +121,7 @@ namespace YesterdayConvoy
             public readonly HashSet<string> Tags = new HashSet<string>();
             public readonly Dictionary<int,float> SkillDamage = new Dictionary<int,float>(), SkillHealing = new Dictionary<int,float>(), SkillShields = new Dictionary<int,float>();
             public readonly Dictionary<string,int> ItemStacks = new Dictionary<string,int>();
+            public readonly FormationRoleMoments Moments = new();
             public float BaseAttack, BaseArmor, BaseMR, BaseInterval, BaseSpeed, BaseRange, BaseSP, AttackPct, Power, DamageAmp, AttackSpeed, NaturalRate, DamageReduction;
             public float GuardInitialSP, GuardActionSeconds;
             public float SPFraction, Echo, ComboProgress, SkillSPReturned, PromptReturned, RecordDamage, LowestHealth;
@@ -124,8 +137,10 @@ namespace YesterdayConvoy
             public bool DifficultyRechargeStarted, DifficultyLastDefenseUsed;
             public int DifficultyOpeningAction = -1, DifficultyPreviousAttackTarget = -1;
             public HashSet<int> DifficultyFocusedAttacks;
+            public HashSet<int> EncirclingBodies;
+            public double EncircledAt = -1;
             public bool NativePending, Boss, Elite, InitialGuard, RelayQuickUsed, EmergencyUsedThisLife;
-            public double NextEmergencyAt, LastShieldSP=-100, LastReflect=-100, LastFold=-100, LastHealSP=-100, LastRescueHeal=-100, LastMephistoResHeal=-100, LastResShield=-100, LastSnowBreak=-100, LastBless=-100;
+            public double NextEmergencyAt, LastShieldSP=-100, LastReflect=-100, LastArmorCounter=-100, LastFold=-100, LastHealSP=-100, LastRescueHeal=-100, LastMephistoResHeal=-100, LastResShield=-100, LastSnowBreak=-100, LastBless=-100;
             public float ShieldAbsorbed, ReflectAbsorbed, HealStored, DamageStored, ArtsStored, FurnaceStored, CrawlerStored;
             public FormationActor RecordOwner;
         }
@@ -152,7 +167,11 @@ namespace YesterdayConvoy
         string Key(FormationActor a) => State(a).Spec?.Id ?? Spec(a)?.Id ?? a.ArtId;
         int Level(string tag) => synergyLevels.TryGetValue(tag,out var n) ? n : 0;
         bool Tagged(FormationActor a,string tag) => State(a).Tags.Contains(tag);
-        int ItemCount(FormationActor a,string key) => a is FormationFighter f ? Campaign.Equipment(f.Instance).Count(i => i.Key == key) : 0;
+        // Gear is locked from battle start until settlement. Avoid re-enumerating the run inventory
+        // on every actor, tick and hit. Preparation rebuilds this snapshot along with the team.
+        int ItemCount(FormationActor a, string key) =>
+            a is FormationFighter && combat.TryGetValue(a.Id, out var state) &&
+            state.ItemStacks.TryGetValue(key, out int copies) ? copies : 0;
         bool HasItem(FormationActor a,string key) => ItemCount(a, key) > 0;
         float Stack(FormationActor a,string k) => State(a).Stacks.TryGetValue(k,out var n) ? n : 0;
         float AddStack(FormationActor a,string k,float n,float cap=float.MaxValue) => State(a).Stacks[k] = Mathf.Min(cap,Stack(a,k)+n);
@@ -182,8 +201,11 @@ namespace YesterdayConvoy
             {
                 var s=State(unit);s.Spec=Spec(unit);if(s.Spec==null)continue;
                 foreach(var tag in s.Spec.Factions.Concat(s.Spec.Styles))s.Tags.Add(tag);
+                s.ItemStacks.Clear();
                 foreach(var item in Campaign.Equipment(unit.Instance))
                 {
+                    s.ItemStacks.TryGetValue(item.Key, out int copies);
+                    s.ItemStacks[item.Key] = copies + 1;
                     string tag=BadgeTag(item.Key);if(tag!=null)s.Tags.Add(tag);
                 }
                 foreach(var tag in s.Tags)synergyCounts[tag]=synergyCounts.TryGetValue(tag,out var n)?n+1:1;
@@ -254,7 +276,7 @@ namespace YesterdayConvoy
         }
         void RefreshCampaignStats(FormationActor a)
         {
-            var s=State(a);float aspeed=s.AttackSpeed+HeroSpeed(a)+Buff(a,"as")+Buff(a,"herald_as")+Buff(a,"can_as")+Buff(a,"cmd_as")+Stack(a,"flywheel")*.04f+Stack(a,"rush")*.03f;
+            var s=State(a);float aspeed=s.AttackSpeed+HeroSpeed(a)+Buff(a,"as")+Buff(a,"herald_as")+Buff(a,"herald_burst")+Buff(a,"rush_start")+Buff(a,"can_as")+Buff(a,"cmd_as")+Stack(a,"flywheel")*.04f+Stack(a,"rush")*.03f;
             int relay=Level("接棒");float per=relay>=6?.12f:relay>=4?.08f:.05f;aspeed+=s.HandoffStacks*per+Buff(a,"stage_as");
             if(Tagged(a,"海嗣")&&Level("海嗣")>=6&&seaBursts.Count>=4)aspeed+=.35f;
             a.Interval=s.BaseInterval<=0?0:s.BaseInterval/Mathf.Clamp(1+aspeed-(Buff(a,"cold")>0?.2f:0)-Buff(a,"nerve_slow"),0.1f,3);
@@ -285,6 +307,7 @@ namespace YesterdayConvoy
         {
             ConfigureCampaignTeam();events.Clear();zones.Clear();Summons.Clear();relaySources.Clear();finalDeaths.Clear();lowHealthRescues.Clear();seaCells.Clear();seaBursts.Clear();seaExtra=0;
             BattleGold=0;killedGuards=0;actionSequence=0;resonanceBeats=0;nextSeaDecay=1;BattleEvents.Clear();SkillCasts.Clear();
+            Review.Reset();
             snowBossFrozen.Clear();
             foreach(var d in Defenders){var s=State(d);s.LowestHealth=d.MaxHealth;d.Health=d.MaxHealth;d.Alive=true;d.SkillCharge=s.GuardInitialSP;ResetGuardKit(d);InitializeGuardDifficulty(d);}
             InitialDefenderCount=Defenders.Count(d=>State(d).InitialGuard);
@@ -299,10 +322,11 @@ namespace YesterdayConvoy
                 int cfCount = ItemCount(u, "CF"); if(cfCount>0)GainSP(u,u.SkillRequired*Mathf.Min(.5f,.2f*cfCount),true);
                 if(FiveStar(u))u.SkillCharge=u.SkillRequired;
                 if(Key(u)=="M27")Shield(u,u,u.MaxHealth*.25f,999,"native");
-                int cdCount = ItemCount(u, "CD"); if(cdCount>0)Shield(u,u,u.MaxHealth*.18f*cdCount,8,"curtain");
+                int cdCount = ItemCount(u, "CD"); if(cdCount>0)Shield(u,u,u.MaxHealth*.18f*cdCount,AssaultLoadout ? 12 : 8,"curtain");
                 if(Campaign.HasAugment("CS6")&&Units.Any(v=>v!=u&&v.Enabled&&Vector2.Distance(v.SpawnCenter,u.SpawnCenter)<=1.5f))Shield(u,u,u.MaxHealth*.08f,6,"mutual");
             }
             SetupPairs();SetupSea();SpawnGolem();SetupV08Battle();BeginCommanderBattle();
+            openingProtector = AssaultLoadout ? Named("M18") : null;
 
         }
 
@@ -488,6 +512,9 @@ namespace YesterdayConvoy
             }
             if (!d.IsSupernovaBoss && !d.IsMakotoBoss) ConfigureArchivedGuard(d);
             if (applyNodeBalance) d.Attack *= FormationBalanceV09.GuardAttack(node.Id);
+            // 3-5 uses both phased kits at once, in addition to the regular guards.
+            // Only scale those two encounter seats. Solo bosses retain their own budgets.
+            if (eliteKit != null && node.Id == "3-5" && AssaultLoadout) d.Attack *= .80f;
             if (combatDifficulty.Level > 1)
             {
                 d.Attack = FormationCampaignRules.RoundedGuardStat(d.Attack, combatDifficulty.AttackMultiplier, 1m);
@@ -561,8 +588,12 @@ namespace YesterdayConvoy
                         a.SkillCharge=Mathf.Min(a.SkillRequired,a.SkillCharge+rate*dt);
                     }
                     int eeCount = ItemCount(a, "EE");
-                    if(eeCount>0&&a is FormationFighter eeOwner&&eeOwner.Health<eeOwner.MaxHealth)
+                    if (eeCount > 0 && a is FormationFighter eeOwner && eeOwner.Health < eeOwner.MaxHealth)
+                    {
+                        float before = a.Health;
                         CombatHeal(eeOwner,eeOwner,eeOwner.MaxHealth*.012f*eeCount*dt,false,false,showFeedback:false);
+                        AddStack(a, "pack_healing", a.Health - before);
+                    }
                     if(Key(a)=="M21")CombatHeal(a,(FormationFighter)a,a.MaxHealth*(Hero(a,"H21")?FormationBalanceV09.Hero(.02f,.01f):.02f)*dt,false,false,showFeedback:false);
                     if(Key(a)=="M34"&&(Clock>=5||a.LastHitAt>=0||a.Health<a.MaxHealth)) { if(Stack(a,"awake")==0)AddStack(a,"awake",1,1);SelfLoss((FormationFighter)a,a.MaxHealth*.012f*dt); }
                 }
@@ -590,6 +621,7 @@ namespace YesterdayConvoy
                 if(RemainingDefenders==0)
                 {
                     ReleaseSuiClawsOnClear();
+                    Review.ClearedAt = Clock;
                     Phase=FormationPhase.Exiting;
                     engagementSlots.Clear();
                     foreach(var u in Units)
@@ -626,8 +658,16 @@ namespace YesterdayConvoy
             if(Key(u)=="M03"&&Stack(u,"contact")==0){AddStack(u,"contact",1,1);GainSP(u,2,true);}
             bool healer=s.Spec?.DamageType=="治疗";
             float targetDistance = Vector2.Distance(u.Position, target.Position);
-            if(targetDistance>engageRange&&!healer)
-            {if(s.RidingCarrier==0)MoveTowardDefender(u,target,dt,engageRange);return;}
+            if (targetDistance > engageRange && !healer)
+            {
+                // The opening taunt targets the shield bearer. A ranged guard may already be
+                // hitting them while the nearest enemy is still beyond melee reach.
+                if (!summon && s.Casts == 0 && s.Spec?.Id == "M18" && !IsMech(u) &&
+                    s.Moments.Defend >= 0 && u.SkillCharge + 1e-5f >= u.SkillRequired &&
+                    Buff(u, "silence") == 0 && CastCampaignSkill(u, target)) return;
+                if (s.RidingCarrier == 0) MoveTowardDefender(u, target, dt, engageRange);
+                return;
+            }
             engagementSlots[u.Id]=u.Position;
             if(TalulahRainEnd(u)+1e-8>=Clock)return;
             Face(u,target.Position);
@@ -664,7 +704,7 @@ namespace YesterdayConvoy
             if(s.LastTarget!=target.Id){s.Stacks["rush"]=Mathf.Floor(Stack(u,"rush")/2);s.LastTarget=target.Id;}else if(Tagged(u,"迅攻")&&Level("迅攻")>=4)AddStack(u,"rush",1,10);
             string key=Key(u);float mult=key=="M16"?(Hero(u,"H16")?FormationBalanceV09.Hero(.75f,1.2f):.75f):key=="M20"?.4f:key=="WIS"&&Campaign.WisadelSkill==2&&Buff(u,"wisadel")>0?2:1;
             if(key=="M30"&&Stack(u,"fireautos")>0){mult=2.2f;s.Stacks["fireautos"]--;}
-            if(key=="M13"&&Buff(target,"freeze")>0)mult*=1.8f;
+            if(key=="M13"&&FrozenForDamage(target))mult*=1.8f;
             int count=key=="GOLEM"&&s.Stage>=3?3:key=="M16"?(Hero(u,"H16")?1:2):key=="M24"?3:key=="WIS"&&Buff(u,"wisadel")>0?(u.Star>=3?5:3):1;
             bool wisadelThree=key=="WIS"&&FiveStar(u)&&Buff(u,"wisadel")>0;
             bool wisadelSecondSkill = key == "WIS" && Campaign.WisadelSkill == 2 && Buff(u,"wisadel") > 0;
@@ -681,7 +721,7 @@ namespace YesterdayConvoy
             foreach(var v in victims)
             {
                 if(key=="M35")Element(u,v,6,false);if(key=="M34")Element(u,v,10,false);if(key=="M36")Element(u,v,15,false);if(key=="M30")Element(u,v,mult>1?24:12,true);
-                if(HasItem(u,"AD")){AddStack(v,"armorbreak",1,5);GiveBuff(v,"armorbreak",1,6);}
+                if(HasItem(u,"AD")) ApplyArmorBreak(u, v);
                 if(Tagged(u,"雪怪")&&Level("雪怪")>=2&&s.Autos%3==0)Cold(v);
             }
             HeroAfterOrdinary(u,target);
@@ -714,13 +754,21 @@ namespace YesterdayConvoy
         {
             var s=State(u);
             if(attack&&AttackRecovery(u))GainSP(u,LiveFive("B11")?3:1,true);
+            if (attack) TryRushOpening(u);
             if(Key(u)=="B22")GainSP(u,1);
             int abCount = ItemCount(u, "AB"); if(attack&&abCount>0)AddStack(u,"flywheel",abCount,12*abCount);
             int bfCount = ItemCount(u, "BF"); if(attack&&bfCount>0)AddStack(u,"coil",bfCount,8*bfCount);
-            int bbCount = ItemCount(u, "BB"); if(attack&&s.Autos%3==0&&bbCount>0){var t=FighterTarget(u);if(t!=null){int ttype=s.Spec?.DamageType=="法"?1:s.Spec?.DamageType=="真"?2:0;CombatDamage(u,t,u.Attack*bbCount,ttype,false,false,out _,extraArmorIgnore:.25f);}}
+            int bbCount = ItemCount(u, "BB");
+            if (attack && s.Autos % 3 == 0 && bbCount > 0 && FighterTarget(u) is { } victim)
+            {
+                int type = s.Spec?.DamageType == "法" ? 1 : s.Spec?.DamageType == "真" ? 2 : 0;
+                float loss = CombatDamage(u, victim, u.Attack * bbCount, type, false, false, out _, extraArmorIgnore: .25f);
+                AddStack(u, "magazine_count", 1);
+                AddStack(u, "magazine_damage", loss);
+            }
             if(attack&&s.Autos%3==0)
             {
-                int bcCount = ItemCount(u, "BC"); if(bcCount>0)GainSP(u,(AttackRecovery(u)?1f:2.5f)*bcCount,AttackRecovery(u));
+                ClockworkRecovery(u);
                 if(Tagged(u,"迅攻")&&Level("迅攻")>=6)GainSP(u,AttackRecovery(u)?1:2,AttackRecovery(u));
                 if(u==Carry&&((HasLive("B11")&&!LiveFive("B11"))||Buff(u,"yi_sp")>0)&&AttackRecovery(u))GainSP(u,1,true);
             }

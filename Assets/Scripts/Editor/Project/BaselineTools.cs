@@ -35,18 +35,22 @@ namespace YesterdayConvoy.Editor
             const BuildTarget target = BuildTarget.StandaloneWindows64;
             bool previousDefault = PlayerSettings.GetUseDefaultGraphicsAPIs(target);
             var previousApis = PlayerSettings.GetGraphicsAPIs(target);
+            // Player-facing captures and local playtests use the normal game display.
+            // Keep the existing menu build and diagnostic runs in Development mode.
+            bool release = Array.IndexOf(Environment.GetCommandLineArgs(), "-formationReleasePlayer") >= 0;
             BuildReport report;
             try
             {
                 PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
                 PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.Direct3D11 });
                 Debug.Log("BASELINE_WINDOWS_GRAPHICS: Direct3D11 (combat-verified native FX backend).");
+                Debug.Log("BASELINE_WINDOWS_MODE: " + (release ? "Release" : "Development"));
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     scenes = GameSceneCatalog.BuildPaths(),
                     locationPathName = output,
                     target = target,
-                    options = BuildOptions.Development
+                    options = release ? BuildOptions.None : BuildOptions.Development
                 });
             }
             finally

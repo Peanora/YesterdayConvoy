@@ -98,6 +98,7 @@ namespace YesterdayConvoy
             if(FormationArtAvailable(id)||!warmingFormationArt.Add(id))yield break;
             if (!Ready) loading = "正在整备作战单位 · " + ResolveFormationArtDisplayName(id);
             WarmFormationCombatAudio(id);
+            QueueCombatName(id);
             if(id.StartsWith("D",StringComparison.Ordinal))
             {
                 string root="DefenderArt/"+id;var source=ArtCatalog.Read(root);art[id]=source;
@@ -124,6 +125,8 @@ namespace YesterdayConvoy
                 var source=FormationUnitArt.For(id);
                 if(source==null)throw new InvalidOperationException("Missing formation art: "+id);
                 formationMonsterArt[id]=source;
+                // The damage panel needs each deployed unit's portrait on the very first combat frame.
+                if (Model.Units.Any(u => u.Enabled && u.ArtId == id)) _ = source.Portrait;
                 if(!string.IsNullOrEmpty(source.Root)&&!pinned.Contains(source.Root))pinned.Add(source.Root);
                 PinFormationEffects(source);
                 ArtMemoryCache.Pin(pinned);yield return source.Warm();
@@ -351,7 +354,6 @@ namespace YesterdayConvoy
                 }
                 else
                 {
-                bool sourceTimed=false;
                 bool regularSkill=SelectFormationRegularSkillMotion(source,actor,now,ref key,ref age,ref loop);
                 if(actor is FormationFighter phaseFighter&&actor.ArtId=="M30")
                 {
@@ -360,18 +362,13 @@ namespace YesterdayConvoy
                         double tail=phaseFighter.NativePhaseReturningUntil-now;
                         key=tail<source.Duration("extra_revive")/FormationVisualRate?"extra_revive":"extra_idle_2";
                         age=tail<source.Duration("extra_revive")/FormationVisualRate?source.Duration("extra_revive")-tail*FormationVisualRate:(now-phaseFighter.NativePhaseChangedAt)*FormationVisualRate;
-                        sourceTimed=true;
                     }
                     // NativePhase records that the one-time return was used. The
                     // returning soldier is no longer the original ember body.
                 }
-                if(casting&&actor.ArtId=="M31"&&source.HasAction("extra_skill_front_start"))
-                {
-                    double elapsed=(now-visualStarted)*actionRate,remaining=(visualStarted+visualDuration-now)*actionRate;
-                    double begin=source.Duration("extra_skill_front_start"),end=source.Duration("extra_skill_front_end");
-                    key=elapsed<begin?"extra_skill_front_start":remaining<end?"extra_skill_front_end":"extra_skill_front_loop";
-                    age=elapsed<begin?elapsed:remaining<end?end-remaining:elapsed-begin;sourceTimed=true;
-                }
+                if (casting && actor.ArtId == "M31" &&
+                    PresentFormationChannel(source, actor, now, ref key, ref age, ref loop))
+                    regularSkill = true;
                 bool harvesterMotion=SelectFormationHarvesterMotion(source,actor,now,ref key,ref age,ref loop);
                 if(!source.HasAction(key))
                 {
@@ -379,7 +376,7 @@ namespace YesterdayConvoy
                     key=key=="walk"?"idle":casting&&source.HasAction("skill")?"skill":source.HasOrdinaryAttack?"attack":"idle";
                 }
                 if(!frozen||body.sprite==null)
-                    body.sprite=source.Frame(key,age,regularSkill||harvesterMotion?loop:key!="attack"&&key!="cast"&&key!="skill"&&key!="death"&&key!="extra_die_2"&&key!="extra_revive"&&key!="extra_skill_front_start"&&key!="extra_skill_front_end");
+                    body.sprite=source.Frame(key,age,regularSkill||harvesterMotion?loop:key!="attack"&&key!="cast"&&key!="skill"&&key!="death"&&key!="extra_die_2"&&key!="extra_revive");
                 }
                 labelTop=source.PresentationTop(key);
             }

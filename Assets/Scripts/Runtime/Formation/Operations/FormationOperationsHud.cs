@@ -17,6 +17,9 @@ namespace YesterdayConvoy
         static readonly Rect OperationsExitRect = new Rect(14, 20, 58, 36);
         static readonly Rect OperationsScoutRect = new Rect(83, 20, 113, 36);
         internal static readonly Rect FormationScoutRect = new Rect(1124, 435, 56, 58);
+        internal static readonly Rect FormationMirrorRect = new Rect(1124, 501, 56, 58);
+        double mirrorFeedbackUntil;
+        bool MirroredRecently => Time.unscaledTimeAsDouble < mirrorFeedbackUntil;
         static readonly Rect OperationsMenuRect = new Rect(1215, 20, 49, 36);
         static readonly int[][] OperationsPlanes = FormationCampaignRules.Nodes
             .Select((node, index) => new { node.Plane, Index = index })
@@ -32,6 +35,11 @@ namespace YesterdayConvoy
             !MarketVisible && !ShopPanelTransitioning;
         bool FormationScoutAvailable => Model?.Phase == FormationPhase.Preparation &&
             !CampaignInteractionBlocked && !formationMenuOpen && !shopOddsVisible && !rewardHistoryOpen;
+
+        bool MirrorAvailable => FormationScoutAvailable && CanTrade && Campaign != null && !PvpModeActive &&
+            !MarketVisible && !ShopPanelTransitioning && !FormationBoardUnfoldActive && !FormationBattleOpeningActive &&
+            !FormationStrategyHistoryOpen && !FormationTraitDetailsOpen && !EquipmentCombinationPending &&
+            !campaignSeaPainting && openingGroundBall == null && Model.Units.Count > 0;
 
         public Rect FormationRouteNodeRect(int nodeIndex)
         {
@@ -67,6 +75,7 @@ namespace YesterdayConvoy
             (FormationStrategyHistoryAvailable && FormationStrategyHistoryAnchor.Contains(point)) ||
             CommanderPrepBlocksPoint(point) ||
             (FormationScoutAvailable && FormationScoutRect.Contains(point)) ||
+            (MirrorAvailable && FormationMirrorRect.Contains(point)) ||
             (FormationGuideAvailable && LineupGuideEntryRect.Contains(point));
 
         void OperationsLabel(Rect rect, string value, int size, Color color, bool bold = false,
@@ -120,10 +129,36 @@ namespace YesterdayConvoy
         void DrawFormationScoutControl()
         {
             if (!FormationScoutAvailable) return;
-            var rect = FormationScoutRect;
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && openingGroundBall == null;
-            TrackFormationUiHover("scout-toggle", rect, GUI.enabled);
+            if (ScoutButton(FormationScoutRect, false))
+            {
+                PlayFormationUiSound(FormationUiSound.Click);
+                ToggleFormationView();
+            }
+            if (MirrorAvailable)
+            {
+                GUI.enabled = GUI.enabled && !pointerHeld && !equipmentDragging;
+                bool hovering = GUI.enabled && FormationMirrorRect.Contains(Event.current.mousePosition);
+                if (ScoutButton(FormationMirrorRect, true)) MirrorLineup();
+                if (hovering && Event.current.type == EventType.Repaint) DrawMirrorPreview();
+            }
+            GUI.enabled = enabled;
+        }
+
+        internal void MirrorLineup()
+        {
+            if (!MirrorAvailable || pointerHeld || equipmentDragging || !Model.TryMirrorDeployment()) return;
+            Session.SavePositions(Model);
+            if (ViewingDefenders) SetFormationView(false, true);
+            SyncActors();
+            mirrorFeedbackUntil = Time.unscaledTimeAsDouble + 1.6;
+            PlayFormationUiSound(FormationUiSound.BoardDeploy);
+        }
+
+        bool ScoutButton(Rect rect, bool mirror)
+        {
+            TrackFormationUiHover(mirror ? "mirror-lineup" : "scout-toggle", rect, GUI.enabled);
             bool hovered = GUI.enabled && rect.Contains(Event.current.mousePosition);
             if (Event.current.type == EventType.Repaint)
             {
@@ -131,22 +166,59 @@ namespace YesterdayConvoy
                 FormationHudChrome.DrawTinted(rect, bezel, hovered ? new Color(1.18f, 1.24f, 1.32f, 1f) : Color.white);
                 var border = FormationHudChrome.ChamferBorder("scout-border", 112, 116, 6f, 14f, 6f, 14f, 2.6f);
                 FormationHudChrome.DrawTinted(rect, border, hovered ? FormationHudChrome.WarmGold : FormationHudChrome.TechCyan);
-                var keyRect = new Rect(rect.xMax - 17, rect.y + 4, 13, 12);
-                Fill(keyRect, new Color(0.41f, 0.79f, 1f, 0.22f));
-                OperationsLabel(keyRect, "V", 8, FormationHudChrome.TechCyan, true, TextAnchor.MiddleCenter);
+                if (!mirror)
+                {
+                    var keyRect = new Rect(rect.xMax - 17, rect.y + 4, 13, 12);
+                    Fill(keyRect, new Color(0.41f, 0.79f, 1f, 0.22f));
+                    OperationsLabel(keyRect, "V", 8, FormationHudChrome.TechCyan, true, TextAnchor.MiddleCenter);
+                }
                 Fill(new Rect(rect.x + 8, rect.y + 38, rect.width - 16, 1), new Color(0.41f, 0.79f, 1f, 0.35f));
             }
-            var label = ViewingDefenders ? "返回布阵" : "查看守军";
-            OperationsLabel(new Rect(rect.x, rect.y + 3, rect.width, 33), ViewingDefenders ? "←" : "→", 22,
+            string label = mirror ? (MirroredRecently ? "已换边" : "整队换边") : ViewingDefenders ? "返回布阵" : "查看守军";
+            string direction = mirror ? "↑↓" : ViewingDefenders ? "←" : "→";
+            OperationsLabel(new Rect(rect.x, rect.y + 3, rect.width, 33), direction, 22,
                 hovered ? FormationHudChrome.WarmGoldLight : FormationHudChrome.TechCyan, true, TextAnchor.MiddleCenter);
             OperationsLabel(new Rect(rect.x, rect.y + 39, rect.width, 16), label, 10,
                 FormationHudChrome.IvoryText, true, TextAnchor.MiddleCenter);
-            if (GUI.Button(rect, new GUIContent(string.Empty, label + " [V]"), GUIStyle.none))
+            return GUI.Button(rect, mirror ? GUIContent.none : new GUIContent(string.Empty, label + " [V]"), GUIStyle.none);
+        }
+
+        void DrawMirrorPreview()
+        {
+            var box = new Rect(FormationMirrorRect.x - 278, FormationMirrorRect.yMax - 150, 266, 150);
+            Fill(box, new Color(.035f, .065f, .115f, .98f));
+            ApprovedUi.Border(box, FormationHudChrome.TechCyan);
+            float y = box.y + 31;
+            Color gold = FormationHudChrome.WarmGoldLight;
+            Color cyan = FormationHudChrome.TechCyan;
+            var carry = Model.Units.Find(u => u.Instance == Campaign.MainCarryInstance);
+            DrawBoard(box.x + 14, MirroredRecently ? "换边完成" : "当前站位", false);
+            DrawBoard(box.xMax - 114, MirroredRecently ? "点击换回" : "换边预览", true);
+            OperationsLabel(new Rect(box.center.x - 18, y, 36, 17), "上", 11, FormationHudChrome.DimText, false, TextAnchor.MiddleCenter);
+            OperationsLabel(new Rect(box.center.x - 18, y + 63, 36, 17), "下", 11, FormationHudChrome.DimText, false, TextAnchor.MiddleCenter);
+            OperationsLabel(new Rect(box.center.x - 18, y + 18, 36, 44), "→", 19, gold, true, TextAnchor.MiddleCenter);
+            if (carry != null)
+                OperationsLabel(new Rect(box.x + 14, y + 86, 154, 24), "主力 · " + ShortBattleName(carry), 12, gold, true);
+            OperationsLabel(new Rect(box.xMax - 112, y + 86, 98, 24), "前后排不变", 12,
+                FormationHudChrome.IvoryText, false, TextAnchor.MiddleRight);
+
+            void DrawBoard(float x, string label, bool preview)
             {
-                PlayFormationUiSound(FormationUiSound.Click);
-                ToggleFormationView();
+                OperationsLabel(new Rect(x, box.y + 4, 100, 23), label, 13, preview ? cyan : FormationHudChrome.IvoryText,
+                    true, TextAnchor.MiddleCenter);
+                const int cell = 10;
+                int columns = FormationBattleModel.DeploymentColumns;
+                int rows = FormationBattleModel.Height;
+                Color grid = new Color(.28f, .43f, .57f, .52f);
+                for (int i = 0; i <= columns; ++i) Fill(new Rect(x + i * cell, y, 1, rows * cell), grid);
+                for (int i = 0; i <= rows; ++i) Fill(new Rect(x, y + i * cell, columns * cell, 1), grid);
+                foreach (var unit in Model.Units)
+                {
+                    var cells = FormationDeployment.Cells(preview ? unit.MirroredSpawn : unit.Spawn, unit.Footprint);
+                    Fill(new Rect(x + cells.x * cell + 1, y + (rows - cells.yMax) * cell + 1,
+                        cells.width * cell - 1, cells.height * cell - 1), unit == carry ? gold : cyan);
+                }
             }
-            GUI.enabled = enabled;
         }
 
         void DrawFormationOperationsHeader()

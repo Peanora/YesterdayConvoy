@@ -204,6 +204,8 @@ namespace YesterdayConvoy
             while(Time.realtimeSinceStartupAsDouble<deadline)
             {controller=FindAnyObjectByType<FormationBattleController>();if(controller!=null&&controller.Ready)break;yield return null;}
             Assert(controller!=null&&controller.Ready,"Full campaign controller became ready");
+            // Keep command-line runs out of the player's local history.
+            controller.AttachMatchHistoryArchive(new FormationMatchHistoryArchive());
             Assert(controller.Campaign!=null&&!controller.Shop.UnlimitedGold,"Default formation mode uses finite v0.7 economy");
             if (ShopRefreshRequested)
             {
@@ -911,6 +913,8 @@ namespace YesterdayConvoy
         {
             if (Application.platform != RuntimePlatform.WindowsPlayer)
                 throw new InvalidOperationException("Live strategy input requires the Windows Player.");
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-formationControllerInput") >= 0)
+                return IntPtr.Zero;
             IntPtr window = GetForegroundWindow();
             GetWindowThreadProcessId(window, out uint processId);
             using var process = System.Diagnostics.Process.GetCurrentProcess();
@@ -1545,6 +1549,12 @@ namespace YesterdayConvoy
                 ? "Targeted live skill diagnostics in the actual practice nodes. One real healer is placed on staged walkable cells and given diagnostic health to survive. Mon3tr is pre-wounded for real healing actions. All casts, contacts, damage and timing run in the battle model. Samples terminate on observed skills, not victory."
                 : "Normal FormationBattle Windows Player, production practice-node selection and legal preset attacker cards, ordinary simulation and battle outcomes, scout and skill frames. Presets are test fixtures, not natural shop progression.";
             var args = Environment.GetCommandLineArgs();
+            // Optional native-speed Player pass. Let the normal Update drive combat and
+            // keep screenshots and file IO outside the measured frame intervals.
+            bool timing = !probe && Array.IndexOf(args, "-formationFrameTimes") >= 0;
+            bool opening = timing && Array.IndexOf(args, "-formationFrameOpening") >= 0;
+            if (timing) result.scope += " Frame times use the live controller, without in-battle screenshot capture or manual simulation steps.";
+            if (opening) result.scope += " Includes the actual start-button transition. No screenshot is queued immediately before combat.";
             int nodeFlag = Array.IndexOf(args, "-formationDefenseNodes");
             string nodeList = probe ? "2-4,2-5,3-2,3-4" : nodeFlag >= 0 && nodeFlag + 1 < args.Length ? args[nodeFlag + 1] : "1-6,2-4,2-5,3-4,3-7";
             foreach (string id in nodeList.Split(',').Select(part => part.Trim()).Distinct())
@@ -1586,10 +1596,14 @@ namespace YesterdayConvoy
                     id + " reserved skill cells remain clear");
                 controller.SetFormationView(true);
                 yield return WaitForScoutingView(true);
-                yield return Frame(id + "-scout-" + entry.side);
+                if (!opening) yield return Frame(id + "-scout-" + entry.side);
                 controller.SetFormationView(false);
                 yield return WaitForScoutingView(false);
-                controller.StartBattle();
+                if (opening)
+                    Assert(controller.StartFormationBattleOpening() && controller.FormationBattleOpeningActive,
+                        id + " uses the board's normal battle opening");
+                else
+                    controller.StartBattle();
                 Assert(model.Phase == FormationPhase.Fighting, id + " starts on the normal battle command");
                 var probeGuard = probe ? StageDefenseSkillProbe(model, id) : null;
                 string capture = probe ? "probe-" + id : id;
@@ -1599,14 +1613,19 @@ namespace YesterdayConvoy
                 var skillHits = new HashSet<string>();
                 var recorded = new HashSet<string>();
                 var observedPhases = new HashSet<(int, int)>();
+                var samples = timing ? new List<(double clock, float delta, int guards, bool intro)>(16384) : null;
+                double limit = Time.realtimeSinceStartupAsDouble + 300;
                 while ((model.Phase == FormationPhase.Fighting || model.Phase == FormationPhase.Exiting) &&
                     (!probe || recorded.Count == 0 || skillHits.Count == 0))
                 {
                     if (model.Clock >= (probe ? 40 : 240)) throw new InvalidOperationException(id + " exceeded the fixture simulation budget");
                     model.Paused = false;
-                    for (int step = 0; step < 24 && (model.Phase == FormationPhase.Fighting || model.Phase == FormationPhase.Exiting); step++)
+                    if (timing && Time.realtimeSinceStartupAsDouble > limit)
+                        throw new TimeoutException("Live Player did not finish " + id);
+                    samples?.Add((model.Clock, Time.unscaledDeltaTime, model.RemainingDefenders, controller.FormationBattleOpeningActive));
+                    for (int step = 0; step < (timing ? 1 : 24) && (model.Phase == FormationPhase.Fighting || model.Phase == FormationPhase.Exiting); step++)
                     {
-                        model.Advance(.025f);
+                        if (!timing) model.Advance(.025f);
                         foreach (var guard in tracked)
                         {
                             if (id == "3-5" && guard.Alive && guard.HasBossHealthPhases &&
@@ -1614,8 +1633,8 @@ namespace YesterdayConvoy
                             {
                                 string phase = $"{guard.ArtId}-phase-{guard.BossHealthPhase}";
                                 entry.phases.Add($"{phase}@{model.Clock:0.000}");
-                                yield return Frame(id + "-" + phase);
-                                if (guard.BossHealthPhase > 1)
+                                if (!timing) yield return Frame(id + "-" + phase);
+                                if (!timing && guard.BossHealthPhase > 1)
                                     yield return CaptureInterfaceClip(id + "-" + phase + "-normal-speed", 48, "-formationDefenseClips",
                                         () => guard.Alive && model.Phase == FormationPhase.Fighting);
                             }
@@ -1630,16 +1649,26 @@ namespace YesterdayConvoy
                             if (castObserved && recorded.Add(guard.ArtId))
                             {
                                 entry.filmedCasts.Add(guard.ArtId + "@" + model.Clock.ToString("0.000"));
-                                yield return Frame(capture + "-" + guard.ArtId + "-skill");
-                                if (id == "1-6" && guard.ArtId == "D22")
+                                if (!timing) yield return Frame(capture + "-" + guard.ArtId + "-skill");
+                                if (!timing && id == "1-6" && guard.ArtId == "D22")
                                     yield return CaptureInterfaceClip(id + "-D22-normal-speed", 48, "-formationDefenseClips");
                                 else if (probe)
                                     yield return CaptureInterfaceClip(capture + "-" + guard.ArtId + "-normal-speed", 36, "-formationDefenseClips");
                             }
-                            if (firstHit) yield return Frame(capture + "-" + guard.ArtId + "-contact");
+                            if (!timing && firstHit) yield return Frame(capture + "-" + guard.ArtId + "-contact");
                         }
                     }
                     yield return null;
+                }
+                if (timing)
+                {
+                    Assert(samples.Count > 1 && model.Clock > 0 && Time.captureDeltaTime <= 0,
+                        id + " observed a real-time battle without a capture clock");
+                    using var stream = new StreamWriter(Path.Combine(directory, id + "-frames.tsv"));
+                    stream.WriteLine("clock\tms\tguards\topening");
+                    foreach (var row in samples)
+                        stream.WriteLine(FormattableString.Invariant($"{row.clock:F3}\t{row.delta * 1000:F3}\t{row.guards}\t{row.intro}"));
+                    Debug.Log($"FORMATION_LIVE_FRAMES {id} {Screen.width}x{Screen.height} frames={samples.Count}");
                 }
                 if (probe)
                     Assert(recorded.Contains(probeGuard.ArtId) && skillHits.Contains(probeGuard.ArtId), id + " witnessed real " + probeGuard.ArtId + " cast and contact");

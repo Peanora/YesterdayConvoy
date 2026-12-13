@@ -42,6 +42,12 @@ namespace YesterdayConvoy
                 cell.y<0 || cell.y>=FormationBattleModel.Height)return false;
             SuiCentre=cell;return true;
         }
+        internal bool FollowSuiTarget()
+        {
+            if (v08BattleLocked || !FormationAssaultTuning.Applies(IsPvpMode)) return false;
+            SuiCentre = null;
+            return true;
+        }
         public ShopTrialModel.Result MilitaryTrade(int option)
         {
             if(!MilitaryTradeAvailable || HasBlockingChoice || option<0 || option>2)return Fail("军需交易当前不可用");

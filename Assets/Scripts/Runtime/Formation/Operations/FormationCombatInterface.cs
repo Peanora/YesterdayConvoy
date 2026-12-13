@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace YesterdayConvoy
@@ -22,17 +24,72 @@ namespace YesterdayConvoy
             }
         }
 
+        // IMGUI creates size-specific font data lazily. Prepare one style per loading frame
+        // under the same viewport transform used for the countdown, signal and ranking.
+        readonly List<(int size, int weight, string sample)> combatText = new()
+        {
+            (12, 600, "跳过 0123456789s"),
+            (10, 400, "守军时间"),
+            (20, 700, "0123456789."),
+            (11, 400, "秒"),
+            (13, 700, "暂停继续 跳过战斗 攻坚 0123456789% 阶段 /"),
+            (15, 700, "伤害统计 接敌 交锋 集火 前哨 · 生命 0123456789% 人锁定 重新接敌 首个突破 击倒了"),
+            (10, 600, "实时统计本场结算"),
+            (11, 600, "总伤害 0123456789.,"),
+            (11, 700, "0123456789.,"),
+            (9, 400, "0123456789 %"),
+            (12, 700, "0123456789-"),
+            (16, 700, "自动攻坚 快速进门"),
+            (14, 700, "前往蓝门 0123456789")
+        };
+
+        void QueueCombatName(string artId)
+        {
+            if (PvpModeActive || Model?.Phase != FormationPhase.Preparation) return;
+            // A scout refresh may replace a whole team in one frame. Group names by style.
+            void Append(int size, int weight, string name)
+            {
+                for (int i = 0; i < combatText.Count; ++i)
+                {
+                    var text = combatText[i];
+                    if (text.size != size || text.weight != weight) continue;
+                    combatText[i] = (size, weight, text.sample + " " + name);
+                    return;
+                }
+                combatText.Add((size, weight, name));
+            }
+            var unit = Model.Units.FirstOrDefault(u => u.Enabled && u.ArtId == artId);
+            if (unit != null)
+            {
+                Append(unit.Name.Length > 10 ? 9 : 11, 600, unit.Name);
+                Append(15, 700, ShortBattleName(unit));
+            }
+            var guard = Model.Defenders.Find(d => d.ArtId == artId);
+            if (guard != null) Append(15, 700, Model.GuardFormationName + " " + ShortBattleName(guard));
+        }
+
+        void WarmCombatText()
+        {
+            if (combatText.Count == 0 || Event.current.type != EventType.Repaint) return;
+            if (Ready && Model?.Phase != FormationPhase.Preparation) return;
+            var item = combatText[0];
+            combatText.RemoveAt(0);
+            var style = ApprovedUi.Text(null, item.size, TextAnchor.MiddleLeft, Color.white, item.weight);
+            style.CalcSize(new GUIContent(item.sample));
+        }
+
         void DrawFormationCombatHud()
         {
             bool riftbeastTrial = Campaign?.SynergyTrial?.IsRiftbeastTrial == true;
             var phase = new Rect(16, 12, 224, 42);
             if (Event.current.type == EventType.Repaint)
             {
-                var phaseBezel = FormationHudChrome.NavyConsoleBezel("combat-phase-bezel", 448, 84, 4f, 12f, 4f, 12f, goldCorners: false);
+                var phaseBezel = FormationHudChrome.CombatPhase.Texture;
                 FormationHudChrome.DrawTinted(phase, phaseBezel, Color.white);
                 Fill(new Rect(phase.x + 1, phase.y + 4, 3, phase.height - 8), FormationHudChrome.CrimsonAccent);
             }
-            string phaseTitle = Model.Phase == FormationPhase.Exiting ? "前往蓝门" : "自动攻坚";
+            string phaseTitle = Model.Phase == FormationPhase.Exiting ? (Model.FastExit ? "快速进门" : "前往蓝门") :
+                Model.EscalationPercent > 0 ? $"双方伤害 +{Model.EscalationPercent}%" : "自动攻坚";
             if (riftbeastTrial)
                 GUI.Label(new Rect(28, 13, 204, 40), Campaign.SynergyTrial.Title,
                     approvedShop.LoopText(15, TextAnchor.MiddleLeft, FormationHudChrome.IvoryText, 700));
@@ -83,7 +140,7 @@ namespace YesterdayConvoy
             var status = new Rect(ApprovedUi.RecruitList.x, 12, 155, 48);
             if (Event.current.type == EventType.Repaint)
             {
-                var statusBezel = FormationHudChrome.NavyConsoleBezel("combat-status-bezel", 310, 96, 4f, 12f, 4f, 12f, goldCorners: false);
+                var statusBezel = FormationHudChrome.CombatStatus.Texture;
                 FormationHudChrome.DrawTinted(status, statusBezel, Color.white);
                 FormationHudChrome.DrawDivider(status.x + 55, status.y + 9, 1, 30);
             }
@@ -114,6 +171,7 @@ namespace YesterdayConvoy
             }
 
             DrawFormationRespawnCountdowns();
+            if (Campaign != null && !FormationBattleOpeningActive) DrawFormationBattleSignal();
         }
 
         internal const double SkipBattleUnlockSeconds = 20.0;

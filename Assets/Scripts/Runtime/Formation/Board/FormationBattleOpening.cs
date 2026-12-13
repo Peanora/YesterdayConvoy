@@ -37,22 +37,24 @@ namespace YesterdayConvoy
         static float FormationOpeningFade(float start, float end, float time) =>
             Mathf.SmoothStep(0, 1, Mathf.InverseLerp(start, end, time));
 
+        void WarmFormationOpening()
+        {
+            FormationPrint.Asset(OpeningPaperAsset);
+            FormationPrint.Asset(OpeningTitleAsset);
+            FormationPrint.Asset(OpeningSealAsset);
+            const FormationUiSound cue = FormationUiSound.BattleStart;
+            LoadFormationUiClip(cue, FormationUiSoundSpec(cue).Resource);
+        }
+
         void BeginFormationBattleOpening()
         {
             SelectFormationBossOpening();
-            if (bossOpeningShot == null)
-            {
-                FormationPrint.Asset(OpeningPaperAsset);
-                FormationPrint.Asset(OpeningTitleAsset);
-                FormationPrint.Asset(OpeningSealAsset);
-            }
             formationOpeningPvpBattle = null;
             formationOpeningBattle = Model;
             formationOpeningElapsed = 0;
             formationOpeningOrigin = battleCamera.transform.position;
-            formationOpeningReturnSeconds = bossOpeningShot == null &&
-                (formationOpeningOrigin - formationLeftPreparationPose).sqrMagnitude > .001f
-                ? FormationPanDuration : 0;
+            // Start at the player's actual view. Scouting no longer travels back across the board.
+            formationOpeningReturnSeconds = 0;
             formationPanElapsed = FormationPanDuration;
             ViewingDefenders = true;
             if (bossOpeningShot != null) SyncBossOpeningAudio();
@@ -82,7 +84,9 @@ namespace YesterdayConvoy
             if (bossOpeningShot != null) SyncBossOpeningAudio();
             bool paused = PvpModeActive ? (pvpSession?.ActiveBattle?.Paused == true) : Model.Paused;
             if (paused) return;
-            formationOpeningElapsed += unscaledDeltaTime;
+            // Keep the order stamp and the boss/PvP timelines. Ordinary orders take 1.20 real seconds.
+            float presentationRate = !PvpModeActive && bossOpeningShot == null ? 2f : 1f;
+            formationOpeningElapsed += unscaledDeltaTime * presentationRate;
             float duration = bossOpeningShot != null ? FormationBossOpeningDuration : FormationBattleOpeningDuration;
             if (FormationOpeningTime >= duration) CancelFormationBattleOpening();
         }
@@ -96,8 +100,8 @@ namespace YesterdayConvoy
 
         Vector3 FormationBattleOpeningCameraPose()
         {
-            Vector3 targetBattlePose = PvpModeActive ? formationPvpBattlePose : formationRightBattlePose;
-            if (bossOpeningShot != null)
+            Vector3 targetBattlePose = PvpModeActive ? formationPvpBattlePose : CampaignCombatPose;
+            if (!PvpModeActive || bossOpeningShot != null)
                 return Vector3.Lerp(formationOpeningOrigin, targetBattlePose, FormationOpeningPanProgress);
             if (FormationOpeningTime < 0)
             {

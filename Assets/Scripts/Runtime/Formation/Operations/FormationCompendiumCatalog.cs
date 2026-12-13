@@ -35,7 +35,8 @@ namespace YesterdayConvoy
             Record = record;
             ItemKey = itemKey;
             Ingredients = ingredients == null ? Array.Empty<string>() : Array.AsReadOnly(ingredients.ToArray());
-            searchText = string.Join("\n", new[] { name, id, filter, caption, unit?.CardId, record?.Effect }
+            searchText = string.Join("\n", new[] { name, id, filter, caption, unit?.CardId,
+                record == null ? null : FormationAssaultTuning.Describe(record.Id, record.Effect) }
                 .Concat(searchTerms ?? Array.Empty<string>()));
         }
 
@@ -101,7 +102,7 @@ namespace YesterdayConvoy
         {
             var searchTerms = unit.Factions.Concat(unit.Styles)
                 .SelectMany(trait => new[] { trait, FormationCampaignRules.FindRecord(trait)?.Name })
-                .Concat(new[] { unit.Effect, unit.Recovery, unit.DamageType });
+                .Concat(new[] { FormationAssaultTuning.Describe(unit.Id, unit.Effect), unit.Recovery, unit.DamageType });
             string caption = unit.Id == "TAL" ? unit.Role + " · 可升至 5 费" : unit.Role;
             return new FormationCompendiumEntry(FormationCompendiumSection.Characters, unit.Id, unit.Name,
                 $"{unit.Cost}费", caption, unit: unit, searchTerms: searchTerms);

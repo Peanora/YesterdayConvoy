@@ -527,7 +527,7 @@ namespace YesterdayConvoy
             }
             if (entry.Unit != null)
             {
-                if (entry.Id != "TAL") return entry.Unit.Effect;
+                if (entry.Id != "TAL") return FormationAssaultTuning.Describe(entry.Id, entry.Unit.Effect);
                 return compendiumTalulahCost switch
                 {
                     3 => "点燃对半径 2 格内最多 5 名守军造成 500% 攻击力法伤，并施加 6 秒灼烧，每秒造成 20% 攻击力法伤。首次二星可升至四费一星，或锁定三费。锁费后攻击 +20%，主技伤害 +25%，所需技力从 22 降至 18。",
@@ -543,7 +543,7 @@ namespace YesterdayConvoy
         {
             var record = entry.Record;
             string extra = record.Extra == "v0.8" ? "" : record.Extra;
-            string effect = record.Effect;
+            string effect = FormationAssaultTuning.Describe(record.Id, record.Effect);
             switch (entry.Id)
             {
                 case "整合":
