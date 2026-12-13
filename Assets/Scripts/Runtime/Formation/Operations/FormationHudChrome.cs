@@ -173,7 +173,7 @@ namespace YesterdayConvoy
                 return new Color(1f, 1f, 1f, Mathf.Clamp01(outer - inner));
             });
 
-        // These seven panels first appear on the opening frames or immediately after a win.
+        // These panels first appear on the opening frames or immediately after a win.
         // Per-pixel work can overlap board loading. Cache access and texture creation stay on the main thread.
         internal readonly struct Panel
         {
@@ -198,16 +198,14 @@ namespace YesterdayConvoy
             }
         }
 
-        internal static readonly Panel CombatPhase =
-            Bezel("combat-phase-bezel", 448, 84, 4f, 12f, 4f, 12f, goldCorners: false);
-        internal static readonly Panel CombatStatus =
-            Bezel("combat-status-bezel", 310, 96, 4f, 12f, 4f, 12f, goldCorners: false);
-        internal static readonly Panel BattleSignal =
-            Bezel("battle-signal", 1050, 84, 4f, 14f, 4f, 14f, goldCorners: false);
+        internal static readonly Panel ConvoyHeader = new("convoy-header", 1, 128, (_, y) =>
+            new Color(.072f, .074f, .148f, .97f * (1 - Mathf.SmoothStep(0, 1, (y - 54f) / 73f))));
+        internal static readonly Panel ConvoyX = new("convoy-x", 128, 1, (x, _) => new Color(1, 1, 1, 1 - x / 127f));
+        internal static readonly Panel ConvoyY = new("convoy-y", 1, 128, (_, y) => new Color(1, 1, 1, 1 - y / 127f));
+        internal static readonly Panel RankCorners = new("convoy-corners", 96, 96, (x, y) =>
+            new Color(.076f, .076f, .145f, Mathf.Clamp01(Mathf.Sqrt((x - 47.5f) * (x - 47.5f) + (y - 47.5f) * (y - 47.5f)) - 47)));
         internal static readonly Panel DamageRanking =
             Bezel("ranking-cw-bezel", 252, 224, 4f, 12f, 4f, 12f, goldCorners: false);
-        internal static readonly Panel CommanderDock =
-            Bezel("cmd-dock-bezel", 536, 78, 6f, 14f, 6f, 14f, goldCorners: true);
         internal static readonly Panel CampaignResult =
             Bezel("settlement-cw-bezel-v2", 736, 560, 6f, 18f, 6f, 18f);
         internal static readonly Panel PracticeResult =
@@ -215,7 +213,7 @@ namespace YesterdayConvoy
 
         internal static System.Collections.IEnumerator WarmCombatPanels()
         {
-            var panels = new[] { CombatPhase, CombatStatus, BattleSignal, DamageRanking, CommanderDock, CampaignResult, PracticeResult };
+            var panels = new[] { ConvoyHeader, ConvoyX, ConvoyY, RankCorners, DamageRanking, CampaignResult, PracticeResult };
             var missing = Array.FindAll(panels, p => !p.Cached);
             if (missing.Length == 0) yield break;
             var job = System.Threading.Tasks.Task.Run(() => Array.ConvertAll(missing, p => p.Rasterize()));

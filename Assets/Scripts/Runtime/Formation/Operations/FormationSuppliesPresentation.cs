@@ -22,7 +22,9 @@ namespace YesterdayConvoy
         const float EquipmentRailRight = 1253;
         const int EquipmentRows = 6, EquipmentColumnsPerPage = 14, EquipmentPageCapacity = EquipmentRows * EquipmentColumnsPerPage;
         int equipmentPage;
-        float EquipmentRailTop => MarketVisible || ShopPanelTransitioning ? FormationMarketRect.yMax + 5 : 120;
+        bool CompactEquipmentRail => MarketVisible || ShopPanelTransitioning;
+        float EquipmentRailTop => CompactEquipmentRail ? FormationMarketRect.yMax + 5 : 120;
+        float EquipmentRowPitch => CompactEquipmentRail ? EquipmentTileHeight + 1 : EquipmentTilePitch;
         IReadOnlyList<FormationCampaignRun.ItemInstance> EquipmentRailInventory =>
             Campaign?.AllEquipment.Where(IsEquipmentRailItem).ToArray() ?? Array.Empty<FormationCampaignRun.ItemInstance>();
         int EquipmentRailItemCount => Campaign?.AllEquipment.Count(IsEquipmentRailItem) ?? 0;
@@ -31,7 +33,9 @@ namespace YesterdayConvoy
         int EquipmentFirst => Mathf.Min(equipmentPage, EquipmentPageCount - 1) * EquipmentPageCapacity;
         int EquipmentColumnCount => Mathf.Clamp((EquipmentCount - EquipmentFirst + EquipmentRows - 1) / EquipmentRows, 1, EquipmentColumnsPerPage);
         float EquipmentRailLeft => EquipmentRailRight - EquipmentTileWidth - (EquipmentColumnCount - 1) * EquipmentTilePitch;
-        Rect EquipmentPageRect => new Rect(EquipmentRailRight - 132, EquipmentRailTop + EquipmentRows * EquipmentTilePitch - 4, 132, 19);
+        Rect EquipmentPageRect => CompactEquipmentRail
+            ? new Rect(VisibleScoutRect.x - 142, VisibleScoutRect.center.y - 10, 132, 19)
+            : new Rect(EquipmentRailRight - 132, EquipmentRailTop + EquipmentRows * EquipmentTilePitch - 4, 132, 19);
         Vector2 equipmentPointerStart, equipmentPointer;
         int equipmentPressedItem, equipmentCombinationFirst, equipmentCombinationSecond;
         bool equipmentDragging;
@@ -463,7 +467,7 @@ namespace YesterdayConvoy
         {
             int visible = index - EquipmentFirst;
             return new Rect(EquipmentRailRight - EquipmentTileWidth - (visible / EquipmentRows) * EquipmentTilePitch,
-                EquipmentRailTop + (visible % EquipmentRows) * EquipmentTilePitch, EquipmentTileWidth, EquipmentTileHeight);
+                EquipmentRailTop + (visible % EquipmentRows) * EquipmentRowPitch, EquipmentTileWidth, EquipmentTileHeight);
         }
 
         Vector2 EquipmentFlightTarget(int index)
@@ -475,7 +479,7 @@ namespace YesterdayConvoy
         int EquipmentTileIndex(Vector2 point)
         {
             int column = Mathf.FloorToInt((EquipmentRailRight - point.x) / EquipmentTilePitch);
-            int row = Mathf.FloorToInt((point.y - EquipmentRailTop) / EquipmentTilePitch);
+            int row = Mathf.FloorToInt((point.y - EquipmentRailTop) / EquipmentRowPitch);
             return column >= 0 && column < EquipmentColumnCount && row >= 0 && row < EquipmentRows
                 ? EquipmentFirst + column * EquipmentRows + row : -1;
         }

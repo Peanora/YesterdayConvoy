@@ -6,8 +6,8 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        internal static readonly Rect CommanderPrepBadgeRect = new Rect(764, 76, 196, 27);
-        static readonly Rect CommanderDockRect = new Rect(348, 630, 536, 78);
+        internal static readonly Rect CommanderPrepBadgeRect = new Rect(643, 76, 155, 27);
+        static readonly Rect CommanderDockRect = new Rect(339, 630, 602, 82);
 
         FormationCommanderId selectedStartCommander = FormationCommanderId.None;
         bool commanderStartInitialized;
@@ -64,14 +64,15 @@ namespace YesterdayConvoy
             return true;
         }
 
-        bool CommanderPrepBlocksPoint(Vector2 point)
-        {
-            if (PvpModeActive || CombatViewActive || Model?.HasCommander != true || MarketVisible || ShopPanelTransitioning)
-                return false;
-            if (CommanderPrepBadgeRect.Contains(point)) return true;
-            if (commanderPrepInspectorOpen && new Rect(692, 108, 340, 268).Contains(point)) return true;
-            return false;
-        }
+        bool CanSwitchCommander => Campaign.IsPractice || Campaign.IsStandaloneBossTrial ||
+            Campaign.SynergyTrial != null || Campaign.IsMapTrial;
+        bool ShowCommanderBadge => !PvpModeActive && !CombatViewActive && Campaign != null &&
+            !MarketVisible && !ShopPanelTransitioning && (Model?.CommanderDef != null || CanSwitchCommander);
+        Rect CommanderInspectorRect => new Rect(CommanderPrepBadgeRect.center.x - 172, 108, 344,
+            CanSwitchCommander ? 316 : 254);
+
+        bool CommanderPrepBlocksPoint(Vector2 point) => ShowCommanderBadge &&
+            (CommanderPrepBadgeRect.Contains(point) || commanderPrepInspectorOpen && CommanderInspectorRect.Contains(point));
 
         void TickCommanderBattleInput()
         {
@@ -367,31 +368,26 @@ namespace YesterdayConvoy
 
         void DrawFormationCommanderPrepBadge()
         {
-            if (PvpModeActive || CombatViewActive || Campaign == null || MarketVisible || ShopPanelTransitioning) return;
-            var def = Model?.CommanderDef;
-            if (def == null && !Campaign.IsPractice && !Campaign.IsStandaloneBossTrial && Campaign.SynergyTrial == null && !Campaign.IsMapTrial) return;
-
+            if (!ShowCommanderBadge) return;
+            var def = Model.CommanderDef;
             var rect = CommanderPrepBadgeRect;
             TrackFormationUiHover("cmd-prep-badge", rect, GUI.enabled);
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
             if (Event.current.type == EventType.Repaint)
             {
-                var pill = FormationHudChrome.Pill("cmd-prep-pill", 392, 54, 6f);
-                FormationHudChrome.DrawTinted(rect, pill, commanderPrepInspectorOpen
-                    ? new Color(0.20f, 0.34f, 0.54f, 0.94f)
-                    : hover ? new Color(0.16f, 0.24f, 0.40f, 0.92f) : new Color(0.09f, 0.14f, 0.24f, 0.88f));
-                ApprovedUi.Border(rect, commanderPrepInspectorOpen || hover ? (Color)FormationHudChrome.WarmGold : new Color(0.45f, 0.56f, 0.72f, 0.55f));
+                var face = commanderPrepInspectorOpen || hover
+                    ? new Color(.25f, .24f, .39f, .96f) : new Color(.085f, .09f, .17f, .85f);
+                ConvoyHud.Fade(rect, face, new Color(face.r, face.g, face.b, .28f), true);
                 if (def != null)
                 {
-                    var hudTex = FormationCommanderArt.Hud(def.Id);
-                    if (hudTex != null) GUI.DrawTexture(new Rect(rect.x + 4, rect.y + 2, 23, 23), hudTex, ScaleMode.ScaleAndCrop);
-                    ApprovedUi.Border(new Rect(rect.x + 4, rect.y + 2, 23, 23), FormationHudChrome.WarmGold);
+                    var stamp = new Rect(rect.x + 6, rect.y + 2, 23, 23);
+                    ConvoyHud.Portrait(stamp, FormationCommanderArt.Hud(def.Id), Color.white);
+                    ConvoyHud.Disc(stamp, Color.clear, ConvoyHud.Gold);
                 }
             }
-            string tierText = Model.CommanderTier switch { 1 => "I阶", 2 => "II阶", 3 => "III阶", _ => "关" };
-            string label = def != null ? $"执棋 · {def.Name} [{tierText}]" : "执棋者 · 已关闭";
-            OperationsLabel(new Rect(rect.x + (def != null ? 32 : 10), rect.y, rect.width - (def != null ? 36 : 16), rect.height),
-                label, 11, FormationHudChrome.IvoryText, true);
+            string tierText = Model.CommanderTier switch { 1 => "I", 2 => "II", 3 => "III", _ => "" };
+            OperationsLabel(new Rect(rect.x + (def != null ? 35 : 10), rect.y, rect.width - 38, rect.height),
+                def == null ? "执棋者 · 已关闭" : $"{def.Name}  {tierText}", 12, ConvoyHud.Text, true);
             if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
             {
                 commanderPrepInspectorOpen = !commanderPrepInspectorOpen;
@@ -404,8 +400,8 @@ namespace YesterdayConvoy
 
         void DrawCommanderPrepInspectorPanel()
         {
-            bool canSwitch = Campaign.IsPractice || Campaign.IsStandaloneBossTrial || Campaign.SynergyTrial != null || Campaign.IsMapTrial;
-            var panel = new Rect(692, 108, 344, canSwitch ? 316 : 254);
+            bool canSwitch = CanSwitchCommander;
+            var panel = CommanderInspectorRect;
             if (Event.current.type == EventType.Repaint)
             {
                 var bezel = FormationHudChrome.NavyConsoleBezel("cmd-prep-inspector", 344, (int)panel.height, 6f, 14f, 6f, 14f);
@@ -479,7 +475,7 @@ namespace YesterdayConvoy
             // Haimao maintenance top banner
             if (Model.CommanderCountdownFrozen)
             {
-                var banner = new Rect(378, 56, 524, 34);
+                var banner = CommanderMaintenanceRect;
                 if (Event.current.type == EventType.Repaint)
                 {
                     Fill(banner, new Color(0.68f, 0.18f, 0.14f, 0.94f));
@@ -507,82 +503,60 @@ namespace YesterdayConvoy
                 }
             }
 
-            // Bottom Dock (536x78)
             var dock = CommanderDockRect;
             if (Event.current.type == EventType.Repaint)
             {
-                var bezel = FormationHudChrome.CommanderDock.Texture;
-                FormationHudChrome.DrawTinted(dock, bezel, Color.white);
-                Fill(new Rect(dock.x + 1, dock.y + 6, 3, dock.height - 12), def.AccentColor);
+                ConvoyHud.Fade(new Rect(0, 610, 1280, 110), Color.clear, new Color(.055f, .056f, .12f, .76f));
+                var rail = new Rect(dock.x + 5, dock.y + 6, dock.width - 5, 70);
+                ConvoyHud.Disc(rail, new Color(.105f, .105f, .19f, .97f), new Color(.90f, .76f, .54f, .82f));
+                var portrait = new Rect(dock.x + 1, dock.y + 1, 80, 80);
+                ConvoyHud.Disc(portrait, ConvoyHud.Ink, ConvoyHud.Gold, 1.4f);
+                var face = new Rect(portrait.x + 4, portrait.y + 4, 72, 72);
+                ConvoyHud.Portrait(face, FormationCommanderArt.Hud(def.Id), Color.white);
+                ConvoyHud.Disc(face, Color.clear, ConvoyHud.Gold);
+                DrawCommanderEnergy(def, new Rect(dock.x + 95, dock.y + 12, 328, 58));
             }
-
-            // Portrait + Tier Seal
-            var portRect = new Rect(dock.x + 10, dock.y + 7, 64, 64);
-            if (Event.current.type == EventType.Repaint)
-            {
-                var hudTex = FormationCommanderArt.Hud(def.Id);
-                if (hudTex != null) GUI.DrawTexture(portRect, hudTex, ScaleMode.ScaleAndCrop);
-                ApprovedUi.Border(portRect, FormationHudChrome.WarmGold, 1.5f);
-
-                var seal = new Rect(portRect.x - 4, portRect.y - 4, 21, 21);
-                Fill(seal, FormationHudChrome.CrimsonTop);
-                ApprovedUi.Border(seal, FormationHudChrome.WarmGold);
-                GUI.Label(seal, Model.CommanderTier >= 3 ? "III" : Model.CommanderTier == 2 ? "II" : "I",
-                    approvedShop.LoopText(10, TextAnchor.MiddleCenter, FormationHudChrome.IvoryText, 700));
-            }
-
-            // Center energy bar & info
-            float colX = portRect.xMax + 12f;
-            float colW = 304f;
-            GUI.Label(new Rect(colX, dock.y + 8, 136, 22), def.Name,
-                approvedShop.LoopText(15, TextAnchor.MiddleLeft, FormationHudChrome.IvoryText, 700));
-
-            string energyText = def.OverflowCap > 0 && Model.CommanderOverflow >= 1f
-                ? $"{def.EnergyName} {Model.CommanderEnergy:0} (+{Model.CommanderOverflow:0} 溢出)"
-                : $"{def.EnergyName} {Model.CommanderEnergy:0} / {def.MaxEnergy:0}";
-            Color energyCol = Model.CommanderOverflow >= 1f ? new Color32(213, 184, 255, 255) : (Color)FormationHudChrome.TechCyan;
-            GUI.Label(new Rect(colX + 126, dock.y + 9, colW - 126, 20), energyText,
-                approvedShop.LoopText(12, TextAnchor.MiddleRight, energyCol, 700));
-
-            // Segmented energy bar
-            var track = new Rect(colX, dock.y + 34, colW, 12);
-            if (Event.current.type == EventType.Repaint)
-            {
-                Fill(track, new Color(0.03f, 0.05f, 0.09f, 0.90f));
-                ApprovedUi.Border(track, new Color(0.53f, 0.64f, 0.77f, 0.35f));
-                int segs = Math.Max(5, def.EnergySegments);
-                float segGap = 3f;
-                float segW = (track.width - 4f - (segs - 1) * segGap) / segs;
-                float perSeg = def.MaxEnergy / segs;
-                for (int i = 0; i < segs; i++)
-                {
-                    var sr = new Rect(track.x + 2f + i * (segW + segGap), track.y + 2f, segW, track.height - 4f);
-                    Fill(sr, new Color(1f, 1f, 1f, 0.08f));
-                    float fill = Mathf.Clamp01((Model.CommanderEnergy - i * perSeg) / perSeg);
-                    if (fill > 0f)
-                    {
-                        Color c = Model.CommanderOverflow >= 1f
-                            ? Color.Lerp(new Color32(152, 106, 255, 255), new Color32(84, 224, 255, 255), (float)i / segs)
-                            : (i >= segs * 0.6f ? new Color32(235, 118, 62, 255) : (Color)FormationHudChrome.TechCyan);
-                        Fill(new Rect(sr.x, sr.y, sr.width * fill, sr.height), c);
-                    }
-                }
-            }
-
-            string hint = commanderQueuedSlot != 0
-                ? $"已预瞄 [{(commanderQueuedSlot == 1 ? "Q" : "E")}] · 解除暂停立即释放"
-                : $"被动 · {def.PassiveTitle}";
-            GUI.Label(new Rect(colX, dock.y + 50, colW, 18), hint,
-                approvedShop.LoopText(10, TextAnchor.MiddleLeft, commanderQueuedSlot != 0 ? FormationHudChrome.WarmGold : FormationHudChrome.DimText, 500));
 
             // Q and E Skill Buttons
-            var qRect = new Rect(dock.xMax - 134, dock.y + 9, 60, 60);
-            var eRect = new Rect(dock.xMax - 68, dock.y + 9, 60, 60);
+            var qRect = new Rect(dock.xMax - 153, dock.y + 10, 62, 62);
+            var eRect = new Rect(dock.xMax - 76, dock.y + 10, 62, 62);
             DrawCommanderSkillButton(qRect, 1, "Q", FormationCommanderArt.QIcon(def.Id), def.QTitle, def.QCost, Model.CommanderQRemaining, Model.CanCastCommanderQ, true);
             DrawCommanderSkillButton(eRect, 2, "E", FormationCommanderArt.EIcon(def.Id), def.ETitle, def.ECost, Model.CommanderERemaining, Model.CanCastCommanderE, Model.CommanderUltimateUnlocked);
 
             // 0.55s Non-Blocking Side Cut-in Banner
             DrawFormationCommanderCutin(def);
+        }
+
+        void DrawCommanderEnergy(FormationCommanderDefinition def, Rect area)
+        {
+            bool overflow = def.OverflowCap > 0 && Model.CommanderOverflow >= 1f;
+            bool queued = commanderQueuedSlot != 0;
+            var tier = Model.CommanderTier >= 3 ? "III" : Model.CommanderTier == 2 ? "II" : "I";
+            GUI.Label(new Rect(area.x, area.y, 152, 23), $"{def.Name}  {tier}",
+                approvedShop.LoopText(16, TextAnchor.MiddleLeft, ConvoyHud.Text, 700));
+            string text = overflow ? $"{def.EnergyName}  {Model.CommanderEnergy:0}  (+{Model.CommanderOverflow:0} 溢出)"
+                : $"{def.EnergyName}  {Model.CommanderEnergy:0} / {def.MaxEnergy:0}";
+            GUI.Label(new Rect(area.x + 152, area.y, area.width - 152, 23), text,
+                approvedShop.LoopText(overflow ? 12 : 14, TextAnchor.MiddleRight, overflow ? ConvoyHud.Gold : ConvoyHud.Text, 700));
+
+            int count = Math.Max(5, def.EnergySegments);
+            float pitch = (area.width + 3) / count;
+            float filled = count * Model.CommanderEnergy / def.MaxEnergy;
+            Color bottom = overflow ? FormationHudChrome.TechCyan : new Color32(165, 113, 230, 255);
+            for (int i = 0; i < count; ++i)
+            {
+                var seg = new Rect(area.x + i * pitch, area.y + 26, pitch - 3, 11);
+                ConvoyHud.Disc(seg, new Color(.18f, .18f, .27f), new Color(.64f, .57f, .8f, .5f));
+                float progress = Mathf.Clamp01(filled - i);
+                if (progress <= 0) continue;
+                seg.width *= progress;
+                ConvoyHud.Disc(seg, bottom, Color.clear);
+                ConvoyHud.Disc(new Rect(seg.x, seg.y, seg.width, 6), ConvoyHud.Lilac, Color.clear);
+            }
+            string hint = queued ? $"已预瞄 [{(commanderQueuedSlot == 1 ? "Q" : "E")}] · 解除暂停立即释放"
+                : $"被动 · {def.PassiveTitle}";
+            GUI.Label(new Rect(area.x, area.y + 39, area.width, 18), hint,
+                approvedShop.LoopText(11, TextAnchor.MiddleLeft, queued ? ConvoyHud.Gold : ConvoyHud.Soft, 500));
         }
 
         void DrawCommanderSkillButton(Rect rect, int slot, string key, Texture2D icon, string title, float cost, double cdRem, bool ready, bool unlocked)
@@ -593,34 +567,30 @@ namespace YesterdayConvoy
 
             if (Event.current.type == EventType.Repaint)
             {
-                Fill(rect, new Color(0.06f, 0.09f, 0.15f, 0.96f));
-                if (icon != null)
+                Color edge = aimingThis ? FormationHudChrome.TechCyan : ready ? ConvoyHud.Gold :
+                    new Color(.53f, .54f, .65f, .94f);
+                if (ready || aimingThis)
                 {
-                    var prev = GUI.color;
-                    GUI.color = unlocked ? (ready ? Color.white : new Color(0.58f, 0.62f, 0.68f, 0.85f)) : new Color(0.32f, 0.35f, 0.42f, 0.72f);
-                    GUI.DrawTexture(new Rect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6), icon, ScaleMode.ScaleToFit);
-                    GUI.color = prev;
+                    var glow = new Rect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6);
+                    ConvoyHud.Disc(glow, Color.clear, new Color(edge.r, edge.g, edge.b, hover ? .64f : .25f), 3);
                 }
+                ConvoyHud.Disc(rect, ConvoyHud.Ink, Color.clear);
+                ConvoyHud.Portrait(rect, icon, ready ? Color.white : new Color(.45f, .43f, .58f, .62f));
+                ConvoyHud.Disc(rect, Color.clear, hover ? Color.white : edge, ready || hover ? 2 : 1.25f);
+                var hotkey = new Rect(rect.x - 4, rect.y - 2, 20, 19);
+                ConvoyHud.Disc(hotkey, aimingThis ? edge : ConvoyHud.Ink, edge);
+                GUI.Label(hotkey, key, approvedShop.LoopText(12, TextAnchor.MiddleCenter, aimingThis ? ConvoyHud.Ink : ConvoyHud.Text, 700));
 
-                Color border = aimingThis ? (Color)FormationHudChrome.CrimsonAccent
-                    : ready ? (hover ? (Color)FormationHudChrome.WarmGold : FormationHudChrome.TechCyan)
-                    : new Color(0.42f, 0.50f, 0.62f, 0.50f);
-                ApprovedUi.Border(rect, border, aimingThis ? 2.5f : 1.5f);
+                var footer = new Rect(rect.center.x - 18, rect.yMax - 13, 36, 17);
+                ConvoyHud.Disc(footer, ConvoyHud.Ink, edge);
+                GUI.Label(footer, unlocked ? $"{cost:0}" : "位面II",
+                    approvedShop.LoopText(11, TextAnchor.MiddleCenter, ready ? ConvoyHud.Gold : ConvoyHud.Soft, 700));
+                if (!unlocked)
+                    ConvoyHud.Icon(new Rect(rect.center.x - 10, rect.center.y - 10, 20, 20), "lock", ConvoyHud.Soft);
+                else if (cdRem > .05)
+                    GUI.Label(rect, $"{cdRem:0.0}s", approvedShop.LoopText(17, TextAnchor.MiddleCenter, ConvoyHud.Text, 700));
 
-                // Hotkey badge
-                var kr = new Rect(rect.x - 3, rect.y - 4, 18, 16);
-                Fill(kr, aimingThis ? FormationHudChrome.CrimsonTop : new Color(0.05f, 0.08f, 0.13f, 0.96f));
-                ApprovedUi.Border(kr, aimingThis ? Color.white : (Color)FormationHudChrome.WarmGold);
-                GUI.Label(kr, key, approvedShop.LoopText(10, TextAnchor.MiddleCenter, FormationHudChrome.IvoryText, 700));
-
-                // Cost / CD / Lock strip
-                var cr = new Rect(rect.x + 1, rect.yMax - 15, rect.width - 2, 14);
-                Fill(cr, new Color(0.03f, 0.05f, 0.09f, 0.90f));
-                string footer = !unlocked ? "位面II" : cdRem > 0.05 ? $"{cdRem:0.0}s" : $"{cost:0}";
-                Color fc = !unlocked ? FormationHudChrome.DimText : cdRem > 0.05 ? FormationHudChrome.WarmGold : (ready ? FormationHudChrome.TechCyan : FormationHudChrome.DimText);
-                GUI.Label(cr, footer, approvedShop.LoopText(10, TextAnchor.MiddleCenter, fc, 700));
-
-                if (hover || aimingThis)
+                if (hover || aimingThis && !CommanderDockRect.Contains(Event.current.mousePosition))
                 {
                     var tip = new Rect(rect.center.x - 108, rect.y - 26, 216, 22);
                     Fill(tip, new Color(0.05f, 0.08f, 0.13f, 0.95f));
@@ -634,6 +604,9 @@ namespace YesterdayConvoy
                 ToggleCommanderAim(slot);
         }
 
+        static readonly Rect CommanderAimPromptRect = new(364, 574, 552, 30);
+        static readonly Rect CommanderMaintenanceRect = new(378, 95, 524, 34);
+
         void DrawCommanderAimOverlay(FormationCommanderDefinition def)
         {
             if (Event.current.type == EventType.Repaint)
@@ -641,7 +614,7 @@ namespace YesterdayConvoy
                 // Subtle tactical vignette edges
                 Fill(new Rect(0, 0, 1280, 720), new Color(0.03f, 0.06f, 0.11f, 0.16f));
 
-                var pill = new Rect(336, 14, 552, 30);
+                var pill = CommanderAimPromptRect;
                 Fill(pill, new Color(0.05f, 0.09f, 0.14f, 0.94f));
                 ApprovedUi.Border(pill, FormationHudChrome.TechCyan, 1.5f);
                 Fill(new Rect(pill.x, pill.y, 3, pill.height), FormationHudChrome.CrimsonAccent);
@@ -687,8 +660,8 @@ namespace YesterdayConvoy
             if (e.type == EventType.MouseDown && e.button == 0)
             {
                 // Let clicks on the dock itself toggle/switch skills instead of firing onto the ground under the dock
-                if (CommanderDockRect.Contains(commanderAimMousePoint)) return;
-                if (commanderAimMousePoint.y < 60f) return;
+                if (CommanderDockRect.Contains(commanderAimMousePoint) || CombatHudBlocksAim(commanderAimMousePoint) ||
+                    commanderAimMousePoint.y < 85f) return;
 
                 if (commanderAimBoardValid)
                 {

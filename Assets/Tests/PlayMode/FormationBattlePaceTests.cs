@@ -263,6 +263,75 @@ namespace YesterdayConvoy.Tests
             yield return SendPointer(center, EventType.MouseUp);
         }
 
+        [UnityTest, Timeout(180000)]
+        public IEnumerator ConvoyHudRespondsToBoardClicksWithoutLeakingIntoCommanderAim()
+        {
+            var folder = Option("HUD", "");
+            if (folder.Length > 0) Directory.CreateDirectory(folder);
+            void Record(string name)
+            {
+                if (folder.Length > 0) CaptureFrame(Path.Combine(folder, name + ".png"));
+            }
+
+            var session = Prepare(71, "3-5", 0, true, "default");
+            session.Shop.AddGold(42);
+            Assert.That(session.Shop.Refresh(true).Success, Is.True);
+            yield return Load(session);
+            while (Field<float>(controller, "startupLoadingFadeRemaining") > 0) yield return null;
+            var atlas = Resources.Load<Texture2D>("UI/ConvoyHud");
+            Assert.That(atlas, Is.Not.Null);
+            Assert.That(new Vector2Int(atlas.width, atlas.height), Is.EqualTo(new Vector2Int(512, 384)));
+            yield return new WaitForEndOfFrame();
+            Record("01-prepare");
+            var cameraPose = controller.battleCamera.transform.position;
+            foreach (bool open in new[] { true, false })
+            {
+                yield return Click(FormationBattleController.FormationCoinRect.center);
+                while (controller.ShopPanelTransitioning) yield return null;
+                yield return new WaitForEndOfFrame();
+                Assert.That(controller.MarketVisible, Is.EqualTo(open));
+                Assert.That(controller.battleCamera.transform.position, Is.EqualTo(cameraPose));
+                if (open)
+                {
+                    Rect tile = (Rect)Invoke(controller, "EquipmentTileOnScreen", 5);
+                    Assert.That(tile.yMax, Is.LessThan(State<Rect>(controller, "VisibleScoutRect").yMin));
+                    Assert.That((int)Invoke(controller, "EquipmentTileIndex", tile.center), Is.EqualTo(5));
+                    Record("02-shop");
+                }
+            }
+            yield return Click(FormationBattleController.FormationStartRect.center);
+            while (State<bool>(controller, "FormationBattleOpeningActive")) yield return null;
+            Assert.That(controller.CombatViewActive, Is.True);
+            Assert.That(controller.MarketVisible, Is.False);
+            yield return new WaitUntil(() => controller.Model.Clock >= 12);
+            yield return new WaitForEndOfFrame();
+            Record("03-combat");
+            Rect Rank() => Field<Rect>(controller, "convoyRankingBounds");
+            var compact = Rank();
+            var toggle = new Vector2(compact.center.x, compact.y + 16);
+            Assert.That((bool)Invoke(controller, "CombatHudBlocksAim", toggle), Is.True);
+            Assert.That((bool)Invoke(controller, "CombatHudBlocksAim", new Vector2(640, 360)), Is.False);
+            yield return Click(toggle);
+            yield return new WaitForEndOfFrame();
+            Assert.That(Field<bool>(controller, "convoyRankingExpanded"), Is.True);
+            Assert.That(Rank().height, Is.GreaterThan(compact.height));
+            Assert.That((bool)Invoke(controller, "CombatHudBlocksAim", Rank().max - Vector2.one), Is.True);
+            Record("04-ranking");
+            yield return Click(toggle);
+            yield return new WaitForEndOfFrame();
+            Assert.That(Rank(), Is.EqualTo(compact));
+            var pause = new Vector2(1188, 35);
+            yield return Click(pause);
+            Assert.That(controller.Model.Paused, Is.True);
+            var frozen = controller.Model.Clock;
+            yield return new WaitForSecondsRealtime(.2f);
+            yield return new WaitForEndOfFrame();
+            Assert.That(controller.Model.Clock, Is.EqualTo(frozen));
+            Record("05-paused");
+            yield return Click(pause);
+            Assert.That(controller.Model.Paused, Is.False);
+        }
+
         static Rect MirrorRect => (Rect)typeof(FormationBattleController).GetField("FormationMirrorRect",
             BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
 
@@ -300,8 +369,8 @@ namespace YesterdayConvoy.Tests
             var chrome = typeof(FormationBattleController).Assembly.GetType("YesterdayConvoy.FormationHudChrome", true);
             const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
             var cache = (Dictionary<string, Texture2D>)chrome.GetField("Cache", flags).GetValue(null);
-            foreach (var key in new[] { "combat-phase-bezel", "combat-status-bezel", "battle-signal",
-                         "ranking-cw-bezel", "cmd-dock-bezel", "settlement-cw-bezel-v2", "practice-result-bezel-v2" })
+            foreach (var key in new[] { "convoy-header", "convoy-x", "convoy-y", "convoy-corners",
+                         "ranking-cw-bezel", "settlement-cw-bezel-v2", "practice-result-bezel-v2" })
             {
                 Assert.That(cache.TryGetValue(key, out var texture) && texture != null, Is.True, key);
                 Assert.That(texture.isReadable, Is.False, key);

@@ -6,10 +6,12 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
-        const float PopulationPaintGlyphWidth = .88f, PopulationPaintHeight = .96f;
+        const float PopulationPaintGlyphWidth = .37f, PopulationPaintHeight = .57f;
         const int PopulationHeadGlyph = 11, PopulationSlashGlyph = 10;
         internal const string PopulationOverlayName = "FormationPopulationMarkerOverlay";
-        static readonly Vector3 PopulationPaintCenter = WorldPoint(new Vector2((FormationBattleModel.DeploymentColumns - 1) * .5f, 5.05f));
+        // Place the projected digits beyond the top-left deployment cell. Even a two-digit
+        // roster and capacity leave the first playable column clear.
+        static readonly Vector3 PopulationPaintCenter = WorldPoint(new Vector2(-1.45f, 8.05f));
         static readonly Vector3 PopulationPaintGrid = WorldPoint(new Vector2(-.5f, -.5f));
         static readonly int PopulationPaintAtlas = Shader.PropertyToID("_PopulationPaintAtlas");
         static readonly int PopulationPaintRect = Shader.PropertyToID("_PopulationPaintRect");
@@ -40,7 +42,7 @@ namespace YesterdayConvoy
         void LateUpdate()
         {
             TickFormationExperienceFeedback();
-            if (!CanEditFormationView || FormationBattleOpeningActive || maps?.ActiveMap == null)
+            if (!CanEditFormationView || FormationBattleOpeningActive || MarketVisible || ShopPanelTransitioning || maps?.ActiveMap == null)
             {
                 HidePopulationPaint();
                 return;
@@ -67,12 +69,7 @@ namespace YesterdayConvoy
             var sweep = animated ? PopulationPaintSweepAt(rect, age) : Vector4.zero;
             var arrow = animated && age >= PopulationArrowStart ? PopulationPaintArrowAt(rect, age) : Vector4.zero;
             var grid = new Vector4(PopulationPaintGrid.x, PopulationPaintGrid.z, 0, 0);
-            var pigment = maps.ActiveBoard switch
-            {
-                FormationBattleMaps.Board.Ice or FormationBattleMaps.Board.Street or FormationBattleMaps.Board.Saltworks
-                    => new Color(.97f, .95f, .90f, 1f),
-                _ => new Color(1f, .96f, .88f, 1f)
-            };
+            var pigment = ConvoyHud.Gold;
             if (populationOverlayRenderer == null) return;
             populationOverlayRenderer.enabled = true;
             populationOverlayRenderer.GetPropertyBlock(populationPaintProperties);
@@ -93,6 +90,19 @@ namespace YesterdayConvoy
             populationOverlayRenderer.SetPropertyBlock(populationPaintProperties);
         }
 
+        void DrawPopulationCaption()
+        {
+            if (Event.current.type != EventType.Repaint || populationOverlayRenderer == null ||
+                !populationOverlayRenderer.enabled || !CanEditFormationView || MarketVisible || ShopPanelTransitioning) return;
+            var center = TacticalViewport.Current.FromScreen(battleCamera.WorldToScreenPoint(PopulationPaintCenter));
+            var caption = new Rect(center.x - 117, center.y - 17, 57, 34);
+            Fill(caption, new Color(.055f, .061f, .13f, .86f));
+            Fill(new Rect(caption.x, caption.y, 2, caption.height), ConvoyHud.Gold);
+            ConvoyHud.Fade(new Rect(caption.xMax, caption.y, 38, caption.height),
+                new Color(.055f, .061f, .13f, .86f), new Color(.055f, .061f, .13f, 0), true);
+            OperationsLabel(new Rect(caption.x + 8, caption.y, 49, caption.height), "已上阵", 14, ConvoyHud.Text, true);
+        }
+
         static Vector4 PopulationPaintLayout(int population, int cap, float[] glyphs, out int count)
         {
             count = 0;
@@ -102,7 +112,7 @@ namespace YesterdayConvoy
             glyphs[count++] = PopulationSlashGlyph;
             if (cap >= 10) glyphs[count++] = cap / 10;
             glyphs[count++] = cap % 10;
-            float width = count * PopulationPaintGlyphWidth;
+            float width = Mathf.Min(count * PopulationPaintGlyphWidth, 1.56f);
             return new Vector4(PopulationPaintCenter.x - width * .5f,
                 PopulationPaintCenter.z - PopulationPaintHeight * .5f, width, PopulationPaintHeight);
         }

@@ -25,8 +25,9 @@ namespace YesterdayConvoy
         public SpriteRenderer ShopEntranceModel(int instance)=>approvedShop?.ShopEntranceModel(instance);
         // Internal population seats remain in the model; deployed units have no second screen row.
         public static Rect FormationLineupRect(int index)=>Rect.zero;
-        public static Rect FormationBenchRect => new Rect(115, 627, 1050, 86);
-        public static Rect FormationReserveRect(int index) => new Rect(120 + 104.3f * index, 643, 102, 69);
+        public static Rect FormationBenchRect => new Rect(164, 627, 952, 86);
+        const float ReservePitch = 95f;
+        public static Rect FormationReserveRect(int index) => new Rect(168 + ReservePitch * index, 643, 89, 69);
         const int OverflowColumns = 4, OverflowPageSize = 8;
         int OverflowCount => Session?.Seats.OverflowCount ?? 0;
         int OverflowPages => Mathf.Max(1, (OverflowCount + OverflowPageSize - 1) / OverflowPageSize);
@@ -51,7 +52,7 @@ namespace YesterdayConvoy
         }
         Rect FormationReserveOrOverflowRect(int index) => index < ShopSeatLayout.ReserveCapacity
             ? FormationReserveRect(index) : FormationOverflowRect(index);
-        const float MarketHeaderHeight = 34, MarketCardTopPad = 8, MarketCardHeight = 120, MarketBottomPad = 10, MarketInset = 12;
+        const float MarketHeaderHeight = 34, MarketCardTopPad = 8, MarketCardHeight = 176, MarketBottomPad = 10, MarketInset = 12;
         public static Rect FormationMarketRect => new Rect(188, 77, 1012, MarketHeaderHeight + MarketCardTopPad + MarketCardHeight + MarketBottomPad);
         public static Rect FormationOfferRect(int index)
         {
@@ -63,13 +64,13 @@ namespace YesterdayConvoy
             get
             {
                 var market = FormationMarketRect;
-                return new Rect(market.xMax - 140, market.y + MarketHeaderHeight + MarketCardTopPad, 128, 70);
+                return new Rect(market.xMax - 121, market.y + MarketHeaderHeight + MarketCardTopPad + 10, 96, 96);
             }
         }
-        public static Rect FormationExperienceRect => new Rect(8, 627, 104, 86);
-        public static Rect FormationCoinRect => new Rect(1168, 646, 104, 67);
-        public static Rect FormationInterestRect => new Rect(1168, 627, 104, 19);
-        public static Rect FormationStartRect => new Rect(1150, 567, 122, 48);
+        public static Rect FormationExperienceRect => new Rect(10, 627, 147, 86);
+        public static Rect FormationCoinRect => new Rect(1123, 646, 147, 67);
+        public static Rect FormationInterestRect => new Rect(1123, 627, 147, 19);
+        public static Rect FormationStartRect => new Rect(1102, 561, 164, 49);
         public int FormationDisplayedInterest=>Shop==null||Campaign?.CurrentNode.Kind=="补给"?0:
             Math.Min(Shop.FormationEconomy?Shop.InterestCap:5,Shop.Gold/(Shop.FormationEconomy?Shop.InterestDivisor:10));
         static Rect FormationOddsRect=>ApprovedShopPresentation.OddsPanelRect;
@@ -240,7 +241,7 @@ namespace YesterdayConvoy
         {
             if(FormationBenchRect.Contains(point))
             {
-                seat = Mathf.Clamp(Mathf.FloorToInt((point.x - FormationBenchRect.x) / 104.3f),
+                seat = Mathf.Clamp(Mathf.FloorToInt((point.x - FormationBenchRect.x) / ReservePitch),
                     0, ShopSeatLayout.ReserveCapacity - 1);
                 return true;
             }
@@ -319,8 +320,8 @@ namespace YesterdayConvoy
             try
             {
                 var panelBody = new Rect(0, offset, panel.width, panel.height);
-                DrawTintedTexture(panelBody, shopPanelBezelTexture, Color.white);
-                DrawTintedTexture(new Rect(8, offset + 38, 860, MarketCardHeight + 8), shopDeckWellTexture, Color.white);
+                ConvoyHud.Fade(panelBody, new Color32(28, 28, 53, 248), new Color32(12, 14, 28, 246));
+                ApprovedUi.Border(panelBody, new Color32(144, 141, 184, 105), 1);
                 DrawFormationShopHeaderBar(new Rect(0, offset, panel.width, MarketHeaderHeight));
 
                 if (Event.current.type == EventType.Repaint)
@@ -591,8 +592,7 @@ namespace YesterdayConvoy
             var bench = FormationBenchRect;
             if (Event.current.type == EventType.Repaint)
             {
-                var bezel = FormationHudChrome.NavyConsoleBezel("bench-dock-bezel", 1050, 86, 4f, 10f, 4f, 10f, goldCorners: false);
-                FormationHudChrome.DrawTinted(bench, bezel, Color.white);
+                ConvoyHud.Fade(bench, new Color32(17, 18, 36, 198), new Color32(9, 11, 23, 244));
             }
             approvedShop.DrawShopBench(approvedShop.LoopText(12,TextAnchor.MiddleCenter));
             if (Model.Phase == FormationPhase.Preparation) DrawFormationOverflow();
@@ -618,29 +618,17 @@ namespace YesterdayConvoy
             bool hovered = GUI.enabled && start.Contains(Event.current.mousePosition);
             if (Event.current.type == EventType.Repaint)
             {
-                var ctaMask = FormationHudChrome.ChamferFill("start-cta-mask", 244, 96, 6f, 20f, 6f, 20f);
-                var ctaFace = FormationHudChrome.CtaFace("start-cta-face", 244, 96, 6f, 20f, 6f, 20f);
-                var ctaBorder = FormationHudChrome.ChamferBorder("start-cta-border", 244, 96, 6f, 20f, 6f, 20f, 2.5f);
-                var lipRect = new Rect(start.x, start.y + 3f, start.width, start.height);
-                FormationHudChrome.DrawTinted(lipRect, ctaMask,
-                    GUI.enabled ? FormationHudChrome.CrimsonLip : new Color32(28, 32, 42, 255));
-                FormationHudChrome.DrawTinted(start, ctaFace, GUI.enabled
-                    ? (hovered ? FormationHudChrome.CrimsonHoverTop : FormationHudChrome.CrimsonTop)
-                    : new Color32(58, 64, 78, 255));
-                FormationHudChrome.DrawTinted(start, ctaBorder, GUI.enabled
-                    ? (hovered ? FormationHudChrome.WarmGoldLight : FormationHudChrome.WarmGold)
-                    : FormationHudChrome.SlateEdge);
-                var iconWell = new Rect(start.x + 8, start.y + 11, 25, 25);
-                FormationHudChrome.DrawTinted(iconWell, FormationHudChrome.Pill("start-icon-well", 50, 50, 6f),
-                    GUI.enabled ? (Color)FormationPreparationPalette.PaperLight : new Color(0.72f, 0.75f, 0.80f, 0.65f));
-                FormationPrint.Image(new Rect(iconWell.x + 2, iconWell.y + 2, 21, 21), "ink-start");
+                ConvoyHud.Fade(start, GUI.enabled ? (hovered ? new Color32(255, 155, 91, 255) : new Color32(251, 114, 67, 255))
+                    : new Color32(83, 84, 104, 255), GUI.enabled ? new Color32(195, 51, 52, 255) : new Color32(56, 58, 76, 255), true);
+                ApprovedUi.Border(start, hovered ? Color.white : new Color32(255, 223, 184, 170), 1.5f);
+                ConvoyHud.Icon(new Rect(start.x + 12, start.y + 11, 27, 27), "blade", Color.white);
+                ConvoyHud.Icon(new Rect(start.xMax - 29, start.y + 16, 17, 17), "next", Color.white);
             }
             string ctaLabel = PvpModeActive
-                ? (pvpSession.LocalReady ? "取消就绪" : pvpSession.HasBlockingPvpChoice ? "先选强化" : "准备就绪 ›")
-                : (overflowBlocked ? "清空溢出" : RosterArtReady ? "开始进攻 ›" : "加载中…");
-            EconomyLabel(new Rect(start.x + 37, start.y - 1, start.width - 42, start.height),
-                ctaLabel, 14,
-                GUI.enabled ? FormationHudChrome.IvoryText : FormationHudChrome.MutedText, true, TextAnchor.MiddleCenter);
+                ? (pvpSession.LocalReady ? "取消就绪" : pvpSession.HasBlockingPvpChoice ? "先选强化" : "准备就绪")
+                : (overflowBlocked ? "清空溢出" : RosterArtReady ? "开始进攻" : "加载中…");
+            EconomyLabel(new Rect(start.x + 39, start.y - 1, start.width - 70, start.height),
+                ctaLabel, 20, Color.white, true, TextAnchor.MiddleCenter);
             if (GUI.Button(start, new GUIContent(string.Empty, overflowBlocked ? "需先处理溢出角色" : ctaLabel), GUIStyle.none))
             {
                 if (PvpModeActive) TogglePvpReady();
@@ -652,8 +640,7 @@ namespace YesterdayConvoy
         {
             if(!pointerHeld||shopDragInstance<=0||Vector2.Distance(formationShopPointer,pointerStart)<=6||
                 !FindFormationReserveSeat(formationShopPointer,out int seat))return;
-            var border = FormationHudChrome.ChamferBorder("bench-slot-border", 204, 138, 4f, 12f, 4f, 12f, 3.2f);
-            FormationHudChrome.DrawTinted(FormationReserveRect(seat), border, FormationHudChrome.TechCyan);
+            ApprovedUi.Border(FormationReserveRect(seat), FormationHudChrome.TechCyan, 2);
         }
         void DrawFormationSaleTargets()
         {

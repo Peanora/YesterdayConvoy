@@ -76,7 +76,7 @@ namespace YesterdayConvoy
             if (review.BothChanging)
             {
                 string Describe(FormationDefender unit, int phase) =>
-                    $"{ShortBattleName(unit)}  {phase}/{unit.BossHealthPhaseCount} · {FormationBattleModel.BriefThreat(unit, phase)}";
+                    $"{ShortBattleName(unit)} → {phase}/{unit.BossHealthPhaseCount} · {FormationBattleModel.BriefThreat(unit, phase)}";
                 string first = Describe(review.ConcurrentGuard, review.ConcurrentPhase);
                 string second = Describe(review.PhaseGuard, review.DisplayPhase);
                 return ("双线转阶", $"{first}       {second}", BattleAlert);
@@ -84,7 +84,7 @@ namespace YesterdayConvoy
             return review.Current switch
             {
                 BattleSignal.PhaseChange when review.PhaseGuard is FormationDefender guard =>
-                    ("形态转换", $"{ShortBattleName(guard)}    {FormationBattleModel.IncomingThreat(guard, review.DisplayPhase)}", BattleAlert),
+                    ("形态转换", $"{ShortBattleName(guard)} → {review.DisplayPhase} / {guard.BossHealthPhaseCount}    {FormationBattleModel.IncomingThreat(guard, review.DisplayPhase)}", gold),
                 BattleSignal.Breach => ("首个突破", $"{a} 击倒了 {b}", gold),
                 BattleSignal.Chain => ($"{review.SignalCount} 连破", $"防线松动    {a} 击倒了 {b}", gold),
                 BattleSignal.Medic => ("医疗退场", $"{a} 击倒了 {b}", gold),
@@ -131,8 +131,7 @@ namespace YesterdayConvoy
             else
             {
                 progress = Model.EncounterProgress;
-                value = boss != null ? $"阶段 {boss.BossHealthPhase} / {boss.BossHealthPhaseCount}" :
-                    $"攻坚 {Mathf.FloorToInt(progress * 100)}%";
+                value = boss != null ? $"阶段 {boss.BossHealthPhase} / {boss.BossHealthPhaseCount}" : "";
                 double since = Model.Clock - review.SignalAt;
                 bool signal = review.SignalVisible(Model.Clock);
                 int escalation = Model.EscalationPercent;
@@ -163,12 +162,7 @@ namespace YesterdayConvoy
                 else if (signal)
                 {
                     (tag, text, accent) = BattleSignalText(review);
-                    if (review.BothChanging) value = "";
-                    else if (review.PhaseGuard is FormationDefender guard)
-                    {
-                        string label = guard.BossHealthPhase < review.DisplayPhase ? "转入" : "阶段";
-                        value = $"{label} {review.DisplayPhase} / {guard.BossHealthPhaseCount}";
-                    }
+                    if (review.BothChanging || review.PhaseGuard != null) value = "";
                     pulse = Mathf.Clamp01(1 - (float)since * 3.2f);
                 }
                 else if (Model.TimeRemaining <= 10 && !Model.CommanderCountdownFrozen)
@@ -206,29 +200,75 @@ namespace YesterdayConvoy
                 }
             }
 
-            var panel = new Rect(325, 12, 525, 42);
-            var bezel = FormationHudChrome.BattleSignal.Texture;
-            FormationHudChrome.DrawTinted(panel, bezel, Color.white);
-            float x = panel.x + 12;
-            if (pulse > 0) Fill(new Rect(x, 15, 404 * (1 - pulse), 33), new Color(accent.r, accent.g, accent.b, .22f * pulse));
-            Fill(new Rect(x - 6, 20, 3, 22), accent);
-            SettlementText(new Rect(x, 12, 76, 37), tag, 15, accent, 1, 700, TextAnchor.MiddleCenter);
-            FormationHudChrome.DrawDivider(x + 80, 22, 1, 18);
-            bool fullWidth = value.Length == 0;
-            SettlementText(new Rect(x + 94, 12, fullWidth ? 406 : 308, 37), text, fullWidth ? 14 : text.Length > 20 ? 13 : 15,
-                FormationHudChrome.IvoryText, 1, 700);
-            SettlementText(new Rect(x + 399, 12, 98, 37), value, 13, accent, 1, 700, TextAnchor.MiddleRight);
-            if (last != null)
+            bool exiting = Model.Phase == FormationPhase.Exiting;
+            DrawConvoyProgress(exiting ? "前往蓝门" : "攻坚进度",
+                exiting ? value : $"{Mathf.FloorToInt(progress * 100)}%", progress, pulse);
+            DrawConvoySignal(tag, text, exiting ? "" : value, accent, last);
+        }
+
+        void DrawConvoyProgress(string title, string value, float progress, float pulse)
+        {
+            // The number is based on all phases, independent of the target HP in the event line.
+            var heading = approvedShop.LoopText(20, TextAnchor.MiddleLeft, ConvoyHud.Text, 700);
+            var digits = approvedShop.LoopText(value.Length > 5 ? 20 : 26, TextAnchor.MiddleLeft, ConvoyHud.Gold, 700);
+            float labelWidth = heading.CalcSize(new GUIContent(title)).x + 2;
+            float valueWidth = digits.CalcSize(new GUIContent(value)).x + 2;
+            float side = (labelWidth + valueWidth + 10) / 2;
+            float left = 640 - side, right = 640 + side;
+            ConvoyHud.Fade(new Rect(left - 104, 25, 66, 1), Color.clear, ConvoyHud.Gold, true);
+            ConvoyHud.Icon(new Rect(left - 25, 18, 14, 14), "star", ConvoyHud.Gold);
+            GUI.Label(new Rect(left, 5, labelWidth, 40), title, heading);
+            GUI.Label(new Rect(right - valueWidth, 4, valueWidth, 41), value, digits);
+            ConvoyHud.Icon(new Rect(right + 11, 18, 14, 14), "star", ConvoyHud.Gold);
+            ConvoyHud.Fade(new Rect(right + 38, 25, 66, 1), ConvoyHud.Gold, Color.clear, true);
+
+            var track = new Rect(449, 50, 382, 7);
+            var rail = new Color(.54f, .54f, .62f, .84f);
+            float filled = track.width * Mathf.Clamp01(progress);
+            Fill(track, rail);
+            Fill(new Rect(track.x, track.y + 1, track.width, track.height - 2), new Color32(32, 34, 56, 255));
+            Color glow = new Color(1, .64f, .24f, .15f + .15f * pulse);
+            if (filled > 0)
             {
-                int marked = Model.EncirclingCount(last);
-                for (int i = 0; i < FormationBattleModel.EncirclementBodies; ++i)
-                    Fill(new Rect(x + 429 + i * 23, 41, 19, 3),
-                        i < marked ? FormationHudChrome.WarmGoldLight : new Color(.26f, .34f, .44f));
+                ConvoyHud.Fade(new Rect(track.x, track.y - 7, filled, 7), Color.clear, glow);
+                ConvoyHud.Fade(new Rect(track.x, track.yMax, filled, 7), glow, Color.clear);
+                ConvoyHud.Fade(new Rect(track.x, track.y, filled, track.height), new Color32(223, 153, 85, 255),
+                    new Color32(255, 226, 161, 255), true);
             }
-            Fill(new Rect(x + 2, 48, 495, 3), new Color(.32f, .44f, .58f, .45f));
-            Fill(new Rect(x + 2, 48, 495 * Mathf.Clamp01(progress), 3), accent);
-            for (int i = 1; i < 10; i++)
-                Fill(new Rect(x + 1 + 49.5f * i, 48, 2, 3), new Color(.04f, .09f, .14f, .9f));
+            float star = 18 + 6 * pulse;
+            ConvoyHud.Icon(new Rect(track.x + filled - star / 2, track.center.y - star / 2, star, star), "star",
+                new Color32(255, 246, 219, 255));
+        }
+
+        void DrawConvoySignal(string tag, string text, string detail, Color accent, FormationDefender last)
+        {
+            var tagStyle = approvedShop.LoopText(15, TextAnchor.MiddleLeft, accent == BattleAlert ? BattleAlert : ConvoyHud.Gold, 700);
+            var mainStyle = approvedShop.LoopText(15, TextAnchor.MiddleLeft, ConvoyHud.Text, 700);
+            var detailStyle = approvedShop.LoopText(13, TextAnchor.MiddleLeft, ConvoyHud.Soft, 600);
+            float labelWidth = tagStyle.CalcSize(new GUIContent(tag)).x + 2;
+            float detailWidth = string.IsNullOrEmpty(detail) ? 0 : detailStyle.CalcSize(new GUIContent(detail)).x + 14;
+            const float gap = 24;
+            float markers = last == null ? 0 : 66;
+            float maxTextWidth = 586 - labelWidth - gap - detailWidth - markers;
+            var message = new GUIContent(text);
+            while (mainStyle.fontSize > 11 && mainStyle.CalcSize(message).x > maxTextWidth) --mainStyle.fontSize;
+            float mainWidth = Mathf.Min(maxTextWidth, mainStyle.CalcSize(message).x + 2);
+            float x = 640 - (labelWidth + gap + mainWidth + detailWidth + markers) / 2;
+            GUI.Label(new Rect(x, 62, labelWidth, 27), tag, tagStyle);
+            Fill(new Rect(x + labelWidth + gap / 2, 69, 1, 14), new Color(1, 1, 1, .35f));
+            x += labelWidth + gap;
+            GUI.Label(new Rect(x, 62, mainWidth, 27), message, mainStyle);
+            x += mainWidth;
+            if (detailWidth > 0)
+            {
+                GUI.Label(new Rect(x + 12, 62, detailWidth - 12, 27), detail, detailStyle);
+                x += detailWidth;
+            }
+            if (last == null) return;
+            int marked = Model.EncirclingCount(last);
+            for (int i = 0; i < FormationBattleModel.EncirclementBodies; ++i)
+                Fill(new Rect(x + 13 + i * 18, 74, 15, 4),
+                    i < marked ? ConvoyHud.Gold : new Color(.38f, .37f, .48f));
         }
 
         internal Rect BattleReviewToggleRect

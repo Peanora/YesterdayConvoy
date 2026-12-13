@@ -102,8 +102,7 @@ namespace YesterdayConvoy
                         if (FormationOpeningReachedDefenders) DrawWorldLabels();
                         DrawFormationBattleOpening();
                         if (FormationOpeningHudVisible) DrawFormationCombatHud();
-                        else if (Button(new Rect(1174, 12, 42, 36), Model.Paused ? "继续" : "暂停"))
-                            Model.Paused = !Model.Paused;
+                        else DrawConvoyPauseButton();
                         DrawFormationPauseOverlay();
                         GUI.enabled = enabled;
                         DrawFormationMenuControls();
@@ -114,7 +113,7 @@ namespace YesterdayConvoy
                     GUI.enabled=enabled&&!formationMenuOpen;
                     DrawFormationCombatHud();
                     DrawFormationCommanderCombatHud();
-                    DrawFormationRanking();
+                    DrawConvoyCombatRanking();
                     DrawFormationPauseOverlay();
                     GUI.enabled=enabled;
                     DrawFormationMenuControls();
@@ -317,8 +316,13 @@ namespace YesterdayConvoy
         void DrawFormationMenuControls()
         {
             bool operations = Ready && Campaign != null && !CombatViewActive;
-            var toggle=operations?OperationsMenuRect:new Rect(1222,CombatViewActive?12:8,42,CombatViewActive?38:42);
-            if(operations?PrintedOperationsButton(toggle,"菜单",formationMenuOpen):Button(toggle,"菜单",true,formationMenuOpen))
+            Rect toggle = operations ? OperationsMenuRect :
+                CombatViewActive && !PvpModeActive ? new Rect(1220, 16, 38, 38) :
+                new Rect(1222, CombatViewActive ? 12 : 8, 42, CombatViewActive ? 38 : 42);
+            bool compact = !PvpModeActive && (operations || CombatViewActive);
+            if (compact ? ConvoyHud.RoundButton(toggle, "menu", "菜单") :
+                operations ? PrintedOperationsButton(toggle, "菜单", formationMenuOpen) :
+                Button(toggle, "菜单", true, formationMenuOpen))
             {
                 if(formationMenuOpen)CloseFormationMenu();
                 else
@@ -541,6 +545,9 @@ namespace YesterdayConvoy
             battleNameByActor.Clear();
             if (!CombatViewActive || PvpModeActive || Model.Campaign == null) return;
             var last = Model.LastPost;
+            // Keep only the current threat and key casts labelled while fighting.
+            // Pausing restores the wider roster. A hovered bar can be read without pausing.
+            Vector2 pointer = Event.current.mousePosition;
             for (int priority = 3; priority >= 0; --priority)
             {
                 foreach (var label in formationWorldLabels)
@@ -550,8 +557,11 @@ namespace YesterdayConvoy
                         actor is FormationFighter f && f.Instance == Campaign.MainCarryInstance;
                     bool cast = actor.LastSkillAt >= 0 && Model.Clock - actor.LastSkillAt < .65;
                     bool phase = label.Guard is { HasBossHealthPhases: true };
-                    int rank = label.IsBoss || phase || actor == last ? 3 : named ? 2 : cast ? 1 : 0;
-                    if (priority != rank || priority == 0 && label.Crowded) continue;
+                    bool hovered = Mathf.Abs(pointer.x - label.Point.x) < 24f &&
+                        pointer.y >= label.Point.y - 4 && pointer.y <= label.Point.y + 15;
+                    int rank = label.IsBoss || phase || actor == last ? 3 : hovered || named ? 2 : cast ? 1 : 0;
+                    if (rank == 0 && !Model.Paused) continue;
+                    if (priority != rank || rank == 0 && label.Crowded) continue;
                     float width = phase ? 162 : Mathf.Clamp((actor.Name?.Length ?? 0) * 12 + 9, 29, 136);
                     var rect = new Rect(label.Point.x - width * .5f, label.Point.y - 19, width, 18);
                     if (rect.yMin < frame.yMin || rect.xMin < 0 || rect.xMax > frame.xMax) continue;
@@ -678,7 +688,9 @@ namespace YesterdayConvoy
 
         void DrawWorldLabels()
         {
-            var labelFrame=CombatViewActive?new Rect(0,64,1280,656):BoardInputRect;
+            var labelFrame = CombatViewActive
+                ? (PvpModeActive ? new Rect(0, 64, 1280, 656) : new Rect(0, 85, 1280, 635))
+                : BoardInputRect;
             if (Model.Phase == FormationPhase.Preparation) formationHealthGhost.Clear();
             formationWorldLabels.Clear();
             foreach(var actor in Model.Units.Where(u=>u.Enabled).Cast<FormationActor>().Concat(Model.Defenders).Concat(Model.Summons))
@@ -690,6 +702,8 @@ namespace YesterdayConvoy
                 // The feet can still be well inside the board when a giant's head meets the
                 // HUD during a zoom. Reserve space for its name, HP and skill charge together.
                 if (CombatViewActive && isBoss) p.y = Mathf.Max(labelFrame.yMin + 20, p.y);
+                else if (CombatViewActive && !PvpModeActive && p.y >= 64f)
+                    p.y = Mathf.Max(labelFrame.yMin + 6, p.y);
                 if(p.y<labelFrame.yMin+5||p.y>labelFrame.yMax-3)continue;
                 formationWorldLabels.Add(new WorldLabelEntry
                 {
@@ -754,7 +768,7 @@ namespace YesterdayConvoy
                 float popScaleH = 1f + hitPulse * (barHitTier >= 2 ? .32f : .14f);
                 float popLift = hitPulse * (barHitTier >= 2 ? 3.5f : 1.5f);
                 float width = (isBoss ? 260 : 46) * popScaleW;
-                float height = (isBoss ? 12 : 5) * popScaleH;
+                float height = (isBoss ? 12 : placeNames ? 6 : 5) * popScaleH;
                 var bar = new Rect(p.x - width * .5f, p.y - popLift, width, height);
                 if (actor == lastPost)
                 {
@@ -777,7 +791,8 @@ namespace YesterdayConvoy
                 if (ghostFraction > fraction + .004f)
                     Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * ghostFraction, bar.height - 2),
                         new Color(1f, .96f, .84f, .96f));
-                Color hpCol = isBoss ? BossHealthRed : guard != null ? DefenderHealthRed : Cyan;
+                Color hpCol = isBoss ? BossHealthRed : guard != null ? DefenderHealthRed :
+                    placeNames ? new Color32(109, 222, 238, 255) : Cyan;
                 if (hitPulse > 0.05f)
                     hpCol = Color.Lerp(hpCol, Color.white, hitPulse * (barHitTier >= 2 ? .72f : .38f));
                 Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * fraction, bar.height - 2), hpCol);
@@ -813,7 +828,8 @@ namespace YesterdayConvoy
                     int nameSize = isBoss ? 13 : placeNames ? 12 : 11;
                     float nameAlpha = CombatViewActive && !isBoss && !showPhase && !recentlyCasting ? .84f : 1f;
                     if (placeNames)
-                        Fill(new Rect(nameRect.x, nameRect.y + 2, nameRect.width, 15), new Color(.025f, .055f, .09f, .57f));
+                        ConvoyHud.Disc(new Rect(nameRect.x - 4, nameRect.y + 1, nameRect.width + 8, 16),
+                            new Color(.06f, .06f, .13f, .72f), Color.clear);
                     Label(new Rect(nameRect.x + 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.92f * nameAlpha), TextAnchor.MiddleCenter);
                     Label(new Rect(nameRect.x - 1, nameRect.y + 1, nameRect.width, nameRect.height), name, nameSize, new Color(0.02f, 0.03f, 0.06f, 0.72f * nameAlpha), TextAnchor.MiddleCenter);
                     Color ink = isBoss || point || actor == lastPost ? (Color)FormationHudChrome.WarmGoldLight : recentlyCasting ? new Color(1f, .93f, .62f, 1f) : FormationHudChrome.IvoryText;
@@ -830,7 +846,8 @@ namespace YesterdayConvoy
                 {
                     if(!FormationActorVisibleInView(u))continue;
                     var p=CellScreen(u.SpawnCenter);
-                    Label(new Rect(p.x-44,p.y-6,88,22),new string('★',u.Star),11,Gold,TextAnchor.MiddleCenter);
+                    for (int star = 0; star < u.Star; ++star)
+                        ConvoyHud.Icon(new Rect(p.x - 6 * u.Star + star * 12, p.y - 1, 12, 12), "five", ConvoyHud.Gold);
                 }
             if(Event.current.type!=EventType.Repaint)return;
             if (Model.Campaign != null && !PvpModeActive)
@@ -1096,6 +1113,12 @@ namespace YesterdayConvoy
                 peakSize *= scale;
             }
             float baseAlpha = tier == 0 && !hit.Heal ? .76f : 1f;
+            if (grouped && tier < 2 && !hit.Killed)
+            {
+                // Keep the complete event stream. De-emphasize chip damage when many hits share a lane.
+                baseAlpha *= hit.Heal || hit.IsOutgoingDamage ? .90f : .76f;
+                size *= .91f;
+            }
             float alpha = baseAlpha * (1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(lifetime * .52f, lifetime, age)));
             formationDamageNumberStyle??=ApprovedUi.Text(null,32,TextAnchor.MiddleCenter,Color.white,650);
             var style=formationDamageNumberStyle;

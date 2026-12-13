@@ -132,6 +132,7 @@ namespace YesterdayConvoy
         void DrawCampaignToolbar()
         {
             if(Campaign==null)return;
+            DrawPopulationCaption();
             if(FormationSeaControlsVisible)
             {
                 float controlsTop = FormationSeaControlsTop;
@@ -150,12 +151,12 @@ namespace YesterdayConvoy
             if (Campaign.FreeRefreshes > 0) parts.Add($"免费刷新券 ×{Campaign.FreeRefreshes}");
             if (Campaign.PendingDeliveries > 0) parts.Add($"待领奖励 ×{Campaign.PendingDeliveries}");
             if (parts.Count == 0) return;
-            float left = showHope ? ReunionHopePanelRect.xMax + 8 : 117;
+            float left = Mathf.Max(178, ReunionHopePanelRect.xMax + 8);
             string barText = string.Join("  ·  ", parts);
-            var barRect = new Rect(left, FormationExperienceRect.yMin - 21, 1131 - left, 18);
+            var barRect = new Rect(left, FormationExperienceRect.yMin - 21, 830 - left, 18);
             OperationsLabel(new Rect(barRect.x, barRect.y + 1, barRect.width, barRect.height), barText,
                 11, new Color(0.02f, 0.04f, 0.08f, 0.85f), true);
-            OperationsLabel(barRect, barText, 11, FormationHudChrome.TechCyan, true);
+            OperationsLabel(barRect, barText, 11, ConvoyHud.Gold, true);
         }
         bool CampaignFinishedSummaryVisible => Campaign != null && Campaign.Finished &&
             (campaignResultSummaryOpen || !CampaignSettlementResultVisible && !AwaitingOptionalRewards);

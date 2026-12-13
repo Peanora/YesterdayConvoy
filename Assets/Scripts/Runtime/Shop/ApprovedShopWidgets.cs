@@ -57,6 +57,114 @@ namespace YesterdayConvoy
             ref Vector2 scroll,ref GUIStyle scrollbar,Vector2? panelPosition)
             => DrawRankingPanel(rows,total,state,font,ref scroll,ref scrollbar,panelPosition,false,true);
 
+        const int CombatRankStep = 43;
+        internal const int CompactRankCount = 3;
+        internal static Rect CombatRankingRect(int count, bool expanded) =>
+            new(1047, 92, 233, 72 + Mathf.Min(count, expanded ? 8 : CompactRankCount) * CombatRankStep);
+
+        // Keep totals and bar lengths relative to all contributors even in the three-row view.
+        internal static void DrawCombatRanking(IReadOnlyList<RankingRow> rows, float total, bool expanded,
+            bool hovered, ref Vector2 scroll, ref GUIStyle scrollbar)
+        {
+            var panel = CombatRankingRect(rows.Count, expanded);
+            int count = expanded ? rows.Count : Mathf.Min(rows.Count, CompactRankCount);
+            bool repaint = Event.current.type == EventType.Repaint;
+            if (repaint)
+            {
+                Color edge = new Color(.07f, .07f, .14f, expanded ? .98f : .86f);
+                ConvoyHud.Fade(new Rect(panel.x - 66, panel.y, 66, panel.height), Color.clear, edge, true);
+                ConvoyHud.Fade(panel, edge, new Color(.07f, .07f, .14f, .98f), true);
+                ConvoyHud.Fade(new Rect(panel.x, panel.yMax, panel.width, 27), edge, Color.clear);
+                Color label = hovered ? ConvoyHud.Gold : ConvoyHud.Text;
+                ConvoyHud.Icon(new Rect(panel.x + 10, panel.y + 10, 15, 15), "star", ConvoyHud.Gold);
+                GUI.Label(new Rect(panel.x + 32, panel.y, 110, 34), "伤害统计",
+                    ApprovedUi.Text(null, 16, TextAnchor.MiddleLeft, label, 700));
+                if (rows.Count > CompactRankCount)
+                {
+                    GUI.Label(new Rect(panel.xMax - 81, panel.y, 44, 34), expanded ? "收起" : "全部",
+                        ApprovedUi.Text(null, 12, TextAnchor.MiddleRight, label, 600));
+                    ConvoyHud.Icon(new Rect(panel.xMax - 32, panel.y + 11, 12, 12), expanded ? "up" : "down", label);
+                }
+                ConvoyHud.Fade(new Rect(panel.x + 11, panel.y + 34, panel.width - 30, 1),
+                    new Color(1, .85f, .54f, .72f), new Color(.75f, .64f, 1, .2f), true);
+                Fill(new Rect(panel.x + 11, panel.yMax - 33, panel.width - 30, 1), new Color(1, 1, 1, .16f));
+                GUI.Label(new Rect(panel.x + 11, panel.yMax - 32, 80, 30), "总伤害",
+                    ApprovedUi.Text(null, 12, TextAnchor.MiddleLeft, ConvoyHud.Soft, 600));
+                GUI.Label(new Rect(panel.xMax - 136, panel.yMax - 32, 117, 30), RankingDamageText(total),
+                    ApprovedUi.Text(null, 15, TextAnchor.MiddleRight, ConvoyHud.Gold, 700));
+            }
+            if (count == 0) return;
+            var viewport = new Rect(panel.x + 9, panel.y + 39, panel.width - 14, panel.height - 72);
+            float width = viewport.width - 14;
+            bool scrolling = count * CombatRankStep > viewport.height;
+            if (scrolling)
+            {
+                scrollbar ??= new GUIStyle(GUI.skin.verticalScrollbar) { fixedWidth = 8, margin = new RectOffset(4, 0, 0, 0) };
+                scroll = ApprovedUi.BeginDragScrollView(viewport, scroll, new Rect(0, 0, width, count * CombatRankStep), scrollbar);
+            }
+            else scroll = Vector2.zero;
+            try
+            {
+                if (!repaint) return;
+                for (int i = 0; i < count; i++)
+                {
+                    float y = i * CombatRankStep;
+                    if (scrolling && (y + CombatRankStep <= scroll.y || y >= scroll.y + viewport.height)) continue;
+                    var row = new Rect(scrolling ? 0 : viewport.x, scrolling ? y : viewport.y + y, width, CombatRankStep);
+                    DrawCombatRankRow(row, rows[i], i, total);
+                }
+            }
+            finally
+            {
+                if (scrolling) GUI.EndScrollView();
+            }
+        }
+
+        static void DrawCombatRankRow(Rect row, RankingRow entry, int index, float total)
+        {
+            Color accent = index switch
+            {
+                0 => ConvoyHud.Gold,
+                1 => new Color32(146, 221, 245, 255),
+                2 => ConvoyHud.Lilac,
+                _ => new Color32(164, 175, 204, 255)
+            };
+            bool lead = index == 0 && entry.Damage > 0;
+            var face = new Rect(row.x + 2, row.y + 4, 35, 35);
+            ConvoyHud.Disc(new Rect(face.x - 1, face.y - 1, 37, 37), ConvoyHud.Ink,
+                lead ? ConvoyHud.Gold : new Color(1, 1, 1, .23f));
+            if (entry.Portrait != null)
+            {
+                if (entry.Shared) ConvoyHud.Portrait(face, entry.Portrait);
+                else ConvoyHud.RankPortrait(face, entry.Portrait, FormationUnitArt.For(entry.CardId)?.NativeTask);
+            }
+            else GUI.Label(face, "援", ApprovedUi.Text(null, 15, TextAnchor.MiddleCenter, accent, 700));
+
+            string damage = RankingDamageText(entry.Damage);
+            var amount = ApprovedUi.Text(null, 14, TextAnchor.MiddleRight, lead ? ConvoyHud.Gold : ConvoyHud.Text, 700);
+            float numberWidth = Mathf.Max(48, amount.CalcSize(new GUIContent(damage)).x + 2);
+            float x = row.x + 45;
+            float width = row.width - 45;
+            float nameWidth = width - numberWidth - 4;
+            var nameStyle = ApprovedUi.Text(null, 14, TextAnchor.MiddleLeft, ConvoyHud.Text, 700);
+            var name = new GUIContent(entry.Name);
+            while (nameStyle.fontSize > 10 && nameStyle.CalcSize(name).x > nameWidth) --nameStyle.fontSize;
+            nameStyle.clipping = TextClipping.Clip;
+            if (nameStyle.CalcSize(name).x > nameWidth)
+                name.text = entry.Name.Substring(0, Mathf.Max(1, Mathf.FloorToInt(nameWidth / nameStyle.fontSize) - 1)) + "…";
+            GUI.Label(new Rect(x, row.y + 4, nameWidth, 23), name, nameStyle);
+            GUI.Label(new Rect(row.xMax - numberWidth, row.y + 4, numberWidth, 23), damage, amount);
+            float share = total > 0 ? Mathf.Clamp01(entry.Damage / total) : 0;
+            Fill(new Rect(x, row.y + 30, width, 4), new Color(1, 1, 1, .17f));
+            if (share > 0) Fill(new Rect(x, row.y + 30, width * share, 4), accent);
+            if (row.Contains(Event.current.mousePosition))
+            {
+                var text = entry.Name + "   " + share.ToString("P1", CultureInfo.InvariantCulture);
+                Fill(new Rect(x, row.y + 3, width, 24), ConvoyHud.Ink);
+                GUI.Label(new Rect(x, row.y + 3, width, 24), text, ApprovedUi.Text(null, 11, TextAnchor.MiddleLeft, accent, 600));
+            }
+        }
+
         static void DrawRankingPanel(IReadOnlyList<RankingRow> rows,float total,string state,Font font,ref Vector2 scroll,
             ref GUIStyle scrollbar,Vector2? panelPosition,bool showCaption,bool printed)
         {
