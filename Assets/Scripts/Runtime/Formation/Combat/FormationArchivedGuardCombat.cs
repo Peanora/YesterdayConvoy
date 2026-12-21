@@ -205,7 +205,8 @@ namespace YesterdayConvoy
                 bool last = index == 2;
                 ScheduleOwned(guard, Clock + index * .1, () =>
                 {
-                    foreach (var unit in GuardTargets().Where(unit => ArchivedCorrosionCross(origin, unit.Position)))
+                    // Damage can spawn a replacement or a summon. Resolve this pulse against its own contact set.
+                    foreach (var unit in GuardTargets().Where(unit => ArchivedCorrosionCross(origin, unit.Position)).ToArray())
                     {
                         CombatDamage(guard, unit, guard.Attack * .9f, 0, true, false, guardArea:true, guardPeriodic:true);
                         if (last) CombatDamage(guard, unit, guard.Attack * .8f, 2, true, false, guardArea:true, guardPeriodic:true);

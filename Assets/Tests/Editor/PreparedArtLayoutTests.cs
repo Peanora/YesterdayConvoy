@@ -18,13 +18,12 @@ namespace YesterdayConvoy.Tests
             int loads=ArtMemoryCache.TextureLoads;
             string[] files=PreparedArtTools.RuntimeOutputFiles();
             string catalogs=Path.Combine(Application.dataPath,"Data/ArtCatalogs");
-            const string nativeDefenderRoot="NativeDefenders";
-            // Derive the expected package inventory from the authored catalogs, independently
-            // of the exporter's private root list. New runtime roots must not silently disappear.
-            // The native defender archive describes AssetBundles loaded through Resources.
-            string[] runtimeRoots=Directory.GetDirectories(catalogs)
-                .Where(folder=>Directory.GetFiles(folder,"manifest.json",SearchOption.AllDirectories).Length>0)
-                .Select(Path.GetFileName).Where(root=>root!=nativeDefenderRoot).ToArray();
+            // The two native archives are referenced by OriginalNativeFxCatalog via Resources.
+            // Keep discovering every other image package independently from the exporter.
+            var nativeRoots = new[] { "NativeDefenders", "NativeAttackers" };
+            string[] runtimeRoots = Directory.GetDirectories(catalogs)
+                .Where(folder => Directory.GetFiles(folder, "manifest.json", SearchOption.AllDirectories).Length > 0)
+                .Select(Path.GetFileName).Except(nativeRoots, StringComparer.Ordinal).ToArray();
             foreach(string root in runtimeRoots)
                 Assert.That(Directory.Exists(ArtSourcePaths.ImageDirectory(root)),Is.True,"Unsupported classified image root: "+root);
             string[] expected=runtimeRoots.SelectMany(root=>Directory.GetFiles(Path.Combine(catalogs,root),"manifest.json",SearchOption.AllDirectories))
@@ -34,15 +33,21 @@ namespace YesterdayConvoy.Tests
             Assert.That(files.Where(path=>path.EndsWith(".png",StringComparison.Ordinal)).ToArray(),Is.EqualTo(new[]{"ShopTrial/originium.png"}));
             Assert.That(files.All(path=>path.EndsWith("/manifest.json",StringComparison.Ordinal)||path.EndsWith(".ycart",StringComparison.Ordinal)||path=="ShopTrial/originium.png"));
 
-            string nativeManifest=Path.Combine(catalogs,nativeDefenderRoot,"manifest.json");
-            var nativeCatalog=Resources.Load<TextAsset>(nativeDefenderRoot+"/Catalog");
-            Assert.That(nativeCatalog,Is.Not.Null,"Native defender Resources catalog");
-            try
+            foreach (var root in nativeRoots) CheckResource(root, "Catalog", "manifest.json");
+            CheckResource("NativeAttackers", "Bindings", "bindings.json");
+
+            void CheckResource(string root, string asset, string source)
             {
-                Assert.That(nativeCatalog.bytes.SequenceEqual(File.ReadAllBytes(nativeManifest)),Is.True,
-                    "The native defender Resources catalog differs from the restored source manifest.");
+                string key = root + "/" + asset;
+                var data = Resources.Load<TextAsset>(key);
+                Assert.That(data, Is.Not.Null, "Missing native resource " + key);
+                try
+                {
+                    var original = File.ReadAllBytes(Path.Combine(catalogs, root, source));
+                    Assert.That(data.bytes.SequenceEqual(original), Is.True, key + " differs from " + source);
+                }
+                finally { Resources.UnloadAsset(data); }
             }
-            finally { Resources.UnloadAsset(nativeCatalog); }
             Assert.That(ArtMemoryCache.TextureLoads,Is.EqualTo(loads));
         }
 

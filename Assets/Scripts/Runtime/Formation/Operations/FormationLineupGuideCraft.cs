@@ -23,7 +23,10 @@ namespace YesterdayConvoy
             }
         }
 
-        static readonly Rect FormationGuideCraftRect = new Rect(910, 563, 226, 48);
+        // The expanded attack button owns the right corner. Move above the overflow
+        // shelf when it is present so its reserve slots remain draggable.
+        Rect FormationGuideCraftRect => new Rect(852,
+            OverflowCount == 0 ? 569 : FormationOverflowPanel.yMin - 54, 226, 48);
         GuideCraft? equipmentRecommendedCombination, campaignInventoryRecommendedCraft;
         GuideCraft? visibleGuideCraft;
         int guideCraftFrame = -1;
@@ -114,13 +117,14 @@ namespace YesterdayConvoy
             if (FormationGuideCraftHint() is not { } craft) return;
             var rect = FormationGuideCraftRect;
             bool hover = GUI.enabled && rect.Contains(Event.current.mousePosition);
-            Fill(rect, hover ? OperationsRail : OperationsSurface);
-            ApprovedUi.Border(rect, hover ? EquipmentReady : OperationsGold);
+            ConvoyHud.Fade(rect, hover ? new Color(.25f, .23f, .37f, .98f) : new Color(.12f, .13f, .23f, .96f),
+                new Color(.07f, .08f, .15f, .95f), true);
+            ApprovedUi.Border(rect, hover ? ConvoyHud.Text : ConvoyHud.Gold);
             DrawSupplyItem(new Rect(rect.x + 7, rect.y + 6, 35, 35), craft.Key);
             OperationsLabel(new Rect(rect.x + 48, rect.y + 3, rect.width - 57, 18),
-                "可合成推荐装备  ›", 12, OperationsGold, true);
+                "可合成推荐装备  ›", 12, ConvoyHud.Gold, true);
             OperationsLabel(new Rect(rect.x + 48, rect.y + 23, rect.width - 55, 20),
-                $"{FormationCampaignRun.ItemName(craft.Key)} → {craft.OwnerName}", 12, OperationsInk);
+                $"{FormationCampaignRun.ItemName(craft.Key)} → {craft.OwnerName}", 12, ConvoyHud.Text);
             if (GUI.Button(rect, new GUIContent(string.Empty, "查看两件散件，确认后合成并装备"), GUIStyle.none))
                 OpenFormationGuideCraft();
         }

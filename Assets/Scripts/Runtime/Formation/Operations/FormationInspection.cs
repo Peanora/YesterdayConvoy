@@ -108,8 +108,7 @@ namespace YesterdayConvoy
                 "焚城：半径2.5内至多6人，3段各280%攻击力法伤；6秒灼烧，每秒35%。强化后4段并获得20%最大生命护盾8秒。",
             "TAL" when Campaign.TalulahCost == 5 =>
                 "火雨：常规至多8人，6段各200%攻击力法伤；8秒每秒40%攻击法伤。三星五费：全敌6段各2500%攻击真伤，保留灼烧，首次施法免伤，整合三星奖励整局一次。",
-            "B21" => spec.Effect,
-            _ => spec.Effect
+            _ => FormationAssaultTuning.Describe(spec.Id, spec.Effect, PvpModeActive)
         };
 
         void DrawInspectionStat(float x, float y, string label, string value)

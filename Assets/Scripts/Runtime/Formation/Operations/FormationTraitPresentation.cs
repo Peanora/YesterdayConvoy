@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using UnityEngine;
-using PreparationPalette = YesterdayConvoy.FormationPreparationPalette;
 
 namespace YesterdayConvoy
 {
@@ -20,7 +19,7 @@ namespace YesterdayConvoy
             RegexOptions.Multiline);
         static readonly Regex TraitValueColorTags = new Regex(@"</?color(?:=#[0-9A-Fa-f]+)?>");
         const float TraitRowHeight = 45;
-        const float TraitBadgeSize = 34;
+        const float TraitBadgeSize = 39;
         const float TraitBadgePressSeconds = .065f;
         const float TraitBadgePulseSeconds = .23f;
         const float TraitBadgePressedScale = .89f;
@@ -41,15 +40,15 @@ namespace YesterdayConvoy
         double formationTraitOpenedAt, formationTraitPressedAt, formationTraitPulsedAt;
         string formationTraitPulsedId;
 
-        public static Rect FormationTraitSidebarRect => new Rect(16, 85, 151, 482);
+        public static Rect FormationTraitSidebarRect => new Rect(16, 90, 151, 490);
         public static Rect FormationTraitDetailsRect => new Rect(174, FormationStrategyHistoryAnchor.yMax + 8, 438, 507);
         Rect FormationTraitPanelRect
         {
             get
             {
                 var panel = FormationTraitSidebarRect;
-                if (ReunionHopePanelVisible)
-                    panel.yMax = (FormationSeaControlsVisible ? FormationSeaControlsTop : ReunionHopePanelRect.yMin) - 5;
+                if (FormationSeaControlsVisible) panel.yMax = FormationSeaControlsTop - 5;
+                else if (ReunionHopePanelVisible) panel.yMax = ReunionHopePanelRect.yMin - 5;
                 return panel;
             }
         }
@@ -118,28 +117,28 @@ namespace YesterdayConvoy
         {
             var rows = FormationTraitRows;
             var panel = FormationTraitPanelRect;
-            var list = Rect.MinMaxRect(panel.xMin, panel.yMin + 24, panel.xMax, panel.yMax);
+            var list = Rect.MinMaxRect(panel.xMin, panel.yMin + 34, panel.xMax, panel.yMax);
             float height = rows.Length * TraitRowHeight;
-            var heading = new Rect(panel.x, panel.y, panel.width, 22);
-            if (Event.current.type == EventType.Repaint)
-            {
-                var headBg = FormationHudChrome.Pill("trait-header-pill", 302, 44, 7f);
-                FormationHudChrome.DrawTinted(heading, headBg, new Color(0.06f, 0.09f, 0.16f, 0.90f));
-                FormationHudChrome.DrawDiamond(new Vector2(heading.x + 10f, heading.center.y), 3.4f, FormationHudChrome.WarmGold);
-            }
-            DrawFloatingTraitLabel(new Rect(heading.x + 18, heading.y, 76, heading.height), "军阵羁绊", 12, FormationHudChrome.IvoryText, true);
-            var toggle = new Rect(heading.xMax - 45, heading.y + 2, 42, heading.height - 4);
+            var heading = new Rect(panel.x, panel.y, panel.width, 29);
+            var toggle = new Rect(heading.xMax - 48, heading.y, 48, heading.height);
             bool toggleHover = GUI.enabled && toggle.Contains(Event.current.mousePosition);
             if (Event.current.type == EventType.Repaint)
             {
-                var togPill = FormationHudChrome.Pill("trait-toggle-pill", 84, 36, 5f);
-                FormationHudChrome.DrawTinted(toggle, togPill, formationAllTraits
-                    ? new Color(0.24f, 0.48f, 0.78f, toggleHover ? 0.55f : 0.36f)
-                    : new Color(0.18f, 0.24f, 0.36f, toggleHover ? 0.78f : 0.52f));
-                ApprovedUi.Border(toggle, formationAllTraits ? (Color)FormationHudChrome.TechCyan : new Color(0.45f, 0.55f, 0.72f, 0.55f));
+                // Keep the numbers legible on snow maps without drawing a frame behind every trait.
+                var shade = FormationHudChrome.BuildTexture("trait-side-shade", 64, 128, (x, y) =>
+                {
+                    float edge = Mathf.SmoothStep(0, 1, Mathf.Min(y, 127 - y) / 8f);
+                    float fade = 1 - Mathf.SmoothStep(0, 1, (x - 29) / 34f);
+                    return new Color(.045f, .05f, .12f, .86f * edge * fade);
+                });
+                FormationHudChrome.DrawTinted(new Rect(0, panel.y - 30, panel.xMax + 62, panel.height + 62), shade, Color.white);
+                ConvoyHud.Icon(new Rect(heading.x + 3, heading.y + 6, 16, 16), "star", ConvoyHud.Gold);
+                ConvoyHud.Fade(new Rect(heading.x - 4, heading.yMax + 2, heading.width + 12, 1),
+                    new Color(1, 1, 1, .36f), new Color(1, 1, 1, .1f), true);
             }
-            TraitLabel(toggle, formationAllTraits ? "本局" : "全部", 10,
-                formationAllTraits ? FormationHudChrome.TechCyan : FormationHudChrome.IvoryText, true, TextAnchor.MiddleCenter);
+            DrawFloatingTraitLabel(new Rect(heading.x + 25, heading.y, 74, heading.height), "军阵羁绊", 15, ConvoyHud.Gold, true);
+            TraitLabel(toggle, formationAllTraits ? "本局  ‹" : "全部  ›", 12,
+                toggleHover || formationAllTraits ? ConvoyHud.Gold : ConvoyHud.Text, true, TextAnchor.MiddleCenter);
             if (TraitHit(toggle, "切换全部羁绊与本局羁绊"))
             {
                 formationAllTraits = !formationAllTraits;
@@ -149,8 +148,6 @@ namespace YesterdayConvoy
 
             bool pointerInList = list.Contains(Event.current.mousePosition);
             float width = list.width - (height > list.height ? 16 : 0);
-            var capsuleTex = FormationHudChrome.TraitCapsule("trait-row-capsule", 302, 84);
-            var capsuleBorder = FormationHudChrome.ChamferBorder("trait-row-border", 302, 84, 4f, 14f, 14f, 4f, 2.4f);
             campaignTraitScroll = ApprovedUi.BeginDragScrollView(list, campaignTraitScroll,
                 new Rect(0, 0, width, Mathf.Max(list.height, height)));
             for (int i = 0; i < rows.Length; i++)
@@ -173,35 +170,24 @@ namespace YesterdayConvoy
                 bool pressed = hovered && GUIUtility.hotControl == control;
                 if (Event.current.type == EventType.Repaint)
                 {
-                    Color tierColor = SynergyBadgePresentation.ColorFor(row.Grade);
-                    Color baseBg = row.Active
-                        ? Color.Lerp(new Color(0.09f, 0.13f, 0.22f, 0.92f), new Color(tierColor.r, tierColor.g, tierColor.b, 0.92f), 0.16f)
-                        : new Color(0.06f, 0.09f, 0.15f, 0.84f);
-                    if (hovered && !selected) baseBg = Color.Lerp(baseBg, new Color(0.24f, 0.34f, 0.52f, 0.95f), 0.25f);
-                    FormationHudChrome.DrawTinted(bounds, capsuleTex, baseBg);
-
-                    if (row.Active)
-                        Fill(new Rect(bounds.x + 1, bounds.y + 4, 2.5f, bounds.height - 8), tierColor);
-
-                    Color rim = selected ? (Color)FormationHudChrome.WarmGold
-                        : hovered ? FormationHudChrome.TechCyan
-                        : row.Active ? new Color(tierColor.r, tierColor.g, tierColor.b, 0.58f)
-                        : new Color(0.32f, 0.40f, 0.54f, 0.42f);
-                    FormationHudChrome.DrawTinted(bounds, capsuleBorder, rim);
+                    if (selected || hovered)
+                    {
+                        var ink = selected ? ConvoyHud.Gold : ConvoyHud.Lilac;
+                        ConvoyHud.Fade(bounds, new Color(ink.r, ink.g, ink.b, selected ? .26f : .16f),
+                            new Color(ink.r, ink.g, ink.b, 0), true);
+                        Fill(new Rect(0, bounds.y + 5, 1.5f, bounds.height - 10), ink);
+                    }
+                    else if (i > 0 && rows[i - 1].Active && !row.Active)
+                        Fill(new Rect(0, bounds.y - 2, width, 1), new Color(1, 1, 1, .16f));
                 }
 
-                DrawFloatingTraitEmblem(new Vector2(23, bounds.y + 20), row, selected, hovered, pressed);
-                DrawFloatingTraitLabel(new Rect(49, bounds.y + 3, bounds.width - 54, 18), row.Name, 13,
-                    row.Active ? FormationHudChrome.IvoryText : FormationHudChrome.MutedText, row.Active);
-                DrawFloatingTraitThresholds(new Rect(49, bounds.y + 22, bounds.width - 56, 15), row);
+                DrawFloatingTraitEmblem(new Vector2(25, bounds.y + 21), row, selected, hovered, pressed);
+                DrawFloatingTraitLabel(new Rect(55, bounds.y + 1, bounds.width - 56, 21), row.Name, 14,
+                    row.Active ? ConvoyHud.Text : ConvoyHud.Soft, row.Active);
+                DrawFloatingTraitThresholds(new Rect(55, bounds.y + 22, bounds.width - 56, 17), row);
             }
             if (rows.Length == 0)
-            {
-                var emptyBox = new Rect(0, 2, width, 34);
-                if (Event.current.type == EventType.Repaint)
-                    FormationHudChrome.DrawTinted(emptyBox, capsuleTex, new Color(0.06f, 0.09f, 0.15f, 0.84f));
-                TraitLabel(new Rect(8, 2, width - 16, 34), "上阵角色后显示羁绊", 11, FormationHudChrome.MutedText);
-            }
+                TraitLabel(new Rect(8, 2, width - 16, 34), "上阵角色后显示羁绊", 12, ConvoyHud.Soft);
             GUI.EndScrollView();
         }
 
@@ -256,7 +242,7 @@ namespace YesterdayConvoy
                 float progress = pulseElapsed / TraitBadgePulseSeconds;
                 var flash = TraitSelectionEdge;
                 flash.a = .95f * Mathf.Pow(1f - progress, 1.6f);
-                float diameter = Mathf.Lerp(33f, 40f, 1f - (1f - progress) * (1f - progress));
+                float diameter = Mathf.Lerp(TraitBadgeSize - 1, TraitBadgeSize + 5, 1f - (1f - progress) * (1f - progress));
                 DrawTraitDiamond(faceCenter, diameter, flash, 1.4f);
             }
             if (selected)
@@ -283,21 +269,16 @@ namespace YesterdayConvoy
         static void DrawFloatingTraitThresholds(Rect rect, FormationTraitView row)
         {
             var levels = row.Rule.Levels;
-            float step = Mathf.Min(19, rect.width / levels.Length);
-            float pillWidth = Mathf.Min(rect.width, levels.Length * step + 4f);
-            if (Event.current.type == EventType.Repaint)
-                FormationHudChrome.DrawTinted(new Rect(rect.x - 2f, rect.y + 1f, pillWidth, rect.height - 2f),
-                    FormationHudChrome.Pill("trait-thresh-pill", 140, 26, 4f), new Color(0.03f, 0.05f, 0.09f, 0.72f));
+            float step = Mathf.Min(22, rect.width / levels.Length);
             for (int i = 0; i < levels.Length; i++)
             {
                 int level = levels[i];
-                bool active = level == row.ActiveLevel;
-                Color ink = active ? SynergyBadgePresentation.ColorFor(row.Grade) : level < row.ActiveLevel ? EconomyIce : FormationHudChrome.DimText;
-                DrawFloatingTraitLabel(new Rect(rect.x + i * step, rect.y, step - 2, rect.height),
-                    level.ToString(), 10, ink, active);
+                bool reached = level <= row.ActiveLevel;
+                DrawFloatingTraitLabel(new Rect(rect.x + i * step, rect.y, step - 1, rect.height),
+                    level.ToString(), 11, reached ? ConvoyHud.Gold : ConvoyHud.Soft, reached);
                 if (i < levels.Length - 1)
-                    DrawFloatingTraitLabel(new Rect(rect.x + (i + 1) * step - 5, rect.y, 5, rect.height),
-                        "/", 9, FormationHudChrome.DimText, false);
+                    DrawFloatingTraitLabel(new Rect(rect.x + (i + 1) * step - 7, rect.y, 6, rect.height),
+                        "/", 10, new Color(.67f, .68f, .81f, .75f), false);
             }
         }
 
@@ -371,7 +352,8 @@ namespace YesterdayConvoy
 
             var body = new Rect(panel.x + 13, panel.y + 69, panel.width - 19, panel.height - 78);
             float width = body.width - 17;
-            var effect = new GUIContent(ColorFormationTraitValues(view, view.Rule.Effect));
+            string ruleText = FormationAssaultTuning.Describe(view.Id, view.Rule.Effect, PvpModeActive);
+            var effect = new GUIContent(ColorFormationTraitValues(view, ruleText));
             string extraDescription = view.Rule.Extra;
             if (view.Id == "连击")
                 extraDescription += $" 裂兽在6与8人档每次补击额外多回{FormationBattleModel.RiftbeastComboSPBonus}点自然技力。";

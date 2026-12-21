@@ -1,5 +1,35 @@
 # 当前工程状态
 
+## 2026-12-21 双人战斗同步
+
+在双人对战和人机对战中，普通开场从当前镜头直接切入，关键施法独占一次运镜。双人血条保留阵营色，普通名称在悬停、暂停或施法时显示。点右侧可切换双方输出，超过三人可展开。回合结算点「战斗复盘」查看双方本体的输出、治疗、承伤、挡伤和施法记录，结算倒计时继续运行。
+
+双人战斗模型同步了通用技能、羁绊和四件成品的调整，具体差异见 [战斗规则](FORMATION_BATTLE.md)。胜负、棋手扣血和加时仍按双人规则。联机协议升至 2，双方需要使用相同版本。
+
+## 2026-12-13 局内界面试改
+
+本地分支 `codex/combat-flow-20261213`，在 `6ac3aef9` 的战斗流程上调整正式挑战的整备、招募和交战界面。保留原来的关卡、镜头、棋盘、角色美术、技能、装备与经济规则。双人模式保留专用战斗栏，共用商店和备战席采用新样式。
+
+- 整备时从顶栏查节点、策略和执棋者，从左侧查羁绊。人数标记移到左上方，保持贴地扫光。右侧可查看守军或整队换边。底部仍为一个十格备战席，左右分别买经验和开店。
+- 点击金币或按 Tab 打开顶部商店。五张 164×176 卡面按费用分色，显示羁绊、推荐、持有或可升星提示。开店时六排装备行距从 50 收至 45，图标和命中框仍是 47×44。关店还原行距，镜头保持原位。
+- 交战时在顶栏读攻坚进度和下一阶段威胁，清场后读距蓝门的剩余列数。普通名字在悬停或暂停时显示，保留重点目标和施法信息。右侧先列伤害前三名，超过三人时点标题展开或收起，底部保留执棋者能量与 Q、E 操作。
+- `FormationBattleInterface` 按状态绘制界面。`FormationBattleReviewInterface` 读取现有战斗事件和阶段快照，`ApprovedShopWidgets` 按全队总伤害画条，`FormationShopRefreshPresentation` 读取实际购买预判。未另建一套运营数据。
+
+图标与顶栏曲线从本次项目外方案中的自绘矢量整理，源稿在 [convoy-hud.svg](art/source-records/convoy-hud.svg)。上部 32 格每格 64×64，下部曲线 512×128，透明栅格图集在 `Assets/Art/UI/FormationSupplies/Resources/UI/ConvoyHud.png`。`ConvoyHud` 使用同一图集和项目已有头像。仅参考《货币战争》的布局与信息层次，未导入其界面贴图。原有角色与地图素材的来源及权利记录不变。
+
+## 2026-12-13 三位面攻坚与战斗复盘
+
+正式挑战沿用局内招募与升星、布阵、自动战斗和本体进门。当前数值为这轮试玩调校，保留原有商店、利息、装备合成配方与星级规则。参见[战斗规则和装备效果](FORMATION_BATTLE.md)、[站位与逐关数值](design/FORMATION_DEFENSE_CURVE.md)及[回归证据](QA.md)。
+
+- **整备时**，打开「守军信息」查看前哨、医疗所在路，或查首领每个阶段的生命和威胁。十张地图的 30 套常规阵型都做了调整，保留原名单。3-5 单独布置双精英与同翼前哨。战前可在「查看守军」下方悬停「整队换边」，预览当前与换边后的棋盘，点击交换上下路，再点一次换回。面对单独驻守的位面首领结城理时，第一阶段由本体贴身接敌，远程队友就可以在自己的射程内停下。
+- **开战后**，从当前构图进入近景。顶栏跟随集火、关键技能、首次突破、击破医疗、连续击倒和首领转阶段。大招镜头、分层音效、失血条和伤害数字跟随实际出手与结算。菜单的「关闭运镜」可独立关掉技能镜头。第二、三位面的正式非奖励战交战满 40、60、80 秒时双方增伤。这两个位面常规布防的最后一名守军被三个不同本体直接击伤后触发合围。清场后压缩跑门的观看时间，最后十秒恢复原速，超时仍会输。
+- **搭配时**，调整了 7 名角色、雪怪、迅攻、爆破、连击和 4 件成品。搭个便车的步行载具现在会尽量让近战乘客也能攻击。附近队友先受击时盾卫可提前开盾，冰环对已寒冷或冻结的目标伤害更高，4 雪怪可对首领凝霜，凿冰人击碎时给队友回技力，岁可在自动追踪与手选中心之间切换。百科和搭配预览显示当前模式对应的效果。双人对战沿用自己的技能与数值。
+- **结算时**，点「战斗复盘」对照有效输出、治疗、承伤、挡伤、首次施法、阵亡和进门者。移到角色行，左右查看装备实效、羁绊和关键时刻。失败时区分守军存活与清场后未进门。
+
+修复远程角色在高台或转角折返、腐蚀同帧击杀多名召唤物时中断战斗的问题、执棋者出现在终局排名时按角色查表引发的结算异常，以及部分守军特效包加载时的失效预加载引用。深池焚毁者按施法方向选择平射、斜上或斜下，连续火焰跟随喷口与目标。没有新增图包或替换模型。
+
+开局时提前准备战报底板、常用字形与光环，避免在首个交战帧集中生成。开场计时前不激活光环。实测交战延迟、实机样本限制和一次 3-7 的异常长帧见 [QA 的首次开战记录](QA.md#第一次开战的卡顿)。
+
 ## 2026-12-12 全 50 现役进攻方怪物与召唤物《明日方舟》原作原生 Unity 实时粒子特效全面重做
 
 - **全 50 怪物原作实时特效 100% 接入（603 Prefab / 624 条绑定 / 24 族 Torappu 着色器全覆盖）**：从本机 Windows PC 版《明日方舟》客户端直提现役全部 **50 名进攻方与召唤物**（47 张角色卡 + `GOLEM` / `P14H` / `P26`）的真实 Unity `ParticleSystem / Mesh / Animator / TrailRenderer / LineRenderer / Torappu Shader` 特效；新增并移植补齐最后 5 族 Torappu 着色器（[DisturbDisturbOrigin.shader](../Assets/Art/VFX/Defenders/Native/Resources/NativeDefenders/Shaders/DisturbDisturbOrigin.shader)、[DissolveDissolveABDouble.shader](../Assets/Art/VFX/Defenders/Native/Resources/NativeDefenders/Shaders/DissolveDissolveABDouble.shader)、[DissolveDissolveDouble.shader](../Assets/Art/VFX/Defenders/Native/Resources/NativeDefenders/Shaders/DissolveDissolveDouble.shader)、[RamVertexDisturbCustomData.shader](../Assets/Art/VFX/Defenders/Native/Resources/NativeDefenders/Shaders/RamVertexDisturbCustomData.shader)、[MaskMaskAdd.shader](../Assets/Art/VFX/Defenders/Native/Resources/NativeDefenders/Shaders/MaskMaskAdd.shader)，总计 **24 族**）；升级 [prepare_native_attackers.py](../tools/art/prepare_native_attackers.py) 保留 Windows 原生 `DXT1/DXT5/BC7/RGBA32` 贴图无损零膨胀、复用 15 个 `NativeDefenders` 同版本共享包并对 13 个新版超集包执行确定性 CAB 重映射（实测 `overlap=0`、`internal_dups=0`）、彻底清除孤儿 `MonoBehaviour`（同步移除 `m_Component`、`m_PreloadTable` 与 `sf.objects`），输出 54 个新增包共 `117.68 MB` 及语义绑定清单 [bindings.json](../Assets/Data/ArtCatalogs/NativeAttackers/bindings.json)，来源与权利状态完整登记于 [sources.json](../Assets/Data/ArtCatalogs/NativeAttackers/sources.json)。

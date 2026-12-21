@@ -71,14 +71,29 @@ namespace YesterdayConvoy
             float target = cost == 1 ? star == 4 ? 6.5f : 3.6f : cost == 2 ? 3.5f : 3.45f;
             return Towards(original,target);
         }
-        internal static float GuardHealth(string node)
+        internal static float GuardHealth(string node) => DefenseHealth(node, false);
+        internal static float BossReferenceHealth(string ordinaryNode) => DefenseHealth(ordinaryNode, true);
+
+        static float DefenseHealth(string node, bool bossReference)
         {
             if(Active==Variant.Baseline)return 1;
             var scales=node switch
             {
-                "2-7" => (.90f,.80f,.68f), "3-1" => (.90f,.80f,.68f),
-                "3-2" => (.88f,.76f,.64f), "3-4" => (.85f,.70f,.58f),
-                "3-5" => (.85f,.70f,.58f), "3-7" => (.50f,.28f,.23f),
+                "1-3" => (.94f,.89f,.84f), "1-4" => (.89f,.81f,.75f),
+                "2-2" => (.95f,.91f,.87f), "2-4" => (.91f,.83f,.78f),
+                "2-5" => (.86f,.75f,.68f),
+                "2-7" => (.90f,.80f,.68f),
+                // The first shop after the plane boss usually still fields seven pieces.
+                // The base budgets increase from 84,858 (2-5) to 198,248 and 257,760.
+                "3-1" => (.68f,.55f,.47f), "3-2" => (.70f,.57f,.49f),
+                // 3-4 follows one supply node. With a seven-piece shop board, keep
+                // the base jump close to a third from 3-2 before difficulty/encounter modifiers.
+                // Keep the plane finale's pool independent of the ordinary relief step.
+                "3-4" when bossReference => (.74f,.60f,.51f),
+                "3-4" => (.62f,.47f,.41f),
+                // Two phased elites already overlap their strongest attacks. P costs about
+                // 6% more health than 3-4, Q about 2%, before the chosen encounter tier.
+                "3-5" => (.56f,.43f,.375f), "3-7" => (.50f,.28f,.23f),
                 _ => (1f,1f,1f)
             };
             return (Active==Variant.A?scales.Item1:Active==Variant.C?scales.Item3:scales.Item2)*DefenseScale(node,false);

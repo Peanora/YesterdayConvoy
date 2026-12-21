@@ -1072,7 +1072,8 @@ namespace YesterdayConvoy
             float reduction = Buff(target, "patriot_dr") + t.DamageReduction + Stack(target, "fold") * 0.008f;
             if (damageType != 2 && MakotoBossRecovering(target)) reduction += MakotoRecoveryReduction;
 
-            float amount = Mathf.Max(1f, baseDmg * (1f + amp) * (1f - Mathf.Min(0.85f, reduction)) * (1f - Buff(target, "difficulty_last_defense")));
+            float amount = Mathf.Max(1f, baseDmg * (1f + amp) * (1f - Mathf.Min(0.85f, reduction)) *
+                (1f - Buff(target, "difficulty_last_defense")) * EscalationMultiplier);
             float originalAmount = amount;
 
             foreach (var shield in t.Shields.OrderBy(sh => sh.Until).ToArray())
@@ -1087,6 +1088,8 @@ namespace YesterdayConvoy
             float previousHealth = target.Health;
             float healthLoss = Mathf.Min(target.Health, amount);
             target.Health = Mathf.Max(0f, target.Health - healthLoss);
+            target.ShieldDamageTaken += originalAmount - amount;
+            target.HealthDamageTaken += healthLoss;
             CommanderDamageDone += healthLoss;
             commanderSourceActor.DamageDone += healthLoss;
             target.LastHitAt = Clock;
@@ -1094,6 +1097,7 @@ namespace YesterdayConvoy
             CheckLastDefense(target, previousHealth);
 
             bool killed = target.Health <= 0f && !(BeginSnowBossTransition(target) || BeginSupernovaBossTransition(target) || BeginMakotoBossTransition(target));
+            if (t.InitialGuard) Review.Contact(Clock, commanderSourceActor, target, healthLoss, killed);
             Hits.Add(new FormationHit
             {
                 At = Clock,

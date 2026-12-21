@@ -127,13 +127,11 @@ namespace YesterdayConvoy
         internal static Texture2D BuildTexture(string key, int w, int h, Func<int, int, Color> pixel)
         {
             if (Cache.TryGetValue(key, out var existing) && existing != null) return existing;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
-            {
-                name = key,
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear,
-                hideFlags = HideFlags.DontSave
-            };
+            return Upload(key, w, h, Paint(w, h, pixel));
+        }
+
+        static Color32[] Paint(int w, int h, Func<int, int, Color> pixel)
+        {
             var colors = new Color32[w * h];
             for (int y = 0; y < h; y++)
             {
@@ -141,6 +139,18 @@ namespace YesterdayConvoy
                 for (int x = 0; x < w; x++)
                     colors[row + x] = pixel(x, y);
             }
+            return colors;
+        }
+
+        static Texture2D Upload(string key, int w, int h, Color32[] colors)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                name = key,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.DontSave
+            };
             tex.SetPixels32(colors);
             tex.Apply(false, true);
             Cache[key] = tex;
@@ -163,9 +173,62 @@ namespace YesterdayConvoy
                 return new Color(1f, 1f, 1f, Mathf.Clamp01(outer - inner));
             });
 
+        // These panels first appear on the opening frames or immediately after a win.
+        // Per-pixel work can overlap board loading. Cache access and texture creation stay on the main thread.
+        internal readonly struct Panel
+        {
+            readonly string key;
+            readonly int width, height;
+            readonly Func<int, int, Color> pixel;
+
+            internal Panel(string key, int width, int height, Func<int, int, Color> pixel)
+            {
+                this.key = key;
+                this.width = width;
+                this.height = height;
+                this.pixel = pixel;
+            }
+
+            internal Texture2D Texture => BuildTexture(key, width, height, pixel);
+            internal bool Cached => Cache.TryGetValue(key, out var value) && value != null;
+            internal Color32[] Rasterize() => Paint(width, height, pixel);
+            internal void Store(Color32[] colors)
+            {
+                if (!Cached) Upload(key, width, height, colors);
+            }
+        }
+
+        internal static readonly Panel ConvoyHeader = new("convoy-header", 1, 128, (_, y) =>
+            new Color(.072f, .074f, .148f, .97f * (1 - Mathf.SmoothStep(0, 1, (y - 54f) / 73f))));
+        internal static readonly Panel ConvoyX = new("convoy-x", 128, 1, (x, _) => new Color(1, 1, 1, 1 - x / 127f));
+        internal static readonly Panel ConvoyY = new("convoy-y", 1, 128, (_, y) => new Color(1, 1, 1, 1 - y / 127f));
+        internal static readonly Panel RankCorners = new("convoy-corners", 96, 96, (x, y) =>
+            new Color(.076f, .076f, .145f, Mathf.Clamp01(Mathf.Sqrt((x - 47.5f) * (x - 47.5f) + (y - 47.5f) * (y - 47.5f)) - 47)));
+        internal static readonly Panel DamageRanking =
+            Bezel("ranking-cw-bezel", 252, 224, 4f, 12f, 4f, 12f, goldCorners: false);
+        internal static readonly Panel CampaignResult =
+            Bezel("settlement-cw-bezel-v2", 736, 560, 6f, 18f, 6f, 18f);
+        internal static readonly Panel PracticeResult =
+            Bezel("practice-result-bezel-v2", 620, 390, 6f, 16f, 6f, 16f);
+
+        internal static System.Collections.IEnumerator WarmCombatPanels()
+        {
+            var panels = new[] { ConvoyHeader, ConvoyX, ConvoyY, RankCorners, DamageRanking, CampaignResult, PracticeResult };
+            var missing = Array.FindAll(panels, p => !p.Cached);
+            if (missing.Length == 0) yield break;
+            var job = System.Threading.Tasks.Task.Run(() => Array.ConvertAll(missing, p => p.Rasterize()));
+            while (!job.IsCompleted) yield return null;
+            var buffers = job.GetAwaiter().GetResult();
+            for (int i = 0; i < missing.Length; ++i) missing[i].Store(buffers[i]);
+        }
+
         internal static Texture2D NavyConsoleBezel(string key, int w, int h, float tl, float tr, float br, float bl,
             bool goldCorners = true, bool topGoldFilament = true) =>
-            BuildTexture(key, w, h, (x, y) =>
+            Bezel(key, w, h, tl, tr, br, bl, goldCorners, topGoldFilament).Texture;
+
+        static Panel Bezel(string key, int w, int h, float tl, float tr, float br, float bl,
+            bool goldCorners = true, bool topGoldFilament = true) =>
+            new Panel(key, w, h, (x, y) =>
             {
                 float px = x + 0.5f, py = y + 0.5f;
                 float d = ChamferDistance(px, py, w, h, tl, tr, br, bl);

@@ -15,6 +15,7 @@ namespace YesterdayConvoy
         public Vector2 Position, Facing;
         public float Health, MaxHealth, Attack, Armor, Range, Interval, MoveSpeed;
         public float SkillCharge, SkillRequired, DamageDone, HealingDone;
+        internal float HealthDamageTaken, ShieldDamageTaken;
         public float MagicResistance, Shield;
         public int PhaseStage;
         public string SkillAnimation;
@@ -36,6 +37,7 @@ namespace YesterdayConvoy
         public Vector2Int Footprint => FormationUnitCatalog.Find(ArtId)?.Footprint ?? Vector2Int.one;
         public Vector2 SpawnCenter => FormationDeployment.Center(Spawn, Footprint);
         public RectInt DeploymentCells => FormationDeployment.Cells(Spawn, Footprint);
+        internal Vector2 MirroredSpawn => new Vector2(Spawn.x, FormationBattleModel.Height - Spawn.y - Footprint.y);
         public float RespawnRemaining;
         public int NativePhase;
         public double NativePhaseChangedAt, NativePhaseReturningUntil;
@@ -47,6 +49,7 @@ namespace YesterdayConvoy
         public bool Healer;
         public Vector2Int? SkillCell { get; internal set; }
         internal bool? FrontGuardPost { get; set; }
+        internal bool ExposedPost;
         public bool IsSnowBoss { get; internal set; }
         public int SnowBossPhase { get; internal set; }
         public double SnowBossTransitionStartedAt { get; internal set; }
@@ -203,6 +206,21 @@ namespace YesterdayConvoy
             for (int i = 0; i < 6; i++)
                 Units.Add(new FormationFighter { Id = i, Slot = i, Kind = i, Name = FighterNames[i], ArtId = FighterArt[i], Enabled = i < 4, Spawn = positions[i] });
             PrepareRound();
+        }
+
+        internal bool TryMirrorDeployment()
+        {
+            if (Phase != FormationPhase.Preparation || Campaign == null || Campaign.IsPvpMode || Units.Count == 0) return false;
+            // Reflection of all complete footprints preserves their disjointness. Validate
+            // first, then move existing bodies together so no intermediate swap can fail.
+            foreach (var unit in Units)
+                if (!unit.Enabled || !FormationDeployment.TryCells(unit.MirroredSpawn, unit.Footprint, out _)) return false;
+            foreach (var unit in Units)
+            {
+                unit.Spawn = unit.MirroredSpawn;
+                unit.Position = unit.SpawnCenter;
+            }
+            return true;
         }
 
         public bool TryPlace(int slot, int col, int row)
@@ -449,6 +467,7 @@ namespace YesterdayConvoy
         {
             actor.Health = alive ? actor.MaxHealth : 0; actor.Alive = alive; actor.IsMoving = false; actor.Facing = facing;
             actor.SkillCharge = 0; actor.DamageDone = 0; actor.HealingDone = 0; actor.TargetId = -1;
+            actor.HealthDamageTaken = actor.ShieldDamageTaken = 0;
             actor.LastActionAt = actor.LastSkillAt = actor.LastHitAt = actor.LastDeathAt = -100;
             actor.NextAttackAt = actor.ActionUntil = actor.BuffUntil = 0;
         }
@@ -541,14 +560,16 @@ namespace YesterdayConvoy
 
         FormationDefender FighterTarget(FormationFighter unit)
         {
+            // A passenger cannot leave its carrier to chase a previous target.
+            bool riding = AssaultLoadout && IsMountedOnCarrier(unit);
             FormationDefender bestGuard = null;
             float bestScore = float.MaxValue;
             foreach (var defender in Defenders)
             {
                 if (!defender.Alive) continue;
                 float dSqr = (defender.Position - unit.Position).sqrMagnitude;
-                if (Terrain != null && dSqr > unit.Range * unit.Range &&
-                    !Terrain.TryApproach(unit.Position, defender.Position, unit.Range, out _, out _)) continue;
+                if (dSqr > unit.Range * unit.Range && (riding || Terrain != null &&
+                    !Terrain.TryApproach(unit.Position, defender.Position, unit.Range, out _, out _))) continue;
                 if (defender.Id == unit.TargetId) return defender;
                 float distance = Mathf.Sqrt(dSqr);
                 int assignedAllies = 0;
@@ -790,6 +811,9 @@ namespace YesterdayConvoy
 
             if (engageRange > 1.55f)
             {
+                // As a shooter turns a corner, the row offsets move with it. Keep the actual
+                // destination in the competition so a small step cannot flip the route every tick.
+                if (hasPrev) EvaluateCandidate(prevSlot, 0f);
                 // Ranged bodies preserve their deployment row whenever possible instead of clumping on the guard's centerline.
                 float desiredRadius = Mathf.Max(1.05f, engageRange - .14f);
                 float side = unit.Position.x <= target.Position.x ? -1f : 1f;
@@ -875,6 +899,7 @@ namespace YesterdayConvoy
                     if (unit.ArtId == "B21" || IsMountedOnCarrier(unit)) continue;
                     if (Buff(unit, "stun") > 0 || Buff(unit, "freeze") > 0 || TalulahRainEnd(unit) + 1e-8 >= Clock) continue;
                 }
+                bool backline = campaignMode && UsesMakotoFiringLine && unit.Range > MakotoHumanRange && unit.TargetId >= 0;
                 Vector2 push = Vector2.zero;
                 float maxOverlap = 0f;
                 for (int j = 0; j < separationScratch.Count; j++)
@@ -882,7 +907,7 @@ namespace YesterdayConvoy
                     if (i == j) continue;
                     var other = separationScratch[j];
                     if (!HasEnteredBattleArea(other) || IsMountedOnCarrier(other)) continue;
-                    float minSpace = EffectivePersonalSpace(unit, other) * .94f;
+                    float minSpace = EffectivePersonalSpace(unit, other) * (backline ? BossBacklineSpacingScale : .94f);
                     Vector2 apart = unit.Position - other.Position;
                     float dist = apart.magnitude;
                     if (dist >= minSpace) continue;
@@ -915,11 +940,16 @@ namespace YesterdayConvoy
                     float currentDist = Vector2.Distance(before, target.Position);
                     if (currentDist <= engageRange + 1e-4f)
                     {
-                        float maxAllowed = Mathf.Min(engageRange - .015f, Mathf.Max(currentDist, .45f));
+                        float maxAllowed = backline ? engageRange - .015f :
+                            Mathf.Min(engageRange - .015f, Mathf.Max(currentDist, .45f));
+                        // Give the front rank room. A neighbour's soft push may spread a
+                        // firing line sideways, but shouldn't drive it into the boss.
+                        float minAllowed = backline ? Mathf.Min(currentDist, engageRange * BossBacklineRadiusFraction) : 0f;
                         Vector2 fromTarget = next - target.Position;
-                        if (fromTarget.magnitude > maxAllowed && fromTarget.sqrMagnitude > 1e-6f)
+                        float radius = fromTarget.magnitude;
+                        if ((radius > maxAllowed || radius < minAllowed) && fromTarget.sqrMagnitude > 1e-6f)
                         {
-                            next = target.Position + fromTarget.normalized * maxAllowed;
+                            next = target.Position + fromTarget.normalized * Mathf.Clamp(radius, minAllowed, maxAllowed);
                             next.x = Mathf.Clamp(next.x, BattleAreaStart + .02f, Width - 1f);
                             next.y = Mathf.Clamp(next.y, 0f, Height - 1f);
                         }
@@ -972,6 +1002,9 @@ namespace YesterdayConvoy
             Vector2 routeHeading = delta.normalized;
             Vector2 direction = routeHeading;
             float travel = unit.MoveSpeed * dt;
+            // The approach march is outside the visible fighting area. Return to normal speed at its boundary.
+            if (avoid && !HasEnteredBattleArea(unit) && IsCampaignAssault)
+                travel *= 1.55f;
             if (avoid && travel < delta.magnitude)
             {
                 Vector2 separation = Vector2.zero;
@@ -989,6 +1022,9 @@ namespace YesterdayConvoy
                 Vector2 sideways = Vector2.Perpendicular(routeHeading);
                 float slide = Mathf.Clamp(Vector2.Dot(separation, sideways) * 1.85f, -1, 1);
                 direction = (routeHeading + sideways * slide).normalized;
+                if (Terrain != null && direction != routeHeading &&
+                    !Terrain.AdvancesAlongRoute(unit.Position, unit.Position + direction * travel, goal))
+                    direction = routeHeading;
             }
             Vector2 before = unit.Position;
             travel = Mathf.Min(travel, delta.magnitude);
@@ -1024,13 +1060,25 @@ namespace YesterdayConvoy
         float EffectiveAttackRange(FormationFighter unit, FormationDefender target)
         {
             if (target == null) return unit.Range;
-            float guardReach = Mathf.Max(1f, target.Range);
-            float desired = Mathf.Min(unit.Range, guardReach);
-            if (desired >= unit.Range - 1e-4f) return unit.Range;
-            if (Terrain == null || (target.Position - unit.Position).sqrMagnitude <= desired * desired + 1e-4f ||
-                Terrain.TryApproach(unit.Position, target.Position, desired, out _, out _))
-                return desired;
-            return unit.Range;
+            bool CanCloseTo(float range) => Terrain == null ||
+                (target.Position - unit.Position).sqrMagnitude <= range * range ||
+                Terrain.TryApproach(unit.Position, target.Position, range, out _, out _);
+
+            if (AssaultLoadout && combat.TryGetValue(unit.Id, out var state))
+            {
+                if (state.RidingCarrier != 0) return unit.Range;
+                // Only walking carriers can adjust their stop. Never invalidate a teleport or
+                // claw landing, or hold up the carrier at a platform its passenger cannot reach.
+                if (state.Passenger != 0 && unit.ArtId != "B14" && unit.ArtId != "B21")
+                    foreach (var rider in Units)
+                        if (rider.Id == state.Passenger && rider.Enabled && rider.Alive &&
+                            State(rider).RidingCarrier == unit.Id && rider.Range < unit.Range &&
+                            CanCloseTo(rider.Range)) return rider.Range;
+            }
+
+            float desired = Mathf.Min(unit.Range, Mathf.Max(1f, target.Range));
+            if (desired >= unit.Range - 1e-4f || HasMakotoFrontliner(unit, target)) return unit.Range;
+            return CanCloseTo(desired) ? desired : unit.Range;
         }
 
         static void Face(FormationActor actor, Vector2 target)
@@ -1052,6 +1100,7 @@ namespace YesterdayConvoy
             foreach (var unit in Units)
                 if (unit.Enabled && unit.Alive && unit.Position.x >= Width - 1 - .0001f)
                 {
+                    if (Campaign != null) Review.GateRunner = unit;
                     if (Campaign != null && IsMech(unit)) AchievementBattleEvidence |= FormationAchievementBattleEvidence.SteamEnteredBlueGate;
                     Phase = FormationPhase.Won;
                     return;

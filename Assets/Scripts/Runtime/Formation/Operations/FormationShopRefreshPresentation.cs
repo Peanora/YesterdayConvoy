@@ -56,89 +56,14 @@ namespace YesterdayConvoy
             public double BornAt;
         }
 
-        struct ShopTierPalette
+        internal static Color ShopStripColor(int cost) => cost switch
         {
-            public Color32 BgTop, BgMid, BgBot, Glow, Accent, Border, BorderBright, Pip;
-        }
-
-        static readonly ShopTierPalette[] ShopTierPalettes =
-        {
-            new ShopTierPalette
-            {
-                BgTop = new Color32(50, 58, 70, 255),
-                BgMid = new Color32(36, 43, 53, 255),
-                BgBot = new Color32(24, 29, 37, 255),
-                Glow = new Color32(155, 173, 194, 88),
-                Accent = new Color32(152, 169, 188, 255),
-                Border = new Color32(102, 117, 135, 255),
-                BorderBright = new Color32(184, 200, 218, 255),
-                Pip = new Color32(154, 169, 186, 255)
-            },
-            new ShopTierPalette
-            {
-                BgTop = new Color32(31, 73, 61, 255),
-                BgMid = new Color32(24, 55, 47, 255),
-                BgBot = new Color32(18, 36, 32, 255),
-                Glow = new Color32(72, 196, 152, 98),
-                Accent = new Color32(76, 201, 155, 255),
-                Border = new Color32(52, 138, 106, 255),
-                BorderBright = new Color32(130, 230, 193, 255),
-                Pip = new Color32(76, 201, 155, 255)
-            },
-            new ShopTierPalette
-            {
-                BgTop = new Color32(31, 63, 107, 255),
-                BgMid = new Color32(24, 48, 83, 255),
-                BgBot = new Color32(17, 31, 56, 255),
-                Glow = new Color32(84, 156, 245, 114),
-                Accent = new Color32(92, 166, 255, 255),
-                Border = new Color32(60, 117, 191, 255),
-                BorderBright = new Color32(153, 199, 255, 255),
-                Pip = new Color32(92, 166, 255, 255)
-            },
-            new ShopTierPalette
-            {
-                BgTop = new Color32(69, 40, 107, 255),
-                BgMid = new Color32(49, 29, 78, 255),
-                BgBot = new Color32(29, 18, 48, 255),
-                Glow = new Color32(179, 118, 252, 130),
-                Accent = new Color32(192, 139, 255, 255),
-                Border = new Color32(126, 78, 194, 255),
-                BorderBright = new Color32(223, 194, 255, 255),
-                Pip = new Color32(192, 139, 255, 255)
-            },
-            new ShopTierPalette
-            {
-                BgTop = new Color32(102, 75, 28, 255),
-                BgMid = new Color32(70, 50, 19, 255),
-                BgBot = new Color32(36, 24, 10, 255),
-                Glow = new Color32(248, 200, 94, 160),
-                Accent = new Color32(245, 201, 105, 255),
-                Border = new Color32(201, 150, 59, 255),
-                BorderBright = new Color32(255, 232, 166, 255),
-                Pip = new Color32(245, 201, 105, 255)
-            }
+            2 => new Color32(127, 221, 190, 255),
+            3 => new Color32(142, 189, 251, 255),
+            4 => new Color32(201, 160, 255, 255),
+            5 => new Color32(255, 204, 121, 255),
+            _ => new Color32(201, 203, 211, 255)
         };
-
-        static readonly Color ShopIvoryTop = new Color32(243, 233, 212, 255);
-        static readonly Color ShopIvoryBottom = new Color32(228, 213, 184, 255);
-        static readonly Color ShopGoldBezel = new Color32(182, 154, 107, 255);
-        static readonly Color ShopObsidianDeck = new Color32(25, 30, 40, 255);
-        static readonly Color ShopCrimsonTop = new Color32(178, 65, 48, 255);
-        static readonly Color ShopCrimsonHoverTop = new Color32(198, 78, 59, 255);
-        static readonly Color ShopCrimsonBottom = new Color32(138, 43, 29, 255);
-        static readonly Color ShopCrimsonHoverBottom = new Color32(154, 50, 35, 255);
-        static readonly Color ShopCrimsonLip = new Color32(99, 29, 19, 255);
-        static readonly Color ShopFreeBlueTop = new Color32(91, 180, 255, 255);
-        static readonly Color ShopFreeBlueBottom = new Color32(43, 114, 184, 255);
-        static readonly Color ShopFreeBlueLip = new Color32(27, 73, 120, 255);
-        static readonly Color ShopLockedBlue = new Color32(42, 85, 130, 255);
-        static readonly Color ShopLockedEdge = new Color32(122, 196, 255, 255);
-        static readonly Color ShopWarmGold = new Color32(245, 201, 105, 255);
-        static readonly Color ShopWarmGoldLight = new Color32(255, 238, 188, 255);
-        static readonly Color ShopRecCoreBg = new Color32(232, 185, 84, 240);
-        static readonly Color ShopRecEarlyBg = new Color32(84, 198, 224, 235);
-        static readonly Color ShopRecInk = new Color32(18, 21, 28, 255);
 
         readonly ShopOfferSnapshot?[] shopRefreshPrev = new ShopOfferSnapshot?[5];
         readonly List<ShopRefreshSparkle> shopRefreshSparkles = new List<ShopRefreshSparkle>();
@@ -152,9 +77,7 @@ namespace YesterdayConvoy
 
         Texture2D[] shopTierCardBackgrounds;
         Texture2D shopCardScrimTexture, shopCardEmptyTexture, shopCardHoverTexture, shopCardBorderMask, shopCardSolidMask;
-        Texture2D shopPanelBezelTexture, shopWalletBezelTexture, shopDeckWellTexture, shopPillTexture, shopButtonMaskTexture, shopRefreshButtonGradient;
-        Texture2D shopRefreshIconTexture, shopLockOpenTexture, shopLockClosedTexture;
-        Texture2D shopSweepBeamTexture, shopSparkTexture, shopCirclePipTexture;
+        Texture2D shopPillTexture, shopSweepBeamTexture, shopSparkTexture;
 
         internal bool ShopRefreshAnimating => shopRefreshSession == Session && Session != null &&
             ShopRefreshElapsedSeconds < shopRefreshTotalSeconds;
@@ -162,9 +85,6 @@ namespace YesterdayConvoy
         float ShopRefreshElapsedSeconds => shopRefreshSession == Session && Session != null
             ? (float)Math.Max(0, Time.unscaledTimeAsDouble - shopRefreshStartedAt)
             : float.PositiveInfinity;
-
-        static ShopTierPalette ShopTierFor(int cost) =>
-            ShopTierPalettes[Mathf.Clamp(cost - 1, 0, ShopTierPalettes.Length - 1)];
 
         static float ShopEaseInCubic(float t)
         {
@@ -199,7 +119,7 @@ namespace YesterdayConvoy
             var def = FormationCampaignRules.Find(id);
             string[] traits = def == null
                 ? Array.Empty<string>()
-                : def.Factions.Concat(def.Styles).OrderByDescending(FormationEconomyV09.IsTrait).Take(3).ToArray();
+                : def.Factions.Concat(def.Styles).Distinct().OrderByDescending(FormationEconomyV09.IsTrait).Take(4).ToArray();
             int recommendation = Campaign != null ? LineupGuides.ShopRecommendation(id, Shop.Bench) : 0;
             bool unavailable = !affordable || !preview.Success;
             string unavailableLabel = !preview.Success ? "备战已满" : "金币不足";
@@ -249,7 +169,7 @@ namespace YesterdayConvoy
                 shopRefreshFloaters.Add(new ShopRefreshFloater
                 {
                     Text = usedFreeCoupon ? "免费券 -1" : $"-{paidAmount} 金",
-                    Color = usedFreeCoupon ? ShopLockedEdge : FormationPrint.Red,
+                    Color = usedFreeCoupon ? ShopStripColor(3) : FormationPrint.Red,
                     StartX = wallet.center.x,
                     StartY = wallet.yMin + 10f,
                     BornAt = shopRefreshStartedAt
@@ -303,7 +223,7 @@ namespace YesterdayConvoy
         {
             if (shopTierCardBackgrounds != null) return;
 
-            const int cw = 328, ch = 240; // 2x supersampled 164x120
+            const int cw = 328, ch = (int)(2 * MarketCardHeight);
             shopTierCardBackgrounds = new Texture2D[5];
             for (int t = 0; t < 5; t++)
                 shopTierCardBackgrounds[t] = CreateShopTierCardTexture(t + 1, cw, ch);
@@ -311,20 +231,11 @@ namespace YesterdayConvoy
             shopCardScrimTexture = CreateShopCardScrimTexture(cw, ch);
             shopCardEmptyTexture = CreateShopCardEmptyTexture(cw, ch);
             shopCardHoverTexture = CreateShopCardHoverTexture(cw, ch);
-            shopCardBorderMask = CreateChamferBorderTexture("Shop card chamfer border", cw, ch, 6, 22, 6, 22, 3.2f);
-            shopCardSolidMask = CreateChamferFillTexture("Shop card chamfer solid", cw, ch, 6, 22, 6, 22);
-            shopPanelBezelTexture = CreateShopPanelIvoryBezelTexture(1012, 172, withHeaderWash: true);
-            shopWalletBezelTexture = CreateShopPanelIvoryBezelTexture(208, 172, withHeaderWash: false);
-            shopDeckWellTexture = CreateShopDeckWellTexture(860, 128);
-            shopPillTexture = CreateChamferFillTexture("Shop chamfer pill", 96, 36, 4, 8, 4, 8);
-            shopButtonMaskTexture = CreateChamferFillTexture("Shop CTA mask", 256, 140, 6, 20, 6, 20);
-            shopRefreshButtonGradient = CreateShopCtaFaceTexture(256, 140);
-            shopRefreshIconTexture = CreateShopRefreshArrowTexture(64);
-            shopLockOpenTexture = CreateShopPadlockTexture(48, locked: false);
-            shopLockClosedTexture = CreateShopPadlockTexture(48, locked: true);
+            shopCardBorderMask = CreateChamferBorderTexture("Shop card chamfer border", cw, ch, 2, 2, 2, 2, 3.2f);
+            shopCardSolidMask = CreateChamferFillTexture("Shop card chamfer solid", cw, ch, 2, 2, 2, 2);
+            shopPillTexture = CreateChamferFillTexture("Shop trait badge", 96, 36, 3, 3, 3, 3);
             shopSweepBeamTexture = CreateShopSweepBeamTexture(128);
             shopSparkTexture = CreateShopSparkTexture(64);
-            shopCirclePipTexture = CreateShopCirclePipTexture(24);
         }
 
         static float ChamferSignedDistance(float px, float py, float w, float h, float tl, float tr, float br, float bl)
@@ -377,102 +288,29 @@ namespace YesterdayConvoy
 
         static Texture2D CreateShopTierCardTexture(int cost, int w, int h)
         {
-            var tier = ShopTierFor(cost);
-            Color top = tier.BgTop, mid = tier.BgMid, bot = tier.BgBot;
-            Color glow = tier.Glow, accent = tier.Accent, borderBright = tier.BorderBright;
-            Color border = cost >= 5 ? new Color32(232, 185, 84, 255) : (Color)tier.Border;
-            bool isFive = cost >= 5;
-            bool isFour = cost == 4;
-
+            Color strip = ShopStripColor(cost);
             return BuildRgbaTexture($"Shop card tier {cost}", w, h, TextureWrapMode.Clamp, (x, y) =>
             {
-                float px = x + 0.5f, py = y + 0.5f;
-                float d = ChamferSignedDistance(px, py, w, h, 6f, 22f, 6f, 22f);
-                float alpha = Mathf.Clamp01(0.5f - d);
-                if (alpha <= 0.001f) return Color.clear;
-
-                float v = py / h;
-                Color c = v < 0.58f
-                    ? Color.Lerp(top, mid, v / 0.58f)
-                    : Color.Lerp(mid, bot, (v - 0.58f) / 0.42f);
-
-                // Radial spotlight behind portrait
-                float dx = (px - w * 0.64f) / (w * 0.62f);
-                float dy = (py - h * 0.41f) / (w * 0.62f);
-                float spot = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
-                c = Color.Lerp(c, new Color(glow.r, glow.g, glow.b, 1f), spot * spot * glow.a);
-
-                // Diagonal geometric foil hatch
-                float diagStep = isFive ? 32f : 44f;
-                float diagDist = Mathf.Abs(Mathf.Repeat(px + py * 0.7f, diagStep) - diagStep * 0.5f);
-                if (diagDist < 1.2f)
-                {
-                    float lineA = isFive ? 0.13f : isFour ? 0.10f : 0.045f;
-                    Color hatch = isFive ? new Color(1f, 0.88f, 0.55f) : isFour ? new Color(0.80f, 0.63f, 1f) : Color.white;
-                    c = Color.Lerp(c, hatch, lineA * (1f - diagDist / 1.2f));
-                }
-
-                // 5-cost diamond crest watermark on left side
-                if (isFive)
-                {
-                    float cx = px - w * 0.25f;
-                    float cy = py - h * 0.36f;
-                    float manhattan = Mathf.Abs(cx) + Mathf.Abs(cy);
-                    if (Mathf.Abs(manhattan - 44f) < 1.6f || Mathf.Abs(manhattan - 28f) < 1.5f)
-                        c = Color.Lerp(c, new Color(1f, 0.89f, 0.56f), 0.18f);
-                }
-
-                // Top rarity crown bar
-                float crownH = isFive ? 7f : 5f;
-                if (py < crownH)
-                {
-                    float u = px / w;
-                    Color bar = u < 0.55f
-                        ? Color.Lerp(borderBright, accent, u / 0.55f)
-                        : Color.Lerp(accent, c, (u - 0.55f) / 0.45f);
-                    c = Color.Lerp(c, bar, Mathf.Clamp01(1f - (py - (crownH - 1.5f)) / 1.5f));
-                }
-
-                // Crisp chamfered border
-                float borderW = isFive ? 3.2f : 2.2f;
-                if (d > -borderW)
-                {
-                    float bMix = Mathf.Clamp01((d + borderW) / 1.2f);
-                    c = Color.Lerp(c, border, bMix);
-                }
-
-                // 5-cost gilded corner rivets
-                if (isFive && ((px < 15f && py < 4f) || (px < 4f && py < 15f) ||
-                    (px > w - 15f && py > h - 4f) || (px > w - 4f && py > h - 15f)))
-                    c = new Color32(255, 232, 166, 255);
-
-                c.a = alpha;
-                return c;
+                float u = (x + .5f) / w, v = (y + .5f) / h;
+                var color = Color.Lerp(strip, new Color32(24, 26, 53, 255), u * .48f + v * .68f);
+                float light = Mathf.Clamp01(1f - ((u - .6f) * (u - .6f) + (v - .35f) * (v - .35f)) * 3.5f);
+                float stripe = Mathf.Clamp01(1.3f - Mathf.Abs(Mathf.Repeat(x + y * .70f, 44f) - 22f));
+                return Color.Lerp(color, Color.white, light * .23f + stripe * .13f);
             });
         }
 
         static Texture2D CreateShopCardScrimTexture(int w, int h) =>
-            BuildRgbaTexture("Shop card frosted scrim", w, h, TextureWrapMode.Clamp, (x, y) =>
+            BuildRgbaTexture("Shop card lower shade", w, h, TextureWrapMode.Clamp, (x, y) =>
             {
-                float px = x + 0.5f, py = y + 0.5f;
-                float d = ChamferSignedDistance(px, py, w, h, 6f, 22f, 6f, 22f);
-                float mask = Mathf.Clamp01(0.5f - d);
-                if (mask <= 0.001f) return Color.clear;
-
-                float v = py / h;
-                if (v < 0.42f) return Color.clear;
-                float t = (v - 0.42f) / 0.58f;
-                float a = t < 0.42f
-                    ? Mathf.Lerp(0f, 0.72f, t / 0.42f)
-                    : Mathf.Lerp(0.72f, 0.96f, (t - 0.42f) / 0.58f);
-                return new Color(0.043f, 0.059f, 0.090f, a * mask);
+                float t = Mathf.SmoothStep(0, 1, (y / (float)h - .38f) / .5f);
+                return new Color(.045f, .049f, .102f, .95f * t);
             });
 
         static Texture2D CreateShopCardEmptyTexture(int w, int h) =>
             BuildRgbaTexture("Shop card empty slot", w, h, TextureWrapMode.Clamp, (x, y) =>
             {
                 float px = x + 0.5f, py = y + 0.5f;
-                float d = ChamferSignedDistance(px, py, w, h, 6f, 22f, 6f, 22f);
+                float d = ChamferSignedDistance(px, py, w, h, 2f, 2f, 2f, 2f);
                 float mask = Mathf.Clamp01(0.5f - d);
                 if (mask <= 0.001f) return Color.clear;
                 Color c = new Color(0.06f, 0.08f, 0.11f, 0.52f);
@@ -489,122 +327,13 @@ namespace YesterdayConvoy
             BuildRgbaTexture("Shop card hover sheen", w, h, TextureWrapMode.Clamp, (x, y) =>
             {
                 float px = x + 0.5f, py = y + 0.5f;
-                float d = ChamferSignedDistance(px, py, w, h, 6f, 22f, 6f, 22f);
+                float d = ChamferSignedDistance(px, py, w, h, 2f, 2f, 2f, 2f);
                 float mask = Mathf.Clamp01(0.5f - d);
                 if (mask <= 0.001f) return Color.clear;
                 float diag = px / w * 0.7f + py / h * 0.5f;
                 float sheen = Mathf.Clamp01(1f - Mathf.Abs(diag - 0.35f) * 2.4f) * 0.16f;
                 float edge = d > -3.0f ? 0.32f : 0f;
                 return new Color(1f, 0.97f, 0.88f, Mathf.Max(sheen, edge) * mask);
-            });
-
-        static Texture2D CreateShopPanelIvoryBezelTexture(int w, int h, bool withHeaderWash) =>
-            BuildRgbaTexture(withHeaderWash ? "Shop cw navy gold bezel" : "Shop wallet navy bezel", w, h, TextureWrapMode.Clamp, (x, y) =>
-            {
-                float px = x + 0.5f, py = y + 0.5f;
-                float chamfer = withHeaderWash ? 15f : 18f;
-                float d = ChamferSignedDistance(px, py, w, h, 3f, chamfer, 3f, chamfer);
-                float mask = Mathf.Clamp01(0.5f - d);
-                if (mask <= 0.001f) return Color.clear;
-
-                Color c = Color.Lerp(FormationHudChrome.ObsidianTop, FormationHudChrome.ObsidianBottom, py / h);
-                float diag = (px + py * 0.6f) / Mathf.Max(1f, w + h * 0.6f);
-                float sheen = Mathf.Clamp01(1f - Mathf.Abs(diag - 0.30f) * 3.6f) * 0.045f;
-                c = Color.Lerp(c, new Color(0.52f, 0.72f, 1f), sheen);
-
-                if (withHeaderWash && py < 34f)
-                    c = Color.Lerp(c, new Color(0.16f, 0.24f, 0.40f), 0.35f);
-
-                float filH = withHeaderWash ? 2.4f : 4f;
-                if (py < filH)
-                {
-                    float u = px / w;
-                    Color fil = u < 0.35f
-                        ? Color.Lerp(FormationHudChrome.WarmGold, FormationHudChrome.MutedGold, u / 0.35f)
-                        : Color.Lerp(FormationHudChrome.MutedGold, FormationHudChrome.SlateEdge, (u - 0.35f) / 0.65f);
-                    c = fil;
-                }
-
-                float stroke = withHeaderWash ? 1.6f : 2.2f;
-                if (d > -stroke) c = Color.Lerp(c, FormationHudChrome.MutedGold, 0.90f);
-
-                float arm = withHeaderWash ? 12f : 14f;
-                float thick = withHeaderWash ? 2.4f : 3.2f;
-                if ((px < arm && py < thick) || (px < thick && py < arm) ||
-                    (px > w - arm && py > h - thick) || (px > w - thick && py > h - arm))
-                    c = FormationHudChrome.WarmGold;
-
-                c.a = mask;
-                return c;
-            });
-
-        static Texture2D CreateShopDeckWellTexture(int w, int h) =>
-            BuildRgbaTexture("Shop obsidian deck well", w, h, TextureWrapMode.Clamp, (x, y) =>
-            {
-                float px = x + 0.5f, py = y + 0.5f;
-                float d = ChamferSignedDistance(px, py, w, h, 3f, 9f, 3f, 9f);
-                float mask = Mathf.Clamp01(0.5f - d);
-                if (mask <= 0.001f) return Color.clear;
-                Color c = Color.Lerp(new Color32(22, 27, 36, 255), ShopObsidianDeck, py / h);
-                if (d > -1.3f) c = Color.Lerp(c, ShopGoldBezel, 0.60f);
-                c.a = mask;
-                return c;
-            });
-
-        static Texture2D CreateShopRefreshArrowTexture(int size) =>
-            BuildRgbaTexture("Shop refresh arrow icon", size, size, TextureWrapMode.Clamp, (x, y) =>
-            {
-                int hits = 0;
-                const int ss = 4;
-                for (int sy = 0; sy < ss; sy++)
-                for (int sx = 0; sx < ss; sx++)
-                {
-                    float px = (x + (sx + 0.5f) / ss) / size * 2f - 1f;
-                    float py = (y + (sy + 0.5f) / ss) / size * 2f - 1f;
-                    float r = Mathf.Sqrt(px * px + py * py);
-                    float ang = Mathf.Atan2(py, px);
-                    if (ang < 0) ang += Mathf.PI * 2f;
-                    bool onArc = Mathf.Abs(r - 0.56f) <= 0.115f && ang >= 0.42f && ang <= 5.55f;
-                    // Arrowhead near top-right of arc
-                    bool onHead = false;
-                    float ax = px - 0.44f, ay = py + 0.36f;
-                    if (ax >= -0.20f && ax <= 0.30f && ay >= -0.26f && ay <= 0.24f)
-                    {
-                        // Triangle pointing along tangent (~down-right)
-                        float u = ax * 0.72f + ay * 0.69f;
-                        float v = -ax * 0.69f + ay * 0.72f;
-                        onHead = u >= -0.14f && u <= 0.26f && Mathf.Abs(v) <= (0.26f - u) * 0.85f;
-                    }
-                    if (onArc || onHead) hits++;
-                }
-                return new Color(1f, 1f, 1f, hits / (float)(ss * ss));
-            });
-
-        static Texture2D CreateShopPadlockTexture(int size, bool locked) =>
-            BuildRgbaTexture(locked ? "Shop lock closed" : "Shop lock open", size, size, TextureWrapMode.Clamp, (x, y) =>
-            {
-                int hits = 0;
-                const int ss = 3;
-                for (int sy = 0; sy < ss; sy++)
-                for (int sx = 0; sx < ss; sx++)
-                {
-                    float u = (x + (sx + 0.5f) / ss) / size;
-                    float v = (y + (sy + 0.5f) / ss) / size;
-                    // Lock body
-                    bool body = u >= 0.24f && u <= 0.76f && v >= 0.48f && v <= 0.86f;
-                    // Keyhole cutout
-                    float kx = u - 0.5f, ky = v - 0.64f;
-                    bool hole = (kx * kx + ky * ky < 0.0028f) || (Mathf.Abs(kx) < 0.025f && v >= 0.64f && v <= 0.75f);
-                    // Shackle arc
-                    float sx0 = u - 0.5f;
-                    float sy0 = v - (locked ? 0.45f : 0.39f);
-                    float sr = Mathf.Sqrt(sx0 * sx0 + sy0 * sy0);
-                    bool arc = sy0 <= 0f && Mathf.Abs(sr - 0.175f) <= 0.042f && (locked || sx0 < 0.10f);
-                    bool leftLeg = Mathf.Abs(u - 0.325f) <= 0.042f && v >= (locked ? 0.44f : 0.38f) && v <= 0.50f;
-                    bool rightLeg = locked && Mathf.Abs(u - 0.675f) <= 0.042f && v >= 0.44f && v <= 0.50f;
-                    if ((body && !hole) || arc || leftLeg || rightLeg) hits++;
-                }
-                return new Color(1f, 1f, 1f, hits / (float)(ss * ss));
             });
 
         static Texture2D CreateShopSweepBeamTexture(int size) =>
@@ -628,33 +357,6 @@ namespace YesterdayConvoy
                 return new Color(1f, 1f, 1f, Mathf.Clamp01(star * 1.45f + core * 0.6f));
             });
 
-        static Texture2D CreateShopCtaFaceTexture(int w, int h) =>
-            BuildRgbaTexture("Shop CTA face", w, h, TextureWrapMode.Clamp, (x, y) =>
-            {
-                float px = x + 0.5f, py = y + 0.5f;
-                float d = ChamferSignedDistance(px, py, w, h, 6f, 20f, 6f, 20f);
-                float mask = Mathf.Clamp01(0.5f - d);
-                if (mask <= 0.001f) return Color.clear;
-                float v = py / h;
-                float shade = Mathf.Lerp(1.06f, 0.78f, v);
-                // Subtle diagonal specular gloss on left-top
-                float diag = px + py * 0.42f;
-                if (diag > 20f && diag < 105f) shade += 0.08f;
-                // Crisp subtle inner highlight border
-                if (d > -2.4f) shade = Mathf.Min(1.22f, shade + 0.16f);
-                shade = Mathf.Clamp01(shade);
-                return new Color(shade, shade, shade, mask);
-            });
-
-        static Texture2D CreateShopCirclePipTexture(int size) =>
-            BuildRgbaTexture("Shop odds pip", size, size, TextureWrapMode.Clamp, (x, y) =>
-            {
-                float px = (x + 0.5f) / size * 2f - 1f;
-                float py = (y + 0.5f) / size * 2f - 1f;
-                float r = Mathf.Sqrt(px * px + py * py);
-                return new Color(1f, 1f, 1f, Mathf.Clamp01((0.76f - r) * 5f));
-            });
-
         void DrawTintedTexture(Rect rect, Texture2D texture, Color color)
         {
             if (texture == null || Event.current.type != EventType.Repaint) return;
@@ -666,49 +368,33 @@ namespace YesterdayConvoy
 
         void DrawShopDiamond(Vector2 center, float radius, Color color)
         {
-            if (Event.current.type != EventType.Repaint) return;
-            Matrix4x4 prevMatrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(45f, center);
-            Fill(new Rect(center.x - radius, center.y - radius, radius * 2f, radius * 2f), color);
-            GUI.matrix = prevMatrix;
+            float half = radius * 1.7f;
+            ConvoyHud.Icon(new Rect(center.x - half, center.y - half, half * 2, half * 2), "diamond", color);
         }
 
         void DrawFormationShopHeaderBar(Rect header)
         {
             float cy = header.y + header.height * 0.5f;
-            DrawShopDiamond(new Vector2(header.x + 19f, cy), 4.5f, FormationHudChrome.WarmGold);
-            EconomyLabel(new Rect(header.x + 31f, header.y, 70f, header.height), "招募商店", 15, FormationHudChrome.IvoryText, true);
-            Fill(new Rect(header.x + 101f, header.y + 9f, 1f, 16f), new Color(0.45f, 0.56f, 0.74f, 0.35f));
-
-            // Integrated clickable Recruitment Odds Bar (color-coded by fee tier)
-            var oddsHit = new Rect(header.x + 108f, header.y + 2f, 514f, header.height - 4f);
+            ConvoyHud.Icon(new Rect(header.x + 13, cy - 10, 20, 20), "shop", ConvoyHud.Gold);
+            EconomyLabel(new Rect(header.x + 41, header.y, 90, header.height), "招募商店", 17, ConvoyHud.Text, true);
+            var oddsHit = new Rect(header.x + 187, header.y + 2, 586, header.height - 4);
             TrackFormationUiHover("odds-bar", oddsHit, GUI.enabled);
             bool oddsHovered = GUI.enabled && oddsHit.Contains(Event.current.mousePosition);
-            if (oddsHovered)
-                DrawTintedTexture(oddsHit, shopPillTexture, new Color(0.41f, 0.79f, 1f, 0.12f));
+            if (oddsHovered) DrawTintedTexture(oddsHit, shopPillTexture, new Color(.70f, .68f, 1f, .13f));
 
-            EconomyLabel(new Rect(header.x + 114f, header.y, 56f, header.height), $"{Shop.Level}级概率", 11, FormationHudChrome.TechCyan, true);
+            EconomyLabel(new Rect(oddsHit.x + 8, header.y, 101, header.height), $"{Shop.Level} 级招募概率", 13, ConvoyHud.Soft);
             var probabilities = ShopProbabilityUi.FirstDraw(Shop, Shop.Level);
-            float px = header.x + 170f;
+            float px = oddsHit.x + 112;
             for (int i = 0; i < probabilities.Length; i++)
             {
-                int cost = i + 1;
-                bool active = probabilities[i] > 0;
-                Color feeColor = FormationHudChrome.FeeColor(cost);
-                var pill = new Rect(px, header.y + 7f, 74f, 20f);
-                DrawTintedTexture(pill, shopPillTexture, FormationHudChrome.FeePillBg(cost, active));
-                if (active)
-                    ApprovedUi.Border(pill, new Color(feeColor.r, feeColor.g, feeColor.b, 0.45f));
-                DrawTintedTexture(new Rect(pill.x + 5f, pill.center.y - 3.5f, 7f, 7f), shopCirclePipTexture,
-                    active ? feeColor : new Color(0.42f, 0.47f, 0.56f, 0.55f));
-                EconomyLabel(new Rect(pill.x + 14f, pill.y, 24f, pill.height), $"{cost}费", 10,
-                    active ? feeColor : FormationHudChrome.DimText, true);
-                EconomyLabel(new Rect(pill.x + 34f, pill.y, 36f, pill.height), $"{probabilities[i]:0.#}%", 10,
-                    active ? feeColor : FormationHudChrome.DimText, true, TextAnchor.MiddleRight);
-                px += 78f;
+                Color feeColor = ShopStripColor(i + 1);
+                DrawShopDiamond(new Vector2(px, cy), 4, feeColor);
+                EconomyLabel(new Rect(px + 9, header.y, 71, header.height),
+                    $"{i + 1}费 {probabilities[i]:0.#}%", 13, feeColor, true);
+                px += 84;
             }
-            EconomyLabel(new Rect(px + 2f, header.y, 44f, header.height), "详情 ›", 11,
-                oddsHovered ? FormationHudChrome.WarmGold : FormationHudChrome.TechCyan, true);
+            EconomyLabel(new Rect(px, header.y, 52, header.height), "详情  ›", 13,
+                oddsHovered ? ConvoyHud.Gold : ConvoyHud.Soft, true);
             if (TraitHit(oddsHit, "招募概率详情"))
             {
                 PlayFormationUiSound(FormationUiSound.Click);
@@ -726,19 +412,17 @@ namespace YesterdayConvoy
 
             var closeRect = new Rect(header.xMax - 90f, header.y + 7f, 78f, 20f);
             bool closeHover = GUI.enabled && closeRect.Contains(Event.current.mousePosition);
-            DrawTintedTexture(closeRect, shopPillTexture, closeHover
-                ? new Color(0.75f, 0.28f, 0.24f, 0.45f)
-                : new Color(0.16f, 0.22f, 0.34f, 0.78f));
-            ApprovedUi.Border(closeRect, closeHover ? (Color)FormationHudChrome.CrimsonAccent : new Color(0.45f, 0.56f, 0.74f, 0.42f));
-            EconomyLabel(closeRect, "收起  Esc", 11,
-                closeHover ? FormationHudChrome.IvoryText : FormationHudChrome.MutedText, true, TextAnchor.MiddleCenter);
+            Color closeInk = closeHover ? ConvoyHud.Gold : ConvoyHud.Soft;
+            EconomyLabel(closeRect, "收起", 13, closeInk, true);
+            var esc = new Rect(closeRect.xMax - 35, closeRect.y, 35, closeRect.height);
+            ConvoyHud.Disc(esc, ConvoyHud.Ink, closeInk);
+            EconomyLabel(esc, "Esc", 11, closeInk, true, TextAnchor.MiddleCenter);
             if (GUI.Button(closeRect, new GUIContent(string.Empty, "收起商店"), GUIStyle.none))
                 SetMarketVisible(false);
 
             Fill(new Rect(header.x + 12f, header.yMax - 1f, header.width - 24f, 1f), new Color(0.45f, 0.56f, 0.74f, 0.26f));
         }
 
-        // Scheme 2 Right Action Console (Hero Crimson Chamfered Refresh CTA + Lock + Micro Hint)
         void DrawFormationShopActionConsole(Rect panelLocal, float offset)
         {
             var refreshRect = FormationRefreshRect;
@@ -759,62 +443,31 @@ namespace YesterdayConvoy
 
             if (Event.current.type == EventType.Repaint)
             {
-                // Metallic pressed lip (fixed beneath moving button face for tactile press depth!)
-                var lipRect = new Rect(refreshRect.x, refreshRect.y + 3f, refreshRect.width, refreshRect.height);
-                Color lipColor = !canRefresh ? new Color32(42, 46, 54, 255)
-                    : (isFree || isFreeFlash) ? ShopFreeBlueLip : ShopCrimsonLip;
-                DrawTintedTexture(lipRect, shopButtonMaskTexture, lipColor);
+                var face = refreshRect;
+                face.y += 2 * press;
+                Color ink = ConvoyHud.Ink;
+                Color fill = !canRefresh ? new Color32(155, 157, 177, 255)
+                    : refreshHover ? Color.white : isFree || isFreeFlash
+                        ? new Color32(177, 231, 246, 255) : new Color32(239, 235, 246, 255);
+                ConvoyHud.Disc(face, fill, ConvoyHud.Text);
+                ConvoyHud.Disc(new Rect(face.x + 1, face.y + 1, face.width - 2, face.height - 2), Color.clear, ink, 2);
+                var key = new Rect(face.xMax - 11, face.y, 19, 18);
+                Fill(key, ink);
+                ApprovedUi.Border(key, ConvoyHud.Soft, 1);
+                EconomyLabel(key, "D", 11, Color.white, true, TextAnchor.MiddleCenter);
 
-                var faceRect = new Rect(refreshRect.x, refreshRect.y + 2f * press, refreshRect.width, refreshRect.height);
-
-                // Main CTA face (single-pass chamfered gradient + gloss + highlight edge)
-                Color faceColor = !canRefresh ? new Color32(84, 90, 102, 255)
-                    : (isFree || isFreeFlash)
-                        ? (refreshHover ? new Color32(108, 192, 255, 255) : ShopFreeBlueTop)
-                        : (refreshHover ? ShopCrimsonHoverTop : ShopCrimsonTop);
-                DrawTintedTexture(faceRect, shopRefreshButtonGradient, faceColor);
-
-                // Click highlight sweep across button
-                if (btnP > 0f && btnP < 0.85f)
-                {
-                    GUI.BeginGroup(faceRect);
-                    float bx = -36f + (btnP / 0.85f) * (faceRect.width + 72f);
-                    DrawTintedTexture(new Rect(bx - 28f, -6f, 56f, faceRect.height + 12f),
-                        shopSweepBeamTexture, new Color(1f, 0.97f, 0.89f, 0.50f));
-                    GUI.EndGroup();
-                }
-
-                // Keycap hint [D]
-                var keyRect = new Rect(faceRect.xMax - 22f, faceRect.y + 5f, 15f, 14f);
-                Fill(keyRect, new Color(1f, 1f, 1f, 0.20f));
-                EconomyLabel(keyRect, "D", 9, FormationPreparationPalette.PaperLight, true, TextAnchor.MiddleCenter);
-
-                // Rotating refresh arrow icon (single clean pivot, never clipped!)
-                var iconCenter = new Vector2(faceRect.x + 34f, faceRect.y + 23f);
-                Matrix4x4 iconPrev = GUI.matrix;
-                float rotDeg = elapsed < 0.8f ? ShopEaseOutCubic(btnP) * 360f : 0f;
-                GUIUtility.RotateAroundPivot(rotDeg, iconCenter);
-                DrawTintedTexture(new Rect(iconCenter.x - 10.5f, iconCenter.y - 10.5f, 21f, 21f), shopRefreshIconTexture,
-                    canRefresh ? FormationPreparationPalette.PaperLight : new Color(0.82f, 0.84f, 0.88f, 0.65f));
-                GUI.matrix = iconPrev;
-
-                // Bold CTA label
-                EconomyLabel(new Rect(faceRect.x + 50f, faceRect.y + 11f, 62f, 24f), "刷新", 16,
-                    canRefresh ? FormationPreparationPalette.PaperLight : new Color(0.84f, 0.86f, 0.90f, 0.72f), true);
-
-                // Recessed price strip inside button
-                var pricePill = new Rect(faceRect.x + 11f, faceRect.yMax - 25f, faceRect.width - 22f, 19f);
-                DrawTintedTexture(pricePill, shopPillTexture, new Color(0.09f, 0.04f, 0.03f, 0.40f));
+                var icon = new Rect(face.center.x - 13, face.y + 15, 26, 26);
+                Matrix4x4 original = GUI.matrix;
+                GUIUtility.RotateAroundPivot(ShopEaseOutCubic(btnP) * 360, icon.center);
+                ConvoyHud.Icon(icon, "refresh", ink);
+                GUI.matrix = original;
+                EconomyLabel(new Rect(face.x, face.y + 41, face.width, 21), "刷新", 15, ink, true, TextAnchor.MiddleCenter);
                 if (isFree)
-                {
-                    string freeLabel = Shop.UnlimitedGold ? "免费刷新" : $"免费券 ×{Shop.FreeRefreshes}";
-                    EconomyLabel(pricePill, freeLabel, 11, new Color32(228, 244, 255, 255), true, TextAnchor.MiddleCenter);
-                }
+                    EconomyLabel(new Rect(face.x, face.y + 63, face.width, 18), "免费", 12, ink, true, TextAnchor.MiddleCenter);
                 else
                 {
-                    DrawFormationCoin(new Rect(pricePill.x + 21f, pricePill.y + 3f, 13f, 13f));
-                    EconomyLabel(new Rect(pricePill.x + 38f, pricePill.y, pricePill.width - 42f, pricePill.height),
-                        $"{Shop.RefreshPrice} 金币", 12, ShopWarmGoldLight, true);
+                    DrawFormationCoin(new Rect(face.center.x - 15, face.y + 64, 16, 16));
+                    EconomyLabel(new Rect(face.center.x + 4, face.y + 62, 23, 20), Shop.RefreshPrice.ToString(), 14, ink, true);
                 }
             }
 
@@ -822,24 +475,20 @@ namespace YesterdayConvoy
                 RefreshMarket();
 
             // Secondary Lock Button
-            var lockRect = new Rect(refreshRect.x, refreshRect.yMax + 9f, refreshRect.width, 38f);
+            var lockRect = new Rect(refreshRect.center.x - 49, refreshRect.y + MarketCardHeight - 58, 98, 32);
             GUI.enabled = trayEnabled && CanTrade;
             TrackFormationUiHover("shop-lock", lockRect, GUI.enabled);
             bool lockHover = GUI.enabled && lockRect.Contains(Event.current.mousePosition);
             if (Event.current.type == EventType.Repaint)
             {
-                Color lockBg = Shop.Locked ? ShopLockedBlue
-                    : lockHover ? new Color32(40, 56, 84, 245) : new Color32(24, 34, 54, 238);
-                DrawTintedTexture(lockRect, shopPillTexture, lockBg);
-                ApprovedUi.Border(lockRect, Shop.Locked ? ShopLockedEdge
-                    : lockHover ? (Color)FormationHudChrome.TechCyan : new Color(0.40f, 0.50f, 0.68f, 0.70f));
-                Color lockInk = Shop.Locked ? new Color32(226, 242, 255, 255) : FormationHudChrome.IvoryText;
-                DrawTintedTexture(new Rect(lockRect.x + 16f, lockRect.y + 10f, 18f, 18f),
-                    Shop.Locked ? shopLockClosedTexture : shopLockOpenTexture, lockInk);
-                EconomyLabel(new Rect(lockRect.x + 38f, lockRect.y, lockRect.width - 42f, lockRect.height),
-                    Shop.Locked ? "已锁定" : "锁定商店", 12, lockInk, true);
+                Color ink = Shop.Locked ? ConvoyHud.Gold : ConvoyHud.Text;
+                ConvoyHud.Disc(lockRect, lockHover ? new Color32(61, 61, 92, 255) : ConvoyHud.Ink,
+                    Shop.Locked ? ink : new Color32(164, 164, 193, 205));
+                ConvoyHud.Icon(new Rect(lockRect.x + 18, lockRect.y + 7, 18, 18), Shop.Locked ? "lock" : "unlock", ink);
+                EconomyLabel(new Rect(lockRect.x + 43, lockRect.y, 51, lockRect.height),
+                    Shop.Locked ? "已锁定" : "锁定", 14, ink, true);
             }
-            if (GUI.Button(lockRect, new GUIContent(string.Empty, "锁定商店"), GUIStyle.none))
+            if (GUI.Button(lockRect, new GUIContent(string.Empty, Shop.Locked ? "解锁商店" : "锁定商店"), GUIStyle.none))
             {
                 bool nextLocked = !Shop.Locked;
                 Session.SetLocked(nextLocked);
@@ -992,7 +641,9 @@ namespace YesterdayConvoy
             }
         }
 
-        // Scheme 2 Redesigned Contract Card Face
+        static readonly Dictionary<string, string> ShopTraitNames = FormationCampaignRules.AllFactions
+            .Concat(FormationCampaignRules.AllStyles).ToDictionary(rule => rule.Id, rule => rule.Name);
+
         void DrawRedesignedOfferCard(Rect card, ShopOfferSnapshot? snapshot, bool hovered, bool pressed, float upgradeReveal)
         {
             if (!snapshot.HasValue)
@@ -1003,7 +654,7 @@ namespace YesterdayConvoy
             }
 
             var offer = snapshot.Value;
-            var tier = ShopTierFor(offer.Cost);
+            var strip = ShopStripColor(offer.Cost);
             bool isFive = offer.Cost >= 5;
 
             // Subtle hover lift
@@ -1011,129 +662,108 @@ namespace YesterdayConvoy
                 ? new Rect(card.x, card.y - (pressed ? 0.5f : 2.5f), card.width, card.height)
                 : card;
 
-            // 1. Chamfered tiered prestige backdrop
             int tierIndex = Mathf.Clamp(offer.Cost - 1, 0, shopTierCardBackgrounds.Length - 1);
             DrawTintedTexture(drawRect, shopTierCardBackgrounds[tierIndex], Color.white);
-
-            // 2. Subtle owned brushed finish
             if (offer.Owned && formationOwnedFinish != null)
             {
                 Color prev = GUI.color;
-                GUI.color = new Color(1f, 0.96f, 0.85f, 0.55f);
-                var finish = new Rect(drawRect.x + 2f, drawRect.y + 3f, drawRect.width - 12f, drawRect.height * 0.56f);
-                GUI.DrawTextureWithTexCoords(finish, formationOwnedFinish,
-                    new Rect(0f, 0f, finish.width / 14f, finish.height * 1.2f / 14f));
+                GUI.color = prev * new Color(1f, .96f, .85f, .48f);
+                GUI.DrawTextureWithTexCoords(drawRect, formationOwnedFinish,
+                    new Rect(0, 0, drawRect.width / 14, drawRect.height / 14));
                 GUI.color = prev;
             }
 
-            // 3. Full-bleed character portrait clipped cleanly to card
+            var art = FormationUnitArt.For(offer.Id);
             GUI.BeginGroup(drawRect);
             try
             {
-                DrawFormationPortrait(new Rect(drawRect.width * 0.28f, 4f, drawRect.width * 0.70f, drawRect.height - 10f), offer.Id);
+                ApprovedShopPresentation.DrawTestPortrait(ConvoyHud.PortraitBounds(drawRect, art?.NativeTask), art?.Portrait);
             }
             finally
             {
                 GUI.EndGroup();
             }
-
-            // 4. Smooth bottom frosted obsidian scrim (portrait breathes naturally!)
             DrawTintedTexture(drawRect, shopCardScrimTexture, Color.white);
-            // Bottom tier accent hairline
-            Fill(new Rect(drawRect.x + 10f, drawRect.yMax - 2.5f, drawRect.width * 0.62f, 2f), tier.Accent);
-
-            // 5. 5-cost subtle slow moving top crown shimmer
             if (isFive)
             {
-                float sh = Mathf.Repeat(Time.unscaledTime * 0.45f, 1.6f) - 0.3f;
-                GUI.BeginGroup(new Rect(drawRect.x, drawRect.y, drawRect.width - 11f, 4f));
-                DrawTintedTexture(new Rect(sh * drawRect.width - 28f, 0f, 56f, 4f),
-                    shopSweepBeamTexture, new Color(1f, 0.98f, 0.86f, 0.85f));
+                float sh = Mathf.Repeat(Time.unscaledTime * .45f, 1.6f) - .3f;
+                GUI.BeginGroup(new Rect(drawRect.x, drawRect.y, drawRect.width, 4));
+                DrawTintedTexture(new Rect(sh * drawRect.width - 28, 0, 56, 4),
+                    shopSweepBeamTexture, new Color(1, .98f, .86f, .85f));
                 GUI.EndGroup();
             }
 
-            // 6. Top-left Recommendation Ribbon & Owned Badge (stacked cleanly, zero face overlap)
-            float leftBadgeY = drawRect.y + 7f;
+            float y = drawRect.y + 6;
             if (offer.Recommendation > 0)
             {
-                var recRect = new Rect(drawRect.x + 6f, leftBadgeY, 50f, 15f);
-                DrawTintedTexture(recRect, shopPillTexture, offer.Recommendation == 2 ? ShopRecCoreBg : ShopRecEarlyBg);
-                EconomyLabel(recRect, offer.Recommendation == 2 ? "成型推荐" : "过渡推荐", 9, ShopRecInk, true, TextAnchor.MiddleCenter);
-                leftBadgeY += 18f;
+                bool core = offer.Recommendation == 2;
+                DrawShopOfferBadge(new Rect(drawRect.x, y, 73, 20), core ? "成型推荐" : "过渡推荐", "five",
+                    core ? ConvoyHud.Gold : new Color32(149, 231, 243, 255), ConvoyHud.Ink);
+                y += 22;
             }
-            if (offer.Owned)
-            {
-                var ownedRect = new Rect(drawRect.x + 6f, leftBadgeY, 44f, 14f);
-                DrawTintedTexture(ownedRect, shopPillTexture, new Color(0.06f, 0.08f, 0.12f, 0.82f));
-                ApprovedUi.Border(ownedRect, new Color(0.96f, 0.79f, 0.41f, 0.62f));
-                EconomyLabel(ownedRect, "◆ 持有", 9, ShopWarmGoldLight, true, TextAnchor.MiddleCenter);
-            }
+            if (offer.UpgradeStars > 0)
+                DrawShopOfferBadge(new Rect(drawRect.x, y, 61, 20), "可升星", "five", ConvoyHud.Gold, ConvoyHud.Ink);
+            else if (offer.Owned)
+                DrawShopOfferBadge(new Rect(drawRect.x, y, 49, 20), "持有", "star", ConvoyHud.Ink, Color.white);
 
-            // 7. Top-right recessed Price Plate
-            var pricePlate = new Rect(drawRect.xMax - 48f, drawRect.y + 6f, 42f, 21f);
-            DrawTintedTexture(pricePlate, shopPillTexture, offer.Unaffordable
-                ? new Color(0.28f, 0.08f, 0.10f, 0.90f)
-                : new Color(0.05f, 0.07f, 0.10f, 0.86f));
-            DrawFormationCoin(new Rect(pricePlate.x + 5f, pricePlate.y + 4f, 13f, 13f));
-            Color priceColor = offer.Unaffordable ? new Color32(255, 135, 135, 255)
-                : isFive ? new Color32(255, 230, 163, 255) : new Color32(246, 242, 233, 255);
-            EconomyLabel(new Rect(pricePlate.x + 18f, pricePlate.y - 1f, 20f, pricePlate.height + 1f),
-                offer.Price.ToString(), 14, priceColor, true, TextAnchor.MiddleRight);
+            var footer = new Rect(drawRect.x, drawRect.yMax - 28, drawRect.width, 28);
+            DrawOfferTraitPills(new Rect(footer.x + 5, footer.y - 22, footer.width - 10, 18), offer.Traits);
+            ConvoyHud.Fade(footer, Color.Lerp(strip, Color.white, .22f), strip, true);
+            int nameSize = Mathf.Clamp(110 / Mathf.Max(1, offer.Name.Length), 10, 15);
+            EconomyLabel(new Rect(footer.x + 8, footer.y, footer.width - 50, footer.height),
+                offer.Name, nameSize, ConvoyHud.Ink, true);
+            DrawFormationCoin(new Rect(footer.xMax - 40, footer.y + 5, 18, 18));
+            EconomyLabel(new Rect(footer.xMax - 22, footer.y, 17, footer.height),
+                offer.Price.ToString(), 17, ConvoyHud.Ink, true, TextAnchor.MiddleCenter);
+            ApprovedUi.Border(drawRect, strip, 1);
 
-            // 8. Character Name
-            int nameSize = offer.Name.Length > 7 ? 12 : 14;
-            var nameRect = new Rect(drawRect.x + 9f, drawRect.yMax - 40f, drawRect.width - 18f, 19f);
-            EconomyLabel(new Rect(nameRect.x + 0.8f, nameRect.y + 0.8f, nameRect.width, nameRect.height),
-                offer.Name, nameSize, new Color(0f, 0f, 0f, 0.68f), true);
-            EconomyLabel(nameRect, offer.Name, nameSize,
-                isFive ? new Color32(255, 240, 194, 255) : new Color32(245, 246, 250, 255), true);
-
-            // 9. Individual Trait Micro-Pills (with active synergy gold dot!)
-            DrawOfferTraitPills(new Rect(drawRect.x + 8f, drawRect.yMax - 20f, drawRect.width - 14f, 15f), offer.Traits);
-
-            // 10. Unaffordable / Full Bench clean veil
             if (offer.Unaffordable)
             {
-                DrawTintedTexture(drawRect, shopCardSolidMask, new Color(0.05f, 0.06f, 0.08f, 0.56f));
-                var statusPill = new Rect(drawRect.center.x - 33f, drawRect.center.y - 11f, 66f, 21f);
+                DrawTintedTexture(drawRect, shopCardSolidMask, new Color(0.05f, 0.06f, 0.08f, 0.37f));
+                var statusPill = new Rect(drawRect.center.x - 33f, drawRect.y + drawRect.height * .35f - 10, 66f, 21f);
                 DrawTintedTexture(statusPill, shopPillTexture, new Color(0.17f, 0.06f, 0.08f, 0.92f));
                 ApprovedUi.Border(statusPill, new Color(0.94f, 0.40f, 0.40f, 0.65f));
                 EconomyLabel(statusPill, offer.UnavailableLabel, 10, new Color32(255, 168, 168, 255), true, TextAnchor.MiddleCenter);
             }
 
-            // 11. Hover specular sheen & bright chamfered edge
             if (hovered && !offer.Unaffordable)
             {
                 DrawTintedTexture(drawRect, shopCardHoverTexture, Color.white);
-                DrawTintedTexture(drawRect, shopCardBorderMask, tier.BorderBright);
+                DrawTintedTexture(drawRect, shopCardBorderMask, strip);
             }
 
-            // 12. Upgrade golden border sweep & floating stars (with smooth reveal)
             if (offer.UpgradeStars > 0 && upgradeReveal > 0.01f)
                 DrawRedesignedOfferUpgrade(drawRect, offer.UpgradeStars, pressed, upgradeReveal);
+        }
+
+        void DrawShopOfferBadge(Rect rect, string label, string icon, Color face, Color ink)
+        {
+            DrawTintedTexture(rect, shopPillTexture, face);
+            ConvoyHud.Icon(new Rect(rect.x + 5, rect.y + 4, 12, 12), icon, ink);
+            EconomyLabel(new Rect(rect.x + 19, rect.y, rect.width - 20, rect.height), label, 12, ink, true);
         }
 
         void DrawOfferTraitPills(Rect area, string[] traits)
         {
             if (traits == null || traits.Length == 0) return;
             float x = area.x;
+            float y = traits.Length > 2 ? area.y - 20 : area.y;
             for (int i = 0; i < traits.Length; i++)
             {
+                if (i == 2) { x = area.x; y = area.y; }
                 string trait = traits[i];
                 if (string.IsNullOrEmpty(trait)) continue;
                 bool active = Model != null && Model.ActiveSynergies != null &&
                     Model.ActiveSynergies.TryGetValue(trait, out int tier) && tier > 0;
-                float width = Mathf.Clamp(trait.Length * 10.5f + 14f, 34f, 68f);
-                if (x + width > area.xMax) break;
-                var pill = new Rect(x, area.y, width, area.height);
-                DrawTintedTexture(pill, shopPillTexture, active
-                    ? new Color(0.91f, 0.73f, 0.33f, 0.20f)
-                    : new Color(1f, 1f, 1f, 0.09f));
-                DrawTintedTexture(new Rect(pill.x + 4f, pill.center.y - 2.2f, 4.4f, 4.4f), shopCirclePipTexture,
-                    active ? ShopWarmGold : new Color32(126, 138, 158, 255));
-                EconomyLabel(new Rect(pill.x + 10f, pill.y, pill.width - 11f, pill.height), trait, 9,
-                    active ? ShopWarmGoldLight : new Color32(203, 211, 223, 255), active);
-                x += width + 3f;
+                Color ink = active ? ConvoyHud.Gold : ConvoyHud.Text;
+                var pill = new Rect(x, y, 24 + 12 * trait.Length, area.height);
+                DrawTintedTexture(pill, shopPillTexture, new Color(.035f, .04f, .09f, .79f));
+                var emblem = SynergyBadgePresentation.IconFor(ShopTraitNames.TryGetValue(trait, out string name) ? name : trait);
+                if (emblem != null)
+                    DrawTintedTexture(new Rect(x + 3, y + 2, 14, 14), emblem, ink);
+                else DrawShopDiamond(new Vector2(x + 10, y + 9), 3, ink);
+                EconomyLabel(new Rect(x + 19, y, pill.width - 20, area.height), trait, 11, ink, true);
+                x += pill.width + 2;
             }
         }
 
@@ -1150,9 +780,9 @@ namespace YesterdayConvoy
             float starScale = ShopEaseOutBack(alpha, 1.85f);
             const float spacing = 20f;
             float floatPhase = time * 2f * Mathf.PI / 2.12f;
-            float centerY = card.y + 12.5f - 3.5f * Mathf.Cos(floatPhase);
+            float centerY = card.y + 16f - 3.5f * Mathf.Cos(floatPhase);
             float glow = 0.5f + 0.5f * Mathf.Cos(floatPhase - 0.35f);
-            float startX = card.center.x - (stars - 1) * spacing * 0.5f;
+            float startX = card.xMax - 16 - (stars - 1) * spacing;
             for (int i = 0; i < stars; i++)
             {
                 float sx = startX + i * spacing;

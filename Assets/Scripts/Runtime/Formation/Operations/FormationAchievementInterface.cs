@@ -31,7 +31,9 @@ namespace YesterdayConvoy
         internal bool FormationAchievementToastVisible => CanShowFormationAchievementNotice &&
             formationAchievementNotice.Count > 0 && formationAchievementAge < AchievementToastDuration;
 
-        bool CanShowFormationAchievementNotice => Ready && !FormationStartOverlayVisible &&
+        // The stamp and the review timeline share the right margin. Pause its lifetime
+        // while reading the report, then resume the same batch on return.
+        bool CanShowFormationAchievementNotice => Ready && !FormationStartOverlayVisible && !BattleReviewVisible &&
             Campaign?.AchievementTracker != null && !FormationBoardUnfoldActive && !CombatViewActive &&
             !CampaignSettlementKeepsBattleView && !formationMenuOpen && !formationExitOpen && !shopOddsVisible &&
             !formationLineupGuideOpen && !FormationDecisionVisible && !FormationDecisionClosing &&

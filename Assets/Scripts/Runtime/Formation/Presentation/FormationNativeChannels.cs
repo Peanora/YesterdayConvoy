@@ -5,6 +5,60 @@ namespace YesterdayConvoy
 {
     public sealed partial class FormationBattleController
     {
+        // The approved M31 ExtraClips are three complete raise/loop/lower sequences.
+        // Face() retains the cast direction during the channel, including vertical shots.
+        static int FlameAngle(Vector2 facing) =>
+            Mathf.Abs(facing.y) < Mathf.Abs(facing.x) * .30f ? 0 : Math.Sign(facing.y);
+
+        // M31 source page measurements, pixels from the actual clip pivot every five
+        // native frames (60 Hz). The original page metadata specifies 80 pixels/unit.
+        // The loop tips vary by up to two pixels. Keep that portion steady.
+        static readonly Vector2[] FlameOrdinary = {
+            new(108,66), new(97,84), new(73,112), new(70,119), new(68,123), new(99,106), new(122,78),
+            new(126,60), new(125,53), new(122,51), new(117,56), new(111,62), new(108,66)
+        };
+        static readonly Vector2[] FlameRaise = {
+            new(108,66), new(118,92), new(121,147), new(121,154), new(120,158)
+        };
+        static readonly Vector2[] FlameLevel = {
+            new(120,158), new(114,134), new(88,87), new(100,80), new(114,69), new(122,61),
+            new(120,62), new(114,63), new(109,66)
+        };
+        static readonly Vector2[] FlameHigh = {
+            new(120,158), new(108,150), new(81,135), new(96,127), new(117,110), new(129,95),
+            new(126,89), new(117,78), new(109,68)
+        };
+        static readonly Vector2[] FlameLow = {
+            new(120,158), new(121,114), new(88,31), new(101,46), new(119,71), new(130,93),
+            new(127,89), new(118,78), new(110,68)
+        };
+
+        static Vector2 SampleFlameTip(Vector2[] path, float sample)
+        {
+            int i = Mathf.Clamp(Mathf.FloorToInt(sample), 0, path.Length - 2);
+            return Vector2.Lerp(path[i], path[i + 1], sample - i);
+        }
+
+        Vector3 FlameSourcePoint(FormationActor actor, FormationPresentationAction action, double now)
+        {
+            if (!bodies.TryGetValue(actor.Id, out var body) || body == null || body.sprite == null)
+                return FormationFeedbackContactPoint(actor, actor.Position, .48f);
+
+            float sample = (float)((now - action.At) * action.Rate * 12);
+            Vector2 tip;
+            if (!action.Skill) tip = SampleFlameTip(FlameOrdinary, sample);
+            else if (sample < 4) tip = SampleFlameTip(FlameRaise, sample);
+            else
+            {
+                var tipPath = FlameAngle(actor.Facing) switch { 1 => FlameHigh, -1 => FlameLow, _ => FlameLevel };
+                double left = (action.EndAt - now) * action.Rate;
+                float lowerAt = (float)(32d / 60 - left);
+                tip = SampleFlameTip(tipPath, sample < 6 ? sample - 4 : 2 + Mathf.Max(0, lowerAt) * 12);
+            }
+            if (body.flipX) tip.x = -tip.x;
+            return body.transform.TransformPoint(tip / body.sprite.pixelsPerUnit);
+        }
+
         bool FormationAttackChannel(FormationUnitArt source,FormationActor actor,out string begin,out string cycle,out string end)
         {
             begin=cycle=end=null;int phase=(actor as FormationFighter)?.NativePhase??0;
@@ -18,7 +72,12 @@ namespace YesterdayConvoy
             begin=cycle=end=null;int phase=(actor as FormationFighter)?.NativePhase??0;
             if(actor.ArtId=="M31")
             {
-                begin="extra_skill_front_start";cycle="extra_skill_front_loop";end="extra_skill_front_end";
+                (begin, cycle, end) = FlameAngle(actor.Facing) switch
+                {
+                    1 => ("extra_skill_up_start", "extra_skill_up_loop", "extra_skill_up_end"),
+                    -1 => ("extra_skill_down_start", "extra_skill_down_loop", "extra_skill_down_end"),
+                    _ => ("extra_skill_front_start", "extra_skill_front_loop", "extra_skill_front_end")
+                };
                 return source.HasAction(begin)&&source.HasAction(cycle)&&source.HasAction(end);
             }
             switch(source.NativeTask)

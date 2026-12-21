@@ -19,7 +19,9 @@ namespace YesterdayConvoy
         public bool FormationPreparationUiVisible=>Ready&&!FormationStartOverlayVisible&&!FormationBoardUnfoldActive&&!CombatViewActive&&!CampaignSettlementKeepsBattleView;
         public int SelectedSlot {get;private set;}=0;
         public static Rect BattleRect=>new Rect(0,0,1280,720);
-        public static Rect BoardInputRect=>new Rect(188,64,816,514);
+        // Let the near edge of the gate share the clear space before the equipment
+        // rail. This does not add a legal column or move any controls.
+        public static Rect BoardInputRect => new Rect(188, 64, 832, 514);
         public Camera battleCamera;
         [NonSerialized] public FormationBattleTerrainAuthoring terrain;
         public FormationBattleMaps maps;
@@ -35,7 +37,7 @@ namespace YesterdayConvoy
         string loading="正在准备战斗动作…";
         double lastSoundAt=-10;
         bool soundEnabled=true;
-        bool screenShakeEnabled=true;
+        bool skillCameraEnabled = true;
         bool pointerHeld;
         Vector2 pointerStart;
         string notice="";
@@ -58,6 +60,7 @@ namespace YesterdayConvoy
                 fullCampaign&&!FormationCampaignEvidence.Requested ? Guid.NewGuid().GetHashCode() : seed,fullCampaign:fullCampaign);
             seed=Session.Seed;
             BeginFormationStartupLoading();
+            var combatPanels = StartCoroutine(FormationHudChrome.WarmCombatPanels());
             if(Session.Run?.OpeningRewardsPending==true)notice=Session.Run.LastSummary;
             if (maps != null)
             {
@@ -111,6 +114,8 @@ namespace YesterdayConvoy
                     $"动作与特效预热 {i + 1}/{requiredArt.Length}");
                 yield return WarmFormationArt(id);
             }
+            if (!PvpModeActive) WarmFormationOpening();
+            if (combatPanels != null) yield return combatPanels;
             SetFormationStartupLoading(.98f, "部署完成", "正在展开战术棋盘与备战席…", "即将进入部署视图");
             Ready=true;EnsureOriginalShop();SelectFirstLineup();SyncActors();approvedShop.SyncShopBenchModels();
             InitializeFormationCamera();
@@ -153,15 +158,18 @@ namespace YesterdayConvoy
             RefreshFormationAnimationProfiles();
             bool showcaseDrives = FormationShowcaseRecorder.Drives(this) || FormationBalanceEvidence.Drives || FormationEconomyEvidence.Drives;
             bool opening = FormationBattleOpeningActive;
+            // Offline capture may take longer than a rendered frame. Keep gameplay, opening and audio
+            // on the requested frame interval, with the real-time clock unchanged during play.
+            float battleDelta = Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
             if(!showcaseDrives && !PvpModeActive)
             {
-                if(!opening)Model.Advance(Time.unscaledDeltaTime * CommanderSimulationTimeScale);
+                if(!opening)Model.Advance(Model.BattleFrameSeconds(battleDelta, CommanderSimulationTimeScale));
                 TickCampaignSettlement();TickCampaignSupplyAdvance();
             }
             TickCommanderBattleInput();
             RefreshFormationOperatingVisibility();
-            TickFormationBattleOpening(Time.unscaledDeltaTime);
-            TickFormationCamera(Time.unscaledDeltaTime);
+            TickFormationBattleOpening(battleDelta);
+            TickFormationCamera(battleDelta);
             approvedShop?.Tick();
             TickFormationOpeningDelivery(Time.unscaledDeltaTime);
             TickFormationRewards(Time.unscaledDeltaTime);
@@ -323,9 +331,12 @@ namespace YesterdayConvoy
             if(!Model.StartBattle()){notice="请先将至少一名已购买角色加入上阵席位。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
             CaptureFormationDiscoveryBeforeLeavingPreparation();
             campaignSeaPainting=false;rewardHistoryOpen=false;CloseFormationTraitDetails();CloseFormationInspection();CloseFormationRouteDetails();
-            CancelFormationEquipmentInteraction();CloseFormationEquipmentDetails();SetMarketVisible(false);CancelFormationDrag();RefreshFormationOperatingVisibility();notice="";SyncActors();
+            CancelFormationEquipmentInteraction();CloseFormationEquipmentDetails();SetMarketVisible(false);CancelFormationDrag();RefreshFormationOperatingVisibility();notice="";
+            // Sync the first frame in the opening's camera state. Otherwise the post-process turns
+            // on for one frame before the title, then off until the opening finishes.
             if (playOpening) BeginFormationBattleOpening();
-            else SetFormationView(true);
+            SyncActors();
+            if (!playOpening) SetFormationView(true);
             UpdateFormationBackgroundMusic();
             if (!FormationBossOpeningActive && !HasDedicatedBossMusic())
                 PlayFormationUiSound(FormationUiSound.BattleStart);

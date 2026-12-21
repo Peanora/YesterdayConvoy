@@ -52,7 +52,7 @@ namespace YesterdayConvoy
     /// </summary>
     public static class FormationPvpRules
     {
-        public const int ProtocolVersion = 1;
+        public const int ProtocolVersion = 2;
         public const int DefaultPort = 27460;
         public const int LanDiscoveryPort = 27461;
 

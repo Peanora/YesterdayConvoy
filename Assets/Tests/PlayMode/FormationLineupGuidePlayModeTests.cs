@@ -134,8 +134,12 @@ namespace YesterdayConvoy.Tests
                 .GetValue(null);
             Assert.That(guideButton, Is.EqualTo(new Rect(1155, 20, 59, 36)));
             Assert.That(Invoke(board, "OperationsBlocksPoint", guideButton.center), Is.True);
-            Assert.That(Invoke(board, "OperationsBlocksPoint", new Vector2(873.5f, 91.5f)), Is.False,
-                "The former middle-of-header guide area must release pointer input.");
+            var badge = (Rect)Controller.GetField("CommanderPrepBadgeRect", BindingFlags.Static | BindingFlags.NonPublic)
+                .GetValue(null);
+            Assert.That(badge, Is.EqualTo(new Rect(643, 76, 155, 27)));
+            Assert.That(Invoke(board, "OperationsBlocksPoint", badge.center), Is.EqualTo(board.Model.HasCommander));
+            Assert.That(Invoke(board, "OperationsBlocksPoint", new Vector2(badge.xMax + 2, badge.center.y)), Is.False,
+                "The gap next to the commander must pass pointer input to the board.");
             yield return Capture("03b-preparation-guide-entry");
 
             var offers = board.Shop.Offers.Where(id => id != null).Distinct().ToArray();
@@ -148,6 +152,8 @@ namespace YesterdayConvoy.Tests
             board.SetMarketVisible(true);
             yield return WaitUntil(() => !board.ShopPanelTransitioning,
                 "The shop drawer did not finish opening.");
+            Assert.That(Invoke(board, "OperationsBlocksPoint", badge.center), Is.False,
+                "With the commander hidden, the badge must release pointer input.");
             Invoke(board, "OpenFormationLineupGuide", false);
             Assert.That(ReadField<bool>(board, "formationLineupGuideOpen"), Is.True);
             Invoke(board, "SwitchLineupGuideList", true);

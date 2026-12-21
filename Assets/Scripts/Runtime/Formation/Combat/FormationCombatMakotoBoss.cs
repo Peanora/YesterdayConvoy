@@ -8,11 +8,29 @@ namespace YesterdayConvoy
         internal const float MakotoThirdHealth = 150000;
         const float MakotoTrialHealthScale = 1.5f;
         const float MakotoThanatosAttackFrequency = 2.2f;
+        const int MakotoThanatosTargets = 4;
         internal const float MakotoRecoveryReduction = .12f;
         internal const float MakotoHumanRange = 1.6f;
+        // About 1.2 cells between normal bodies. Soft separation may use the full
+        // attack radius, but a neighbour cannot shove a shooter into the front rank.
+        const float BossBacklineSpacingScale = 1.26f;
+        const float BossBacklineRadiusFraction = .83f;
         internal const float MakotoRecoveryHeal = 800;
         internal const int MakotoRecoveryPulses = 8;
         static float MakotoTotalHealth => FormationCampaignRules.MakotoBoss.Health + MakotoSecondHealth + MakotoThirdHealth;
+
+        // Only the solo plane boss. The trial and the pair of elites keep their own approach rules.
+        internal bool UsesMakotoFiringLine => ActivePlaneBoss?.ArtId == FormationCampaignRules.MakotoBossArtId && AssaultLoadout;
+
+        bool HasMakotoFrontliner(FormationFighter unit, FormationDefender guard)
+        {
+            if (!guard.IsMakotoBoss || guard.MakotoBossPhase != 1 || !UsesMakotoFiringLine) return false;
+            foreach (var other in Units)
+                if (other != unit && other.Enabled && other.Alive && HasEnteredBattleArea(other) &&
+                    !IsMountedOnCarrier(other) && GuardInRange(guard.Position, other, guard.Range))
+                    return true;
+            return false;
+        }
 
         float MakotoRecoveryPerPulse(FormationDefender guard)
         {
@@ -70,6 +88,7 @@ namespace YesterdayConvoy
                 BeginArchivedGuardMotion(guard, true, false, "makoto_s3_human_end", 1, 0);
             else
                 BeginArchivedGuardMotion(guard, true, false, "makoto_s3_change_begin", .5, 0);
+            Review.Signal(Clock, BattleSignal.PhaseChange, guard, null);
             guard.MakotoBossTransitionUntil = guard.ActionUntil;
             guard.NextAttackAt = guard.ActionUntil;
             guard.TargetId = -1;
@@ -146,7 +165,7 @@ namespace YesterdayConvoy
 
             if (Clock + 1e-8 < guard.ActionUntil || Clock + 1e-8 < guard.NextAttackAt ||
                 Buff(guard, "stun") > 0 || Buff(guard, "freeze") > 0) return;
-            var targets = GuardVictims(guard.Position, guard.Range, guard.MakotoBossPhase == 1 ? 1 : 4);
+            var targets = GuardVictims(guard.Position, guard.Range, guard.MakotoBossPhase == 1 ? 1 : MakotoThanatosTargets);
             if (targets.Length == 0) return;
             var target = targets[0];
             guard.TargetId = target.Id;

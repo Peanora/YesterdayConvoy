@@ -147,14 +147,15 @@ namespace YesterdayConvoy
                 {
                     var unit = Model.Units.FirstOrDefault(u => u.Enabled &&
                         (FormationUnitCatalog.Find(u.ArtId)?.CardId ?? "CARD_" + u.ArtId) == row.CardId);
+                    bool commander = IsCommanderRanking(row.CardId);
                     var catalogDef = FormationUnitCatalog.Find(row.CardId);
                     damageRecords.Add(new FormationMatchDamageRecord
                     {
                         CardId = row.CardId,
-                        ArtId = unit?.ArtId ?? catalogDef?.ArtId ?? (row.Shared ? "B13" : row.CardId),
+                        ArtId = commander ? row.CardId : unit?.ArtId ?? catalogDef?.ArtId ?? (row.Shared ? "B13" : row.CardId),
                         Name = row.Name,
-                        Cost = Shop?.Definition(row.CardId)?.Cost ?? 1,
-                        Star = unit?.Star ?? 1,
+                        Cost = DamageRowCost(row.CardId),
+                        Star = commander ? 0 : unit?.Star ?? 1,
                         Damage = Mathf.Max(0f, row.Damage),
                         Shared = row.Shared
                     });
@@ -555,6 +556,16 @@ namespace YesterdayConvoy
             }
         }
 
+        static Sprite DamageRecordPortrait(FormationMatchDamageRecord row)
+        {
+            if (!IsCommanderRanking(row.CardId))
+                return FormationUnitArt.For(row.ArtId)?.Portrait ?? FormationUnitArt.For(row.CardId)?.Portrait;
+            // History may be viewed after switching to a different commander.
+            var key = row.CardId.Substring(CommanderRankingPrefix.Length);
+            var commander = FormationCommanderCatalog.All.FirstOrDefault(c => c.Key == key);
+            return commander != null ? FormationCommanderArt.HudSprite(commander.Id) : null;
+        }
+
         void DrawDamageRankingRow(Rect rect, FormationMatchDamageRecord row, int rank, float topDamage, float totalDamage,
             float barAnim, float alpha, bool isMvp, bool compact)
         {
@@ -591,7 +602,7 @@ namespace YesterdayConvoy
                 FormationHudChrome.DrawTinted(portraitRect,
                     FormationHudChrome.BenchOccupiedBackdrop(row.Cost, Mathf.RoundToInt(pSize), Mathf.RoundToInt(pSize)),
                     new Color(1f, 1f, 1f, alpha));
-                var sprite = FormationUnitArt.For(row.ArtId)?.Portrait ?? FormationUnitArt.For(row.CardId)?.Portrait;
+                var sprite = DamageRecordPortrait(row);
                 var prev = GUI.color;
                 GUI.color = new Color(1f, 1f, 1f, alpha);
                 ApprovedShopPresentation.DrawTestPortrait(new Rect(portraitRect.x + 2, portraitRect.y + 2, pSize - 4, pSize - 4), sprite);

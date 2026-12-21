@@ -130,12 +130,23 @@ namespace YesterdayConvoy
             if (placement.ScaleMultiplier > 0.01f && Mathf.Abs(placement.ScaleMultiplier - 1f) > 0.01f)
                 finalScale *= placement.ScaleMultiplier;
 
+            bool channelLine = artId == "M31" && lineWorldPoints is { Count: >= 2 };
+            if (channelLine)
+            {
+                // The line renderers use world points. Its original particle emitter uses
+                // local +X with no direction script. Align it to the same projected segment.
+                var span = Quaternion.Inverse(rotation) * (lineWorldPoints[1] - lineWorldPoints[0]);
+                rotation *= Quaternion.AngleAxis(Mathf.Atan2(span.y, span.x) * Mathf.Rad2Deg, Vector3.forward);
+            }
             var pose = new OriginalNativeFxPose(anchor, rotation, aim, flip, Vector3.one * finalScale)
             {
                 FormationSortingOrder = LegacyOrder(cell, ground ? -6 : orderOffset)
             };
 
-            bool repeats = loop && (definition.loop || placement.IsLoop);
+            // M31's sourced line is a 3 s non-looping prefab. At 2× it would be
+            // retired 1.5 s into a longer channel. Keep that one instance alive while
+            // the real action supplies endpoints, then let End() stop it normally.
+            bool repeats = loop && (channelLine || definition.loop || placement.IsLoop);
             double stopAge = !repeats && definition.duration > 0 ? definition.duration : double.PositiveInfinity;
             string fullId = actor.Id + "/" + instanceId + "/" + clip;
 
@@ -146,6 +157,46 @@ namespace YesterdayConvoy
             return formationAttackerNativeFx.TryShow(key, fullId, age, pose, repeats, stopAge);
         }
 
+        // Skill_1 is Ignite, Skill_2 is DragonFireExplode. The latter starts BOTH the
+        // caster and target emitters at cast start, before the first combat contact.
+        // See docs/art/FORMATION_RANGED_SOURCE_BINDINGS.md (enemy_1515_bsnake).
+        void ShowTalulahNativeCast(FormationFighter actor, FormationPresentationAction action,
+            string instance, double now, float scale)
+        {
+            if (!actor.Alive || action.ProjectileOnly || action.Cancelled) return;
+            double age = (now - action.At) * action.Rate;
+            bool reborn = action.NativePhase > 0;
+            Vector2 direction = action.To - action.From;
+            Vector3 origin = LegacyOwnerPoint(actor, action.From) + battleCamera.transform.up * .12f;
+            void Cast(string clip, bool ground = false) =>
+                ShowFormationAttackerNativeEffect(actor, actor.ArtId, "enemy_bsnake_" + clip, instance,
+                    age, action.From, scale, direction, flat: ground,
+                    pointOverride: ground ? ActorWorldPoint(action.From) + Vector3.up * .025f : origin,
+                    orderOffset: ground ? -5 : 95);
+
+            if (ActorTalulahCost(actor) <= 3)
+            {
+                Cast(reborn ? "skill_01_start_reborn" : "skill_01_start");
+                Cast("skill_01_start_02");
+                Cast(reborn ? "skill_01_start_03_reborn" : "skill_01_start_03");
+                if (reborn) Cast("skill_01_start_04_reborn");
+                return;
+            }
+
+            Cast(reborn ? "skill_02_start_02_reborn" : "skill_02_start_02");
+            Cast(reborn ? "skill_02_start_03_reborn" : "skill_02_start_03");
+            Cast(reborn ? "skill_02_range_reborn" : "skill_02_range", true);
+            if (reborn) Cast("skill_02_start_04_reborn");
+            if (action.TargetId < 0) return;
+            var target = FormationFeedbackActor(action.TargetId);
+            Vector3 point = FormationFeedbackContactPoint(target, action.To, .48f);
+            void Target(string clip) =>
+                ShowFormationAttackerNativeEffect(actor, actor.ArtId, clip, instance + "/target", age,
+                    action.To, scale, direction, pointOverride: point, orderOffset: 105, recipient: target);
+            Target(reborn ? "enemy_bsnake_skill_02_hit_reborn" : "enemy_bsnake_skill_02_hit");
+            Target(reborn ? "enemy_bsnake_skill_02_hit_02_reborn" : "enemy_bsnake_skill_02_hit_02");
+        }
+
         void PresentFormationAttackerNativeActor(
             FormationFighter actor,
             FormationUnitArt source,
@@ -153,8 +204,27 @@ namespace YesterdayConvoy
             double now)
         {
             string artId = actor.ArtId;
+            if (artId == "STEAM")
+            {
+                // The source mounts and return sequence use different clocks from generic cast FX.
+                PresentFormationSteamEffects(actor);
+                return;
+            }
             string task = source?.NativeTask;
             float scale = ActorPresentationHeight(actor) / Math.Max(0.001f, source?.Height ?? 1.4f);
+            if (artId == "M33")
+            {
+                double at = ActorReflectAt(actor);
+                double age = (now - at) * FormationVisualRate;
+                if (at >= 0 && age >= 0 && age <= 4)
+                {
+                    string pulse = "counter/" + FxTime(at);
+                    ShowFormationAttackerNativeEffect(actor, artId, "enemy_dsurch_01_start", pulse,
+                        age, actor.Position, scale, actor.Facing, flat: true, orderOffset: 24);
+                    ShowFormationAttackerNativeEffect(actor, artId, "enemy_dsurch_01_start_02", pulse,
+                        age, actor.Position, scale, actor.Facing, flat: true, orderOffset: 25);
+                }
+            }
             int phase = task == "B08" && actor.NativePhase > 0 ? 3 : actor.NativePhase + 1;
             var curatedBindings = !string.IsNullOrEmpty(task) ? FormationBindings(task) : Array.Empty<BossRosterFxArt.Binding>();
             OriginalNativeFxCatalog.TryGetAttackerBindings(artId, out var nb);
@@ -246,6 +316,11 @@ namespace YesterdayConvoy
                 if (action.At > now || now > Math.Max(end, action.ContactAt) + 4.5) continue;
 
                 string actInstance = "act/" + action.Sequence;
+                if (artId == "TALULAH_TRIAL" && action.Skill)
+                {
+                    ShowTalulahNativeCast(actor, action, actInstance, now, scale);
+                    continue;
+                }
                 bool matchedCast = false;
                 bool matchedProjectile = false;
 
@@ -317,7 +392,8 @@ namespace YesterdayConvoy
                     {
                         var targetActor = FormationFeedbackActor(action.TargetId);
                         float muzzleSign = DisplayBoardDelta(action.To - action.From).x < 0f ? -1f : 1f;
-                        Vector3 nozzle = FormationFeedbackContactPoint(actor, actor.Position, 0.52f) + battleCamera.transform.right * (0.34f * muzzleSign);
+                        Vector3 nozzle = artId == "M31" ? FlameSourcePoint(actor, action, now) :
+                            FormationFeedbackContactPoint(actor, actor.Position, 0.52f) + battleCamera.transform.right * (0.34f * muzzleSign);
                         Vector3 tgtPt = FormationFeedbackContactPoint(targetActor, targetActor != null && targetActor.Alive ? targetActor.Position : action.To, 0.48f);
                         var pts = new[] { nozzle, tgtPt };
                         ShowFormationAttackerNativeEffect(
@@ -435,18 +511,6 @@ namespace YesterdayConvoy
                         actInstance + "/sig-collide", impactAge, action.To, scale * 1.28f, action.To - action.From, orderOffset: 135);
                 }
             }
-            else if (artId == "TALULAH_TRIAL")
-            {
-                string castClip = actor.NativePhase > 0 ? "enemy_bsnake_skill_02_start_04_reborn" : "enemy_bsnake_skill_01_start";
-                ShowFormationAttackerNativeEffect(actor, artId, castClip, actInstance + "/sig-cast",
-                    skillAge, action.From, scale * 1.15f, action.To - action.From, orderOffset: 102);
-                if (now >= action.ContactAt && now < action.ContactAt + 2.4)
-                {
-                    double gAge = (now - action.ContactAt) * action.Rate;
-                    ShowFormationAttackerNativeEffect(actor, artId, actor.NativePhase > 0 ? "enemy_bsnake_skill_02_range_reborn" : "enemy_bsnake_skill_02_range",
-                        actInstance + "/sig-range", gAge, action.To, scale * 1.22f, action.To - action.From, flat: true, orderOffset: -5);
-                }
-            }
             else if (artId == "M14")
             {
                 ShowFormationAttackerNativeEffect(actor, artId, "frstar2_skill_03_start", actInstance + "/sig-cast",
@@ -528,8 +592,18 @@ namespace YesterdayConvoy
                 return;
             }
 
-            // Phase-2 / fighting ambient auras for flagship bosses & elite buffer units
-            if (ActiveFxPhase != FormationPhase.Fighting) return;
+            // These support auras start at clock zero. Prepare the invisible hierarchy during
+            // deployment, but leave activation and simulation to the first real combat frame.
+            const string herald = "sotidp_buff_01_range", mephi = "mephi_buff_01_start";
+            if (ActiveFxPhase != FormationPhase.Fighting)
+            {
+                if (!PvpModeActive && ActiveFxPhase == FormationPhase.Preparation)
+                {
+                    if (artId == "M17") formationAttackerNativeFx.PrepareAura("attacker/M17/" + herald);
+                    if (artId == "M25") formationAttackerNativeFx.PrepareAura("attacker/M25/" + mephi);
+                }
+                return;
+            }
             if (artId == "B11" && actor.NativePhase > 0)
                 ShowFormationAttackerNativeEffect(actor, artId, "enemy_ltnia_revive_2_loop_01",
                     "aura-ltnia", ambientAge, actor.Position, scale, actor.Facing, loop: true, flat: true, orderOffset: -4);
@@ -540,10 +614,10 @@ namespace YesterdayConvoy
                 ShowFormationAttackerNativeEffect(actor, artId, "enemy_bsnake_reborn_01_buff",
                     "aura-bsnake", ambientAge, actor.Position, scale, actor.Facing, loop: true, flat: true, orderOffset: -4);
             else if (artId == "M17")
-                ShowFormationAttackerNativeEffect(actor, artId, "sotidp_buff_01_range",
+                ShowFormationAttackerNativeEffect(actor, artId, herald,
                     "aura-herald", ambientAge, actor.Position, scale, actor.Facing, loop: true, flat: true, orderOffset: -4);
             else if (artId == "M25")
-                ShowFormationAttackerNativeEffect(actor, artId, "mephi_buff_01_start",
+                ShowFormationAttackerNativeEffect(actor, artId, mephi,
                     "aura-mephi", ambientAge, actor.Position, scale, actor.Facing, loop: true, flat: true, orderOffset: -4);
             else if (artId == "M28" && actor.Shield > 0.5f)
                 ShowFormationAttackerNativeEffect(actor, artId, "enemy_mdrock_buff_01_start",
@@ -575,6 +649,22 @@ namespace YesterdayConvoy
                     shown |= ShowFormationAttackerNativeEffect(actor, artId, "mephi_attack_01_hit",
                         hitId + "/heal", age, hit.To, scale, hit.To - hit.From, pointOverride: contactPoint, orderOffset: 65, recipient: targetActor);
                 return shown;
+            }
+
+            if (artId == "STEAM")
+                return PresentFormationSteamHit(hit, actor);
+            if (artId == "TALULAH_TRIAL")
+            {
+                if (hit.Secondary) return false;
+                // The DragonFireExplode target layers have already been emitted by the cast.
+                // ScreenAttack only adds the actual contact on each low, horizontal flame wave.
+                if (hit.Skill && ActorTalulahCost(actor) > 3) return false;
+                bool reborn = (hit.Action?.NativePhase ?? actor.NativePhase) > 0;
+                string clip = hit.Skill
+                    ? reborn ? "enemy_bsnake_skill_01_hit_reborn" : "enemy_bsnake_skill_01_hit"
+                    : reborn ? "enemy_bsnake_attack_01_hit_reborn" : "enemy_bsnake_attack_01_hit";
+                return ShowFormationAttackerNativeEffect(actor, artId, clip, hitId, age, hit.To, scale,
+                    hit.To - hit.From, pointOverride: contactPoint, orderOffset: 120, recipient: targetActor);
             }
 
             // Secondary / Burn / Bonus AoE hits
@@ -657,12 +747,6 @@ namespace YesterdayConvoy
                 shown |= ShowFormationAttackerNativeEffect(actor, artId, "enemy_presaint_skill_02_hit_02",
                     hitId + "/climax", age, hit.To, scale * 1.18f, hit.To - hit.From,
                     pointOverride: contactPoint, orderOffset: 150, recipient: targetActor);
-            }
-            else if (artId == "TALULAH_TRIAL" && hit.Skill)
-            {
-                shown |= ShowFormationAttackerNativeEffect(actor, artId, actor.NativePhase > 0 ? "enemy_bsnake_skill_02_hit_reborn" : "enemy_bsnake_skill_02_hit",
-                    hitId + "/tal-burst", age, hit.To, scale * 1.24f, hit.To - hit.From,
-                    pointOverride: contactPoint, orderOffset: 142, recipient: targetActor);
             }
             else if (artId == "M20" && hit.Skill)
             {

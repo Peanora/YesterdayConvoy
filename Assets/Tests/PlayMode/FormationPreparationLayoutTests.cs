@@ -86,8 +86,11 @@ namespace YesterdayConvoy.Tests
             Assert.That(properties.GetFloat("_PopulationPaintCount"), Is.EqualTo(glyphs.Length));
             Assert.That(properties.GetFloatArray("_PopulationPaintGlyphs").Take(glyphs.Length), Is.EqualTo(glyphs));
             var center = new Vector3(rect.x + rect.z * .5f, .12f, rect.y + rect.w * .5f);
-            Assert.That(center.x, Is.EqualTo(FormationBattleController.WorldPoint(new Vector2(4.5f, 5)).x).Within(.001f));
-            Assert.That(Project(center).y, Is.InRange(240f, 270f));
+            Assert.That(Project(center).x, Is.InRange(294f, 300f));
+            Assert.That(Project(center).y, Is.InRange(123f, 130f));
+            var firstCell = FormationBattleController.WorldPoint(new Vector2(-.5f, 7.5f));
+            Assert.That(Project(center + Vector3.right * (rect.z * .5f)).x, Is.LessThan(Project(firstCell).x),
+                "The counter must stay clear of the top-left deployment tile.");
         }
 
         IEnumerator Market(bool visible)
@@ -226,7 +229,7 @@ namespace YesterdayConvoy.Tests
             for (int index = 0; index < controller.Shop.Offers.Count; index++)
             {
                 var card = FormationBattleController.FormationOfferRect(index);
-                Assert.That(card.height, Is.EqualTo(120), "The top drawer uses the tall recruitment card format.");
+                Assert.That(card.height, Is.EqualTo(176), "The portrait, trait and price rows share one tall recruitment card.");
                 Assert.That(market.Contains(card.min) && market.Contains(card.max - Vector2.one), Is.True);
                 Assert.That(card.Overlaps(dock), Is.False);
             }

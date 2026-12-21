@@ -181,6 +181,11 @@ namespace YesterdayConvoy
             return first <= last;
         }
 
+        // Side-stepping a neighbour near a bend can put a unit off the road and send
+        // it straight back to the same waypoint. Check the cost used by the pathfinder.
+        internal bool AdvancesAlongRoute(Vector2 from, Vector2 step, Vector2 waypoint) =>
+            CanTravel(step, waypoint) && TravelCost(step, waypoint) < TravelCost(from, waypoint);
+
         float TravelCost(Vector2 from, Vector2 to)
         {
             Vector2 delta = to - from;

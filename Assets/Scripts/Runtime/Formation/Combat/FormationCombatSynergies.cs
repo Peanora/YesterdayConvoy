@@ -39,6 +39,7 @@ namespace YesterdayConvoy
             while(resonanceBeats>=4)
             {
                 resonanceBeats -= 4;
+                Review.Signal(Clock, BattleSignal.Resonance, leader, partner);
                 int recovery = l >= 5 ? 5 : l >= 4 ? 3 : l >= 3 ? 2 : 1;
                 if (IsRiftbeastSaintResonancePair(leader, partner))
                     recovery = RiftbeastSaintResonanceSP;
@@ -184,6 +185,7 @@ namespace YesterdayConvoy
         void BeginModeDeath(FormationFighter f)
         {
             var s=State(f);s.NativePending=false;f.Deaths++;s.EmergencyUsedThisLife=false;
+            if (s.Moments.FirstFall < 0) s.Moments.FirstFall = Clock;
             double wait=Math.Max(0, ReviveSeconds - CampaignTraining.ReviveSecondsReduction + DifficultyValue(FormationDifficultyTagId.SlowerReturn));
             s.DifficultyReturnBurdenUntil = 0;
             if(f.Deaths==1&&Campaign.HasAugment("CS4"))wait=Math.Max(4,wait-2);
@@ -228,6 +230,8 @@ namespace YesterdayConvoy
                 if (DifficultyValue(FormationDifficultyTagId.BurdenedReturn) > 0) s.DifficultyReturnBurdenUntil = Clock + 4;
             }
             s.NativePending=false;f.Alive=true;f.Health=f.MaxHealth*returnHealth;f.Position=native?f.Position:f.SpawnCenter;
+            if (native && s.Moments.FirstPhase < 0) s.Moments.FirstPhase = Clock;
+            if (!native && s.Moments.FirstReturn < 0) s.Moments.FirstReturn = Clock;
             RefreshV08PatriotAura();
             f.ActionUntil=Clock+.2;f.NextAttackAt=Math.Max(f.NextAttackAt,Clock+.2);f.TargetId=-1;f.Facing=Vector2.right;f.RespawnRemaining=0;
             if(native)
@@ -237,7 +241,8 @@ namespace YesterdayConvoy
                 V08NativeReturn(f);
                 if(Key(f)=="B08"&&f.Star>=3&&!FiveStar(f))
                     foreach(var friend in Units.Where(u=>u!=f&&u.Enabled&&!u.Alive&&Tagged(u,"接棒")).ToArray())
-                    {friend.Alive=true;friend.Health=friend.MaxHealth*.3f;friend.Position=friend.SpawnCenter;friend.RespawnRemaining=0;State(friend).NativePending=false;friend.RebornAt=0;/* a derived recall deliberately grants no handoff stack */}
+                    {if (State(friend).Moments.FirstReturn < 0) State(friend).Moments.FirstReturn = Clock;
+                    friend.Alive=true;friend.Health=friend.MaxHealth*.3f;friend.Position=friend.SpawnCenter;friend.RespawnRemaining=0;State(friend).NativePending=false;friend.RebornAt=0;/* a derived recall deliberately grants no handoff stack */}
             }
             else if(f.Deaths==1&&Campaign.HasAugment("CP2"))f.SkillCharge=Mathf.Max(f.SkillCharge,f.SkillRequired*.25f);
             RelayReturned(f);

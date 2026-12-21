@@ -145,7 +145,7 @@ namespace YesterdayConvoy
                     foreach(var ally in Units.Where(ally=>ally.Enabled&&ally.Alive))
                     {GiveBuff(ally,"saint_damage",unit.Attack*30,15);State(ally).Stacks["saint_v08"]=1;State(ally).Stacks["saint_segments"]=0;}return true;
                 case "B21":
-                    Vector2 centre=Campaign.SuiCentre.HasValue?(Vector2)Campaign.SuiCentre.Value:unit.SpawnCenter;
+                    Vector2 centre = ResolveSuiLanding(opening);
                     SettleSuiClawStrike(unit,opening,centre,true);opening.LiftAt=double.PositiveInfinity;
                     state.BusyUntil=Clock+86400;presentation.EndAt=state.BusyUntil;
                     NativeSegment(unit,Defenders.Where(enemy=>enemy.Alive).ToArray(),unit.Attack*200,2,true,0,true);

@@ -26,7 +26,7 @@ namespace YesterdayConvoy
             yield return CheckTalulahDrawer(3);
             decisionUsesForeground = StrategyUiWindow() != IntPtr.Zero;
             result.scope += decisionUsesForeground ? " Uses live Windows mouse and keyboard input." :
-                " The Player could not take foreground. Calls the production drawer and camera pointer handlers directly; this does not establish operating-system hit-testing or keyboard event routing.";
+                " Uses the production drawer and camera pointer handlers directly. Operating-system hit-testing and keyboard event routing are outside this run.";
             yield return ConfirmDrawerEvidence();
             yield return EscapeDrawerEvidence();
             yield return UseDrawerEvidenceInput(FormationBattleController.FormationStartRect.center, controller.StartBattle);
@@ -383,6 +383,16 @@ namespace YesterdayConvoy
             yield return SelectDecisionCard(2);yield return ConfirmDrawerEvidence();
             Assert(run.SuiCentre==new Vector2Int(2,3),"v0.8 manifestation centre confirms an actual own-side grid cell");
             yield return Frame("15-v08-sui-centre");
+            yield return ClickTacticalMenuOption(14);
+            yield return WaitForStrategyUi(() => controller.FormationDecisionKey == "tactical:v08-sui-row",
+                "Sui reopens at the row picker");
+            yield return ActivateDrawerEvidenceCard(FormationBattleModel.Height);
+            yield return WaitForStrategyUi(() => !run.SuiCentre.HasValue && controller.FormationDecisionKey == "tactical-menu",
+                "Following Sui's target clears the manual cell and returns to the tactics menu");
+            yield return Frame("15b-v08-sui-follow");
+            yield return EscapeDrawerEvidence();
+            yield return WaitForStrategyUi(() => !controller.FormationDecisionVisible && !run.SuiCentre.HasValue,
+                "Leaving the menu preserves automatic targeting after a manual selection");
 
             controller.SelectSynergyTrial("蒸汽");yield return WaitForScoutingView(false);run=controller.Campaign;
             var drivers=controller.Session.Seats.Lineup(controller.Shop.Bench).Where(piece=>run.HasTrait(piece,"蒸汽")).ToArray();

@@ -211,58 +211,33 @@ namespace YesterdayConvoy
                 }
             }
 
-            // Evaluate recent high-tier skill casts (4-cost, 5-cost, 3-star 5-cost, and bosses)
-            var actions = ActiveFeedbackActions;
-            for (int i = actions.Count - 1; i >= 0; i--)
+            if (TryCampaignFocus(out float focus))
             {
-                var action = actions[i];
-                if (action.Cancelled || !action.Skill) continue;
-                double age = now - action.At;
-                if (age < 0) continue;
-                if (age > 1.35) break;
-
-                var actor = FormationFeedbackActor(action.ActorId);
-                if (actor == null || !FormationActorVisibleInView(actor)) continue;
-
-                int tier = FormationActorVisualTier(actor);
-                if (tier < 2) continue;
-
-                float duration = tier >= 4 ? 1.10f : tier >= 3 ? 0.82f : 0.52f;
-                if (age >= duration) continue;
-
-                float t = (float)(age / duration);
-                float env = t < 0.14f ? t / 0.14f : Mathf.Pow(1f - (t - 0.14f) / 0.86f, 1.45f);
-                Color accent = FormationActorAccentColor(actor);
-
-                if (tier >= 4) // 3-star 5-cost ultimate
-                {
-                    accent.a = 0.20f * env;
-                    ConsiderSpotlight(0.28f * env, 0.56f * env, 0.18f * env, accent);
-                }
-                else if (tier >= 3) // 5-cost carry or Boss defender skill
-                {
-                    accent.a = 0.14f * env;
-                    ConsiderSpotlight(0.21f * env, 0.38f * env, 0.13f * env, accent);
-                }
-                else // 4-cost core skill
-                {
-                    accent.a = 0.09f * env;
-                    ConsiderSpotlight(0.11f * env, 0.22f * env, 0.07f * env, accent);
-                }
+                float energy = focus * (focusTier >= 4 ? 1f : focusTier >= 3 ? .82f : .52f);
+                Color accent = FormationActorAccentColor(focusCaster);
+                accent.a = .165f * energy;
+                ConsiderSpotlight(.24f * energy, .54f * energy, .16f * energy, accent);
             }
-
-            // Boss phase transitions & Snow boss freeze
+            // A transition needs an actual event. An untouched timestamp at the start of a battle
+            // must never trigger a phase change. Keep the accent distinct from the final clear.
             if (!PvpCombatViewActive && Model != null)
             {
-                foreach (var guard in Model.Defenders)
+                var review = Model.Review;
+                double transitionAge = now - review.TransitionAt;
+                if (review.TransitionGuard is { Alive: true } guard && transitionAge >= 0 && transitionAge < 1.1)
                 {
-                    if (!guard.Alive || !guard.IsSnowBoss) continue;
-                    double transAge = now - guard.SnowBossTransitionStartedAt;
-                    if (transAge >= 0 && transAge < 1.1)
-                    {
-                        float env = Mathf.Clamp01(1f - (float)(transAge / 1.1));
-                        ConsiderSpotlight(0.18f * env, 0.26f * env, 0.12f * env, new Color(0.62f, 0.88f, 1f, 0.14f * env));
-                    }
+                    float strength = 1 - (float)(transitionAge / 1.1);
+                    Color tint = guard.IsSnowBoss ? new Color(.62f, .88f, 1f) : FormationActorAccentColor(guard);
+                    tint.a = .14f * strength;
+                    ConsiderSpotlight(.18f * strength, .26f * strength, .12f * strength, tint);
+                }
+                double clearAge = now - review.ClearedAt;
+                if (review.ClearedAt >= 0 && clearAge >= 0 && clearAge < .48 &&
+                    Model.Campaign?.CurrentNode.Kind != "奖励")
+                {
+                    float strength = 1 - Mathf.SmoothStep(0, 1, (float)clearAge / .48f);
+                    ConsiderSpotlight(.14f * strength, .44f * strength, .10f * strength,
+                        new Color(1f, .79f, .36f, .12f * strength));
                 }
             }
 

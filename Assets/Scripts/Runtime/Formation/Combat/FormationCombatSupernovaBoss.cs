@@ -40,6 +40,7 @@ namespace YesterdayConvoy
         bool BeginSupernovaBossTransition(FormationDefender guard)
         {
             if (!guard.IsSupernovaBoss || guard.SupernovaBossPhase != 1 || SupernovaBossTransitionActive(guard)) return false;
+            Review.Signal(Clock, BattleSignal.PhaseChange, guard, null);
             guard.SupernovaBossTransitionUntil = Clock + SupernovaTransitionSeconds;
             foreach (var shot in presentationActions.Where(action => action.ActorId == guard.Id && action.ContactAt > Clock))
                 shot.Cancelled = true;

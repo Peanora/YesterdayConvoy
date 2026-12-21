@@ -32,13 +32,6 @@ namespace YesterdayConvoy.Tests
             return (T)prop.GetValue(target);
         }
 
-        static void SetProp(object target, string name, object value)
-        {
-            var prop = target.GetType().GetProperty(name, AnyInstance);
-            Assert.That(prop, Is.Not.Null, "Missing property " + name);
-            prop.SetValue(target, value);
-        }
-
         static void SetField(object target, string name, object value)
         {
             var field = target.GetType().GetField(name, AnyInstance);
@@ -87,7 +80,7 @@ namespace YesterdayConvoy.Tests
             }
 
             yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
-            controller = Object.FindFirstObjectByType<FormationBattleController>();
+            controller = Object.FindAnyObjectByType<FormationBattleController>();
             Assert.That(controller, Is.Not.Null);
 
             float waited = 0f;
@@ -103,7 +96,11 @@ namespace YesterdayConvoy.Tests
             yield return new WaitForEndOfFrame();
 
             // 1. Verify Start Page 「执棋者」 view renders Silver Wolf LV.999 cleanly
-            SetProp(controller, "SelectedStartCommander", FormationCommanderId.SilverWolf999);
+            // Preview this commander without overwriting the editor user's saved selection.
+            SetField(controller, "selectedStartCommander", FormationCommanderId.SilverWolf999);
+            SetField(controller, "commanderStartInitialized", true);
+            Assert.That(ReadProp<FormationCommanderId>(controller, "SelectedStartCommander"),
+                Is.EqualTo(FormationCommanderId.SilverWolf999));
             var startPageEnum = typeof(FormationBattleController).GetNestedType("FormationStartPage", BindingFlags.NonPublic);
             Assert.That(startPageEnum, Is.Not.Null);
             SetField(controller, "formationStartPage", Enum.Parse(startPageEnum, "Commander"));

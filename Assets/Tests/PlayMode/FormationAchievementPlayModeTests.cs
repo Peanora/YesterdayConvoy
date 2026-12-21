@@ -46,7 +46,11 @@ namespace YesterdayConvoy.Tests
                 Assert.That(State<int>(archive, "Count"), Is.Zero);
                 const BindingFlags staticMembers = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
                 var catalog = (IEnumerable)CatalogType.GetProperty("All", staticMembers).GetValue(null);
-                Assert.That(catalog.Cast<object>().Count(), Is.EqualTo(54));
+                // Removed achievements keep their legacy save IDs but no longer occupy a title slot.
+                var retired = new[] { "Foresight", "Miracle", "PopulationGear" }
+                    .Select(id => Convert.ToInt32(Enum.Parse(AchievementIdType, id))).ToHashSet();
+                var actual = catalog.Cast<object>().Select(item => Convert.ToInt32(State<object>(item, "Id")));
+                Assert.That(actual.OrderBy(id => id), Is.EqualTo(Enumerable.Range(1, 54).Where(id => !retired.Contains(id))));
                 yield return Capture("01-title-achievements-locked");
                 Call(board, "CloseFormationAchievements");
                 Assert.That(State<bool>(board, "FormationAchievementsVisible"), Is.False);
@@ -135,6 +139,20 @@ namespace YesterdayConvoy.Tests
                 Assert.That(State<bool>(board, "FormationAchievementToastVisible"), Is.True);
                 Assert.That(State<Rect>(board, "FormationAchievementToastRect").width, Is.GreaterThan(0));
                 yield return Capture("03-settled-stamp");
+
+                int notices = State<int>(board, "FormationAchievementNoticeCount");
+                Call(board, "ToggleBattleReview");
+                yield return null;
+                Assert.That(State<bool>(board, "BattleReviewVisible"), Is.True);
+                yield return Capture("03b-review");
+                Assert.That(State<bool>(board, "FormationAchievementToastVisible"), Is.False,
+                    "A new achievement must not cover the selected fighter's timeline.");
+                Call(board, "ToggleBattleReview");
+                yield return null;
+                Assert.That(State<bool>(board, "BattleReviewVisible"), Is.False);
+                Assert.That(State<bool>(board, "FormationAchievementToastVisible"), Is.True);
+                Assert.That(State<int>(board, "FormationAchievementNoticeCount"), Is.EqualTo(notices));
+                yield return Capture("03c-return-to-stamp");
 
                 Call(board, "OpenFormationStart", 1);
                 Call(board, "OpenFormationAchievements");

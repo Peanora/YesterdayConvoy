@@ -63,7 +63,8 @@ namespace YesterdayConvoy
         bool pvpRandomMap = false;
         int pvpStartingHp = FormationPvpRules.DefaultStartingHp;
         int pvpPrepSeconds = FormationPvpRules.DefaultPrepSeconds;
-        bool pvpRankingShowOpponent;
+        bool pvpRankingShowOpponent, pvpRankExpanded, pvpReviewOpen;
+        FormationPvpBattleModel pvpRankBattle;
         float pvpSettlementElapsed;
         PvpMatchPhase pvpLastObservedPhase = PvpMatchPhase.Idle;
         int pvpLastSettlementRound = -1;
@@ -782,6 +783,7 @@ namespace YesterdayConvoy
             var battle = pvpSession.ActiveBattle;
             var labelFrame = new Rect(0, 62, 1280, 654);
 
+            visibleNameAreas.Clear();
             formationWorldLabels.Clear();
             for (int i = 0; i < battle.Units.Count; i++)
             {
@@ -850,26 +852,19 @@ namespace YesterdayConvoy
                 }
 
                 bool casting = u.LastSkillAt >= 0 && battle.Clock - u.LastSkillAt < 0.65;
-                if (!entry.Crowded || casting)
+                bool hovered = new Rect(p.x - 25, p.y - 10, 50, 62).Contains(Event.current.mousePosition);
+                if (hovered || casting || !entry.Crowded && (battle.Paused || battle.IsCarry(u)))
                 {
                     string starStr = !u.IsCreep && !u.IsSummon ? new string('★', u.Star) + " " : "";
-                    Label(new Rect(p.x - 68, p.y - 17, 136, 16), starStr + u.Name, 11,
+                    var nameArea = new Rect(p.x - 68, p.y - 17, 136, 16);
+                    visibleNameAreas.Add(nameArea);
+                    Label(nameArea, starStr + u.Name, 11,
                         casting ? new Color(1f, 0.93f, 0.62f) : friendly ? new Color(0.84f, 0.96f, 1f) : new Color(1f, 0.84f, 0.84f),
                         TextAnchor.MiddleCenter);
                 }
             }
 
-            // Use the EXACT PvE 3-tier outlined parabolic damage & heal popups!
-            if (Event.current.type != EventType.Repaint) return;
-            for (int i = 0; i < battle.Hits.Count; i++)
-            {
-                var h = battle.Hits[i];
-                double age = battle.Clock - h.At;
-                if (age < 0 || age > 0.82) continue;
-                if (!FormationPointVisibleInView(h.To)) continue;
-                if (h.ShowDamageNumber || h.Heal)
-                    DrawFormationHealthPopup(h, (float)age, labelFrame, i);
-            }
+            if (Event.current.type == EventType.Repaint) DrawBattlePopups(labelFrame);
         }
 
         void DrawPvpCombatHudAndRanking()
@@ -888,29 +883,40 @@ namespace YesterdayConvoy
 
             if (pvpSession.Phase == PvpMatchPhase.RoundSummary) return;
 
-            var panel = new Rect(1056, 72, 210, 286);
-            Fill(panel, new Color(0.04f, 0.06f, 0.10f, 0.88f));
-            ApprovedUi.Border(panel, new Color(0.30f, 0.42f, 0.56f, 0.6f));
+            if (pvpRankBattle != battle)
+            {
+                pvpRankBattle = battle;
+                pvpReviewOpen = pvpRankExpanded = pvpRankingShowOpponent = false;
+            }
             PvpSide localBattleSide = battle.IsCreepRound ? PvpSide.Blue : pvpSession.LocalSide;
-            PvpSide shownSide = pvpRankingShowOpponent ? (localBattleSide == PvpSide.Blue ? PvpSide.Red : PvpSide.Blue) : localBattleSide;
+            var panel = new Rect(1056, 72, 210, 36);
+            Fill(panel, new Color(0.04f, 0.06f, 0.10f, 0.88f));
             if (Button(new Rect(panel.x + 8, panel.y + 6, 94, 24), "我方输出", true, !pvpRankingShowOpponent))
                 pvpRankingShowOpponent = false;
             if (Button(new Rect(panel.x + 108, panel.y + 6, 94, 24), battle.IsCreepRound ? "守军输出" : "对手输出", true, pvpRankingShowOpponent))
                 pvpRankingShowOpponent = true;
 
+            var shownSide = pvpRankingShowOpponent ? (localBattleSide == PvpSide.Blue ? PvpSide.Red : PvpSide.Blue) : localBattleSide;
             var ranked = battle.Units.Where(u => u.Side == shownSide && !u.IsSummon)
-                .OrderByDescending(u => u.DamageDone).ThenBy(u => u.Id).Take(7).ToArray();
-            float maxDmg = Mathf.Max(1f, ranked.FirstOrDefault()?.DamageDone ?? 1f);
+                .OrderByDescending(u => u.DamageDone).ThenBy(u => u.Id).ToArray();
+            float total = Mathf.Max(1, battle.TotalDamageDone(shownSide));
+            int rows = pvpRankExpanded ? ranked.Length : Math.Min(3, ranked.Length);
+            float step = Mathf.Min(34, 530f / Mathf.Max(1, rows));
+            Fill(new Rect(panel.x, panel.yMax, panel.width, rows * step + 6 + (ranked.Length > 3 ? 28 : 0)),
+                new Color(.04f, .06f, .10f, .88f));
+            if (ranked.Length > 3 && Button(new Rect(panel.x + 8, panel.yMax + rows * step, 194, 24),
+                pvpRankExpanded ? "收起" : $"展开全部 · {ranked.Length}人", true, false))
+                pvpRankExpanded = !pvpRankExpanded;
             Color barCol = !pvpRankingShowOpponent ? PvpBlueAccent : PvpRedAccent;
-            for (int i = 0; i < ranked.Length; i++)
+            for (int i = 0; i < rows; i++)
             {
                 var u = ranked[i];
-                var row = new Rect(panel.x + 10, panel.y + 38 + i * 34, panel.width - 20, 28);
+                var row = new Rect(panel.x + 10, panel.y + 38 + i * step, panel.width - 20, 28);
                 PvpLabel(new Rect(row.x, row.y, 126, 16), $"{u.Name}", 11, FormationHudChrome.IvoryText, true);
                 PvpLabel(new Rect(row.xMax - 64, row.y, 64, 16), $"{u.DamageDone:N0}", 11, PvpGoldAccent, true, TextAnchor.MiddleRight);
                 var bar = new Rect(row.x, row.y + 18, row.width, 6);
                 Fill(bar, new Color(0.02f, 0.03f, 0.05f, 0.9f));
-                Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(u.DamageDone / maxDmg), bar.height), barCol);
+                Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(u.DamageDone / total), bar.height), barCol);
             }
         }
 
@@ -1148,10 +1154,39 @@ namespace YesterdayConvoy
                     string.Join("   ·   ", parts), 14, FormationHudChrome.WarmGoldLight, ledgerAlpha, 700);
             }
 
+            if (battle != null && pvpReviewOpen)
+                DrawPvpReview(battle, r, localBattleSide);
+            if (battle != null && Button(new Rect(r.x + 26, r.yMax - 62, 150, 42),
+                pvpReviewOpen ? "返回结算" : "战斗复盘", true, false))
+                pvpReviewOpen = !pvpReviewOpen;
+
             // Glossy Golden CTA Button
             var cta = new Rect(r.xMax - 224, r.yMax - 62, 198, 42);
             if (Button(cta, $"下一回合 ({Mathf.CeilToInt(pvpSession.RoundSummaryRemaining)}s)  ›", true, true))
                 pvpSession.AdvanceToNextRound();
+        }
+
+        void DrawPvpReview(FormationPvpBattleModel battle, Rect r, PvpSide local)
+        {
+            Fill(new Rect(r.x + 8, r.y + 8, r.width - 16, r.height - 78), new Color(.04f, .06f, .10f));
+            if (Button(new Rect(r.x + 26, r.y + 16, 110, 28), "我方", true, !pvpRankingShowOpponent))
+                pvpRankingShowOpponent = false;
+            if (Button(new Rect(r.x + 142, r.y + 16, 110, 28), battle.IsCreepRound ? "守军" : "对手", true, pvpRankingShowOpponent))
+                pvpRankingShowOpponent = true;
+            var side = pvpRankingShowOpponent ? (local == PvpSide.Blue ? PvpSide.Red : PvpSide.Blue) : local;
+            string[] titles = { "角色", "输出", "治疗", "承伤", "挡伤", "首施", "施法" };
+            void Row(int i, string[] values, Color color)
+            {
+                for (int j = 0; j < values.Length; j++)
+                    PvpLabel(new Rect(r.x + 26 + (j == 0 ? 0 : 168 + (j - 1) * 84), r.y + 49 + i * 23,
+                        j == 0 ? 166 : 82, 22), values[j], 13, color, true);
+            }
+            Row(0, titles, PvpGoldAccent);
+            int row = 0;
+            foreach (var u in battle.Units.Where(a => a.Side == side && !a.IsSummon).OrderByDescending(a => a.DamageDone))
+                Row(++row, new[] { u.Name, $"{u.DamageDone:N0}", $"{u.HealingDone:N0}", $"{u.HealthLost:N0}",
+                    $"{u.DamageBlocked:N0}", u.FirstCastAt < 0 ? "—" : $"{u.FirstCastAt:0.0}s", u.SkillUses.ToString() },
+                    u.Alive ? FormationHudChrome.IvoryText : Color.gray);
         }
 
         static void DrawPvpGoldCard(Rect rect, string label, string value, Color valueColor, float alpha, bool highlight = false)

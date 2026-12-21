@@ -206,34 +206,19 @@ namespace YesterdayConvoy
             {
                 bool overflow=host.ReserveOverflow?.Invoke()??false;
                 var deck=host.ReserveDeck?.Invoke()??new Rect(184,627,950,73);
-                var emptySlotTex=FormationHudChrome.RecessedWell("bench-slot-empty",204,138,4f,12f,4f,12f,
-                    overflow?(Color)FormationHudChrome.CrimsonAccent:FormationHudChrome.SlateEdge);
-                var headerPill=FormationHudChrome.Pill("bench-header-pill",240,30,6f);
-                for(int slot=0;slot<10;slot++)
+                for(int slot=0;slot<ShopSeatLayout.ReserveCapacity;slot++)
                 {
                     var pad=host.ReserveSlot?.Invoke(slot)??ApprovedUi.ReserveSlot(slot);
-                    if(Event.current.type==EventType.Repaint)
-                    {
-                        FormationHudChrome.DrawTinted(pad,emptySlotTex,Color.white);
-                        Fill(new Rect(pad.x+5,pad.y+5,7,1),new Color(0.45f,0.56f,0.74f,0.35f));
-                        Fill(new Rect(pad.x+5,pad.y+5,1,5),new Color(0.45f,0.56f,0.74f,0.35f));
-                    }
-                    GUI.Label(new Rect(pad.x+6,pad.yMax-20,26,17),(slot+1).ToString("00"),
-                        ApprovedUi.Text(host.Font(),10,TextAnchor.MiddleLeft,FormationHudChrome.DimText,500));
+                    if(Event.current.type!=EventType.Repaint)continue;
+                    ConvoyHud.Fade(pad,new Color32(13,14,28,251),new Color32(29,30,50,249));
+                    ApprovedUi.Border(pad,overflow?(Color)FormationHudChrome.CrimsonAccent:new Color32(117,120,160,104),1);
+                    ConvoyHud.Icon(new Rect(pad.center.x-8,pad.center.y-8,16,16),"diamond",new Color32(157,159,203,48));
                 }
-                string reserveText=$"备战席 {Mathf.Min(reserve, ShopSeatLayout.ReserveCapacity)}/{ShopSeatLayout.ReserveCapacity}";
-                var leftTag=new Rect(deck.x+6,deck.y+2,92,12);
-                var rightTag=new Rect(deck.xMax-98,deck.y+2,92,12);
-                if(Event.current.type==EventType.Repaint)
-                {
-                    FormationHudChrome.DrawTinted(leftTag,headerPill,overflow
-                        ?new Color(0.75f,0.22f,0.20f,0.34f):new Color(0.24f,0.44f,0.70f,0.30f));
-                    FormationHudChrome.DrawTinted(rightTag,headerPill,new Color(0.96f,0.79f,0.41f,0.20f));
-                }
-                GUI.Label(leftTag,reserveText,LoopText(9,TextAnchor.MiddleCenter,
-                    overflow?(Color)FormationHudChrome.CrimsonAccent:FormationHudChrome.TechCyan,650));
-                GUI.Label(rightTag,$"已上阵 {shop.Bench.Count(p=>host.InLineup(p.Instance))}/{shop.PopulationCap}",
-                    LoopText(9,TextAnchor.MiddleCenter,FormationHudChrome.WarmGold,650));
+                string reserveText=$"备战席   {Mathf.Min(reserve, ShopSeatLayout.ReserveCapacity)} / {ShopSeatLayout.ReserveCapacity}";
+                GUI.Label(new Rect(deck.x+5,deck.y-1,120,17),reserveText,LoopText(11,TextAnchor.MiddleLeft,
+                    overflow?(Color)FormationHudChrome.CrimsonAccent:ConvoyHud.Soft,650));
+                GUI.Label(new Rect(deck.xMax-126,deck.y-1,120,17),$"已上阵   {shop.Bench.Count(p=>host.InLineup(p.Instance))} / {shop.PopulationCap}",
+                    LoopText(11,TextAnchor.MiddleRight,ConvoyHud.Gold,650));
             }
             else
             {
@@ -252,7 +237,11 @@ namespace YesterdayConvoy
                 if(singleReserve)
                 {
                     if(Event.current.type==EventType.Repaint)
-                        FormationHudChrome.DrawTinted(r,FormationHudChrome.BenchOccupiedBackdrop(cost,204,138),Color.white);
+                    {
+                        var accent=FormationBattleController.ShopStripColor(cost);
+                        ConvoyHud.Fade(r,Color.Lerp(new Color32(38,37,64,255),accent,.20f),new Color32(23,22,40,255));
+                        ApprovedUi.Border(r,accent,1);
+                    }
                 }
                 else DrawLoopCostBackground(r,cost);
                 Fill(new Rect(r.x+16,r.y+50,r.width-32,5),new Color(.02f,.04f,.08f,singleReserve?.48f:.31f));
@@ -282,18 +271,17 @@ namespace YesterdayConvoy
                 var footer=new Rect(r.x+1,r.y+54,r.width-2,singleReserve?14:16);
                 if(singleReserve)
                 {
-                    Fill(footer,new Color(0.04f,0.06f,0.10f,0.92f));
-                    Fill(new Rect(footer.x,footer.y,footer.width,1.5f),fee);
+                    ConvoyHud.Fade(new Rect(footer.x,footer.y-8,footer.width,footer.height+8),new Color32(10,11,23,0),new Color32(10,11,23,255));
+                    Fill(new Rect(footer.x,r.yMax-2,footer.width,2),FormationBattleController.ShopStripColor(cost));
                 }
                 else Fill(footer,Color.Lerp(fee,Color.black,.30f));
                 footer.x+=1;footer.width-=2;
                 string name=shop.Definition(p.Id).Name;
-                GUI.Label(footer,name,ApprovedUi.Text(host.Font(),name.Length>8&&singleReserve?10:11,TextAnchor.MiddleCenter,
+                GUI.Label(footer,name,ApprovedUi.Text(host.Font(),singleReserve?Mathf.Clamp((int)(footer.width/Mathf.Max(1,name.Length)),8,11):11,TextAnchor.MiddleCenter,
                     singleReserve?(cost>=5?(Color)FormationHudChrome.WarmGoldLight:FormationHudChrome.IvoryText):Color.white,600));
                 if(singleReserve&&host.ReserveSelection?.Invoke(p.Instance)==true&&Event.current.type==EventType.Repaint)
                 {
-                    var selBorder=FormationHudChrome.ChamferBorder("bench-slot-border",204,138,4f,12f,4f,12f,3.2f);
-                    FormationHudChrome.DrawTinted(r,selBorder,FormationHudChrome.WarmGold);
+                    ApprovedUi.Border(r,ConvoyHud.Gold,2);
                 }
             }
             host.DrawDropTarget?.Invoke();

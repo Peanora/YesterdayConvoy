@@ -88,9 +88,9 @@ namespace YesterdayConvoy.Tests
         }
 
         Vector2 Project(Vector3 point) => TacticalViewport.Current.FromScreen(controller.battleCamera.WorldToScreenPoint(point));
-        Rect BodyScreenRect(SpriteRenderer body)
+        Rect BodyScreenRect(SpriteRenderer body, Sprite pose = null)
         {
-            var bounds = FormationArtAssertions.VisibleLocalBounds(body.sprite);
+            var bounds = FormationArtAssertions.VisibleLocalBounds(pose != null ? pose : body.sprite);
             var points = new[] { new Vector2(bounds.min.x, bounds.min.y), new Vector2(bounds.min.x, bounds.max.y),
                 new Vector2(bounds.max.x, bounds.min.y), new Vector2(bounds.max.x, bounds.max.y) }
                 .Select(point => Project(body.transform.TransformPoint(new Vector3(body.flipX ? -point.x : point.x, body.flipY ? -point.y : point.y, 0)))).ToArray();
@@ -196,13 +196,32 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.ShopPanelTransitioning, Is.False);
             yield return WaitForPresentation();
 
+            float[] IdleSizes(string id)
+            {
+                var body = Body(Fighter(id));
+                var source = FormationUnitArt.For(id);
+                var duration = source.Duration("idle");
+                // Sample the existing 60 Hz clips at twice their rate and measure each distinct pose once.
+                int count = Mathf.CeilToInt(120 * duration);
+                var frames = Enumerable.Range(0, count).Select(i => source.Frame("idle", (i + .5d) * duration / count)).Distinct().ToArray();
+                Assert.That(frames, Has.Length.GreaterThan(1), id);
+                Assert.That(frames.All(s => s != null), Is.True, id);
+                var sizes = frames.Select(pose => BodyScreenRect(body, pose).height).ToArray();
+                TestContext.WriteLine($"{id} poses={frames.Length} range={sizes.Min():F3}..{sizes.Max():F3} mean={sizes.Average():F3} duration={duration:F3} live={BodyScreenRect(body).height:F3}");
+                return sizes;
+            }
+            var reference = IdleSizes("M21");
             var model = controller.Model;
             foreach (string id in new[] { "M20", "M28" })
             {
                 var actor = Fighter(id); Assert.That(actor.Footprint, Is.EqualTo(new Vector2Int(2, 2)));
                 AssertRenderedAtFootprintCenter(actor);
-                // Live idle frames and perspective at different legal cells vary by a few pixels.
-                Assert.That(BodyScreenRect(Body(actor)).height, Is.GreaterThan(BodyScreenRect(Body(Fighter("M21"))).height * 1.05f), "Native large actors must still appear taller than the ordinary soldier.");
+                var sizes = IdleSizes(id);
+                // The maxima of two independent idle loops need not coincide. Check the
+                // entire silhouette ranges at the actual cells, not a random pair of poses.
+                Assert.That(sizes.Min(), Is.GreaterThan(reference.Max()), $"{id} must be taller even at opposite extremes.");
+                Assert.That(sizes.Min(), Is.GreaterThan(reference.Average() * 1.05f), $"{id} shortest pose vs. a full reference cycle.");
+                Assert.That(sizes.Average(), Is.GreaterThan(reference.Max() * 1.05f), $"{id} full cycle vs. the tallest reference pose.");
             }
             int gold = controller.Shop.Gold; double clock = model.Clock;
             Assert.That(clock, Is.Zero); Assert.That(model.Phase, Is.EqualTo(FormationPhase.Preparation));
@@ -233,8 +252,28 @@ namespace YesterdayConvoy.Tests
             controller.ProcessPointer(EventType.MouseUp, dragPoint);
             Assert.That(Fighter("M20").DeploymentCells, Is.EqualTo(expectedCells), "The final complete footprint must exactly match the preview, including the production grab offset.");
             Assert.That(controller.DragPreviewVisible, Is.False);
-            yield return WaitForPresentation(); AssertRenderedAtFootprintCenter(Fighter("M20"));
+            yield return WaitForPresentation();
             yield return Capture("playmode-large-preparation");
+            // The scarf moves while the simulation is paused. Verify multiple live
+            // frames at this near-left landing as well as the opposite gate corner.
+            Assert.That(expectedCells.position, Is.EqualTo(Vector2Int.zero));
+            var gateCorner = Project(FormationBattleController.WorldPoint(
+                new Vector2(FormationBattleModel.DeploymentColumns + .5f, -.5f)));
+            Assert.That(FormationBattleController.BoardInputRect.Contains(gateCorner), Is.True);
+            var lastPlayable = Project(FormationBattleController.WorldPoint(
+                new Vector2(FormationBattleModel.DeploymentColumns - .5f, -.5f)));
+            Assert.That(lastPlayable.x, Is.LessThan(1004), "The original drag and drop window still covers every legal column.");
+            var movedBody = Body(Fighter("M20"));
+            float left = float.PositiveInfinity;
+            deadline = Time.realtimeSinceStartupAsDouble + 1.5;
+            do
+            {
+                left = Mathf.Min(left, BodyScreenRect(movedBody).xMin);
+                yield return null;
+            } while (Time.realtimeSinceStartupAsDouble < deadline);
+            TestContext.WriteLine($"Closest left silhouette {left:F2}, gate right {gateCorner.x:F2}");
+            Assert.That(left, Is.GreaterThanOrEqualTo(controller.CurrentFormationCameraSafeRect.xMin - 2));
+            AssertRenderedAtFootprintCenter(Fighter("M20"));
 
             var beforeInvalid = model.Units.ToDictionary(unit => unit.Instance, unit => unit.DeploymentCells);
             var seat = session.Seats.For(movingInstance).Value;

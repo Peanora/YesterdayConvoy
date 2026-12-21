@@ -119,7 +119,20 @@ namespace YesterdayConvoy
             }
             else ApplyFormationCamera(FormationCameraTarget);
         }
-        Vector3 FormationCameraTarget => PvpCombatViewActive ? formationPvpBattlePose : UseFormationBattleCamera ? formationRightBattlePose :
+        // Move parallel to the image plane only as far as needed to keep row zero above
+        // the commander buttons. This preserves perspective, tile scale and the scouting pose.
+        Vector3 ClearCommanderDock(Vector3 pose, float fov)
+        {
+            if (PvpModeActive || Model?.HasCommander != true) return pose;
+            var lowerFoot = WorldPoint(new Vector2(FormationBattleModel.Width - 5, 0));
+            Vector3 local = FormationCameraInverse * (lowerFoot - pose);
+            float focal = 360 / Mathf.Tan(fov * .5f * Mathf.Deg2Rad);
+            float shift = local.y + (CommanderDockRect.yMin - 12 - 360) * local.z / focal;
+            return pose + FormationCameraUp * Mathf.Min(0, shift);
+        }
+
+        Vector3 CampaignCombatPose => ClearCommanderDock(formationRightBattlePose, FormationCameraFov);
+        Vector3 FormationCameraTarget => PvpCombatViewActive ? formationPvpBattlePose : UseFormationBattleCamera ? CampaignCombatPose :
             ViewingDefenders ? formationRightPreparationPose : formationLeftPreparationPose;
         void RebuildFormationCameraPoses()
         {
@@ -156,11 +169,18 @@ namespace YesterdayConvoy
 
         static Vector3 LeftPreparationPose(Vector3 combatPose)
         {
-            var frontEdge = WorldPoint(new Vector2(FormationBattleModel.DeploymentColumns * .5f + .4f, -.5f));
+            // Center the ten deployable columns in the usable window. Keep the entire
+            // red gate inside it too, using the near row where perspective is widest.
+            float center = (FormationBattleModel.DeploymentColumns - 1) * .5f;
+            var frontEdge = WorldPoint(new Vector2(center, -.5f));
             var relativeEdge = frontEdge - combatPose;
             float depth = Vector3.Dot(relativeEdge, FormationCameraForward);
             float frontEdgeY = LeftPreparationCameraSafeRect.yMax - 12;
-            float horizontalShift = Vector3.Dot(relativeEdge, FormationCameraRight);
+            float gateExtent = FormationBattleModel.DeploymentColumns + .5f - center;
+            float unitsPerPixel = depth / FormationFocalLength;
+            float centerOffset = (640 - LeftPreparationCameraSafeRect.center.x) * unitsPerPixel;
+            float gateOffset = gateExtent - (LeftPreparationCameraSafeRect.xMax - .5f - 640) * unitsPerPixel;
+            float horizontalShift = Vector3.Dot(relativeEdge, FormationCameraRight) + Mathf.Max(centerOffset, gateOffset);
             float verticalShift = Vector3.Dot(relativeEdge, FormationCameraUp) + (frontEdgeY - 360) * depth / FormationFocalLength;
             // Moving across the image plane preserves the combat perspective and grid scale.
             return combatPose + FormationCameraRight * horizontalShift + FormationCameraUp * verticalShift;
@@ -223,56 +243,105 @@ namespace YesterdayConvoy
             return minX <= maxX && minY <= maxY;
         }
 
+        // A single cast owns the camera and grading until it has released. A volley of child
+        // projectiles or another high-cost unit cannot pull the framing across the board.
+        object focusModel;
+        FormationPresentationAction focusCast;
+        FormationActor focusCaster;
+        Vector2 focusCell;
+        int focusTier;
+        double focusSampleAt = -1, nextFocusAt;
+        float focusPeak, focusDuration;
+        float heldFocusZoom;
+        Vector3 heldFocusLean;
+
+        bool TryCampaignFocus(out float strength)
+        {
+            strength = 0;
+            var duel = ActivePvpFxBattle;
+            if ((duel == null && Model == null) || !ActiveFeedbackInBattle || FormationBattleOpeningActive)
+                return false;
+            object battle = (object)duel ?? Model;
+            double now = ActiveFeedbackClock;
+            if (battle != focusModel || now < focusSampleAt)
+            {
+                focusModel = battle;
+                focusCast = null;
+                focusCaster = null;
+                nextFocusAt = 0;
+                focusSampleAt = -1;
+                heldFocusZoom = 0;
+                heldFocusLean = Vector3.zero;
+            }
+            if (focusSampleAt != now)
+            {
+                focusSampleAt = now;
+                if (now >= nextFocusAt && (duel != null ? pvpSession.Phase == PvpMatchPhase.Fighting : Model.Phase == FormationPhase.Fighting && !CommanderAimingActive))
+                {
+                    int best = 0;
+                    var actions = ActiveFeedbackActions;
+                    for (int i = actions.Count - 1; i >= 0; --i)
+                    {
+                        var a = actions[i];
+                        if (a.Cancelled || !a.Skill || a.ProjectileOnly || a.ParentSequence != 0 ||
+                            a.At < nextFocusAt || now - a.At > .17 || a.At > now) continue;
+                        var actor = FormationFeedbackActor(a.ActorId);
+                        if (actor == null || !actor.Alive || !FormationActorVisibleInView(actor)) continue;
+                        bool carry = actor is FormationPvpUnit unit ? duel != null && duel.IsCarry(unit) : actor is FormationFighter u && u.Instance > 0 &&
+                            (u.Instance == Model.Campaign?.MainCarryInstance ||
+                             Model.Review.Current == BattleSignal.CarryCast && Model.Review.SignalSource == actor);
+                        int tier = FormationActorVisualTier(actor);
+                        if (carry) tier = Mathf.Max(tier, 3);
+                        if (tier < 2 || actor is FormationDefender { HasBossHealthPhases: false }) continue;
+                        int weight = tier * 2 + (carry ? 1 : 0);
+                        if (weight <= best) continue;
+                        best = weight;
+                        focusCast = a;
+                        focusCaster = actor;
+                        focusTier = tier;
+                        var target = FormationFeedbackActor(a.TargetId >= 0 ? a.TargetId : actor.TargetId);
+                        Vector2 end = target?.Position ?? a.To;
+                        focusCell = Vector2.Lerp(a.From, end, .58f);
+                        focusPeak = Mathf.Clamp((float)(a.ContactAt - a.At), .18f, .50f);
+                        focusDuration = focusPeak + (tier >= 4 ? .76f : tier >= 3 ? .63f : .51f);
+                    }
+                    if (best > 0) nextFocusAt = now + (focusTier > 2 ? 2.65 : 2.05);
+                }
+            }
+            if (focusCast == null || focusCast.Cancelled) return false;
+            float age = (float)(now - focusCast.At);
+            if (age < 0 || age >= focusDuration) return false;
+            strength = age < focusPeak ? Mathf.SmoothStep(0, 1, age / focusPeak) :
+                1 - Mathf.SmoothStep(0, 1, (age - focusPeak) / (focusDuration - focusPeak));
+            return true;
+        }
+
+        void CampaignFocusCamera(out float zoom, out Vector3 lean)
+        {
+            bool active = TryCampaignFocus(out float envelope);
+            // Hold the view under the cursor for the entire commander targeting gesture.
+            if (!CommanderAimingActive)
+            {
+                float weight = active ? envelope * (focusTier >= 4 ? 1f : focusTier >= 3 ? .82f : .52f) : 0;
+                heldFocusZoom = -4.35f * weight;
+                var centre = new Vector2(((PvpCombatViewActive ? 0 : FormationBattleModel.BattleAreaStart) + FormationBattleModel.Width - 1) * .5f,
+                    (FormationBattleModel.Height - 1) * .5f);
+                var offset = WorldPoint(DisplayBoardCell(focusCell)) - WorldPoint(centre);
+                offset.y = 0;
+                heldFocusLean = Vector3.ClampMagnitude(offset, 4.5f) * (.22f * weight);
+            }
+            zoom = heldFocusZoom;
+            lean = heldFocusLean;
+        }
+
         void ComputeUltimateCameraPunch(out float fovDelta, out Vector3 focusLean)
         {
             fovDelta = 0f;
             focusLean = Vector3.zero;
-            if (!Ready || !ActiveFeedbackInBattle || !UseFormationBattleCamera || CameraTransitioning ||
+            if (!skillCameraEnabled || !Ready || !ActiveFeedbackInBattle || !UseFormationBattleCamera || CameraTransitioning ||
                 FormationStartOverlayVisible || FormationBoardUnfoldActive || FormationBattleOpeningActive)
                 return;
-            double now = ActiveFeedbackClock;
-            var actions = ActiveFeedbackActions;
-            float bestWeight = 0f;
-            Vector3 bestFocusWorld = Vector3.zero;
-
-            for (int i = actions.Count - 1; i >= 0; i--)
-            {
-                var action = actions[i];
-                if (action.Cancelled || !action.Skill) continue;
-                double age = now - action.At;
-                if (age < 0) continue;
-                if (age > 1.25) break;
-
-                var actor = FormationFeedbackActor(action.ActorId);
-                if (actor is not FormationFighter || !FormationActorVisibleInView(actor)) continue;
-                int tier = FormationActorVisualTier(actor);
-                if (tier < 2) continue;
-
-                float duration = tier >= 4 ? 1.15f : tier >= 3 ? 0.90f : 0.62f;
-                if (age >= duration) continue;
-                float t = (float)(age / duration);
-                // Smooth ease-out attack (0..0.18) then gentle glide back (0.18..1.0), zero jitter!
-                float env = t < 0.18f
-                    ? Mathf.SmoothStep(0f, 1f, t / 0.18f)
-                    : Mathf.Pow(1f - (t - 0.18f) / 0.82f, 1.6f);
-                float strength = (tier >= 4 ? 1.0f : tier >= 3 ? 0.72f : 0.42f) * env;
-                if (strength > bestWeight)
-                {
-                    bestWeight = strength;
-                    Vector2 midpoint = Vector2.Lerp(action.From, action.To, 0.55f);
-                    bestFocusWorld = ActorWorldPoint(midpoint);
-                }
-            }
-
-            if (bestWeight <= 0.001f) return;
-            fovDelta = -4.8f * bestWeight;
-            Vector3 boardCenter = WorldPoint(new Vector2(
-                (FormationBattleModel.BattleAreaStart + FormationBattleModel.Width - 1) * 0.5f,
-                (FormationBattleModel.Height - 1) * 0.5f));
-            Vector3 offset = bestFocusWorld - boardCenter;
-            offset.y = 0f;
-            if (offset.magnitude > 4.5f) offset = offset.normalized * 4.5f;
-            focusLean = offset * (0.20f * bestWeight);
+            CampaignFocusCamera(out fovDelta, out focusLean);
         }
 
         void ApplyFormationCamera(Vector3 position)
@@ -282,7 +351,10 @@ namespace YesterdayConvoy
             battleCamera.usePhysicalProperties = false;
             battleCamera.fieldOfView = FormationCameraFov + fovDelta;
             battleCamera.lensShift = Vector2.zero;
-            battleCamera.transform.SetPositionAndRotation(position + focusLean, FormationCameraRotation);
+            Vector3 pose = position + focusLean;
+            if (UseFormationBattleCamera && !FormationBattleOpeningActive && !CameraTransitioning)
+                pose = ClearCommanderDock(pose, battleCamera.fieldOfView);
+            battleCamera.transform.SetPositionAndRotation(pose, FormationCameraRotation);
         }
     }
 }
