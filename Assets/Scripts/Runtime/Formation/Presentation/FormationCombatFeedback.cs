@@ -171,8 +171,8 @@ namespace YesterdayConvoy
 
                 // Trigger a crisp 42-52ms global pure-visual micro-hitstop on defender kills or
                 // 4/5-cost flagship primary skill impacts so heavy blows have real stopping power.
-                if (age < .06 && (hit.Killed && hit.IsOutgoingDamage ||
-                    hit.Skill && !hit.Secondary && hit.IsOutgoingDamage && IsMajorImpactHit(hit)))
+                if (age < .06 && (PvpMirrorDisplayX ? !hit.IsOutgoingDamage : hit.IsOutgoingDamage) &&
+                    (hit.Killed || hit.Skill && !hit.Secondary && IsMajorImpactHit(hit)))
                 {
                     double dur = hit.Killed ? .052 : .038;
                     if (hit.At > formationGlobalMicroHitStopAt ||
@@ -590,15 +590,12 @@ namespace YesterdayConvoy
                 if (src is FormationPvpUnit pu && !IsPvpFriendlyUnit(pu)) continue;
 
                 int tier = FormationActorVisualTier(src);
-                if (!PvpCombatViewActive)
-                {
-                    // Only the featured cast gets the full secondary impact layer. The original
-                    // character VFX and simulation hits keep their exact contacts and timing.
-                    if (src == focusCaster && focusCast != null && now - focusCast.At < focusDuration + .35)
-                        tier = Mathf.Max(tier, focusTier);
-                    else if (!hit.Killed) tier = Mathf.Min(tier, 1);
-                    if (hit.Secondary || !skillImpactTargets.Add(hit.ToId)) continue;
-                }
+                // Only the featured cast gets the full secondary impact layer. The original
+                // character VFX and simulation hits keep their exact contacts and timing.
+                if (src == focusCaster && focusCast != null && now - focusCast.At < focusDuration + .35)
+                    tier = Mathf.Max(tier, focusTier);
+                else if (!hit.Killed) tier = Mathf.Min(tier, 1);
+                if (hit.Secondary || !skillImpactTargets.Add(hit.ToId)) continue;
                 if (tier < 1) continue;
 
                 var dst = FormationFeedbackActor(hit.ToId);
@@ -666,10 +663,11 @@ namespace YesterdayConvoy
                 if (hit.Secondary && !hit.Killed) continue;
 
                 int tier = FormationImpactTier(hit);
-                if (tier <= 0 && !hit.IsOutgoingDamage) continue;
-                if (!PvpCombatViewActive && !hit.Killed)
+                bool outgoing = PvpMirrorDisplayX ? !hit.IsOutgoingDamage : hit.IsOutgoingDamage;
+                if (tier <= 0 && !outgoing) continue;
+                if (!hit.Killed)
                 {
-                    if (tier < 2 && (!hit.IsOutgoingDamage || hit.Secondary || formationImpactOwners.Contains(hit))) continue;
+                    if (tier < 2 && (!outgoing || hit.Secondary || formationImpactOwners.Contains(hit))) continue;
                     if (TryCampaignFocus(out float weight) && weight > .25f && hit.FromId != focusCaster.Id && tier < 2) continue;
                 }
 
@@ -682,7 +680,7 @@ namespace YesterdayConvoy
                 Vector3 worldDelta = ActorWorldPoint(hit.To) - ActorWorldPoint(hit.From);
                 Vector2 screenDir = new Vector2(Vector3.Dot(right, worldDelta), Vector3.Dot(up, worldDelta));
                 if (screenDir.sqrMagnitude < 0.0001f)
-                    screenDir = hit.IsOutgoingDamage ? Vector2.right : Vector2.left;
+                    screenDir = outgoing ? Vector2.right : Vector2.left;
                 else
                     screenDir.Normalize();
 
@@ -782,7 +780,7 @@ namespace YesterdayConvoy
 
                 int tier = FormationImpactTier(hit);
                 if (!hit.Killed && (tier < 2 || hit.Secondary)) continue;
-                if (!PvpCombatViewActive && !hit.Killed && !IsMajorImpactHit(hit)) continue;
+                if (!hit.Killed && !IsMajorImpactHit(hit)) continue;
 
                 // Deduplicate same-tick AoE impacts on overlapping tiles
                 if (i < hits.Count - 1 && Math.Abs(hits[i + 1].At - hit.At) < 0.0001 &&
@@ -831,7 +829,7 @@ namespace YesterdayConvoy
             {
                 if (!actor.Alive || actor.LastSkillAt < 0 || !FormationActorVisibleInView(actor)) continue;
                 int tier = FormationActorVisualTier(actor);
-                if (!PvpCombatViewActive && TryCampaignFocus(out float weight))
+                if (TryCampaignFocus(out float weight))
                 {
                     if (actor == focusCaster) tier = Mathf.Max(tier, focusTier);
                     else if (weight > .15f && actor is FormationFighter) tier = Mathf.Min(tier, 1);
@@ -887,7 +885,7 @@ namespace YesterdayConvoy
 
                 // Target lock reticle only for Tier 2+ casts so battlefield stays clean & readable
                 int markedId = actor.TargetId;
-                if (!PvpCombatViewActive && actor == focusCaster && focusCast is { TargetId: >= 0 } &&
+                if (actor == focusCaster && focusCast is { TargetId: >= 0 } &&
                     Math.Abs(actor.LastSkillAt - focusCast.At) < .025) markedId = focusCast.TargetId;
                 if (tier >= 2 && markedId >= 0 && age < .42f)
                 {

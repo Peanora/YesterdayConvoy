@@ -211,52 +211,13 @@ namespace YesterdayConvoy
                 }
             }
 
-            if (!PvpCombatViewActive && TryCampaignFocus(out float focus))
+            if (TryCampaignFocus(out float focus))
             {
                 float energy = focus * (focusTier >= 4 ? 1f : focusTier >= 3 ? .82f : .52f);
                 Color accent = FormationActorAccentColor(focusCaster);
                 accent.a = .165f * energy;
                 ConsiderSpotlight(.24f * energy, .54f * energy, .16f * energy, accent);
             }
-            var actions = ActiveFeedbackActions;
-            for (int i = PvpCombatViewActive ? actions.Count - 1 : -1; i >= 0; i--)
-            {
-                var action = actions[i];
-                if (action.Cancelled || !action.Skill) continue;
-                double age = now - action.At;
-                if (age < 0) continue;
-                if (age > 1.35) break;
-
-                var actor = FormationFeedbackActor(action.ActorId);
-                if (actor == null || !FormationActorVisibleInView(actor)) continue;
-
-                int tier = FormationActorVisualTier(actor);
-                if (tier < 2) continue;
-
-                float duration = tier >= 4 ? 1.10f : tier >= 3 ? 0.82f : 0.52f;
-                if (age >= duration) continue;
-
-                float t = (float)(age / duration);
-                float env = t < 0.14f ? t / 0.14f : Mathf.Pow(1f - (t - 0.14f) / 0.86f, 1.45f);
-                Color accent = FormationActorAccentColor(actor);
-
-                if (tier >= 4) // 3-star 5-cost ultimate
-                {
-                    accent.a = 0.20f * env;
-                    ConsiderSpotlight(0.28f * env, 0.56f * env, 0.18f * env, accent);
-                }
-                else if (tier >= 3) // 5-cost carry or Boss defender skill
-                {
-                    accent.a = 0.14f * env;
-                    ConsiderSpotlight(0.21f * env, 0.38f * env, 0.13f * env, accent);
-                }
-                else // 4-cost core skill
-                {
-                    accent.a = 0.09f * env;
-                    ConsiderSpotlight(0.11f * env, 0.22f * env, 0.07f * env, accent);
-                }
-            }
-
             // A transition needs an actual event. An untouched timestamp at the start of a battle
             // must never trigger a phase change. Keep the accent distinct from the final clear.
             if (!PvpCombatViewActive && Model != null)

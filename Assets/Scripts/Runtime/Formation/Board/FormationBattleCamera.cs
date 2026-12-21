@@ -245,7 +245,7 @@ namespace YesterdayConvoy
 
         // A single cast owns the camera and grading until it has released. A volley of child
         // projectiles or another high-cost unit cannot pull the framing across the board.
-        FormationBattleModel focusModel;
+        object focusModel;
         FormationPresentationAction focusCast;
         FormationActor focusCaster;
         Vector2 focusCell;
@@ -258,12 +258,14 @@ namespace YesterdayConvoy
         bool TryCampaignFocus(out float strength)
         {
             strength = 0;
-            if (Model == null || PvpCombatViewActive || !ActiveFeedbackInBattle || FormationBattleOpeningActive)
+            var duel = ActivePvpFxBattle;
+            if ((duel == null && Model == null) || !ActiveFeedbackInBattle || FormationBattleOpeningActive)
                 return false;
-            double now = Model.Clock;
-            if (Model != focusModel || now < focusSampleAt)
+            object battle = (object)duel ?? Model;
+            double now = ActiveFeedbackClock;
+            if (battle != focusModel || now < focusSampleAt)
             {
-                focusModel = Model;
+                focusModel = battle;
                 focusCast = null;
                 focusCaster = null;
                 nextFocusAt = 0;
@@ -274,7 +276,7 @@ namespace YesterdayConvoy
             if (focusSampleAt != now)
             {
                 focusSampleAt = now;
-                if (now >= nextFocusAt && Model.Phase == FormationPhase.Fighting && !CommanderAimingActive)
+                if (now >= nextFocusAt && (duel != null ? pvpSession.Phase == PvpMatchPhase.Fighting : Model.Phase == FormationPhase.Fighting && !CommanderAimingActive))
                 {
                     int best = 0;
                     var actions = ActiveFeedbackActions;
@@ -285,7 +287,7 @@ namespace YesterdayConvoy
                             a.At < nextFocusAt || now - a.At > .17 || a.At > now) continue;
                         var actor = FormationFeedbackActor(a.ActorId);
                         if (actor == null || !actor.Alive || !FormationActorVisibleInView(actor)) continue;
-                        bool carry = actor is FormationFighter u && u.Instance > 0 &&
+                        bool carry = actor is FormationPvpUnit unit ? duel != null && duel.IsCarry(unit) : actor is FormationFighter u && u.Instance > 0 &&
                             (u.Instance == Model.Campaign?.MainCarryInstance ||
                              Model.Review.Current == BattleSignal.CarryCast && Model.Review.SignalSource == actor);
                         int tier = FormationActorVisualTier(actor);
@@ -322,9 +324,9 @@ namespace YesterdayConvoy
             {
                 float weight = active ? envelope * (focusTier >= 4 ? 1f : focusTier >= 3 ? .82f : .52f) : 0;
                 heldFocusZoom = -4.35f * weight;
-                var centre = new Vector2((FormationBattleModel.BattleAreaStart + FormationBattleModel.Width - 1) * .5f,
+                var centre = new Vector2(((PvpCombatViewActive ? 0 : FormationBattleModel.BattleAreaStart) + FormationBattleModel.Width - 1) * .5f,
                     (FormationBattleModel.Height - 1) * .5f);
-                var offset = WorldPoint(focusCell) - WorldPoint(centre);
+                var offset = WorldPoint(DisplayBoardCell(focusCell)) - WorldPoint(centre);
                 offset.y = 0;
                 heldFocusLean = Vector3.ClampMagnitude(offset, 4.5f) * (.22f * weight);
             }
@@ -339,54 +341,7 @@ namespace YesterdayConvoy
             if (!skillCameraEnabled || !Ready || !ActiveFeedbackInBattle || !UseFormationBattleCamera || CameraTransitioning ||
                 FormationStartOverlayVisible || FormationBoardUnfoldActive || FormationBattleOpeningActive)
                 return;
-            if (!PvpCombatViewActive)
-            {
-                CampaignFocusCamera(out fovDelta, out focusLean);
-                return;
-            }
-            double now = ActiveFeedbackClock;
-            var actions = ActiveFeedbackActions;
-            float bestWeight = 0f;
-            Vector3 bestFocusWorld = Vector3.zero;
-
-            for (int i = actions.Count - 1; i >= 0; i--)
-            {
-                var action = actions[i];
-                if (action.Cancelled || !action.Skill) continue;
-                double age = now - action.At;
-                if (age < 0) continue;
-                if (age > 1.25) break;
-
-                var actor = FormationFeedbackActor(action.ActorId);
-                if (actor is not FormationFighter || !FormationActorVisibleInView(actor)) continue;
-                int tier = FormationActorVisualTier(actor);
-                if (tier < 2) continue;
-
-                float duration = tier >= 4 ? 1.15f : tier >= 3 ? 0.90f : 0.62f;
-                if (age >= duration) continue;
-                float t = (float)(age / duration);
-                // Smooth ease-out attack (0..0.18) then gentle glide back (0.18..1.0), zero jitter!
-                float env = t < 0.18f
-                    ? Mathf.SmoothStep(0f, 1f, t / 0.18f)
-                    : Mathf.Pow(1f - (t - 0.18f) / 0.82f, 1.6f);
-                float strength = (tier >= 4 ? 1.0f : tier >= 3 ? 0.72f : 0.42f) * env;
-                if (strength > bestWeight)
-                {
-                    bestWeight = strength;
-                    Vector2 midpoint = Vector2.Lerp(action.From, action.To, 0.55f);
-                    bestFocusWorld = ActorWorldPoint(midpoint);
-                }
-            }
-
-            if (bestWeight <= 0.001f) return;
-            fovDelta = -4.8f * bestWeight;
-            Vector3 boardCenter = WorldPoint(new Vector2(
-                (FormationBattleModel.BattleAreaStart + FormationBattleModel.Width - 1) * 0.5f,
-                (FormationBattleModel.Height - 1) * 0.5f));
-            Vector3 offset = bestFocusWorld - boardCenter;
-            offset.y = 0f;
-            if (offset.magnitude > 4.5f) offset = offset.normalized * 4.5f;
-            focusLean = offset * (0.20f * bestWeight);
+            CampaignFocusCamera(out fovDelta, out focusLean);
         }
 
         void ApplyFormationCamera(Vector3 position)

@@ -612,7 +612,7 @@ namespace YesterdayConvoy.Tests
             {
                 string old = FormationCampaignRules.FindRecord(key)?.Effect ?? FormationCampaignRules.Find(key).Effect;
                 Assert.That(describe.Invoke(null, new object[] { key, old, false }), Does.Contain(fragment), key);
-                Assert.That(describe.Invoke(null, new object[] { key, old, true }), Is.EqualTo(old), key);
+                Assert.That(describe.Invoke(null, new object[] { key, old, true }), Does.Contain(fragment), key);
             }
             FormationBalanceV09.Select(FormationBalanceV09.Variant.Baseline);
             Assert.That(describe.Invoke(null, new object[] { "FF", "original", false }), Is.EqualTo("original"));

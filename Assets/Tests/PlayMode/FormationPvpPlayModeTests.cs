@@ -110,9 +110,9 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.PvpSession.Phase, Is.EqualTo(PvpMatchPhase.Fighting));
             Assert.That((bool)controller.GetType().GetProperty("FormationBattleOpeningActive", AnyInstance).GetValue(controller), Is.True,
                 "PvP battle start must trigger the PvE-style battle opening animation.");
-            // Capture the parchment battle order & crimson seal mid-opening (~1.75s)
+            // Capture the parchment battle order & crimson seal mid-opening (~0.85s)
             double openStart = Time.realtimeSinceStartupAsDouble;
-            while (Time.realtimeSinceStartupAsDouble - openStart < 1.75) yield return null;
+            while (Time.realtimeSinceStartupAsDouble - openStart < .85) yield return null;
             yield return new WaitForEndOfFrame();
             if (!string.IsNullOrEmpty(shotDir))
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "04a-pvp-battle-opening.png"));
@@ -122,6 +122,8 @@ namespace YesterdayConvoy.Tests
             while (Time.realtimeSinceStartupAsDouble < deadline &&
                    (bool)controller.GetType().GetProperty("FormationBattleOpeningActive", AnyInstance).GetValue(controller))
                 yield return null;
+            Assert.That(Time.realtimeSinceStartupAsDouble - openStart, Is.LessThan(2.0),
+                "The duel should enter combat directly after the shortened opening.");
             for (int f = 0; f < 25; f++) yield return null;
             yield return new WaitForEndOfFrame();
             if (!string.IsNullOrEmpty(shotDir))
@@ -212,6 +214,12 @@ namespace YesterdayConvoy.Tests
             yield return new WaitForEndOfFrame();
             if (!string.IsNullOrEmpty(shotDir))
                 ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "07-pvp-round-summary.png"));
+            yield return null;
+            controller.GetType().GetField("pvpReviewOpen", AnyInstance).SetValue(controller, true);
+            yield return new WaitForEndOfFrame();
+            if (!string.IsNullOrEmpty(shotDir))
+                ScreenCapture.CaptureScreenshot(Path.Combine(shotDir, "07b-pvp-review.png"));
+            yield return null;
         }
 
         [UnityTest]

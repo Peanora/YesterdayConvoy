@@ -18,6 +18,9 @@ namespace YesterdayConvoy
         public int TalulahCost = 3;
         public bool TalulahEnhanced;
         public int WisadelSkill = 3;
+        internal float HealthLost, DamageBlocked;
+        internal double FirstCastAt = -1;
+        internal int SkillUses;
         public int RiftbeastLayers;
         public int ExpeditionStacks;
         public float SkillPowerScalar = 1f;
@@ -117,6 +120,9 @@ namespace YesterdayConvoy
             public readonly List<ShieldEntry> Shields = new List<ShieldEntry>();
             public double SummonExpireAt = double.PositiveInfinity;
             public int SummonOwnerId = -1;
+            public bool ArmorTriggered, GuardAlert;
+            public float ReflectAbsorbed;
+            public double LastCurtainAt = -100, LastShatterAt = -100, LastArmorCounterAt = -100;
             public double NextM17PulseAt = 4.0;
             public int YiChessStacks;
             public int B23CastBonus;
@@ -224,6 +230,8 @@ namespace YesterdayConvoy
             return max > 0f ? hp / max : 0f;
         }
 
+        internal bool IsCarry(FormationPvpUnit unit) => Teams[(int)unit.Side].CarryId == unit.Id;
+
         public float TotalDamageDone(PvpSide side)
         {
             float sum = 0f;
@@ -278,6 +286,7 @@ namespace YesterdayConvoy
             BattleEvents.Clear();
             runtime.Clear();
             scheduled.Clear();
+            echoes.Clear();
             nextUnitId = 1000;
             scheduleOrder = 0;
             presentationSequence = 0;
@@ -803,9 +812,11 @@ namespace YesterdayConvoy
                 foreach (var u in Units.ToArray())
                 {
                     if (u.Side != team.Side || u.IsSummon) continue;
+                    if (team.CarryId == u.Id && Units.Any(a => a.Side == u.Side && a.UnitKey == "M17"))
+                        runtime[u.Id].AttackSpeedBonus += .12f;
                     // Unit passive battle-start shields
                     if (u.UnitKey == "M27") GrantShield(u, u, u.MaxHealth * 0.22f, 8.0, "m27_start");
-                    if (HasItem(u, "CD")) GrantShield(u, u, u.MaxHealth * 0.18f, 8.0, "item_cd");
+                    if (HasItem(u, "CD")) GrantShield(u, u, u.MaxHealth * 0.18f, 12.0, "item_cd");
                     if (team.Augments.Contains("PVP_S4")) GrantShield(u, u, u.MaxHealth * 0.10f, 8.0, "aug_s4");
                     if (u.UnitKey == "M03") GainMana(u, 20f);
                 }
@@ -870,6 +881,7 @@ namespace YesterdayConvoy
                     var prevAction = activeAction;
                     activeAction = item.Action;
                     item.Run?.Invoke();
+                    FinishEchoIfReady();
                     activeAction = prevAction;
                 }
             }
@@ -909,7 +921,7 @@ namespace YesterdayConvoy
             // 6-Yeti periodic global chill pulse
             if (Clock >= nextSnowPulseAt)
             {
-                nextSnowPulseAt += 7.0;
+                nextSnowPulseAt += 8.0;
                 for (int t = 0; t < 2; t++)
                 {
                     if (SynergyLevel(Teams[t], "雪怪") < 6) continue;
@@ -966,9 +978,9 @@ namespace YesterdayConvoy
                 if (u.UnitKey == "M17" && Clock >= rt.NextM17PulseAt)
                 {
                     rt.NextM17PulseAt = Clock + 4.0;
-                    var injured = LowestHealthAllies(u.Side, 1, u.Position, 4.2f);
+                    var injured = LowestHealthAllies(u.Side, 1, u.Position, 3.5f);
                     if (injured.Length > 0)
-                        ApplyHeal(u, injured[0], u.Attack * 0.85f + injured[0].MaxHealth * 0.03f);
+                        ApplyHeal(u, injured[0], u.Attack * 0.80f + injured[0].MaxHealth * 0.02f);
                 }
 
                 // Stunned / Frozen cannot act or move
@@ -1055,7 +1067,14 @@ namespace YesterdayConvoy
                 }
 
                 // Move into attack range or perform basic attack
-                if (distToTarget > u.Range + 0.12f)
+                float approach = u.Range;
+                if (rt.PassengerId >= 0 && u.MoveSpeed > 0 && u.UnitKey is not ("B14" or "B21"))
+                {
+                    var rider = Units.FirstOrDefault(a => a.Id == rt.PassengerId && a.Alive);
+                    if (rider != null && rider.Range > 0 && rider.Interval > .05f && rider.DamageType != "治疗")
+                        approach = Mathf.Min(approach, rider.Range);
+                }
+                if (distToTarget > approach + 0.12f)
                 {
                     if (rt.RidingCarrierId < 0) MoveToward(u, rt, target.Position, dt);
                     else u.IsMoving = false;
@@ -1143,6 +1162,12 @@ namespace YesterdayConvoy
                     nearestDist = dist;
                 }
             }
+            if (runtime[u.Id].RidingCarrierId >= 0 && nearestDist <= (u.Range + .12f) * (u.Range + .12f))
+            {
+                float reach = (u.Range + .12f) * (u.Range + .12f);
+                if (taunterDist > reach) taunter = null;
+                if (current != null && (current.Position - u.Position).sqrMagnitude > reach) current = null;
+            }
             if (taunter != null) return taunter;
             if (current != null) return current;
             if (nearest != null) return nearest;
@@ -1225,6 +1250,16 @@ namespace YesterdayConvoy
             if (VisualZones.Count > 80) VisualZones.RemoveAll(z => z.Until <= Clock);
         }
 
+        void ApplyAutoBonuses(FormationPvpUnit u, UnitRuntime rt)
+        {
+            if (HasItem(u, "BC") && (rt.Autos == 1 || rt.Autos % 3 == 0))
+                GainMana(u, FormationCampaignRules.Find(u.UnitKey)?.Recovery == "攻击" ||
+                    u.UnitKey == "WIS" && u.WisadelSkill == 1 ? 1 : 3);
+            if (rt.Autos != 1 || !u.Tags.Contains("迅攻")) return;
+            int swift = SynergyLevel(Teams[(int)u.Side], "迅攻");
+            if (swift >= 2) GiveBuff(rt, "swift_start", swift >= 6 ? .25f : swift >= 4 ? .20f : .15f, 6);
+        }
+
         void PerformBasicHeal(FormationPvpUnit u, UnitRuntime rt, FormationPvpUnit ally)
         {
             float interval = EffectiveAttackInterval(u, rt);
@@ -1241,6 +1276,7 @@ namespace YesterdayConvoy
             float amount = EffectiveAttack(u, rt) * 1.15f + ally.MaxHealth * 0.03f;
             ApplyHeal(u, ally, amount);
             activeAction = null;
+            ApplyAutoBonuses(u, rt);
             GainMana(u, FormationPvpRules.ManaPerAuto);
             AddResonanceBeat(Teams[(int)u.Side], 1f);
         }
@@ -1338,14 +1374,14 @@ namespace YesterdayConvoy
             if (HasItem(u, "BF")) AddStack(rt, "bf_ap", 1f, 8f);
             if (HasItem(u, "BB") && rt.Autos % 3 == 0)
                 DealDamage(u, target, EffectiveAttack(u, rt) * 0.85f, dmgType, isSkill: false, isNative: false, ignoreArmorFraction: 0.25f);
-            if (HasItem(u, "BC") && rt.Autos % 3 == 0)
-                GainMana(u, 8f);
+
 
             // Swift 6pc: every 3rd auto +6 mana
             if (SynergyLevel(Teams[(int)u.Side], "迅攻") >= 6 && u.Tags.Contains("迅攻") && rt.Autos % 3 == 0)
                 GainMana(u, 6f);
 
             // Standard TFT mana on auto (+10 mana; B22 gets extra +3)
+            ApplyAutoBonuses(u, rt);
             GainMana(u, FormationPvpRules.ManaPerAuto + (u.UnitKey == "B22" ? 3f : 0f));
             AddResonanceBeat(Teams[(int)u.Side], 1f);
             activeAction = null;
@@ -1386,7 +1422,7 @@ namespace YesterdayConvoy
             }
         }
 
-        float DealNativeDamage(FormationPvpUnit source, FormationPvpUnit target, float raw, int dmgType, bool isSkill, bool isArea)
+        float DealNativeDamage(FormationPvpUnit source, FormationPvpUnit target, float raw, int dmgType, bool isSkill, bool isArea, int coverage = 0)
         {
             if (source == null || target == null || !source.Alive || !target.Alive) return 0f;
             var srt = runtime[source.Id];
@@ -1394,12 +1430,14 @@ namespace YesterdayConvoy
             srt.NativeSegments++;
 
             float mult = 1f + srt.DamageAmp + BuffValue(srt, "dmg_amp");
+            mult *= 1 + BuffValue(runtime[target.Id], "illuminated");
             if (isSkill)
             {
                 mult *= (1f + EffectivePower(source, srt));
                 if (isArea && source.Tags.Contains("爆破"))
                 {
                     int blast = SynergyLevel(team, "爆破");
+                    if (coverage == 1 && blast >= 2) mult *= blast >= 6 ? 1.45f : blast >= 4 ? 1.35f : 1.25f;
                     if (blast >= 6) mult *= 1.42f;
                     else if (blast >= 4) mult *= 1.28f;
                     else if (blast >= 2) mult *= 1.15f;
@@ -1434,8 +1472,8 @@ namespace YesterdayConvoy
             {
                 int yeti = SynergyLevel(team, "雪怪");
                 var trt = runtime[target.Id];
-                if (yeti >= 4 && Clock < trt.FreezeUntil) mult *= 1.22f;
-                else if (yeti >= 2 && Clock < trt.ColdUntil) mult *= 1.12f;
+                if (yeti >= 4 && Clock < trt.FreezeUntil) mult *= 1.30f;
+                else if (yeti >= 2 && Clock < trt.ColdUntil) mult *= 1.15f;
             }
 
             // Item AA armor penetration & saw bonus
@@ -1463,7 +1501,7 @@ namespace YesterdayConvoy
             float actual = DealDamage(source, target, raw * mult, dmgType, isSkill, isNative: true, ignoreArmorFraction: armorIgnore);
 
             // Yeti 4pc: every native main skill also applies Cold
-            if (isSkill && source.Tags.Contains("雪怪") && SynergyLevel(team, "雪怪") >= 4)
+            if (isSkill && source.UnitKey is not ("M11" or "M12" or "M14") && source.Tags.Contains("雪怪") && SynergyLevel(team, "雪怪") >= 4)
                 ApplyCold(target);
 
             // Deep Pool burn + Ember (5/7pc also grants mana with 2s cooldown)
@@ -1500,9 +1538,9 @@ namespace YesterdayConvoy
                 if (srt.ComboHits >= need)
                 {
                     srt.ComboHits -= need;
-                    float ratio = combo >= 8 ? 1.25f : combo >= 6 ? 0.95f : combo >= 4 ? 0.75f : 0.55f;
+                    float ratio = combo >= 8 ? 1.45f : combo >= 6 ? 1.15f : combo >= 4 ? .95f : .75f;
                     var t2 = target.Alive ? target : SelectEnemyTarget(source);
-                    if (t2 != null) DealDamage(source, t2, EffectiveAttack(source, srt) * ratio, dmgType, isSkill, isNative: false);
+                    if (t2 != null) DealDamage(source, t2, EffectiveAttack(source, srt) * ratio, dmgType, isSkill, isNative: false, ignoreArmorFraction: .30f);
                     if (combo >= 6) GainMana(source, combo >= 8 ? 8f : 4f);
                     AddResonanceBeat(team, 0.5f);
                 }
@@ -1518,16 +1556,33 @@ namespace YesterdayConvoy
             return actual;
         }
 
-        float DealDamage(FormationPvpUnit source, FormationPvpUnit target, float raw, int dmgType, bool isSkill, bool isNative, float ignoreArmorFraction = 0f)
+        float DealDamage(FormationPvpUnit source, FormationPvpUnit target, float raw, int dmgType, bool isSkill, bool isNative, float ignoreArmorFraction = 0f, bool replay = false)
         {
             if (target == null || !target.Alive || raw <= 0f) return 0f;
             var trt = runtime[target.Id];
             if (Clock < trt.InvulnUntil) return 0f;
 
+            if (source != null && source.Side != target.Side)
+            {
+                if (!trt.ArmorTriggered && HasItem(target, "BD"))
+                {
+                    trt.ArmorTriggered = true;
+                    GrantShield(target, target, target.MaxHealth * .14f, 6, "item_bd");
+                }
+                if (!target.IsSummon)
+                    foreach (var guard in Units)
+                        if (guard.Alive && guard.Side == target.Side && guard.UnitKey == "M18" &&
+                            !runtime[guard.Id].GuardAlert && (guard.Position - target.Position).sqrMagnitude <= 9)
+                        {
+                            runtime[guard.Id].GuardAlert = true;
+                            GainMana(guard, 6);
+                        }
+            }
+
             // Theater synergy damage redirect for chosen Lead (4s active window, 25%/40% redirect)
             var targetTeam = Teams[(int)target.Side];
             int theater = SynergyLevel(targetTeam, "剧场");
-            if (theater >= 2 && target.Id == targetTeam.TheatreLeadId && !target.IsSummon)
+            if (!replay && theater >= 2 && target.Id == targetTeam.TheatreLeadId && !target.IsSummon)
             {
                 if (Clock >= targetTeam.TheaterActiveUntil && target.Health <= target.MaxHealth * 0.40f &&
                     Clock - targetTeam.LastTheaterSaveAt >= 8.0)
@@ -1573,10 +1628,10 @@ namespace YesterdayConvoy
             float vuln = BuffValue(trt, "vuln");
             float suiAuraDr = !target.IsSummon && IsInsideAllySuiPainting(target) ? 0.10f : 0f;
             mitigated *= (1f + vuln) * (1f - Mathf.Clamp(trt.DamageReduction + BuffValue(trt, "dr_buff") + suiAuraDr, 0f, 0.70f));
-            float finalDamage = Mathf.Max(1f, Mathf.Floor(mitigated));
+            float finalDamage = replay ? raw : Mathf.Max(1f, Mathf.Floor(mitigated));
 
             // TFT Mana gained on taking damage
-            if (target.SkillRequired > 0f)
+            if (!replay && target.SkillRequired > 0f)
                 GainMana(target, Mathf.Min(FormationPvpRules.MaxManaPerHitTaken, raw * FormationPvpRules.DamageTakenManaRatio));
 
             // Absorb through shields first
@@ -1595,23 +1650,28 @@ namespace YesterdayConvoy
             if (absorbed > 0f)
             {
                 trt.ShieldAbsorbedAccum += absorbed;
-                if (HasItem(target, "CD") && trt.ShieldAbsorbedAccum >= target.MaxHealth * 0.08f && Clock - trt.LastReflectAt >= 3.0)
+                trt.ReflectAbsorbed += absorbed;
+                if (HasItem(target, "CD") && trt.ShieldAbsorbedAccum >= target.MaxHealth * 0.08f && Clock - trt.LastCurtainAt >= 3.0)
                 {
-                    trt.LastReflectAt = Clock;
-                    trt.ShieldAbsorbedAccum = 0f;
-                    GainMana(target, 10f);
+                    trt.LastCurtainAt = Clock;
+                    trt.ShieldAbsorbedAccum -= target.MaxHealth * .08f;
+                    GainMana(target, 2.5f);
                 }
-                if (HasItem(target, "BD") && source != null && source.Alive && trt.ShieldAbsorbedAccum >= target.MaxHealth * 0.12f && Clock - trt.LastReflectAt >= 1.5)
+                if (HasItem(target, "BD") && source != null && source.Alive && trt.ReflectAbsorbed >= target.MaxHealth * 0.12f && Clock - trt.LastArmorCounterAt >= 1.5)
                 {
-                    trt.LastReflectAt = Clock;
-                    trt.ShieldAbsorbedAccum = 0f;
-                    DealDamage(target, source, target.Attack * 0.9f + target.MaxHealth * 0.06f, 1, isSkill: false, isNative: false);
+                    trt.LastArmorCounterAt = Clock;
+                    trt.ReflectAbsorbed -= target.MaxHealth * .12f;
+                    DealDamage(target, source, EffectiveAttack(target, trt) * 1.2f + target.MaxHealth * 0.08f, 1, isSkill: false, isNative: false);
                 }
             }
 
             float hpLoss = Mathf.Min(target.Health, remaining);
             target.Health = Mathf.Max(0f, target.Health - hpLoss);
             target.LastHitAt = Clock;
+            target.HealthLost += hpLoss;
+            target.DamageBlocked += absorbed;
+            if (isNative && isSkill && hpLoss > 0 && RecordingEcho(source))
+                echoEffects.Add(() => DealDamage(source, target, hpLoss * .35f, dmgType, true, false, replay: true));
 
             // Reactive items on damage taken
             trt.DamageTakenAccum += hpLoss + absorbed;
@@ -1709,7 +1769,7 @@ namespace YesterdayConvoy
                 Absorbed = absorbed > 0f && hpLoss < 0.01f,
                 Secondary = !isNative,
                 ExpectedDamage = source != null ? source.Attack : 60f,
-                IsOutgoingDamage = true
+                IsOutgoingDamage = source?.Side == PvpSide.Blue
             });
             return hpLoss + absorbed;
         }
@@ -1859,6 +1919,8 @@ namespace YesterdayConvoy
         {
             if (target == null || !target.Alive || raw <= 0f) return 0f;
             var trt = runtime[target.Id];
+            if (RecordingEcho(source))
+                echoEffects.Add(() => ApplyHeal(source, target, raw * .35f));
             float scale = 1f + trt.HealReceivedBonus + BuffValue(trt, "heal_boost");
             if (trt.EternalBurn && Clock < trt.EternalBurnUntil) scale *= 0.60f;
             if (OvertimeActive) scale *= FormationPvpRules.OvertimeHealShieldScale;
@@ -1914,6 +1976,8 @@ namespace YesterdayConvoy
         {
             if (target == null || !target.Alive || raw <= 0f) return;
             var trt = runtime[target.Id];
+            if (RecordingEcho(source) && key != "revival_shield" && !key.StartsWith("item_"))
+                echoEffects.Add(() => GrantShield(source, target, raw * .35f, duration, "echo_" + key));
             float scale = 1f + trt.ShieldPowerBonus;
             if (OvertimeActive) scale *= FormationPvpRules.OvertimeHealShieldScale;
             float amount = raw * scale;
@@ -1979,8 +2043,8 @@ namespace YesterdayConvoy
             if (Clock < trt.ColdUntil && Clock >= trt.FreezeImmuneUntil)
             {
                 trt.ColdUntil = -100f;
-                trt.FreezeUntil = (float)(Clock + 1.5);
-                trt.FreezeImmuneUntil = (float)(Clock + 5.5);
+                trt.FreezeUntil = (float)(Clock + 2);
+                trt.FreezeImmuneUntil = (float)(Clock + 6);
             }
             else
             {
@@ -2169,9 +2233,9 @@ namespace YesterdayConvoy
             return c;
         }
 
-        void Schedule(double at, Action action, FormationPresentationAction boundAction = null)
+        void Schedule(double at, Action action, FormationPresentationAction boundAction = null, bool periodic = false)
         {
-            scheduled.Add(new ScheduledEffect { At = at, Order = ++scheduleOrder, Action = boundAction ?? activeAction, Run = action });
+            scheduled.Add(new ScheduledEffect { At = at, Order = ++scheduleOrder, Action = periodic ? null : boundAction ?? activeAction, Run = action });
         }
 
         void CheckResolution()
@@ -2476,7 +2540,7 @@ namespace YesterdayConvoy
         float EffectiveAttackInterval(FormationPvpUnit u, UnitRuntime rt)
         {
             if (u.Interval <= 0.05f) return 999f;
-            float bonus = rt.AttackSpeedBonus + Stack(rt, "ab_as") * 0.04f + BuffValue(rt, "as_buff") + BuffValue(rt, "b04_as");
+            float bonus = rt.AttackSpeedBonus + BuffValue(rt, "swift_start") + BuffValue(rt, "messenger") + Stack(rt, "ab_as") * 0.04f + BuffValue(rt, "as_buff") + BuffValue(rt, "b04_as");
             if (SynergyLevel(Teams[(int)u.Side], "迅攻") >= 4 && u.Tags.Contains("迅攻"))
                 bonus += rt.TargetSwitchHits * 0.03f;
             if (OvertimeActive) bonus += FormationPvpRules.OvertimeAttackSpeedBonus;

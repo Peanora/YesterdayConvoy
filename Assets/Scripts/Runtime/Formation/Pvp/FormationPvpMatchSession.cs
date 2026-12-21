@@ -1151,6 +1151,13 @@ namespace YesterdayConvoy
         void HandleNetworkPacket(FormationPvpPacket pkt, FormationBattleModel prepBoardModel)
         {
             if (pkt == null || string.IsNullOrEmpty(pkt.Type)) return;
+            if (pkt.Version != FormationPvpRules.ProtocolVersion)
+            {
+                StatusBanner = "双方战斗版本不同，请使用同一版本。";
+                Phase = PvpMatchPhase.Disconnected;
+                OpponentConnected = false;
+                return;
+            }
             switch (pkt.Type)
             {
                 case FormationPvpPacketType.Hello:

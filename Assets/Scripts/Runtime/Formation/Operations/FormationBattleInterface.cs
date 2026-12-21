@@ -509,14 +509,15 @@ namespace YesterdayConvoy
 
         readonly Dictionary<int, HealthGhostState> formationHealthGhost = new Dictionary<int, HealthGhostState>();
         readonly List<WorldLabelEntry> formationWorldLabels = new List<WorldLabelEntry>(32);
-        FormationBattleModel formationHealthGhostModel;
+        object formationHealthGhostModel;
 
         float ResolveDelayedHealthGhost(FormationActor actor, FormationDefender guard, float currentFraction)
         {
             if (!ActiveFeedbackInBattle) return currentFraction;
-            if (!PvpCombatViewActive && formationHealthGhostModel != Model)
+            object battle = (object)ActivePvpFxBattle ?? Model;
+            if (formationHealthGhostModel != battle)
             {
-                formationHealthGhostModel = Model;
+                formationHealthGhostModel = battle;
                 formationHealthGhost.Clear();
             }
             double now = ActiveFeedbackClock;
@@ -924,7 +925,7 @@ namespace YesterdayConvoy
 
         void DrawBattlePopups(Rect frame)
         {
-            GroupBattleHits(Model.Hits, Model.Clock, battlePopups);
+            GroupBattleHits(ActiveFeedbackHits, ActiveFeedbackClock, battlePopups);
             nextPopupOffsets.Clear();
             busyPopupAreas.Clear();
             busyPopupAreas.AddRange(visibleNameAreas);
@@ -944,7 +945,7 @@ namespace YesterdayConvoy
             {
                 if (!FormationPointVisibleInView(g.Sample.To)) continue;
                 int lane = (g.Sample.ToId * 7 + g.Bucket * 3 + g.Sample.DamageType + (g.Sample.Heal ? 2 : 0)) & 31;
-                DrawFormationHealthPopup(g.Sample, (float)(Model.Clock - g.Start), frame, lane, g.Total, g.Count, g.First);
+                DrawFormationHealthPopup(g.Sample, (float)(ActiveFeedbackClock - g.Start), frame, lane, g.Total, g.Count, g.First);
             }
             (popupOffsets, nextPopupOffsets) = (nextPopupOffsets, popupOffsets);
         }

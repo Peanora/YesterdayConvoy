@@ -8,11 +8,24 @@ namespace YesterdayConvoy
     // Shared by the campaign, practice and the corresponding detail views. PvP has its own spells.
     internal static class FormationAssaultTuning
     {
-        internal static bool Applies(bool pvp) => !pvp && FormationBalanceV09.Active != FormationBalanceV09.Variant.Baseline;
+        internal static bool Applies(bool pvp) => pvp || FormationBalanceV09.Active != FormationBalanceV09.Variant.Baseline;
 
         internal static string Describe(string id, string original, bool pvp = false)
         {
             if (!Applies(pvp)) return original;
+            if (pvp)
+            {
+                switch (id)
+                {
+                    case "M18": return "自身或3格内友方本体首次受击时获得6技力。嘲讽4.5秒，获得42%生命护盾7秒，主C减伤18%、攻击+15%。";
+                    case "B05": return "轰击半径2格内最多5名敌人，造成330%物伤，照亮6秒，受到原生普攻和主技直接伤害+12%。";
+                    case "M14": return "黑雪对半径2.6格内最多5人造成600%法伤，施加寒冷。雪原持续6秒，每秒55%法伤。二阶段0.5秒后追加寒冷。";
+                    case "雪怪": return "2档每第3次普攻附加寒冷，对寒冷目标增伤15%。4档主技附加寒冷，对冻结目标增伤30%，凿冰人击碎时全体雪怪回复3技力，同目标间隔4秒。6档从第2秒起每8秒全场施加寒冷。";
+                    case "B21": case "画中天地": return "默认朝当前敌人落爪，可手选首轮落点。显现4.5秒，半径3格内友方本体减伤10%，首击255%，后续三波各72%。";
+                    case "BD": return "首次受敌方攻击前获得14%最大生命护盾，持续6秒。每累计吸收12%最大生命的敌伤，反击120%攻击力加8%最大生命的法伤，间隔1.5秒。";
+                    case "M12": return "冰环对半径2格内最多5名敌人造成350%攻击力法伤，施加4秒寒冷。命中前已寒冷追加60%，已冻结则改为追加140%。";
+                }
+            }
             return id switch
             {
                 "M17" => "接战后每4秒治疗3.5格内生命比例最低的伤员，回复80%攻击力和目标2%最大生命。主技治疗生命比例最低的2人，各160%攻击力。主C攻速常驻+12%，施法后4秒内再+18%，重复施法刷新。",

@@ -28,6 +28,57 @@ namespace YesterdayConvoy.Tests
             };
         }
 
+        static FormationPvpBattleModel CloseDuel(string attacker, string[] offense, string[] defense)
+        {
+            var battle = new FormationPvpBattleModel();
+            battle.SetupPvpMatch(4, 20261221,
+                new FormationPvpRosterSnapshot { Units = new[] { MakeUnit(attacker, 1, 9, 3, 1, offense) } },
+                new FormationPvpRosterSnapshot { Side = 1, Units = new[] { MakeUnit("M18", 3, 9, 3, 2, defense) } });
+            var dummy = battle.Units[1];
+            dummy.Position = battle.Units[0].Position + Vector2.right * .6f;
+            dummy.Health = dummy.MaxHealth = 100000;
+            dummy.SkillRequired = 0;
+            dummy.Interval = 0;
+            battle.StartBattle();
+            return battle;
+        }
+
+        [Test]
+        public void EchoUsesOnlyEvenCastsActualDamageAndDoesNotRepeatIllumination()
+        {
+            var battle = CloseDuel("B05", new[] { "FF" }, null);
+            var caster = battle.Units[0];
+            for (int cast = 1; cast <= 3; cast++)
+            {
+                caster.SkillCharge = caster.SkillRequired;
+                battle.Advance(1.7f);
+                var hits = battle.Hits.Where(h => h.Skill && h.FromId == caster.Id).ToArray();
+                Assert.That(hits.Count(h => !h.Secondary), Is.EqualTo(cast));
+                Assert.That(hits.Count(h => h.Secondary), Is.EqualTo(cast / 2));
+                if (cast == 2)
+                {
+                    var echo = hits.Single(h => h.Secondary);
+                    Assert.That(echo.Amount, Is.EqualTo(hits.Last(h => !h.Secondary).Amount * .35f).Within(.01f));
+                    Assert.That(echo.At, Is.GreaterThan(hits.Last(h => !h.Secondary).At));
+                }
+            }
+        }
+
+        [Test]
+        public void ReactiveArmorShieldsFirstContactOnlyAndCurtainLastsTwelveSeconds()
+        {
+            var battle = CloseDuel("M03", null, new[] { "BD", "CD" });
+            var target = battle.Units[1];
+            float opening = target.Shield;
+            battle.Advance(.3f);
+            Assert.That(target.Shield, Is.GreaterThan(opening));
+            Assert.That(target.Health, Is.EqualTo(target.MaxHealth));
+            battle.Advance(6.1f);
+            Assert.That(target.Shield, Is.Positive.And.LessThanOrEqualTo(opening));
+            battle.Advance(6f);
+            Assert.That(target.Shield, Is.Zero);
+        }
+
         [Test]
         public void TftRulesStageScheduleCoversCreepsAugmentsAndDrafts()
         {

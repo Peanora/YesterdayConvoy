@@ -82,7 +82,7 @@ namespace YesterdayConvoy
         readonly AudioSource[] formationCombatVoices = new AudioSource[FormationVoiceLimit];
         readonly FormationAudioCue[] formationPlayingCues = new FormationAudioCue[FormationVoiceLimit];
         bool formationCueBankLoaded, formationAudioPaused;
-        FormationBattleModel formationAudioModel;
+        object formationAudioModel;
         double prioritySoundUntil;
         float combatBed = 1f, combatHeadroom = 1f;
         float formationMaxCueDelay;
@@ -311,7 +311,7 @@ namespace YesterdayConvoy
                         AddFormationOriginalAudio(destination, deathCue,
                             hit.At, after, through, hit.ToId, hit.Action?.Sequence ?? (int)(hit.At * 40), 4, 1.25f);
                     }
-                    else if (hit.IsOutgoingDamage && FormationAudioInWindow(hit.At, after, through))
+                    else if ((PvpMirrorDisplayX ? !hit.IsOutgoingDamage : hit.IsOutgoingDamage) && FormationAudioInWindow(hit.At, after, through))
                     {
                         // Crisp kill-confirm accent when taking down a defender!
                         const string killRes = "FormationOriginal/e_imp_blkswd_h";
@@ -356,11 +356,12 @@ namespace YesterdayConvoy
             bool preparing = !ActiveFeedbackInBattle;
             double now = ActiveFeedbackClock;
             bool paused = ActiveFeedbackPaused;
-            if (!pvp && formationAudioModel != Model || preparing || lastSoundAt > now)
+            object battle = (object)ActivePvpFxBattle ?? Model;
+            if (formationAudioModel != battle || preparing || lastSoundAt > now)
             {
                 if (formationAudioModel != null || pvp)
                     foreach (var source in formationCombatVoices) if (source != null) source.Stop();
-                formationAudioModel = preparing || pvp ? null : Model;
+                formationAudioModel = preparing ? null : battle;
                 formationAudioPaused = false;
                 lastSoundAt = -10;
                 prioritySoundUntil = 0;
@@ -382,27 +383,24 @@ namespace YesterdayConvoy
             {
                 formationAudioFrame.Clear();
                 CollectFormationAudio(Math.Max(lastSoundAt, now - .22), now, formationAudioFrame);
-                if (!pvp)
+                CoalesceIdenticalWaveforms(formationAudioFrame);
+                foreach (var cue in formationAudioFrame)
+                    if (cue.Priority >= 3) prioritySoundUntil = Math.Max(prioritySoundUntil, cue.At + (cue.Priority >= 5 ? .36 : .22));
+                float target = now < prioritySoundUntil ? .48f : 1;
+                float elapsed = (float)Math.Min(.12, Math.Max(0, now - lastSoundAt));
+                combatBed = Mathf.MoveTowards(combatBed, target, elapsed * (target < combatBed ? 15 : 3));
+                // Leave room for a whole volley before starting the new voices. A single
+                // character still plays at the approved mix, with a gentler release after a burst.
+                int concurrent = formationAudioFrame.Count;
+                foreach (var voice in formationCombatVoices)
+                    if (voice != null && voice.isPlaying) ++concurrent;
+                float ceiling = Mathf.Lerp(1, .78f, Mathf.InverseLerp(8, 15, concurrent));
+                combatHeadroom = Mathf.MoveTowards(combatHeadroom, ceiling,
+                    elapsed * (ceiling < combatHeadroom ? 8 : .75f));
+                for (int j = 0; j < formationCombatVoices.Length; j++)
                 {
-                    CoalesceIdenticalWaveforms(formationAudioFrame);
-                    foreach (var cue in formationAudioFrame)
-                        if (cue.Priority >= 3) prioritySoundUntil = Math.Max(prioritySoundUntil, cue.At + (cue.Priority >= 5 ? .36 : .22));
-                    float target = now < prioritySoundUntil ? .48f : 1;
-                    float elapsed = (float)Math.Min(.12, Math.Max(0, now - lastSoundAt));
-                    combatBed = Mathf.MoveTowards(combatBed, target, elapsed * (target < combatBed ? 15 : 3));
-                    // Leave room for a whole volley before starting the new voices. A single
-                    // character still plays at the approved mix, with a gentler release after a burst.
-                    int concurrent = formationAudioFrame.Count;
-                    foreach (var voice in formationCombatVoices)
-                        if (voice != null && voice.isPlaying) ++concurrent;
-                    float ceiling = Mathf.Lerp(1, .78f, Mathf.InverseLerp(8, 15, concurrent));
-                    combatHeadroom = Mathf.MoveTowards(combatHeadroom, ceiling,
-                        elapsed * (ceiling < combatHeadroom ? 8 : .75f));
-                    for (int j = 0; j < formationCombatVoices.Length; j++)
-                    {
-                        var voice = formationCombatVoices[j];
-                        if (voice != null && voice.isPlaying) voice.volume = CombatVoiceGain(formationPlayingCues[j]);
-                    }
+                    var voice = formationCombatVoices[j];
+                    if (voice != null && voice.isPlaying) voice.volume = CombatVoiceGain(formationPlayingCues[j]);
                 }
                 foreach (var cue in formationAudioFrame) PlayFormationAudioCue(cue);
             }
@@ -410,13 +408,13 @@ namespace YesterdayConvoy
         }
 
         float CombatVoiceGain(FormationAudioCue cue) =>
-            PvpCombatViewActive ? cue.Gain : cue.Gain * combatHeadroom * (cue.Priority >= 3 ? 1 : combatBed);
+            cue.Gain * combatHeadroom * (cue.Priority >= 3 ? 1 : combatBed);
 
         void PlayFormationAudioCue(FormationAudioCue cue)
         {
             // Coalesce only identical low-priority transients. Skill starts, releases and
             // deaths retain their source timing and voice-bank limits.
-            if (!PvpCombatViewActive && cue.Priority <= 2)
+            if (cue.Priority <= 2)
                 for (int i = 0; i < formationCombatVoices.Length; i++)
                     if (formationCombatVoices[i] != null && formationCombatVoices[i].isPlaying &&
                         formationPlayingCues[i].Clip == cue.Clip && Math.Abs(cue.At - formationPlayingCues[i].At) < .045) return;
