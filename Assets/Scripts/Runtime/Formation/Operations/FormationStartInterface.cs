@@ -209,6 +209,9 @@ namespace YesterdayConvoy
             if (FormationPrint.Action(new Rect(55, 15, 95, 36), "‹ 退出游戏", 15, FormationPrint.Ink))
                 confirmingTitleExit = true;
 
+            if (FormationPrint.Action(new Rect(172, 15, 125, 36), "新手教程  ›", 17, FormationPrint.Red))
+            { BeginFirstBattleTutorial(); return; }
+
             if (TitleEntry(new Rect(52, 240, 242, 87), "ink-start", "开始游戏",
                 $"已开放难度  {FormationProgress.HighestUnlocked} / {FormationDifficulty.MaxLevel}", true))
                 formationStartPage = FormationStartPage.Difficulty;

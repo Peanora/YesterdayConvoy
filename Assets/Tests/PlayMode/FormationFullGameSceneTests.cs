@@ -15,6 +15,58 @@ namespace YesterdayConvoy.Tests
         FormationBattleController controller;
         [TearDown] public void Freeze(){if(controller?.Model!=null)controller.Model.Paused=true;}
 
+        [UnityTest]
+        public IEnumerator TutorialUsesRealDeploymentEquipmentAndBattle()
+        {
+            var solo = FormationShopSession.StartNew(42, true);
+            yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+            controller = UnityEngine.Object.FindAnyObjectByType<FormationBattleController>();
+            var limit = Time.realtimeSinceStartupAsDouble + 90;
+            while (!controller.Ready && Time.realtimeSinceStartupAsDouble < limit) yield return null;
+            Assert.IsTrue(controller.Ready);
+            object TutorialCall(string name) => typeof(FormationBattleController)
+                .GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(controller, null);
+            TutorialCall("BeginFirstBattleTutorial");
+            while (!controller.FormationPreparationUiVisible && Time.realtimeSinceStartupAsDouble < limit) yield return null;
+            var run = controller.Campaign;
+            Assert.AreEqual("1-3", run.CurrentNode.Id);
+            Assert.AreEqual(0, controller.Model.EnabledCount);
+            Assert.IsTrue(controller.BuyOffer(0).Success);
+            var dog = controller.Shop.Bench.Single(p => p.Id == "CARD_M03");
+            var sniper = controller.Shop.Bench.Single(p => p.Id == "CARD_M16");
+            Assert.AreEqual(2, dog.Star);
+            Assert.IsTrue(controller.MovePiece(dog.Instance, true, 0).Success);
+            Assert.IsTrue(controller.MovePiece(sniper.Instance, true, 1).Success);
+            Assert.AreEqual(2, run.TraitCount("迅攻"));
+            Assert.IsTrue(controller.InspectFormationTrait("迅攻"));
+            yield return null;
+            yield return null;
+            controller.CloseFormationTraitDetails();
+            Assert.AreEqual(4, TutorialCall("TutorialStep"));
+            int Item(string id) => run.Inventory.Single(i => i.Key == id).Instance;
+            Assert.IsTrue(run.Combine(Item("A"), Item("D")).Success);
+            int ammo = Item("AD");
+            Assert.IsTrue(run.Equip(ammo, dog.Instance).Success);
+            controller.StartBattle();
+            Assert.AreEqual(FormationPhase.Preparation, controller.Model.Phase);
+            Assert.IsTrue(run.UseRemover(Item(FormationCampaignRun.RemoverKey), dog.Instance).Success);
+            Assert.AreEqual(ammo, Item("AD"));
+            Assert.AreEqual(7, TutorialCall("TutorialStep"));
+            Assert.IsTrue(run.Equip(ammo, sniper.Instance).Success);
+            Assert.AreEqual(8, TutorialCall("TutorialStep"));
+            while (!controller.RosterArtReady && Time.realtimeSinceStartupAsDouble < limit) yield return null;
+            controller.StartBattle();
+            Assert.AreEqual(FormationPhase.Fighting, controller.Model.Phase);
+            Assert.IsNotEmpty(controller.Model.Defenders);
+            for (int i = 0; i < 6000 && controller.Model.Phase is FormationPhase.Fighting or FormationPhase.Exiting; i++)
+                controller.Model.Advance(.05f);
+            Assert.AreEqual(FormationPhase.Won, controller.Model.Phase);
+            yield return null;
+            TutorialCall("EndFirstBattleTutorial");
+            Assert.AreSame(solo, controller.Session);
+            Assert.AreSame(solo, FormationShopSession.Current);
+        }
+
         internal static IEnumerator WaitForOpeningDelivery(FormationBattleController board)
         {
             var run = board.Campaign;

@@ -17,7 +17,7 @@
 | [SubterraneanArchive.unity](../Assets/Scenes/Maps/SubterraneanArchive.unity) | 地下档案库 |
 | [NightFreight.unity](../Assets/Scenes/Maps/NightFreight.unity) | 夜间货运台 |
 
-每个场景保存可编辑的地块、地形配置和共享门预制体实例。原地图变体的 Board Prefab 和材质位于 `Assets/Art/Environment/Formation/Variants`，新增六图使用 `Assets/Art/Environment/Formation/PreviewMaps` 的素材。打开 `FormationBattle.unity` 按 Play，可从「地图试玩」逐图查看正式机位的整备与战斗。
+每个场景保存可编辑的地块、地形配置和共享门预制体实例。原地图变体的 Board Prefab 和材质位于 `Assets/Art/Environment/Formation/Variants`，新增六图使用 `Assets/Art/Environment/Formation/PreviewMaps` 的素材。打开 `FormationBattle.unity` 按 Play，可通过正式挑战或新手教程查看整备与战斗。
 
 「Yesterday Convoy → Baseline → Validate」校验项目，「Build Windows」把十张地图作为正式入口的附加场景打包。战役根据本局抽签按位面启用保存的场景与布局。 [位面地图规则](FORMATION_BATTLE.md#三个位面的棋盘)
 

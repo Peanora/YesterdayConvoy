@@ -256,6 +256,7 @@ namespace YesterdayConvoy
             FormationBossTrial.Makoto => MakotoTrialNode,
             _ => FormationCampaignRules.Nodes[NodeIndex]
         };
+        public bool IsTutorial { get; }
         public bool IsPractice {get;}
         readonly FormationBattleMaps.Board[] campaignBoards;
         FormationBattleMaps.Board? practiceBoard;
@@ -419,7 +420,7 @@ namespace YesterdayConvoy
 
         internal FormationCampaignRun(ShopTrialModel shop,int seed,int? practiceNode,FormationSynergyTrial trial=null,
             IReadOnlyList<string> openingStarters = null, FormationBossTrial bossTrial = FormationBossTrial.None,
-            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1, bool pvpMode = false)
+            FormationDifficultyProgress difficultyProgress = null, int difficulty = 1, bool pvpMode = false, bool tutorial = false)
         {
             this.shop=shop??throw new ArgumentNullException(nameof(shop));random=new Random(seed^0x51f09);
             reforgeRandom = new Random(seed ^ 0x5ca91);
@@ -461,6 +462,15 @@ namespace YesterdayConvoy
                     EquipTrialBadge(trial.Trait.Id, id, countBudget: !trial.IsRiftbeastTrial);
                 if (trial.Trait.Id == "泥岩") MudrockXP = 74;
                 if (trial.Trait.Id == "萨卡兹") { SarkazPact = 2; SarkazBloodPact = true; }
+                return;
+            }
+            if (tutorial)
+            {
+                IsTutorial = true;
+                AddItem("A", false);
+                AddItem("D", false);
+                AddItem(RemoverKey, false);
+                LastSummary = "新手教程 · 招募第三只猎犬";
                 return;
             }
             if (IsBossTrial) return;
@@ -1370,6 +1380,7 @@ namespace YesterdayConvoy
             item = items.Find(x => x.Instance == itemInstance);
             var piece = shop.Bench.FirstOrDefault(x => x.Instance == pieceInstance);
             if (item == null || piece == null) return Fail("角色或装备不存在");
+            if (IsTutorial && item.Key is "A" or "D") return Fail("教学关请先将钢刃拖到护甲板上合成破阵弹");
             if (item.Owner != 0 && item.Owner != pieceInstance)
                 return Fail("请先使用装备拆卸器，再转交装备");
             return ValidateWear(piece, item.Key, item.Owner == pieceInstance);
