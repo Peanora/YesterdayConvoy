@@ -23,7 +23,7 @@ namespace YesterdayConvoy
         bool confirmingTitleExit;
 
         internal bool FormationStartOverlayVisible => formationStartPage != FormationStartPage.Closed;
-        bool CanContinueFormation => Ready && Campaign?.Finished != true;
+        bool CanContinueFormation => Ready && Session != null && Campaign?.IsPvpMode != true && Campaign?.Finished != true;
         FormationDifficultyProgress FormationProgress => formationProgress ??= FormationDifficultyProgress.Load();
         internal FormationAchievementArchive AchievementArchive =>
             formationAchievementArchive ??= FormationAchievementArchive.Load(FormationProgress);
