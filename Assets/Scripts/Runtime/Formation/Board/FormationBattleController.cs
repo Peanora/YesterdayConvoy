@@ -131,6 +131,7 @@ namespace YesterdayConvoy
         }
         void Update()
         {
+            TickFirstBattleTutorial();
             TickFormationDiscovery();
             TickPvpSession(Time.unscaledDeltaTime);
             if (FormationStartOverlayVisible)
@@ -323,6 +324,8 @@ namespace YesterdayConvoy
         bool TryStartFormationBattle(bool playOpening)
         {
             if(!Ready||FormationStartOverlayVisible||Model.Phase!=FormationPhase.Preparation||CampaignInteractionBlocked||openingGroundBall!=null||Campaign!=null&&(!Session.CanShop||Campaign.CurrentNode.Kind=="补给"))return false;
+            if (Campaign?.IsTutorial == true && TutorialStep() < 8)
+            { notice = "请先完成上方教学步骤"; return false; }
             if(OverflowCount>0){notice="备战席还有溢出角色，请先上阵或出售。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
             if(!RosterArtReady){notice="正在准备上阵角色动作，请稍候。";PlayFormationUiSound(FormationUiSound.Reject);return false;}
             if(Campaign!=null&&!Model.ValidateSeaPlacement(out var seaReason)){notice=seaReason;PlayFormationUiSound(FormationUiSound.Reject);return false;}
@@ -356,6 +359,7 @@ namespace YesterdayConvoy
         }
         public void ResetDemo()
         {
+            if (Campaign?.IsTutorial == true) { BeginFirstBattleTutorial(); return; }
             if (Campaign?.IsMapTrial == true)
             {
                 SelectMapPractice(Campaign.CurrentBoard);

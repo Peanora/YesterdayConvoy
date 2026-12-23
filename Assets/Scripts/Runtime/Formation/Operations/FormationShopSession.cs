@@ -97,19 +97,23 @@ namespace YesterdayConvoy
                 pvpMode: true, pvpStartingGold: startingGold, pvpBoard: board);
         }
 
+        internal static FormationShopSession CreateTutorial() =>
+            new FormationShopSession(13003, true, Array.FindIndex(FormationCampaignRules.Nodes, n => n.Id == "1-3"), tutorial: true);
+
         public FormationShopSession(int seed,bool fullCampaign=false) : this(seed,fullCampaign,null) {}
 
         FormationShopSession(int seed,bool fullCampaign,int? practiceNode,FormationSynergyTrial trial=null,
             FormationBossTrial bossTrial = FormationBossTrial.None,
             FormationDifficultyProgress difficultyProgress = null, int difficulty = 1,
-            bool pvpMode = false, int pvpStartingGold = 6, FormationBattleMaps.Board pvpBoard = FormationBattleMaps.Board.Canyon)
+            bool pvpMode = false, int pvpStartingGold = 6, FormationBattleMaps.Board pvpBoard = FormationBattleMaps.Board.Canyon,
+            bool tutorial = false)
         {
             Seed = seed;
             Shop = new ShopTrialModel((fullCampaign?FormationCampaignRules.AllUnits.Select(role=>new ShopTrialModel.Role{Id=role.CardId,Name=role.Name,Cost=role.Cost}):FormationUnitCatalog.All.Where(role => role.ShopEligible).Select(role =>
                 new ShopTrialModel.Role { Id = role.CardId, Name = role.Name, Cost = role.Cost })), seed);
             if(fullCampaign)
             {
-                Shop.EnableFormationEconomy(unlimited:practiceNode.HasValue);
+                Shop.EnableFormationEconomy(unlimited:practiceNode.HasValue && !tutorial);
                 var random=new System.Random(seed^0x317a9);
                 var starting = pvpMode
                     ? Array.Empty<string>()
@@ -122,7 +126,14 @@ namespace YesterdayConvoy
                     : starting.Select(id => new ShopTrialModel.Piece { Id = id,
                         Star = trial?.IsRiftbeastTrial == true && id == FormationSynergyTrial.RiftbeastCardId ? 4 :
                             trial?.Trait.Id == "泥岩" && FormationCampaignRun.HasNativeTrait(id, "泥岩") ? 3 : 1 }).ToArray();
-                Shop.Preset(pieces, Array.Empty<string>(), level: pvpMode ? FormationPvpRules.DefaultStartingLevel : (trial?.Trait.Id == "泥岩" ? 9 : Math.Max(3, pieces.Length)),
+                if (tutorial)
+                    pieces = new[]
+                    {
+                        new ShopTrialModel.Piece { Id = "CARD_M03", Star = 1 },
+                        new ShopTrialModel.Piece { Id = "CARD_M03", Star = 1 },
+                        new ShopTrialModel.Piece { Id = "CARD_M16", Star = 2 }
+                    };
+                Shop.Preset(pieces, tutorial ? new[] { "CARD_M03" } : Array.Empty<string>(), level: pvpMode ? FormationPvpRules.DefaultStartingLevel : (trial?.Trait.Id == "泥岩" ? 9 : Math.Max(3, pieces.Length)),
                     xp: 0, gold: pvpMode ? pvpStartingGold : 8);
                 if (trial?.IsRiftbeastTrial == true)
                 {
@@ -131,7 +142,7 @@ namespace YesterdayConvoy
                 }
                 Run=new FormationCampaignRun(Shop,seed,practiceNode,trial,
                     practiceNode.HasValue ? null : DrawOpeningRoster(Shop, random), bossTrial,
-                    difficultyProgress: difficultyProgress, difficulty: difficulty, pvpMode: pvpMode);
+                    difficultyProgress: difficultyProgress, difficulty: difficulty, pvpMode: pvpMode, tutorial: tutorial);
                 if (pvpMode)
                 {
                     Run.SetMapPracticeBoard(pvpBoard);
@@ -151,8 +162,10 @@ namespace YesterdayConvoy
             }, Array.Empty<string>(), level: 3, xp: 0, gold: 12);
             }
             Seats = new ShopSeatLayout(Shop.FormationEconomy);
-            lineup.AddRange(Shop.Bench.Select(piece => piece.Id));
-            Synchronize(); Shop.BeginPreparation(); Shop.Refresh(true);
+            if (!tutorial) lineup.AddRange(Shop.Bench.Select(piece => piece.Id));
+            Synchronize();
+            Shop.BeginPreparation();
+            if (!tutorial) Shop.Refresh(true);
         }
 
         static readonly (string Unit, int Star, string[] Items)[] BossTrialRoster =
@@ -264,6 +277,7 @@ namespace YesterdayConvoy
             bool usedCoupon = Shop.FreeRefreshes > 0;
             int miracleEarnedBefore = Run?.Economy.EarnedRefreshes ?? 0;
             bool paid = !usedCoupon && Shop.RefreshPrice > 0;
+            if (Run?.IsTutorial == true) return new ShopTrialModel.Result { Message = "教学关的商店固定，无需刷新" };
             var result = Shop.Refresh();
             if (result.Success)
             {
@@ -276,6 +290,7 @@ namespace YesterdayConvoy
         public ShopTrialModel.Result BuyExperience()
         {
             if (!CanShop) return Unavailable();
+            if (Run?.IsTutorial == true) return new ShopTrialModel.Result { Message = "教学关先练习招募和布阵" };
             var result = Shop.Upgrade();
             if (result.Success)
             {
@@ -291,6 +306,7 @@ namespace YesterdayConvoy
             if (!CanShop) return Unavailable();
             SavePositions(model);
             bool wasDeployed = Seats.InLineup(instance);
+            if (Run?.IsTutorial == true) return new ShopTrialModel.Result { Message = "教学关请保留这两名角色" };
             var result = Shop.Sell(instance);
             if (result.Success)
             {

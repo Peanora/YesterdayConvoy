@@ -21,7 +21,7 @@ namespace YesterdayConvoy
         Vector2 formationSynergyScroll,formationRankingScroll;
         GUIStyle formationRankingScrollbar, formationDamageNumberStyle;
         string formationInspectedTag;
-        enum FormationMenuPage { Actions, DifficultyTrials, SynergyTrials, GuardTrials, MapTrials }
+        enum FormationMenuPage { Actions, DifficultyTrials, SynergyTrials, GuardTrials, MapTrials, Trials }
         FormationMenuPage formationMenuPage;
         GUIStyle Text(int size,Color color,TextAnchor align=TextAnchor.MiddleLeft)=>ApprovedUi.Text(null,size,align,color,size>=22?650:400);
         static void Fill(Rect rect,Color color)=>ApprovedUi.Fill(rect,color);
@@ -165,6 +165,7 @@ namespace YesterdayConvoy
                 GUI.enabled=enabled;
                 if (PvpModeActive) DrawPvpOverlays();
                 if (!formationExitOpen && !CampaignFinishedSummaryVisible) DrawFormationMenuControls();
+                DrawFirstBattleTutorial();
                 DrawFormationAchievementToast();
                 if (StartupLoadingFadeAlpha > 0f) DrawFormationStartupLoading(StartupLoadingFadeAlpha);
             }
@@ -341,11 +342,14 @@ namespace YesterdayConvoy
             if(formationMenuPage==FormationMenuPage.SynergyTrials){DrawSynergyTrialPicker();return;}
             if(formationMenuPage==FormationMenuPage.GuardTrials){DrawGuardTrialPicker();return;}
             if(formationMenuPage==FormationMenuPage.MapTrials){DrawMapTrialPicker();return;}
+            if (formationMenuPage == FormationMenuPage.Trials) { DrawDevelopmentTrials(); return; }
             bool practice=Campaign?.IsPractice==true;
             var r=ApprovedUi.Menu;r.y=operations?83:r.y;
             bool preparation = operations && Model.Phase == FormationPhase.Preparation && !CampaignInteractionBlocked;
             bool history = operations && Campaign.BallRewards.Count > 0;
-            r.height=420+(preparation?37:0)+(history?37:0);
+            bool trials = (Application.isEditor || Debug.isDebugBuild) && preparation && !PvpModeActive && !Campaign.IsTutorial;
+            r.height = 130 + (PvpModeActive ? 0 : 37) + (preparation ? (PvpModeActive || Campaign?.IsTutorial == true ? 37 : 74) : 0) + (history ? 37 : 0);
+            if (trials) r.height += 37;
             if (Event.current.type == EventType.Repaint)
                 FormationHudChrome.DrawTinted(r,
                     FormationHudChrome.NavyConsoleBezel("system-menu-panel", 252, 494, 4f, 12f, 4f, 12f), Color.white);
@@ -360,26 +364,52 @@ namespace YesterdayConvoy
                 SetFormationBloomEnabled(!bloomEnabled);
             if (Button(Setting(2), skillCameraEnabled ? "关闭运镜" : "开启运镜"))
                 skillCameraEnabled = !skillCameraEnabled;
-            if(Button(new Rect(r.x+12,r.y+81,r.width-24,30),practice?"重试本关":"重新开始")) { ResetDemo(); return; }
-            if(Button(new Rect(r.x+12,r.y+118,r.width-24,30),"关卡试玩"))OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
-            if(Button(new Rect(r.x+12,r.y+155,r.width-24,30),"羁绊试玩"))OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);
-            if(Button(new Rect(r.x+12,r.y+192,r.width-24,30),"首领试玩 · 圣聆初雪")){SelectPramanixBossTrial();return;}
-            if(Button(new Rect(r.x+12,r.y+229,r.width-24,30),"首领试玩 · 维什戴尔·超新星")){SelectSupernovaBossTrial();return;}
-            if(Button(new Rect(r.x+12,r.y+266,r.width-24,30),"六星守军试玩"))OpenFormationTrialPicker(FormationMenuPage.GuardTrials);
-            if(Button(new Rect(r.x+12,r.y+303,r.width-24,30),"首领试玩 · 结城理")){SelectMakotoBossTrial();return;}
-            if (Button(new Rect(r.x + 12, r.y + 340, r.width - 24, 30), "返回开始页"))
-            { OpenFormationStart(); return; }
-            if (Button(new Rect(r.x + 12, r.y + 377, r.width - 24, 30), "地图试玩"))
-                OpenFormationTrialPicker(FormationMenuPage.MapTrials);
-            float next = r.y + 414;
+            float next = r.y + 81;
+            Rect Row()
+            {
+                var row = new Rect(r.x + 12, next, r.width - 24, 30);
+                next += 37;
+                return row;
+            }
+            if (preparation && !PvpModeActive && Campaign?.IsTutorial != true && Button(Row(), "新手教程"))
+            { BeginFirstBattleTutorial(); return; }
+            if (!PvpModeActive && Button(Row(), practice ? "重试本关" : "重新开始"))
+            { ResetDemo(); return; }
+            if (Button(Row(), PvpModeActive ? "退出对战（不保存）" : Campaign?.IsTutorial == true ? "结束教程" : "返回开始页"))
+            {
+                if (PvpModeActive) { LeavePvpMatchToLobby(); GUIUtility.ExitGUI(); }
+                else if (Campaign?.IsTutorial == true)
+                {
+                    EndFirstBattleTutorial();
+                    GUIUtility.ExitGUI();
+                }
+                else OpenFormationStart();
+                return;
+            }
             if (preparation)
             {
                 if (Button(new Rect(r.x + 12, next, r.width - 24, 30), "装备与合成"))
                 { CloseFormationMenu(); OpenFormationInventory(); return; }
                 next += 37;
             }
-            if (history && Button(new Rect(r.x + 12, next, r.width - 24, 30), "战利品记录"))
+            if (trials && Button(Row(), "专项试玩")) { OpenFormationTrialPicker(FormationMenuPage.Trials); return; }
+            if (history && Button(Row(), "战利品记录"))
             { CloseFormationMenu(); OpenFormationRewardHistory(); }
+        }
+
+        void DrawDevelopmentTrials()
+        {
+            var r = CampaignWindow("专项试玩", null, false);
+            if (Button(new Rect(r.xMax - 96, r.y + 15, 76, 30), "返回"))
+            { formationMenuPage = FormationMenuPage.Actions; return; }
+            Rect Slot(int i) => new(r.x + 24 + i % 2 * 444, r.y + 82 + i / 2 * 56, 416, 42);
+            if (Button(Slot(0), "关卡试玩")) OpenFormationTrialPicker(FormationMenuPage.DifficultyTrials);
+            if (Button(Slot(1), "羁绊试玩")) OpenFormationTrialPicker(FormationMenuPage.SynergyTrials);
+            if (Button(Slot(2), "六星守军试玩")) OpenFormationTrialPicker(FormationMenuPage.GuardTrials);
+            if (Button(Slot(3), "地图试玩")) OpenFormationTrialPicker(FormationMenuPage.MapTrials);
+            if (Button(Slot(4), "首领试玩 · 圣聆初雪")) SelectPramanixBossTrial();
+            if (Button(Slot(5), "首领试玩 · 维什戴尔·超新星")) SelectSupernovaBossTrial();
+            if (Button(Slot(6), "首领试玩 · 结城理")) SelectMakotoBossTrial();
         }
 
         void DrawMapTrialPicker()

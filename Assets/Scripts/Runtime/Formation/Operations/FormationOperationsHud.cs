@@ -413,7 +413,7 @@ namespace YesterdayConvoy
             string plane = currentNode.Plane switch { 1 => "I", 2 => "II", 3 => "III", _ => currentNode.Plane.ToString() };
             var context = new Rect(148, 40, 147, 22);
             bool ranked = Campaign.RankedDifficulty;
-            string mode = ranked ? $"难度 {Campaign.Difficulty:00}  ›" : Campaign.IsPractice ? "试玩" : "整备阶段";
+            string mode = ranked ? $"难度 {Campaign.Difficulty:00}  ›" : Campaign.IsTutorial ? "新手教程" : Campaign.IsPractice ? "试玩" : "整备阶段";
             bool showDetail = ranked && GUI.enabled && context.Contains(Event.current.mousePosition);
             OperationsLabel(context, $"位面 {plane}    ·    {mode}", 12, showDetail ? ConvoyHud.Gold : ConvoyHud.Soft);
             if (ranked && TraitHit(context, "查看挑战难度"))

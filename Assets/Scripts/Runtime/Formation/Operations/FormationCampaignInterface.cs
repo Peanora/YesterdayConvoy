@@ -233,12 +233,12 @@ namespace YesterdayConvoy
             }
 
             string outcome=riftbeastTrial?"测伤完成":won?"蓝门突破":"挑战失利";
-            string title=Campaign.GuardTrialArt is { } guardArt ? FormationCampaignRules.DefenderByArtId(guardArt).Name :
+            string title=Campaign.IsTutorial ? "新手教程  1-3" : Campaign.GuardTrialArt is { } guardArt ? FormationCampaignRules.DefenderByArtId(guardArt).Name :
                 Campaign.IsMapTrial ? FormationBattleMaps.DisplayName(Campaign.CurrentBoard) :
                 Campaign.BossTrialName ?? trial?.Title ?? Campaign.CurrentNode.Id;
 
             OperationsLabel(new Rect(r.x+24,r.y+12,r.width-160,18),
-                won || riftbeastTrial ? "TRIAL CLEARED  ·  演练结算" : "TRIAL FAILED  ·  演练结算",
+                Campaign.IsTutorial ? "教学关结算" : won || riftbeastTrial ? "TRIAL CLEARED  ·  演练结算" : "TRIAL FAILED  ·  演练结算",
                 11, won || riftbeastTrial ? FormationHudChrome.WarmGold : FormationHudChrome.CrimsonAccent, true);
             OperationsLabel(new Rect(r.x+24,r.y+32,r.width-160,40),$"{title} · {outcome}",25,
                 won || riftbeastTrial ? FormationHudChrome.WarmGoldLight : FormationHudChrome.IvoryText, true);
@@ -292,6 +292,15 @@ namespace YesterdayConvoy
             }
 
             if(Button(new Rect(r.x+24,r.yMax-68,274,46),"重试本关",true,true)){ResetDemo();return;}
+            if (Campaign.IsTutorial)
+            {
+                if (Button(new Rect(r.x+314,r.yMax-68,282,46), "结束教程"))
+                {
+                    EndFirstBattleTutorial();
+                    GUIUtility.ExitGUI();
+                }
+                return;
+            }
             bool guardTrial = Campaign.GuardTrialArt != null;
             string back = Campaign.IsMapTrial ? "换地图" : guardTrial ? "换守军" :
                 Campaign.IsBossTrial ? "返回菜单" : trial == null ? "换关卡" : "换羁绊";
