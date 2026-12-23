@@ -34,7 +34,7 @@ namespace YesterdayConvoy.Tests
         [UnityTest]
         public IEnumerator LeavingPvpDiscardsMatchAndOnlyResumesRealSoloGame()
         {
-            typeof(FormationShopSession).GetProperty("Current").SetValue(null, null);
+            var initialSolo = FormationShopSession.StartNew(42, true);
             yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
             controller = Object.FindAnyObjectByType<FormationBattleController>();
             double deadline = Time.realtimeSinceStartupAsDouble + 120;
@@ -42,6 +42,7 @@ namespace YesterdayConvoy.Tests
             Assert.That(controller.Ready, Is.True);
             Invoke(controller, "EndFormationBoardUnfold");
             var solo = controller.Session;
+            Assert.That(solo, Is.SameAs(initialSolo));
             var model = controller.Model;
             var canContinue = typeof(FormationBattleController).GetProperty("CanContinueFormation", AnyInstance);
             Invoke(controller, "OpenFormationPvpLobby");
