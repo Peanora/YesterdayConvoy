@@ -1390,6 +1390,12 @@ namespace YesterdayConvoy
         {
             if (key.EndsWith("宝石") || IsConsumable(key)) return Fail("此道具不能装备，请对目标使用");
             if (alreadyWorn) return Ok("装备保持原位");
+            if (IsTutorial && key == "AD")
+            {
+                bool firstEquip = items.Any(item => item.Key == RemoverKey);
+                if (piece.Id != (firstEquip ? "CARD_M03" : "CARD_M16"))
+                    return Fail(firstEquip ? "请先把破阵弹交给猎犬" : "请把拆下的破阵弹交给游击队狙击手");
+            }
             var equipped = Equipment(piece.Instance);
             if (equipped.Count >= 3) return Fail("每名角色最多三件装备");
             string badge = BadgeTrait(key);

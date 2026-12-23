@@ -1,5 +1,9 @@
 # 验证证据与回归
 
+## 2026-12-23 双人退出与教学换装
+
+Unity 6000.6.5f1 D3D11 PlayMode 两项通过。LeavingPvpDiscardsMatchAndOnlyResumesRealSoloGame 先创建单人局再加载场景，覆盖人机退出恢复、无单人局退出及再次开局。TutorialUsesRealDeploymentEquipmentAndBattle 验证合成直装和首次装备拒绝狙击手，拆卸后拒绝猎犬且不能提前开战，换给狙击手后可通关并恢复单人局。未做双机联测，未逐项点击开发菜单。
+
 ## 2026-12-21 双人战斗同步
 
 Unity 6000.6.5f1。原始记录在 `D:\Codex\2026-12-21\yc-pvp\work`。
