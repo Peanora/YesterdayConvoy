@@ -91,11 +91,10 @@ namespace YesterdayConvoy
 
         internal static FormationShopSession StartPvpLocal(int seed, int startingGold, FormationBattleMaps.Board board)
         {
-            var session = new FormationShopSession(seed, fullCampaign: true, practiceNode: null,
+            // PvP belongs to the match only. Current is the single-player resume slot.
+            return new FormationShopSession(seed, fullCampaign: true, practiceNode: null,
                 trial: null, bossTrial: FormationBossTrial.None, difficultyProgress: null, difficulty: 1,
                 pvpMode: true, pvpStartingGold: startingGold, pvpBoard: board);
-            Current = session;
-            return session;
         }
 
         public FormationShopSession(int seed,bool fullCampaign=false) : this(seed,fullCampaign,null) {}

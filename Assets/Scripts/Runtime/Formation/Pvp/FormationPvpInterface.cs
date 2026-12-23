@@ -56,6 +56,8 @@ namespace YesterdayConvoy
         enum PvpLobbyTab { LocalAi, HostRoom, JoinRoom }
 
         FormationPvpMatchSession pvpSession;
+        FormationShopSession suspendedSoloSession;
+        FormationBattleModel suspendedSoloModel;
         PvpLobbyTab pvpLobbyTab = PvpLobbyTab.LocalAi;
         string pvpNickname = "指挥官";
         string pvpJoinInput = "";
@@ -131,6 +133,22 @@ namespace YesterdayConvoy
             pvpScoutPreviewUnits.Clear();
             RestorePvpArenaGeometry();
             OpenFormationPvpLobby();
+            if (Campaign?.IsPvpMode != true) return;
+            Session = suspendedSoloSession;
+            Model = suspendedSoloModel;
+            suspendedSoloSession = null;
+            suspendedSoloModel = null;
+            if (Session != null && Model != null)
+            {
+                seed = Session.Seed;
+                SelectFormationTerrain(Session.Run);
+                SetMarketVisible(false);
+                approvedShop?.ResetShopPresentation();
+                approvedShop?.SyncShopBenchModels();
+                EnsureFormationArt();
+                SyncActors();
+                SetFormationView(CombatViewActive);
+            }
         }
 
         void BindPvpSessionEvents()
@@ -147,6 +165,12 @@ namespace YesterdayConvoy
         void HandlePvpMatchInitialized()
         {
             if (pvpSession?.LocalSession == null) return;
+            // A rematch must not replace the suspended solo game with a PvP round.
+            if (Campaign?.IsPvpMode != true)
+            {
+                suspendedSoloSession = Session;
+                suspendedSoloModel = Model;
+            }
             Session = pvpSession.LocalSession;
             seed = Session.Seed;
             pvpSettlementElapsed = 0f;
@@ -698,7 +722,10 @@ namespace YesterdayConvoy
             Fill(new Rect(0, 57, 1280, 1), new Color(0.32f, 0.44f, 0.58f, 0.65f));
 
             if (Button(new Rect(14, 11, 82, 36), "‹ 退出"))
+            {
                 LeavePvpMatchToLobby();
+                GUIUtility.ExitGUI();
+            }
 
             // Always render the local player on the LEFT and the opponent on the RIGHT.
             DrawPvpPlayerStrip(new Rect(110, 6, 360, 46), PvpSide.Blue, pvpSession.LocalPlayerName, pvpSession.LocalHp,
@@ -1253,7 +1280,10 @@ namespace YesterdayConvoy
                 return;
             }
             if (Button(new Rect(box.xMax - 398, box.yMax - 68, 210, 44), "返回双人大厅"))
+            {
                 LeavePvpMatchToLobby();
+                GUIUtility.ExitGUI();
+            }
         }
 
         void DrawPvpDisconnectedModal()
@@ -1266,7 +1296,10 @@ namespace YesterdayConvoy
             PvpLabel(new Rect(box.x + 28, box.y + 82, box.width - 56, 44),
                 pvpSession.StatusBanner ?? "对手已断开连接，本局已中止。", 14, FormationHudChrome.IvoryText, false, TextAnchor.MiddleCenter);
             if (Button(new Rect(box.x + 150, box.yMax - 62, 200, 42), "返回双人大厅", true, true))
+            {
                 LeavePvpMatchToLobby();
+                GUIUtility.ExitGUI();
+            }
         }
     }
 }

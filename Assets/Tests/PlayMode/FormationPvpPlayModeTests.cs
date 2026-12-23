@@ -32,6 +32,52 @@ namespace YesterdayConvoy.Tests
         }
 
         [UnityTest]
+        public IEnumerator LeavingPvpDiscardsMatchAndOnlyResumesRealSoloGame()
+        {
+            var initialSolo = FormationShopSession.StartNew(42, true);
+            yield return SceneManager.LoadSceneAsync(FormationBattleController.SceneName);
+            controller = Object.FindAnyObjectByType<FormationBattleController>();
+            double deadline = Time.realtimeSinceStartupAsDouble + 120;
+            while (!controller.Ready && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Assert.That(controller.Ready, Is.True);
+            Invoke(controller, "EndFormationBoardUnfold");
+            var solo = controller.Session;
+            Assert.That(solo, Is.SameAs(initialSolo));
+            var model = controller.Model;
+            var canContinue = typeof(FormationBattleController).GetProperty("CanContinueFormation", AnyInstance);
+            Invoke(controller, "OpenFormationPvpLobby");
+            Invoke(controller, "BindPvpSessionEvents");
+            var match = controller.PvpSession;
+            match.StartLocalVsAi("Test", new FormationPvpConfig(), seedOverride: 123);
+            Assert.That(canContinue.GetValue(controller), Is.False);
+            Assert.That(FormationShopSession.Current, Is.SameAs(solo));
+            Invoke(controller, "LeavePvpMatchToLobby");
+            Invoke(controller, "CloseFormationPvpLobby", true);
+            yield return null;
+            Assert.That(match.LocalSession, Is.Null);
+            Assert.That(controller.Session, Is.SameAs(solo));
+            Assert.That(controller.Model, Is.SameAs(model));
+            Assert.That(canContinue.GetValue(controller), Is.True);
+
+            // A player who started from the title has no solo session to restore.
+            typeof(FormationShopSession).GetProperty("Current").SetValue(null, null);
+            typeof(FormationBattleController).GetProperty("Session").SetValue(controller, null);
+            typeof(FormationBattleController).GetProperty("Model").SetValue(controller, null);
+            Invoke(controller, "OpenFormationPvpLobby");
+            match.StartLocalVsAi("Test", new FormationPvpConfig(), seedOverride: 124);
+            Invoke(controller, "LeavePvpMatchToLobby");
+            Invoke(controller, "CloseFormationPvpLobby", true);
+            yield return null;
+            Assert.That(canContinue.GetValue(controller), Is.False);
+            Assert.That(FormationShopSession.Current, Is.Null);
+            Assert.That(controller.Session, Is.Null);
+            Invoke(controller, "OpenFormationPvpLobby");
+            match.StartLocalVsAi("Test", new FormationPvpConfig(), seedOverride: 125);
+            Assert.That(controller.PvpModeActive, Is.True);
+            Assert.That(controller.Campaign.IsPvpMode, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator PvpLobbyCreepAugmentAndMonsterDuelRenderCleanly()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
